@@ -257,3 +257,7 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .pretip span { color: var(--sub); }
 .pretip span b { color: var(--accent); }
 .pretip .btn { margin-top: 4px; border-color: #b48cff; }
+
+/* 챕터 선택: 매일 환경 변경 안내 */
+.envnote { margin: 0 0 8px; font-size: 12px; color: var(--sub); background: #1f2636; border-radius: 8px; padding: 6px 10px; }
+.envnote b { color: var(--accent); }

@@ -612,4 +612,17 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   let got = false; for (let i = 0; i < 40; i++) { step(n); if (n.cells[0][ny][nx]) got = true; }
   t('일반 고블린 칸에는 새 슬라임이 떨어짐 (보스만 제외)', got);
 }
+// v2.17.0: 2~5챕터 환경 매일 08:00(한국 시간) 랜덤 변경 · 1챕터는 그대로
+{
+  const kst = (y, m, d, h, mi = 0) => Date.UTC(y, m - 1, d, h - 9, mi);
+  const a = kst(2026, 11, 30, 7, 59), b = kst(2026, 11, 30, 8, 0), c = kst(2026, 12, 1, 7, 30);
+  t('환경: 같은 날(08:00 전후 기준)이면 같은 결과', JSON.stringify(ENG.chapterBoost(CHAPTERS[1], b)) === JSON.stringify(ENG.chapterBoost(CHAPTERS[1], c)));
+  t('환경: 08:00에 하루가 바뀜', ENG.envDay(a) + 1 === ENG.envDay(b) && ENG.nextEnvChange(a) === b);
+  t('환경: 1챕터는 고정 (없음)', JSON.stringify(ENG.chapterBoost(CHAPTERS[0], b)) === '{}');
+  const ok = [2, 3, 4, 5].every(id => { const e = ENG.chapterBoost(CHAPTERS[id - 1], b), v = Object.values(e).sort(); return Object.keys(e).length === 2 && v[0] === ENG.ENV_DAILY[id].down && v[1] === ENG.ENV_DAILY[id].up; });
+  t('환경: 2~5챕터 약화 1 + 강화 1 (서로 다른 속성)', ok);
+  const seen = new Set(); for (let d = 0; d < 30; d++) seen.add(JSON.stringify(ENG.chapterBoost(CHAPTERS[2], b + d * 86400000)));
+  t('환경: 날마다 바뀜 (30일 중 여러 조합)', seen.size >= 10);
+  const g = createGame(5, { chapter: 3, now: b }); t('게임에 오늘 환경 적용', JSON.stringify(g.envBoost) === JSON.stringify(ENG.chapterBoost(CHAPTERS[2], b)));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -26,7 +26,7 @@ export function createGame(seed = Date.now(), opts = {}) {
   const mods = { ...DEFAULT_MODS, ...(opts.mods || {}) };
   const s = {
     seed, rs: seed | 0, tick: 0, round: tower || 1, phase: 'prep', prepLeft: CFG.FIRST_PREP,
-    event: null, shop: { cat: 0, repair: 0, slime: 0 }, baseHp: mods.baseHp, catalysts: CFG.CATALYST_START, mods, deck: opts.deck || null, tower: !!tower,
+    envBoost: tower ? { ...(ch.boost || {}) } : chapterBoost(ch, opts.now ?? Date.now()), event: null, shop: { cat: 0, repair: 0, slime: 0 }, baseHp: mods.baseHp, catalysts: CFG.CATALYST_START, mods, deck: opts.deck || null, tower: !!tower,
     gold: 0, crystals: 0, dropAcc: 0, autoRounds: new Set(),
     cells: Array.from({ length: CFG.D }, () => Array.from({ length: CFG.H }, () => Array(CFG.W).fill(null))),
     queue: [], goblins: [], spawnList: [], megas: [], nextId: 1, kills: 0, lost: 0,
@@ -37,6 +37,21 @@ export function createGame(seed = Date.now(), opts = {}) {
   rollRound(s);
   say(s, s.autoField ? '준비 단계: 슬라임이 필드에 랜덤 배치됩니다. 끌어서 겹치거나 옮기세요.' : '준비 단계: 슬라임을 배치하세요.');
   return s;
+}
+
+// ---------- 챕터 환경 (2~5챕터 매일 08:00 한국 시간 랜덤 변경) ----------
+// 하루에 한 번: 약화 속성 1개(표시) + 강화 속성 1개(표시 안 함). 같은 날이면 모든 기기에서 같은 결과
+export const ENV_DAILY = { 2: { down: 0.75, up: 1.25 }, 3: { down: 0.75, up: 1.25 }, 4: { down: 0.85, up: 1.25 }, 5: { down: 0.8, up: 1.15 } };
+const KST_8AM_SHIFT = 60 * 60 * 1000;                         // UTC+9 기준 08:00 = UTC 23:00 → +1시간 밀어 하루 경계
+export const envDay = (now = Date.now()) => Math.floor((now + KST_8AM_SHIFT) / 86400000);
+export const nextEnvChange = (now = Date.now()) => (envDay(now) + 1) * 86400000 - KST_8AM_SHIFT;
+export function chapterBoost(ch, now = Date.now()) {
+  const cfg = ENV_DAILY[ch?.id]; if (!cfg) return { ...(ch?.boost || {}) };
+  const st = { rs: (envDay(now) * 2654435761 + ch.id * 40503) | 0 }, r = makeRng(st), at = Object.keys(ATTRS);
+  r(); r();                                                    // 초기 상태 섞기
+  const down = at[Math.floor(r() * at.length)]; let up = down;
+  while (up === down) up = at[Math.floor(r() * at.length)];
+  return { [up]: cfg.up, [down]: cfg.down };
 }
 
 // ---------- 전투 중 상점 (골드 소모) ----------
@@ -235,7 +250,8 @@ const sameAttr = (a, b) => a.attrs.some(x => b.attrs.includes(x));
 
 function bonus(s, sl, col) {
   let atk = 1, take = 1;
-  for (const a of sl.attrs) atk *= s.ch.boost[a] || 1; // 챕터 환경 효과
+  const env = s.envBoost || s.ch.boost || {};
+  for (const a of sl.attrs) atk *= env[a] || 1; // 챕터 환경 효과 (2~5챕터는 매일 08:00 랜덤)
   if (dbf(s, 'attrDown') && sl.attrs.includes(s.debuff.attr)) atk *= CFG.DEBUFF_ATTR;   // 탑 디버프: 속성 약화
   const cnt = Math.max(0, ...sl.attrs.map(a => s.counts[a] || 0));
   if (cnt >= 3) atk *= CFG.GROUP3_ATK;

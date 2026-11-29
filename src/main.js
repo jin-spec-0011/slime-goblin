@@ -11,7 +11,7 @@ import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, lvMult, craftable, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
+  getCell, slimeCount, PATH, lvMult, craftable, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -39,7 +39,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.16.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.17.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -814,9 +814,10 @@ function showChapterSelect() {
     const best = +(lsGet(lsBest(c.id)) || 0), locked = c.id > open;
     const rec = best > CFG.ROUNDS ? '✅ 클리어' : best ? `최고 ${best}라운드` : '기록 없음';
     return `<button class="chbtn" data-ch="${c.id}" ${locked ? 'disabled' : ''} style="border-color:${c.color}">
-      <b>${locked ? '🔒' : c.id}. ${c.name}</b><span>${c.pathLabel} · 환경 ${atl(c.boost)}</span><span>${locked ? `챕터 ${c.id - 1} 클리어 시 열림` : rec}</span></button>`;
+      <b>${locked ? '🔒' : c.id}. ${c.name}</b><span>${c.pathLabel} · 환경 ${atl(chapterBoost(c))}</span><span>${locked ? `챕터 ${c.id - 1} 클리어 시 열림` : rec}</span></button>`;
   }).join('');
-  showModal('⚔ 챕터 선택', `<div class="chlist">${rows}</div>`, { noOk: true, altText: '◀ 홈', onAlt: showHome });
+  const left = Math.max(0, nextEnvChange() - Date.now()), lh = Math.floor(left / 3600000), lm = Math.floor((left % 3600000) / 60000);
+  showModal('⚔ 챕터 선택', `<p class="envnote">🔄 2~5챕터 환경은 <b>매일 08:00</b>에 바뀝니다 · 다음 변경까지 ${lh}시간 ${lm}분</p><div class="chlist">${rows}</div>`, { noOk: true, altText: '◀ 홈', onAlt: showHome });
   for (const b of document.querySelectorAll('.chbtn')) b.onclick = () => { closeModal(); startGame(+b.dataset.ch, showChapterSelect); };
 }
 
@@ -944,7 +945,7 @@ function showHelp(after = null) {
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(최고 기록 −10층까지).</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(💰1,500)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
-    <p><b>챕터</b>: 5개 챕터 × 10라운드. 챕터마다 경로 모양, 환경 효과(속성 약화), 주력 고블린이 다릅니다. 챕터를 클리어하면 다음 챕터가 열립니다. 상단의 <b>챕터-라운드</b>를 누르면 챕터를 고를 수 있습니다.</p>
+    <p><b>챕터</b>: 5개 챕터 × 10라운드. 챕터마다 경로 모양, 환경 효과(속성 약화, 2~5챕터는 매일 08:00 변경), 주력 고블린이 다릅니다. 챕터를 클리어하면 다음 챕터가 열립니다. 상단의 <b>챕터-라운드</b>를 누르면 챕터를 고를 수 있습니다.</p>
     <table><tr><th>고블린</th><th>약점</th><th>내성</th><th>거점</th></tr>${gbs}</table>`, { onOk: after });
 }
 
@@ -1028,7 +1029,7 @@ function checkEnd() {
 // 상단: 이번 필드(챕터)의 특성 · 하단: 지금 만들 수 있는 화학 족보 추천 (비밀 족보 제외)
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 function fieldLine(g) {
-  const boost = Object.entries(g.ch.boost || {}).filter(([, m]) => m < 1).map(([a, m]) => `<span class="tr">${attrTxt(a)} −${Math.round((1 - m) * 100)}%</span>`).join(' ');   // 약화(−)만 표시
+  const boost = Object.entries(g.envBoost || g.ch.boost || {}).filter(([, m]) => m < 1).map(([a, m]) => `<span class="tr">${attrTxt(a)} −${Math.round((1 - m) * 100)}%</span>`).join(' ');   // 약화(−)만 표시
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event];
   const tb = BOSS_INFO[towerBossOf(nextBoss)];
   const sched = g.tower ? (g.round % 10 === 0 ? `<span class="tr">${tb.icon} ${tb.rank} 층: ${tb.name}</span>` : `다음 ${tb.rank} ${nextBoss}층 ${tb.name}`)
