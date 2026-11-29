@@ -185,8 +185,10 @@ function addQueue(s) {
   if (s.deck && s.deck.length) { const d = pool.filter(e => s.deck.includes(e.sym)); if (d.length) pool = d; } // 덱 편성
   const e = pool[Math.floor(s.rng() * pool.length)];
   if (s.autoField) {
+    // 고블린이 서 있거나 갇혀 있는 칸에는 새 슬라임을 넣지 않는다 (v2.15.5: 보스가 같은 칸에서 새 슬라임과 끝없이 싸우며 멈추는 문제)
+    const gobAt = new Set(s.goblins.filter(g => !g.dead && PATH[g.idx]).map(g => `${PATH[g.idx][0]},${PATH[g.idx][1]}`));
     const empty = [];
-    for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!s.cells[0][y][x]) empty.push([x, y]);
+    for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!s.cells[0][y][x] && !gobAt.has(`${x},${y}`)) empty.push([x, y]);
     if (empty.length && slimeCount(s) < CFG.CAP) {
       const [x, y] = empty[Math.floor(s.rng() * empty.length)];
       s.cells[0][y][x] = makeElement(s, e.sym);
