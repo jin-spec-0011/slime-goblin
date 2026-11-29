@@ -35,6 +35,8 @@ export const CFG = {
   SPAWN_PER_TICK: 3,            // 1초에 입장하는 고블린 수 (v2.7.0: 1 -> 3)
   SURFACE_CAP: 3,               // 한 칸에 나란히 걸을 수 있는 고블린 수 (2칸 크기는 칸 하나를 다 차지)
   SPAWN_COUNT_MUL: 2,           // 라운드 고블린 물량 배율 (오우거·보스 제외, 진행 단계 4부터)
+  TOWER_KING_HP: 5, TOWER_KING_ATK: 2,   // 무한의 탑 중간 보스(고블린 왕) 추가 배율 (v2.10.3)
+  DEBUFF_ATTR: 0.6, DEBUFF_GOB: 1.3, DEBUFF_DEF: 3, DEBUFF_DROP: 1.5,   // 무한의 탑 층별 필드 디버프 세기
   JOKE_ATK_BUFF: 1.3, JOKE_DEF_BUFF: 1.3,   // 비밀 족보 슬라임 공격·방어 추가 배율 (v2.9.0)
   GLUTTON_HEAL: 0.2,            // 폭식 고블린: 슬라임 한 마리 먹을 때마다 최대 체력의 20% 회복
   GOBLIN_ATK_MUL: 1.3,          // 오우거를 제외한 고블린 공격력 배율 (v2.5.2 +30%)

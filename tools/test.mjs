@@ -7,6 +7,7 @@ import * as ON from '../src/online.js';
 import * as NOTES from '../src/notes.js';
 import { setMods, towerRound } from '../src/engine.js';
 import * as ENG from '../src/engine.js';
+const TOWER_HP = f => (1 + (1.05 - 1)) * Math.pow(1.14, f - 1);
 import { createGame, step, affinity, autoPlay, placeFromQueue, moveSlime, combine, makeMega, recipeHint, getCell, PATH } from '../src/engine.js';
 let pass = 0, fail = 0;
 // 기존 규칙 테스트는 빈 필드를 전제로 하므로 자동 배치를 끄고 실행
@@ -494,6 +495,24 @@ for (const c of CHAPTERS) {
   const ok = [[10, 'king'], [20, 'giant'], [30, 'glutton'], [40, 'king'], [50, 'giant']].every(([f, k]) => { const l = at(f); return cnt(l, k) === 1 && bosses.filter(b => b !== k).every(b => cnt(l, b) === 0); });
   t('탑 보스: 10 왕 · 20 오우거 · 30 폭식 · 40 왕 · 50 오우거, 각 1마리', ok);
   t('탑 보스: 보스 층 외에는 보스 없음', [9, 21, 35, 47].every(f => bosses.every(b => !at(f).includes(b))));
+}
+// v2.10.3: 탑 보스 층(오우거·폭식)은 보스 혼자 · 10층 왕 강화 · 층별 랜덤 필드 디버프
+{
+  const tw = createGame(9, { tower: 1, autoField: false });
+  const at = f => { tw.cells.forEach(a => a.forEach(r => r.fill(null))); tw.round = f; ENG.rollRound(tw); tw.prepLeft = 1; tw.phase = 'prep'; tw.spawnList = []; tw.goblins = []; step(tw); return [...tw.spawnList, ...tw.goblins.map(o => o.type)]; };
+  t('탑 20층: 오우거 혼자', JSON.stringify(at(20)) === '["giant"]');
+  t('탑 30층: 폭식 혼자', JSON.stringify(at(30)) === '["glutton"]');
+  const l10 = at(10); t('탑 10층: 고블린 왕 + 무리 (보스 없음)', l10.filter(x => x === 'king').length === 1 && l10.length > 1 && !l10.includes('giant') && !l10.includes('glutton'));
+  const kt = createGame(9, { tower: 1, autoField: false }); kt.round = 10; kt.debuff = null; kt.goblins = []; kt.spawnList = ['king']; kt.phase = 'run'; step(kt);
+  const kc = createGame(9, { chapter: 1, autoField: false }); kc.round = 10; kc.goblins = []; kc.spawnList = ['king']; kc.phase = 'run'; step(kc);
+  const k1 = kt.goblins.find(o => o.type === 'king');
+  t('탑 고블린 왕 체력 강화 (TOWER_KING_HP)', k1 && Math.abs(k1.maxhp - Math.round(GOBLINS.king.hp * Math.pow(CFG.HP_GROWTH, 9) * TOWER_HP(10) * CFG.TOWER_KING_HP)) <= 2, `${k1?.maxhp}`);
+  const ks = new Set(); for (let f = 1; f <= 60; f++) { tw.round = f; ENG.rollRound(tw); if (tw.debuff) ks.add(tw.debuff.k); }
+  t('탑 디버프: 층마다 하나, 5종 모두 나옴', ks.size === Object.keys(ENG.TOWER_DEBUFFS).length);
+  const dd = createGame(9, { tower: 1, autoField: false }); dd.debuff = { k: 'gobDef' }; dd.goblins = []; dd.spawnList = ['fighter']; dd.phase = 'run'; step(dd);
+  const d0 = createGame(9, { tower: 1, autoField: false }); d0.debuff = { k: 'gobHp' }; d0.goblins = []; d0.spawnList = ['fighter']; d0.phase = 'run'; step(d0);
+  t('탑 디버프: 철갑 방어 +3', dd.goblins[0] && d0.goblins[0] && dd.goblins[0].def - d0.goblins[0].def === CFG.DEBUFF_DEF);
+  t('챕터에는 디버프 없음', createGame(1, { chapter: 2 }).debuff === null);
 }
 // v2.9.0: 비밀 족보 슬라임 공격·방어 x1.3
 {

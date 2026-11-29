@@ -186,6 +186,7 @@ const sameAttr = (a, b) => a.attrs.some(x => b.attrs.includes(x));
 function bonus(s, sl, col) {
   let atk = 1, take = 1;
   for (const a of sl.attrs) atk *= s.ch.boost[a] || 1; // 챕터 환경 효과
+  if (dbf(s, 'attrDown') && sl.attrs.includes(s.debuff.attr)) atk *= CFG.DEBUFF_ATTR;   // 탑 디버프: 속성 약화
   const cnt = Math.max(0, ...sl.attrs.map(a => s.counts[a] || 0));
   if (cnt >= 3) atk *= CFG.GROUP3_ATK;
   if (cnt >= 2) take *= CFG.GROUP2_TAKEN;
@@ -470,6 +471,16 @@ export const BOSS_INFO = {
   glutton: { icon: '😋', name: '폭식 고블린', rank: '보스' },
 };
 export const TOWER_BOSSES = ['king', 'giant', 'glutton'];
+// 무한의 탑 층별 랜덤 필드 디버프 (층마다 하나, 그 층에만 적용)
+export const TOWER_DEBUFFS = {
+  attrDown: { icon: '🌀', name: '속성 약화', desc: a => `${ATTRS[a].icon}${ATTRS[a].label} 슬라임 공격 −40%` },
+  gobHp: { icon: '❤', name: '고블린 강인함', desc: () => '고블린 체력 +30%' },
+  gobAtk: { icon: '🗡', name: '고블린 광폭화', desc: () => '고블린 공격 +30%' },
+  gobDef: { icon: '🛡', name: '고블린 철갑', desc: () => '고블린 방어 +3' },
+  slowDrop: { icon: '⏳', name: '보급 지연', desc: () => '슬라임 지급 간격 1.5배' },
+};
+export const debuffText = d => (d ? `${TOWER_DEBUFFS[d.k].icon} ${TOWER_DEBUFFS[d.k].name}: ${TOWER_DEBUFFS[d.k].desc(d.attr)}` : '');
+const dbf = (s, k) => !!(s.tower && s.debuff && s.debuff.k === k);
 export const towerBossOf = floor => (floor % TOWER_STAGE_FLOORS === 0 ? TOWER_BOSSES[(floor / TOWER_STAGE_FLOORS - 1) % TOWER_BOSSES.length] : null);
 export const EVENT_INFO = {
   ogre: { icon: '🪓', name: '오우거', msg: '오우거 등장! 모든 슬라임과 싸우는 거인' },
@@ -494,7 +505,11 @@ function buildSpawn(s, round) {
   const out = []; let more = true;
   while (more) { more = false; for (const g of groups) if (g.length) { out.push(g.shift()); more = true; } }
   // 보스·중간 보스: 준비 단계에서 정한 1마리를 무리 한가운데에
-  if (s.bossRound === round && s.boss) out.splice(Math.floor(out.length / 2), 0, s.boss);
+  if (s.bossRound === round && s.boss) {
+    // 무한의 탑 보스 층(오우거·폭식)은 보스 혼자 등장 · 중간 보스(왕) 층은 무리와 함께
+    if (s.tower && BOSS_INFO[s.boss].rank === '보스') return [s.boss];
+    out.splice(Math.floor(out.length / 2), 0, s.boss);
+  }
   return out;
 }
 
@@ -508,10 +523,12 @@ function makeGoblin(s, type) {
   // 챕터 2~5는 챕터 1 대비 배율만큼만 강해진다. 챕터 밸런스를 다시 맞춰도 오우거 세기가 흔들리지 않음
   if (d.chAnchor && !s.tower) { hpMul = 1; atkMul = 1; }   // v2.9.2: 오우거는 챕터 배율 없이 고정 능력치 (라운드 성장·적응형만)
   if (!s.tower) { hpMul *= s.mods.diffHp || 1; atkMul *= s.mods.diffAtk || 1; } // 적응형 난이도 (플레이어 전투력 비례)
+  if (s.tower && type === 'king') { hpMul *= CFG.TOWER_KING_HP; atkMul *= CFG.TOWER_KING_ATK; }   // 탑 중간 보스 강화
+  if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   const hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
   return {
     id: s.nextId++, type, name: d.name, ch: d.ch, color: d.color, hp, maxhp: hp,
-    atk: d.atk * (1 + CFG.ATK_GROWTH * r) * atkMul * (d.chAnchor ? 1 : CFG.GOBLIN_ATK_MUL), def: d.def + Math.floor(r / 3), spd: d.spd, leak: d.leak,
+    atk: d.atk * (1 + CFG.ATK_GROWTH * r) * atkMul * (d.chAnchor ? 1 : CFG.GOBLIN_ATK_MUL), def: d.def + Math.floor(r / 3) + (dbf(s, 'gobDef') ? CFG.DEBUFF_DEF : 0), spd: d.spd, leak: d.leak,
     multi: d.multi || 1, range: d.range || 0, aura: !!d.aura, evade: d.evade || 0, cleanse: !!d.cleanse,
     weak: d.weak || [], resist: d.resist || [], immune: d.immune || [], heal: d.heal || 0, feast: d.feast || 0, lv5Only: !!d.lv5Only, megaStomp: !!d.megaStomp, eatLv: d.eatLv || 0, stRes: d.stRes || null, atkBuff: 1,
     idx: 0, pit: false, st: {}, fights: 0, dead: false,
@@ -532,6 +549,12 @@ export function rollRound(s) {
   const boss = s.tower ? towerBossOf(r) : r === MID_BOSS_ROUND ? 'king'
     : r === CFG.ROUNDS && s.event === 'ogre' ? 'giant' : r === CFG.ROUNDS && s.event === 'glutton' ? 'glutton' : null;
   s.boss = boss; s.bossRound = boss ? r : 0; s.bossNear = false;
+  if (s.tower) {
+    const keys = Object.keys(TOWER_DEBUFFS), k = keys[Math.floor(s.rng() * keys.length)], at = Object.keys(ATTRS);
+    s.debuff = { k, attr: k === 'attrDown' ? at[Math.floor(s.rng() * at.length)] : null };
+    say(s, `탑 ${r}층 디버프 — ${debuffText(s.debuff)}`);
+    if (!boss) s.fx.push({ k: 'debuff' });
+  } else s.debuff = null;
   const unit = s.tower ? '층' : '라운드';
   if (!s.tower && r === CFG.ROUNDS) { const e = EVENT_INFO[s.event]; say(s, `${e.icon} ${r}라운드 이벤트: ${e.msg}`); s.fx.push({ k: 'event', e: s.event }); }
   else if (boss) { const b = BOSS_INFO[boss]; say(s, `${b.icon} 경고! 이번 ${unit}에 ${b.rank} ${b.name}이(가) 나타납니다`); s.fx.push({ k: 'boss', t: 'prep', b: boss }); }
@@ -766,7 +789,8 @@ export function step(s) {
   if (s.phase === 'over' || s.phase === 'won') return;
   s.fx = []; s.tick++;
   s.dropAcc += 1; // 지급 속도 강화: 간격이 소수(2.5초 등)여도 누적으로 처리
-  while (s.dropAcc >= s.mods.dropEvery) { s.dropAcc -= s.mods.dropEvery; if (!addQueue(s)) say(s, '덱이 가득 차 카드 1장이 버려졌습니다.'); }
+  const dropEvery = s.mods.dropEvery * (dbf(s, 'slowDrop') ? CFG.DEBUFF_DROP : 1);   // 탑 디버프: 보급 지연
+  while (s.dropAcc >= dropEvery) { s.dropAcc -= dropEvery; if (!addQueue(s)) say(s, '필드가 가득 차고 겹칠 슬라임이 없어 지급되지 않았습니다.'); }
   if (s.phase === 'prep') {
     s.prepLeft--; if (s.prepLeft <= 0) startRound(s);
     return;
