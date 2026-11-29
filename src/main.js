@@ -39,7 +39,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.15.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.15.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -752,10 +752,11 @@ function showHome() {
   showModal('Element Slime Defense', `${acct}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 골드 대량 획득' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
-    <div class="hrow"><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
+    <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   $('hTower').onclick = () => { closeModal(); showTower(); };
   if ($('hResume')) $('hResume').onclick = () => { closeModal(); resumeSaved(); };
+  $('hUpg').onclick = () => { closeModal(); showUpgrades('up', showHome); };
   $('hStory').onclick = () => { closeModal(); showStory(showHome); };
   $('hCoupon').onclick = () => { closeModal(); showCoupon(); };
   $('hNotes').onclick = () => { closeModal(); showNotes(showHome); };
@@ -994,7 +995,7 @@ function checkEnd() {
         : `<p style="color:var(--sub)">🏆 로그인하면 이 기록이 전체 랭킹에 올라갑니다. <button class="lnk" id="eRank">로그인 · 랭킹</button></p>`;
       showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${earned}${rankLine}
         <p style="color:var(--sub)">강화로 더 높이 오르세요. ${PROF.towerBest >= PRESTIGE_MIN_FLOOR ? `환생하면 현자의 돌 ${stoneGain(PROF)}개를 받습니다.` : `${PRESTIGE_MIN_FLOOR}층부터 환생할 수 있습니다.`}</p>`,
-        { okText: '다시 도전', onOk: () => startGame(TOWER_ID, showHome), altText: '⬆ 강화', onAlt: () => showUpgrades('up', () => startGame(TOWER_ID, showHome)) });
+        { okText: '다시 도전', onOk: () => startGame(TOWER_ID, showHome), altText: '🏠 홈', onAlt: showHome });
       $('eRank').onclick = () => { closeModal(); if (ACC) showTower(true); else showAccount('signup', () => showTower(true)); };
       return;
     }
@@ -1006,8 +1007,8 @@ function checkEnd() {
     const body = `<p>챕터 ${n} <b>${g.ch.name}</b> · 도달 라운드 <b>${g.round}</b> · 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>
       <p>최고 기록: ${best > CFG.ROUNDS ? '클리어' : `라운드 ${best}`}</p>
       ${earned}${next > CHAPTERS.length ? '<p>🔓 <b>무한의 탑</b>이 열렸습니다!</p>' : next ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!</p>` : ''}`;
-    if (won) showModal(`챕터 ${n} 클리어!`, body, { okText: next > CHAPTERS.length ? '무한의 탑 도전' : `챕터 ${next} 시작`, onOk: () => startGame(next, showHome), altText: '⬆ 강화', onAlt: () => showUpgrades('up', () => showHome()) });
-    else showModal('거점 함락', body + '<p style="color:var(--sub)">번 골드로 강화하고 다시 도전하세요.</p>', { okText: '다시 하기', onOk: () => startGame(n, showHome), altText: '⬆ 강화', onAlt: () => showUpgrades('up', () => startGame(n, showHome)) });
+    if (won) showModal(`챕터 ${n} 클리어!`, body, { okText: next > CHAPTERS.length ? '무한의 탑 도전' : `챕터 ${next} 시작`, onOk: () => startGame(next, showHome), altText: '🏠 홈', onAlt: showHome });
+    else showModal('거점 함락', body + '<p style="color:var(--sub)">번 골드로 강화하고 다시 도전하세요. (홈 화면 ⬆ 강화)</p>', { okText: '다시 하기', onOk: () => startGame(n, showHome), altText: '🏠 홈', onAlt: showHome });
   }
 }
 
