@@ -250,3 +250,10 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .tsbtns .btn { display: flex; flex-direction: column; align-items: center; min-height: 46px; padding: 4px 12px; }
 .tsbtns .btn small { color: var(--accent); font-size: 11px; }
 .tsbtns .btn.cant { opacity: .45; }
+
+/* 탑 종료: 환생 안내 */
+.pretip { display: flex; flex-direction: column; gap: 4px; background: #2e2546; border: 2px solid #b48cff; border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+.pretip > b { color: #d7c2ff; font-size: 14px; }
+.pretip span { color: var(--sub); }
+.pretip span b { color: var(--accent); }
+.pretip .btn { margin-top: 4px; border-color: #b48cff; }

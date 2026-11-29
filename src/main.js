@@ -39,7 +39,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.15.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.15.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -616,6 +616,7 @@ function showUpgrades(tab = 'up', after = null) {
     const gain = stoneGain(PROF);
     body = `<p>환생하면 <b>골드와 골드 강화가 초기화</b>되고, 대신 <b>현자의 돌</b>을 받습니다. 현자의 돌 1개당 골드 획득 +20%, 슬라임 공격 +5% (영구).</p>
       <p>유지되는 것: 속성 연구, 원소 결정, 덱, 챕터 진행, 비밀 족보, 탑 최고 기록</p>
+      ${gain ? `<p style="color:var(--danger)">⚠ 보유 💰${PROF.gold.toLocaleString()}과 골드 강화가 모두 사라집니다. 골드를 먼저 쓰세요.${savedInfo() ? ' 이어하기 저장본도 끝내고 환생하세요.' : ''}</p>` : ''}
       <p>현재 🔮 ${PROF.stones}개 (골드 x${(1 + 0.2 * PROF.stones).toFixed(1)}, 공격 x${(1 + 0.05 * PROF.stones).toFixed(2)}) · 탑 최고 ${PROF.towerBest}층 · 환생 ${PROF.prestiges}회</p>
       <p style="font-size:16px">지금 환생하면: <b>🔮 +${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 최고 기록을 더 올려야 함'})</span>`}</p>
       <button class="btn ${gain ? '' : 'cant'}" id="doPrestige" style="width:100%;min-height:48px">🔮 환생하기</button>`;
@@ -941,6 +942,7 @@ function showHelp(after = null) {
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다.</p>
+    <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 탑 최고 층이 높을수록 현자의 돌을 많이 받고(1개당 골드 +20%, 공격 +5% 영구), 골드·골드 강화만 초기화됩니다. 탑은 적응형 난이도가 없어 공격 보너스가 그대로 층수로 이어집니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(최고 기록 −10층까지).</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(💰1,500)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
@@ -982,6 +984,18 @@ function collectFx() {
   }
 }
 
+// 탑에서 막혔을 때(이번 판 신기록 실패) 환생 안내: 받을 돌이 있으면 효과와 함께 바로가기 버튼
+function prestigeTip(record) {
+  const gain = stoneGain(PROF);
+  if (PROF.towerBest < PRESTIGE_MIN_FLOOR) return `<p style="color:var(--sub)">강화로 더 높이 오르세요. 탑 ${PRESTIGE_MIN_FLOOR}층부터 🔮 환생으로 영구 보너스를 받을 수 있습니다.</p>`;
+  if (!gain) return '<p style="color:var(--sub)">강화로 더 높이 오르세요. 최고 기록을 더 올리면 🔮 환생으로 현자의 돌을 더 받을 수 있습니다.</p>';
+  if (record) return `<p style="color:var(--sub)">신기록! 지금 환생하면 🔮 현자의 돌 ${gain}개를 받습니다.</p>`;
+  return `<div class="pretip"><b>🔮 탑에서 막혔다면 환생해 보세요</b>
+    <span>지금 환생하면 현자의 돌 <b>+${gain}</b> → 골드 획득 <b>+${gain * 20}%</b>, 슬라임 공격 <b>+${gain * 5}%</b> (영구)</span>
+    <span>골드와 골드 강화는 초기화, 원소 결정·연구·덱·챕터·탑 기록은 유지됩니다. 골드는 먼저 쓰고 환생하세요.</span>
+    <button class="btn" id="ePre" type="button">🔮 환생 보기</button></div>`;
+}
+
 function checkEnd() {
   const g = ui.g; if (ui.endShown) return;
   if (g.phase === 'over' || g.phase === 'won') {
@@ -994,9 +1008,10 @@ function checkEnd() {
       const rankLine = ACC ? `<p>🏆 ${g.round > prev ? '랭킹에 새 기록을 등록합니다.' : '랭킹 기록은 최고 층 기준입니다.'} <button class="lnk" id="eRank">랭킹 보기</button></p>`
         : `<p style="color:var(--sub)">🏆 로그인하면 이 기록이 전체 랭킹에 올라갑니다. <button class="lnk" id="eRank">로그인 · 랭킹</button></p>`;
       showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${earned}${rankLine}
-        <p style="color:var(--sub)">강화로 더 높이 오르세요. ${PROF.towerBest >= PRESTIGE_MIN_FLOOR ? `환생하면 현자의 돌 ${stoneGain(PROF)}개를 받습니다.` : `${PRESTIGE_MIN_FLOOR}층부터 환생할 수 있습니다.`}</p>`,
+        ${prestigeTip(g.round > prev)}`,
         { okText: '다시 도전', onOk: () => startGame(TOWER_ID, showHome), altText: '🏠 홈', onAlt: showHome });
       $('eRank').onclick = () => { closeModal(); if (ACC) showTower(true); else showAccount('signup', () => showTower(true)); };
+      if ($('ePre')) $('ePre').onclick = () => { closeModal(); showUpgrades('pre', showHome); };
       return;
     }
     const won = g.phase === 'won', n = g.chapter;
