@@ -163,7 +163,7 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .reco small { color: var(--sub); font-size: 10px; }
 .reco .ra { font-size: 10px; white-space: nowrap; }
 .reco:disabled { opacity: .45; border-color: var(--line); cursor: default; }
-.recos .none { font-size: 11px; color: var(--sub); }
+.recos .none { font-size: 11px; color: var(--sub); flex: none; white-space: nowrap; }
 .tut[hidden], .recos[hidden] { display: none; }
 
 /* 보스 경고 배너 */

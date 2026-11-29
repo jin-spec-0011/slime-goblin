@@ -37,7 +37,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.10.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.10.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -147,6 +147,8 @@ function goblinStatus(ctx, gb, x, y) {
   }
 }
 
+// 고블린 그림 크기 (1 = 한 칸): 일반 고블린·군단 0.5 · 고블린 왕 1.2 · 오우거·폭식 1.5 (GOBLINS[].size)
+const GOBLIN_DRAW = 0.5;
 function drawBoard() {
   const g = ui.g, ctx = bctx, { w, h, cw, ch, pad } = dims(boardCv);
   ctx.clearRect(0, 0, w, h);
@@ -271,7 +273,7 @@ function drawBoard() {
       // 메가 구역 안에 갇힌 고블린
       for (const gb of trapped) {
         if (isBig(gb)) { bigs.push({ gb, trappedIn: null, x, y, moving: false, flip: ui.anim.get(gb.id)?.flip }); continue; }
-        drawGoblinArt(ctx, gb.type, false, X + cw / 2, Y + ch - 8, Math.min(cw, ch) * 0.7, motion(gb, 'trapped'));
+        drawGoblinArt(ctx, gb.type, false, X + cw / 2, Y + ch - 8, Math.min(cw, ch) * GOBLIN_DRAW, motion(gb, 'trapped'));
         hpBar(ctx, X + 8, Y + 18, cw - 16, gb.hp / gb.maxhp, '#ff5a5a');
         ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 2.5; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.stroke();
       }
@@ -290,13 +292,13 @@ function drawBoard() {
     const idxHere = PATH_IDX.get(`${cx0},${cy0}`);
     const occupied = !wk.moving && (!!getCell(g, cx0, cy0, 0) || inside.has(idxHere));
     const frozen = !!(gb.st.freeze && gb.st.freeze.t > 0);
-    const size = Math.min(cw, ch) * (occupied ? 0.55 : 0.82);
+    const size = Math.min(cw, ch) * (occupied ? GOBLIN_DRAW * 0.8 : GOBLIN_DRAW);
     const cx = wk.fx * cw + (occupied ? cw * 0.72 : cw / 2) + (occupied ? 0 : laneDx), bottom = wk.fy * ch + (occupied ? ch * 0.62 : ch - 8) - ((laneOf.get(gb.id) || 0) % 2 ? 4 : 0);
     const rc = drawGoblinArt(ctx, gb.type, frozen, cx, bottom, size, { frame: frameOf(gb, wk.moving), flip: wk.flip, ...motion(gb, wk.moving ? 'walk' : 'idle') });
     hpBar(ctx, cx - size * 0.4, Math.max(wk.fy * ch + 3, rc.y - 6), size * 0.8, gb.hp / gb.maxhp, '#ff5a5a');
     goblinStatus(ctx, gb, cx + size * 0.42, rc.y);
   }
-  // 2칸 크기 고블린 (초대형 오우거): 발은 현재 칸 바닥, 몸은 위 칸까지. 맨 윗줄에서는 판 밖으로 잘리지 않게 아래로 보정
+  // 큰 고블린 (오우거·폭식 1.5칸, 고블린 왕 1.2칸): 발은 현재 칸 바닥, 몸은 위 칸까지. 맨 윗줄에서는 판 밖으로 잘리지 않게 아래로 보정
   for (const bg of bigs) {
     const { gb } = bg, cells = GOBLINS[gb.type].size || 2;
     const size = Math.min(cw, ch) * cells;
