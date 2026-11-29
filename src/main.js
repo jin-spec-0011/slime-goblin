@@ -37,7 +37,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.10.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.10.4'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -511,7 +511,7 @@ $('bMega').onclick = () => {
   if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; ui.msg = ''; ui.megaMode = true; render(); return; }
   if (ui.megaMode) { flash(makeMega(ui.g, ui.comboList)); ui.combo = false; ui.megaMode = false; ui.comboList = []; render(); }
 };
-$('bHelp').onclick = () => showHelp();
+$('bHelp').onclick = () => showComic();
 // ---------- 자동 조합 모드 (방치형): 끄기 전까지 매 틱 최적 행동 실행 ----------
 ui.auto = lsGet('esd.auto') === '1';
 function runAuto() {
@@ -817,6 +817,13 @@ function discoverJoke(key, quiet = false) {
 const symLabel = k => ELEMENTS.find(e => e.sym === k)?.label || k;
 const needText = need => Object.entries(need).map(([k, v]) => (v > 1 ? `${symLabel(k)}×${v}` : symLabel(k))).join(' + ');
 
+// 게임 시작 전 6컷 만화 (처음 실행 시 1번, ? 버튼에서 다시 보기)
+const COMIC_CAPTIONS = ['고블린이 경로를 따라 몰려와요', '슬라임 2마리 + 촉매 = 조합!', '보스 오우거를 막아라', '같은 슬라임 Lv5 ×3 = 메가 슬라임', '중간 보스 고블린 왕과 대결', '무한의 탑에 도전!'];
+function showComic(after = null) {
+  showModal('슬라임 디펜스 한눈에 보기', `<img class="comic" src="assets/intro_comic.jpg" alt="6컷 만화: ${COMIC_CAPTIONS.map((c, i) => `${i + 1}. ${c}`).join(' ')}">
+    <ol class="comiccap">${COMIC_CAPTIONS.map(c => `<li>${c}</li>`).join('')}</ol>`,
+    { okText: after ? '시작하기' : '닫기', onOk: after || null, altText: '📖 자세한 설명', onAlt: () => showHelp(after) });
+}
 function showHelp(after = null) {
   const rec = RECIPES.map(r => `<tr><td>${r.label} ${r.name}</td><td>${Object.entries(r.need).map(([k, v]) => v > 1 ? `${k}×${v}` : k).join(' + ')}</td><td>${STATUS[r.st.name].label}</td></tr>`).join('');
   const els = ELEMENTS.map(e => `<tr><td>${e.label || e.sym} ${e.label ? '' : e.name}</td><td>${ATTRS[e.attr].icon} ${ATTRS[e.attr].label}</td><td>${STATUS[e.st.name].label}</td><td>${e.noDrop ? 'H₂O로만' : 'R' + e.unlock}</td></tr>`).join('');
@@ -1004,7 +1011,7 @@ function firstScreen() {
   }
   syncFloor();
 }
-if (!lsGet('esd.seenHelp')) { lsSet('esd.seenHelp', '1'); showHelp(afterIntro); }
+if (!lsGet('esd.seenComic')) { lsSet('esd.seenComic', '1'); lsSet('esd.seenHelp', '1'); showComic(afterIntro); }
 else afterIntro();
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveProf(true); });
 window.addEventListener('pagehide', () => saveProf(true));
