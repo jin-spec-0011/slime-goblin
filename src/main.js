@@ -38,7 +38,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.12.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.12.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -739,7 +739,8 @@ function showNotes(after = showHome) {
 
 function showChapterSelect() {
   const open = unlocked();
-  const atl = b => Object.entries(b).map(([a, v]) => `${ATTRS[a].icon}${ATTRS[a].label} ${v > 1 ? '+' : ''}${Math.round((v - 1) * 100)}%`).join(' · ') || '없음';
+  // 환경 표시는 약화(−)만 (강화 요소는 표시하지 않음)
+  const atl = b => Object.entries(b).filter(([, v]) => v < 1).map(([a, v]) => `${ATTRS[a].icon}${ATTRS[a].label} ${Math.round((v - 1) * 100)}%`).join(' · ') || '없음';
   const rows = CHAPTERS.map(c => {
     const best = +(lsGet(lsBest(c.id)) || 0), locked = c.id > open;
     const rec = best > CFG.ROUNDS ? '✅ 클리어' : best ? `최고 ${best}라운드` : '기록 없음';
@@ -869,7 +870,7 @@ function showHelp(after = null) {
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
-    <p><b>챕터</b>: 5개 챕터 × 10라운드. 챕터마다 경로 모양, 환경 효과(속성 강화·약화), 주력 고블린이 다릅니다. 챕터를 클리어하면 다음 챕터가 열립니다. 상단의 <b>챕터-라운드</b>를 누르면 챕터를 고를 수 있습니다.</p>
+    <p><b>챕터</b>: 5개 챕터 × 10라운드. 챕터마다 경로 모양, 환경 효과(속성 약화), 주력 고블린이 다릅니다. 챕터를 클리어하면 다음 챕터가 열립니다. 상단의 <b>챕터-라운드</b>를 누르면 챕터를 고를 수 있습니다.</p>
     <table><tr><th>고블린</th><th>약점</th><th>내성</th><th>거점</th></tr>${gbs}</table>`, { onOk: after });
 }
 
@@ -941,7 +942,7 @@ function checkEnd() {
 // 상단: 이번 필드(챕터)의 특성 · 하단: 지금 만들 수 있는 화학 족보 추천 (비밀 족보 제외)
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 function fieldLine(g) {
-  const boost = Object.entries(g.ch.boost || {}).map(([a, m]) => `<span class="${m > 1 ? 'tw' : 'tr'}">${attrTxt(a)} ${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%</span>`).join(' ');
+  const boost = Object.entries(g.ch.boost || {}).filter(([, m]) => m < 1).map(([a, m]) => `<span class="tr">${attrTxt(a)} −${Math.round((1 - m) * 100)}%</span>`).join(' ');   // 약화(−)만 표시
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event];
   const tb = BOSS_INFO[towerBossOf(nextBoss)];
   const sched = g.tower ? (g.round % 10 === 0 ? `<span class="tr">${tb.icon} ${tb.rank} 층: ${tb.name}</span>` : `다음 ${tb.rank} ${nextBoss}층 ${tb.name}`)
