@@ -555,8 +555,10 @@ function buildSpawn(s, round) {
   const f = feat(s), base = s.tower ? towerRound(round) : s.ch.rounds[round - 1];
   // 편성표의 오우거는 빼고 폭식은 같은 수의 일반 고블린으로 (보스는 아래에서 해당 라운드에만 1마리)
   const table = base.filter(([t]) => t !== 'giant').map(([t, n]) => [t === 'glutton' ? 'normal' : t, n]);
-  const mul = f.double ? CFG.SPAWN_COUNT_MUL : 1;                // 물량 배율 (보스 제외)
-  const groups = table.map(([t, n]) => Array(Math.round(n * mul)).fill(t));
+  // 보스(고블린 왕·오우거·폭식)나 군단이 나오는 라운드는 미니언(일반 무리)을 절반으로 (v2.16.0: 동시에 몰리면 막을 수 없음)
+  const heavy = (s.bossRound === round && !!s.boss) || (!s.tower && round === CFG.ROUNDS && s.event === 'horde');
+  const mul = (f.double ? CFG.SPAWN_COUNT_MUL : 1) * (heavy ? CFG.BOSS_MINION_MUL : 1);   // 물량 배율 (보스 제외)
+  const groups = table.map(([t, n]) => Array(n > 0 ? Math.max(1, Math.round(n * mul)) : 0).fill(t));
   const out = []; let more = true;
   while (more) { more = false; for (const g of groups) if (g.length) { out.push(g.shift()); more = true; } }
   // 보스·중간 보스: 준비 단계에서 정한 1마리를 무리 한가운데에

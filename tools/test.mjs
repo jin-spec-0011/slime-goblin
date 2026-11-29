@@ -482,7 +482,13 @@ for (const c of CHAPTERS) {
   const gl = spawnAt(H(141, 3), 10, 'glutton'), gn = spawnAt(H(141, 3), 10, 'horde');
   t('이벤트 폭식: 폭식 등장 (다른 이벤트에는 없음)', gl.includes('glutton') && !gn.includes('glutton') && !gn.includes('giant'));
   const d1 = spawnAt(H(142, 4), 10, 'horde').filter(x => x !== 'giant' && x !== 'king').length, d2 = spawnAt(H(142, 4), 10, 'double').filter(x => x !== 'giant' && x !== 'king').length;
-  t('이벤트 물량 2배', d2 === Math.round(d1 * CFG.SPAWN_COUNT_MUL));
+  const rows4 = CHAPTERS[3].rounds[9].filter(([k]) => k !== 'giant'), sumN = f => rows4.reduce((a, [, n]) => a + f(n), 0);
+  t('이벤트 물량 2배 (미니언 x2)', d2 === sumN(n => Math.round(n * CFG.SPAWN_COUNT_MUL)));
+  t('이벤트 군단: 미니언 절반', d1 === sumN(n => Math.max(1, Math.round(n * CFG.BOSS_MINION_MUL))));
+  { const r5 = CHAPTERS[1].rounds[4].filter(([k]) => k !== 'giant'), l5 = spawnAt(H(145, 2), 5);
+    t('중간 보스 라운드: 미니언 절반 + 고블린 왕', l5.filter(x => x !== 'king').length === r5.reduce((a, [, n]) => a + Math.max(1, Math.round(n * CFG.BOSS_MINION_MUL)), 0) && l5.includes('king'));
+    const r4 = CHAPTERS[1].rounds[3].filter(([k]) => k !== 'giant'), l4 = spawnAt(H(146, 2), 4);
+    t('평소 라운드: 미니언 그대로', l4.length === r4.reduce((a, [, n]) => a + n, 0)); }
   const hg = H(143, 1); spawnAt(hg, 10, 'horde'); step(hg);
   t('이벤트 군단: 1초 3마리·칸당 3마리', ENG.surfaceCap(hg) === CFG.SURFACE_CAP && hg.goblins.length === CFG.SPAWN_PER_TICK);
   t('보스: 탑 편성표에는 없음', !towerRound(20).some(([k]) => k === 'king'));
