@@ -232,7 +232,7 @@ t('거점 0 → 패배', s.phase === 'over');
   const of = META.newProfile(); of.goldRate = 120; of.lastSeen = Date.now() - 3600 * 1000;
   t('오프라인 보상: 1시간 x 분당 120 x 20% = 1440', META.offlineReward(of).gold === 1440);
   of.lastSeen = Date.now() - 10 * 3600 * 1000;
-  t('오프라인 보상: 최대 4시간에서 잘림', META.offlineReward(of).gold === 120 * 4 * 60 * 0.2);
+  t('오프라인 보상: 최대 8시간에서 잘림', META.offlineReward(of).gold === 120 * 8 * 60 * 0.2);
   t('숫자 줄임 표시', META.fmt(1234) === '1.2K' && META.fmt(2500000) === '2.5M' && META.fmt(999) === '999');
   const gg = createGame(65, { chapter: 1 }); let n2 = 0; while (gg.phase !== 'over' && gg.phase !== 'won' && n2++ < 3000) { autoPlay(gg); step(gg); }
   t('챕터 플레이로 골드 획득', gg.gold > 0);
@@ -624,5 +624,14 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const seen = new Set(); for (let d = 0; d < 30; d++) seen.add(JSON.stringify(ENG.chapterBoost(CHAPTERS[2], b + d * 86400000)));
   t('환경: 날마다 바뀜 (30일 중 여러 조합)', seen.size >= 10);
   const g = createGame(5, { chapter: 3, now: b }); t('게임에 오늘 환경 적용', JSON.stringify(g.envBoost) === JSON.stringify(ENG.chapterBoost(CHAPTERS[2], b)));
+}
+// v2.17.1: 오프라인 보상 최대 8시간 · 최대 💰200,000
+{
+  const now = Date.now(), p = META.newProfile(); p.goldRate = 10000; p.lastSeen = now - 20 * 3600 * 1000;
+  const r = META.offlineReward(p, now);
+  t('오프라인: 최대 8시간', r.sec === 8 * 3600);
+  t('오프라인: 최대 💰200,000 (넘으면 잘림)', r.gold === 200000 && r.capped);
+  const q = META.newProfile(); q.goldRate = 100; q.lastSeen = now - 2 * 3600 * 1000;
+  t('오프라인: 상한 아래면 그대로 (분당 100 x 20% x 120분 = 2,400)', META.offlineReward(q, now).gold === 2400 && !META.offlineReward(q, now).capped);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

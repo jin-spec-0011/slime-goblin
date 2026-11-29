@@ -4,7 +4,8 @@ import { CFG, ELEMENTS, ATTRS } from './data.js';
 
 export const PROFILE_KEY = 'esd.profile.v1';
 export const DECK_SIZE = 8;                 // 덱 편성 장수
-export const OFFLINE_MAX_SEC = 4 * 3600;    // 오프라인 보상 최대 4시간
+export const OFFLINE_MAX_SEC = 8 * 3600;    // 오프라인 보상 최대 8시간 (v2.17.1)
+export const OFFLINE_MAX_GOLD = 200000;     // 오프라인 보상 최대 금액 (v2.17.1)
 export const OFFLINE_RATE = 0.2;            // 오프라인 보상 = 최근 분당 골드의 20%
 export const PRESTIGE_MIN_FLOOR = 10;       // 환생 가능 최소 탑 층
 
@@ -119,7 +120,8 @@ export function modsOf(p) {
 export function offlineReward(p, now = Date.now()) {
   const sec = Math.min(OFFLINE_MAX_SEC, Math.max(0, (now - (p.lastSeen || now)) / 1000));
   if (sec < 60 || !p.goldRate) return { sec, gold: 0 };
-  return { sec, gold: Math.floor((p.goldRate / 60) * sec * OFFLINE_RATE) };
+  const raw = Math.floor((p.goldRate / 60) * sec * OFFLINE_RATE);
+  return { sec, gold: Math.min(OFFLINE_MAX_GOLD, raw), capped: raw > OFFLINE_MAX_GOLD };
 }
 
 // 숫자 줄여 표시: 1234 -> 1.2K
