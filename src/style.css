@@ -242,8 +242,7 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 #bShop { margin-left: auto; }
 #bShop + .btn { margin-left: 0; }
 
-/* 골드 → 💎 교환 · 탑 시작층 구매 */
-.uprow.exrow { background: #2c3550; border-radius: 10px; padding: 8px; border: 2px solid var(--accent); margin-bottom: 6px; }
+/* 탑 시작층 구매 */
 .tstart { margin-top: 10px; background: #1f2636; border-radius: 10px; padding: 8px 10px; }
 .tstart small { color: var(--sub); font-size: 11px; }
 .tsbtns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }

@@ -68,22 +68,6 @@ export function buyResearch(p, attr) {
   return { ok: true, msg: `${ATTRS[attr].label} 연구 Lv${lv + 1}` };
 }
 
-// ---------- 골드 → 💎 원소 결정 교환 (골드 소모처) ----------
-// 첫 구매 💰20,000, 같은 날 살 때마다 x1.2, 하루 10개까지 (기기 시간 자정 초기화)
-export const EXCHANGE = { base: 20000, growth: 1.2, daily: 10 };
-export const dayKey = (now = Date.now()) => { const d = new Date(now); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-export function exchangeState(p, now = Date.now()) {
-  const count = p.exDay === dayKey(now) ? (p.exCount || 0) : 0;
-  return { count, left: Math.max(0, EXCHANGE.daily - count), price: Math.round(EXCHANGE.base * Math.pow(EXCHANGE.growth, count)) };
-}
-export function buyCrystal(p, now = Date.now()) {
-  const st = exchangeState(p, now);
-  if (st.left <= 0) return { ok: false, msg: `오늘 교환 한도(${EXCHANGE.daily}개)를 모두 썼습니다. 내일 다시 교환할 수 있습니다.` };
-  if (p.gold < st.price) return { ok: false, msg: `골드가 부족합니다 (💰${st.price.toLocaleString()} 필요)` };
-  p.gold -= st.price; p.crystals += 1; p.exDay = dayKey(now); p.exCount = st.count + 1;
-  return { ok: true, msg: `💎 원소 결정 +1 (💰${st.price.toLocaleString()})` };
-}
-
 // ---------- 무한의 탑 시작층 구매 (골드 소모처) ----------
 // 11 · 21 · 31 …층부터 시작 (앞 층 건너뛰기), 최고 기록보다 10층 이상 낮은 곳까지만 · 💰50,000부터 10층마다 x4
 export const TOWER_SKIP = { step: 10, base: 50000, growth: 4 };
