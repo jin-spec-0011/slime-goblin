@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#2b3447">
-<title>쿠폰 관리 · Element Slime Defense</title>
+<title>운영자 페이지 · Element Slime Defense</title>
 <style>
   :root { --bg: #2b3447; --panel: #3a4660; --panel2: #46536f; --line: #5b6a8a; --text: #eef2fa; --sub: #a9b6d0; --accent: #ffd34d; --danger: #ff6b6b; --ok: #6be08a; }
   * { box-sizing: border-box; }
@@ -58,7 +58,7 @@
 <body>
 <main>
   <div class="top">
-    <div><h1>🎁 쿠폰 관리</h1><p class="sub">Element Slime Defense 관리자 전용 · 이 주소는 게임 안에 링크되어 있지 않습니다.</p></div>
+    <div><h1>🛠 운영자 페이지</h1><p class="sub">Element Slime Defense 운영자 전용 · 플레이어 보유 현황 · 쿠폰 관리</p></div>
     <div class="who hidden" id="who"></div>
   </div>
 
@@ -102,6 +102,20 @@
     </form>
   </section>
 
+  <section class="card hidden" id="playersCard">
+    <div class="top"><h2>플레이어 보유 현황 <small id="pCount" style="color:var(--sub);font-weight:400"></small></h2><button class="sm" id="pReload" type="button">↻ 새로고침</button></div>
+    <div class="row" style="margin-bottom:8px">
+      <label>닉네임 검색<input id="pSearch" placeholder="닉네임 일부" autocomplete="off"></label>
+      <label style="flex:0 0 150px">정렬<select id="pSort"><option value="gold">💰 골드 많은 순</option><option value="crystals">💎 다이아 많은 순</option><option value="stones">🔮 현자의 돌 많은 순</option><option value="towerBest">🗼 탑 최고층 순</option><option value="at">🕒 최근 접속 순</option><option value="joined">🆕 최근 가입 순</option></select></label>
+    </div>
+    <div class="scroll"><table class="stack players">
+      <thead><tr><th>닉네임</th><th>💰 골드</th><th>💎 다이아</th><th>🔮 돌</th><th>🗼 탑</th><th>마지막 동기화</th><th>가입일</th></tr></thead>
+      <tbody id="pList"><tr><td colspan="7" class="empty">불러오는 중…</td></tr></tbody>
+    </table></div>
+    <p class="msg" id="pMsg"></p>
+    <p class="sub" style="margin:6px 0 0">보유 현황은 플레이어가 v2.11.0 이상에서 <b>로그인한 상태로</b> 게임을 끝내거나 앱을 닫을 때 갱신됩니다. 게스트(비로그인) 플레이어는 기기에만 저장되어 볼 수 없습니다.</p>
+  </section>
+
   <section class="card hidden" id="listCard">
     <div class="top"><h2>쿠폰 목록</h2><button class="sm" id="reload" type="button">↻ 새로고침</button></div>
     <div class="scroll"><table class="stack">
@@ -113,7 +127,7 @@
 </main>
 
 <script type="module">
-import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, ACCOUNT_KEY } from './src/online.js';
+import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, ACCOUNT_KEY, listPlayers, hideFromRanking } from './src/online.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -137,8 +151,9 @@ async function enter() {
   $('who').innerHTML = `👤 <b>${esc(acc.nick)}</b> ${r.admin ? '· 관리자' : ''} <button class="sm" id="out2" type="button">로그아웃</button>`;
   show('who', true); $('out2').onclick = logout;
   if (!r.admin) { $('myUid').textContent = acc.uid; show('notAdmin', true); return; }
-  show('createCard', true); show('listCard', true);
-  $('fCode').value = randomCode(); refresh();
+  show('playersCard', true); show('createCard', true); show('listCard', true);
+  $('fCode').value = randomCode(); refresh(); loadPlayers();
+  hideFromRanking(acc).then(h => { if (h.account) keep(h.account); });   // 운영자 기록은 랭킹 비공개
 }
 
 async function refresh() {
@@ -174,6 +189,32 @@ $('out1').onclick = logout;
 $('copyUid').onclick = async () => { try { await navigator.clipboard.writeText(acc.uid); $('copyUid').textContent = '복사됨'; } catch { $('copyUid').textContent = '길게 눌러 복사하세요'; } };
 $('genBtn').onclick = () => { $('fCode').value = randomCode(); };
 $('reload').onclick = refresh;
+
+// ---------- 플레이어 보유 현황 ----------
+let players = [];
+const num = v => (v === undefined || v === null ? '-' : Number(v).toLocaleString());
+const ago = ms => { if (!ms) return '-'; const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
+async function loadPlayers() {
+  msg('pMsg', ''); $('pList').innerHTML = '<tr><td colspan="7" class="empty">불러오는 중…</td></tr>';
+  const r = await listPlayers(acc); if (r.account) keep(r.account);
+  if (!r.ok) { $('pList').innerHTML = `<tr><td colspan="7" class="empty">불러오지 못했습니다. ${esc(r.msg)}<br><small>Firebase 보안 규칙(v2.11.0)을 게시했는지 확인하세요.</small></td></tr>`; return; }
+  players = r.list; renderPlayers();
+}
+function renderPlayers() {
+  const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value;
+  const val = p => (key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : p.stats?.[key]) || 0;
+  const list = players.filter(p => !q || p.nick.toLowerCase().includes(q)).sort((a, b) => val(b) - val(a));
+  const synced = players.filter(p => p.stats).length;
+  $('pCount').textContent = `· 가입 ${players.length}명 · 보유 현황 ${synced}명`;
+  $('pList').innerHTML = list.length ? list.map(p => `<tr>
+      <td class="c">${esc(p.nick)}${p.uid === acc.uid ? ' <span class="pill on">운영자</span>' : ''}</td>
+      <td>${num(p.stats?.gold)}</td><td>${num(p.stats?.crystals)}</td><td>${num(p.stats?.stones)}</td><td>${p.stats ? `${p.stats.towerBest}F` : '-'}</td>
+      <td><small>${p.stats ? esc(ago(p.stats.at)) : '미동기화'}</small></td><td><small>${esc(fmtDate(p.joined))}</small></td></tr>`).join('')
+    : '<tr><td colspan="7" class="empty">조건에 맞는 플레이어가 없습니다.</td></tr>';
+}
+$('pReload').onclick = loadPlayers;
+$('pSearch').addEventListener('input', renderPlayers);
+$('pSort').addEventListener('change', renderPlayers);
 
 $('codeForm').addEventListener('submit', async e => {
   e.preventDefault();

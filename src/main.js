@@ -5,7 +5,7 @@ import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking } from './online.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
@@ -37,7 +37,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.10.4'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.11.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -638,8 +638,15 @@ const unlockedStage = () => CHAPTERS.reduce((m, c) => (+(lsGet(lsBest(c.id)) || 
 const chaptersCleared = () => CHAPTERS.filter(c => +(lsGet(lsBest(c.id)) || 0) > CFG.ROUNDS).length;
 
 // 탑 최고 기록을 랭킹에 올림 (서버 기록보다 높을 때만, 실패해도 게임은 계속)
+// 운영자 계정은 랭킹에 올리지 않고, 남아 있는 기록도 내린다 (세션당 1회)
+let adminHidden = false;
 async function syncFloor(force = false) {
-  if (!ACC || !(PROF.towerBest >= 1) || (!force && PROF.towerBest <= (ACC.submitted || 0))) return null;
+  if (!ACC) return null;
+  if (await checkAdmin()) {
+    if (adminHidden !== ACC.uid) { const uid = ACC.uid, h = await hideFromRanking(ACC); if (h.account) setAcc({ ...ACC, ...h.account }); if (h.ok) adminHidden = uid; }
+    return null;
+  }
+  if (!(PROF.towerBest >= 1) || (!force && PROF.towerBest <= (ACC.submitted || 0))) return null;
   const r = await submitFloor(ACC, PROF.towerBest);
   if (r.account) setAcc(r.account);
   if (r.expired) setAcc(null);
@@ -647,6 +654,11 @@ async function syncFloor(force = false) {
   return r;
 }
 
+// 보유 현황(골드·다이아·현자의 돌·탑 최고) 서버 동기화: 운영자 페이지에서 조회 (로그인 플레이어만, 실패해도 게임은 계속)
+async function pushStats(force = false) {
+  if (!ACC) return;
+  try { const r = await syncStats(ACC, PROF, force); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.expired) setAcc(null); } catch { /* 무시 */ }
+}
 let adminCache = null;                                // { uid, ok } 세션 동안 1회만 확인
 async function checkAdmin() {
   if (!ACC) return false;
@@ -674,7 +686,7 @@ function showHome() {
   // 관리자 계정이면 관리자 페이지(쿠폰 관리) 링크 표시
   if (ACC) checkAdmin().then(ok => {
     if (!ok || !$('hNotes') || $('hAdmin')) return;
-    const a = document.createElement('a'); a.id = 'hAdmin'; a.className = 'btn adminbtn'; a.href = 'admin.html'; a.textContent = '🛠 관리자 페이지 (쿠폰 관리)';
+    const a = document.createElement('a'); a.id = 'hAdmin'; a.className = 'btn adminbtn'; a.href = 'admin.html'; a.textContent = '🛠 운영자 페이지 (플레이어 현황 · 쿠폰)';
     $('hNotes').parentElement.after(a);
   });
   if ($('hLogin')) $('hLogin').onclick = () => { closeModal(); showAccount('login', showHome); };
@@ -746,8 +758,9 @@ function showTower(force = false) {
   if ($('tLogin')) $('tLogin').onclick = () => { closeModal(); showAccount('signup', () => showTower(true)); };
   $('tRefresh').onclick = () => showTower(true);
   (async () => {
-    if (ACC && PROF.towerBest > (ACC.submitted || 0)) await syncFloor();
-    const r = await fetchRanking(STORE, force);
+    const adm = ACC ? await checkAdmin() : false;      // 운영자: 랭킹 비공개 (기록을 내리고 목록에서도 제외)
+    if (adm || (ACC && PROF.towerBest > (ACC.submitted || 0))) await syncFloor();
+    const r0 = await fetchRanking(STORE, force || adm), r = r0.ok && adm ? { ...r0, list: r0.list.filter(e => e.uid !== ACC.uid) } : r0;
     if (view !== towerView || $('modal').classList.contains('hidden') || !$('tRank')) return;
     if (!r.ok) { $('tRank').innerHTML = `<li class="empty">랭킹을 불러오지 못했습니다. ${escHtml(r.msg)}</li>`; if ($('tMyRank')) $('tMyRank').textContent = '순위 확인 실패'; return; }
     $('tRank').innerHTML = r.list.length
@@ -755,7 +768,7 @@ function showTower(force = false) {
       : '<li class="empty">아직 등록된 기록이 없습니다. 첫 번째 주인공이 되어 보세요!</li>';
     if ($('tMyRank')) {
       const i = ACC ? r.list.findIndex(e => e.uid === ACC.uid) : -1;
-      $('tMyRank').textContent = i >= 0 ? `전체 ${i + 1}위` : PROF.towerBest ? `TOP ${r.list.length} 밖` : '아직 기록 없음';
+      $('tMyRank').textContent = adm ? '🛠 운영자 계정 · 랭킹 비공개' : i >= 0 ? `전체 ${i + 1}위` : PROF.towerBest ? `TOP ${r.list.length} 밖` : '아직 기록 없음';
     }
     const sec = Math.round((Date.now() - r.at) / 1000);
     $('tInfo').textContent = `같은 층이면 먼저 도달한 사람이 위 · ${sec < 5 ? '방금' : `${sec}초 전`} 갱신`;
@@ -795,6 +808,7 @@ function showAccount(mode = 'signup', after = showHome) {
     setAcc(r.account); ui.msg = r.msg;
     closeModal(); after();
     syncFloor();                                      // 이 기기의 탑 기록을 바로 등록
+    pushStats(true);                                  // 보유 현황 동기화
   });
   setTimeout(() => { try { $('aNick').focus({ preventScroll: true }); } catch { /* 무시 */ } }, 50);
 }
@@ -889,7 +903,7 @@ function checkEnd() {
   const g = ui.g; if (ui.endShown) return;
   if (g.phase === 'over' || g.phase === 'won') {
     ui.endShown = true;
-    commitEarnings(0); saveProf(true);
+    commitEarnings(0); saveProf(true); pushStats();
     const earned = `<p>획득: 💰 ${fmt(g.gold)} · 💎 ${g.crystals}</p>`;
     if (g.tower) {
       const prev = PROF.towerBest; PROF.towerBest = Math.max(PROF.towerBest, g.round); saveProf(true);
@@ -1009,11 +1023,11 @@ function firstScreen() {
     if (!ACC && !lsGet('esd.accountAsked')) { lsSet('esd.accountAsked', '1'); showAccount('signup', showHome); }
     else showHome();
   }
-  syncFloor();
+  syncFloor(); pushStats(true);
 }
 if (!lsGet('esd.seenComic')) { lsSet('esd.seenComic', '1'); lsSet('esd.seenHelp', '1'); showComic(afterIntro); }
 else afterIntro();
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveProf(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveProf(true); pushStats(true); } });
 window.addEventListener('pagehide', () => saveProf(true));
 // HUD의 챕터-라운드를 누르면 홈 (진행 중이면 포기 확인)
 $('hRound').parentElement.style.cursor = 'pointer';

@@ -265,3 +265,36 @@ export function randomCode(len = 10) {
   const buf = new Uint32Array(len); (globalThis.crypto || { getRandomValues: b => b.map(() => Math.random() * 2 ** 32) }).getRandomValues(buf);
   return Array.from(buf, n => A[n % A.length]).join('');
 }
+
+// ---------- 플레이어 보유 현황 (운영자 조회용) ----------
+// users/{uid}/stats = { gold, crystals, stones, towerBest, at } · 본인만 쓰기, 운영자(admins)만 전체 읽기
+export const STATS_MIN_MS = 60 * 1000;          // 같은 내용이면 보내지 않고, 최소 1분 간격 (무료 한도 절약)
+let lastStats = { key: '', at: 0 };
+export const statsOf = p => ({
+  gold: Math.max(0, Math.floor(+p?.gold || 0)), crystals: Math.max(0, Math.floor(+p?.crystals || 0)),
+  stones: Math.max(0, Math.floor(+p?.stones || 0)), towerBest: Math.max(0, Math.floor(+p?.towerBest || 0)),
+});
+export async function syncStats(acc, profile, force = false) {
+  if (!acc) return { ok: false, msg: '로그인이 필요합니다.' };
+  const st = statsOf(profile), key = JSON.stringify(st), now = Date.now();
+  if (!force && (key === lastStats.key || now - lastStats.at < STATS_MIN_MS)) return { ok: true, skipped: true, account: acc };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl(`users/${t.account.uid}/stats`, t.account.idToken), json('PUT', { ...st, at: { '.sv': 'timestamp' } }));
+  if (w.ok) lastStats = { key, at: now };
+  return { ok: w.ok, account: t.account, msg: w.ok ? '' : dbErr(w) };
+}
+// 운영자: 전체 플레이어 목록 (닉네임·가입일·보유 현황)
+export async function listPlayers(acc) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const r = await req(dbUrl('users', t.account.idToken));
+  if (!r.ok) return { ok: false, msg: dbErr(r), account: t.account };
+  const list = Object.entries(r.body || {}).map(([uid, u]) => ({ uid, nick: u?.nick || '?', joined: u?.joined || 0, stats: u?.stats || null }));
+  return { ok: true, list, account: t.account };
+}
+// 운영자 계정: 랭킹에서 내 기록 내리기 (운영자 기록은 다른 플레이어에게 보이지 않음)
+export async function hideFromRanking(acc) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl(`ranking/${t.account.uid}`, t.account.idToken), { method: 'DELETE' });
+  if (w.ok) rankMem = null;
+  return { ok: w.ok, account: t.account, msg: w.ok ? '' : dbErr(w) };
+}

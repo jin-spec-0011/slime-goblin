@@ -541,4 +541,6 @@ for (const c of CHAPTERS) {
   const t9 = createGame(7, { tower: 1, autoField: false }); t9.round = 9; t9.fx = []; ENG.rollBoss(t9);
   t('보스 경고: 보스 층이 아니면 경고 없음', t9.bossRound === 0 && !t9.fx.some(f => f.k === 'boss'));
 }
+// v2.11.0: 보유 현황 동기화 데이터 정리 (음수·소수 방지)
+t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ gold: 1234.9, crystals: -3, stones: '2', towerBest: 21 })) === JSON.stringify({ gold: 1234, crystals: 0, stones: 2, towerBest: 21 }));
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
