@@ -8,9 +8,10 @@ const EL = Object.fromEntries(ELEMENTS.map(e => [e.sym, e]));
 const RC = Object.fromEntries(RECIPES.map(r => [r.key, r]));
 export const lvMult = lv => 1 + CFG.LV_STEP * (lv - 1);
 
-function mulberry32(a) {
+// 저장 가능한 난수 (mulberry32): 상태를 s.rs에 두어 일시정지 저장·복원 후에도 같은 순서로 이어진다
+export function makeRng(s) {
   return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let a = s.rs | 0; a = (a + 0x6D2B79F5) | 0; s.rs = a;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -24,16 +25,34 @@ export function createGame(seed = Date.now(), opts = {}) {
   setPath(ch.path);
   const mods = { ...DEFAULT_MODS, ...(opts.mods || {}) };
   const s = {
-    seed, rng: mulberry32(seed), tick: 0, round: tower || 1, phase: 'prep', prepLeft: CFG.FIRST_PREP,
+    seed, rs: seed | 0, tick: 0, round: tower || 1, phase: 'prep', prepLeft: CFG.FIRST_PREP,
     event: null, baseHp: mods.baseHp, catalysts: CFG.CATALYST_START, mods, deck: opts.deck || null, tower: !!tower,
     gold: 0, crystals: 0, dropAcc: 0, autoRounds: new Set(),
     cells: Array.from({ length: CFG.D }, () => Array.from({ length: CFG.H }, () => Array(CFG.W).fill(null))),
     queue: [], goblins: [], spawnList: [], megas: [], nextId: 1, kills: 0, lost: 0,
     log: [], fx: [], counts: {}, autoField: opts.autoField ?? CFG.AUTO_FIELD, chapter, ch,
   };
+  s.rng = makeRng(s);
   for (let i = 0; i < mods.startSlimes; i++) addQueue(s);
   rollRound(s);
   say(s, s.autoField ? '준비 단계: 슬라임이 필드에 랜덤 배치됩니다. 끌어서 겹치거나 옮기세요.' : '준비 단계: 슬라임을 배치하세요.');
+  return s;
+}
+
+// ---------- 저장 · 복원 (일시정지) ----------
+export const SAVE_VER = 1;
+export function serializeGame(s) {
+  const { rng, ch, autoRounds, fx, ...rest } = s;
+  return JSON.stringify({ v: SAVE_VER, ...rest, autoRounds: [...autoRounds], fx: [] });
+}
+export function restoreGame(json) {
+  const d = typeof json === 'string' ? JSON.parse(json) : json;
+  if (!d || d.v !== SAVE_VER || !Array.isArray(d.cells)) throw new Error('저장 데이터 형식이 맞지 않습니다.');
+  const { v, ...rest } = d;
+  const ch = rest.tower ? TOWER : CHAPTERS[Math.min(CHAPTERS.length, Math.max(1, rest.chapter || 1)) - 1];
+  setPath(ch.path);
+  const s = { ...rest, ch, autoRounds: new Set(rest.autoRounds || []), fx: [] };
+  s.rng = makeRng(s);
   return s;
 }
 

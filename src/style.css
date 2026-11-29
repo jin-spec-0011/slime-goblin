@@ -231,3 +231,7 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 @keyframes stFlash { from { box-shadow: inset 0 0 0 999px rgba(255,255,255,.85); } to { box-shadow: inset 0 0 0 999px rgba(255,255,255,0); } }
 @keyframes stGlow { 0%, 100% { filter: drop-shadow(0 0 10px #7fd8ff) drop-shadow(0 0 24px #7fd8ff); } 50% { filter: drop-shadow(0 0 18px #c3f0ff) drop-shadow(0 0 40px #7fd8ff); } }
 @media (prefers-reduced-motion: reduce) { .story * { animation: none !important; } }
+
+/* 홈: 일시정지 저장 이어하기 */
+.bigbtn.resume { border-color: var(--accent); background: linear-gradient(90deg, #4a4020, #3a4660); }
+.bigbtn.resume b { color: var(--accent); }

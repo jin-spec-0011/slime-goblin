@@ -550,4 +550,17 @@ for (const c of CHAPTERS) {
 }
 // v2.11.0: 보유 현황 동기화 데이터 정리 (음수·소수 방지)
 t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ gold: 1234.9, crystals: -3, stones: '2', towerBest: 21 })) === JSON.stringify({ gold: 1234, crystals: 0, stones: 2, towerBest: 21 }));
+// v2.13.0: 일시정지 저장·복원 — 복원한 게임은 원본과 똑같이 이어진다
+{
+  for (const opts of [{ chapter: 3 }, { tower: 1 }]) {
+    const a = createGame(777, { ...opts, mods: {} }); let n = 0;
+    while (a.phase !== 'over' && n++ < 140) { autoPlay(a); step(a); }
+    const b = ENG.restoreGame(ENG.serializeGame(a));
+    for (let i = 0; i < 160 && a.phase !== 'over'; i++) { autoPlay(a); step(a); autoPlay(b); step(b); }
+    const pick = g => JSON.stringify([g.round, g.tick, g.baseHp, g.gold, g.kills, g.rs, g.goblins.map(o => [o.type, o.hp, o.idx]), g.cells.flat(2).map(c => c && [c.key, c.lv, Math.round(c.hp)])]);
+    t(`저장·복원 후 동일 진행 (${opts.tower ? '탑' : '챕터'})`, pick(a) === pick(b));
+  }
+  let bad = false; try { ENG.restoreGame('{"v":0}'); } catch { bad = true; }
+  t('잘못된 저장 데이터는 거부', bad);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
