@@ -576,4 +576,20 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('슬라임 즉시 지급', g.cells.flat(2).filter(Boolean).length === n0 + 1 && ENG.shopPrice(g, 'slime') === 2250);
   t('새 판이면 가격 초기화', ENG.shopPrice(createGame(302, { chapter: 2 }), 'cat') === 2000);
 }
+// v2.15.0: 골드 → 💎 교환 (x1.2, 하루 10개) · 탑 시작층 구매 (11·21·31…층, 💰50,000부터 x4)
+{
+  const p = META.newProfile(); p.gold = 1e7; const day = new Date(2026, 10, 29, 12).getTime();
+  const r1 = META.buyCrystal(p, day), st = META.exchangeState(p, day);
+  t('교환: 💰20,000 → 💎1, 다음 가격 24,000', r1.ok && p.crystals === 1 && p.gold === 1e7 - 20000 && st.price === 24000);
+  for (let i = 0; i < 9; i++) META.buyCrystal(p, day);
+  t('교환: 하루 10개 한도', p.crystals === 10 && !META.buyCrystal(p, day).ok && META.exchangeState(p, day).left === 0);
+  t('교환: 다음 날 초기화', META.exchangeState(p, day + 86400000).price === 20000 && META.buyCrystal(p, day + 86400000).ok);
+  const q = META.newProfile(); q.gold = 100;
+  t('교환: 골드 부족 거부', !META.buyCrystal(q, day).ok && q.crystals === 0);
+  const o = f => META.towerStartOptions({ towerBest: f }).map(x => `${x.floor}:${x.price}`).join(',');
+  t('탑 시작층: 최고 19층이면 1층만', o(19) === '1:0');
+  t('탑 시작층: 최고 20층 → 11층 💰50,000', o(20) === '1:0,11:50000');
+  t('탑 시작층: 최고 35층 → 11 · 21층 (x4)', o(35) === '1:0,11:50000,21:200000');
+  const tg = createGame(5, { tower: 21 }); t('탑 21층부터 시작', tg.round === 21 && tg.tower);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
