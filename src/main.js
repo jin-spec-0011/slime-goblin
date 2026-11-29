@@ -38,7 +38,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.12.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.12.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -693,7 +693,7 @@ function showHome() {
   // 관리자 계정이면 관리자 페이지(쿠폰 관리) 링크 표시
   if (ACC) checkAdmin().then(ok => {
     if (!ok || !$('hNotes') || $('hAdmin')) return;
-    const a = document.createElement('a'); a.id = 'hAdmin'; a.className = 'btn adminbtn'; a.href = 'admin.html'; a.textContent = '🛠 운영자 페이지 (플레이어 현황 · 쿠폰)';
+    const a = document.createElement('a'); a.id = 'hAdmin'; a.className = 'btn adminbtn'; a.href = 'admin.html'; a.textContent = '🛠 운영자 페이지';
     $('hNotes').parentElement.after(a);
   });
   if ($('hLogin')) $('hLogin').onclick = () => { closeModal(); showAccount('login', showHome); };
