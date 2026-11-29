@@ -585,4 +585,6 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const tg = createGame(5, { tower: 21 }); t('탑 21층부터 시작', tg.round === 21 && tg.tower);
   t('💎 교환 기능 없음', META.buyCrystal === undefined && META.exchangeState === undefined);
 }
+// v2.15.4: 현자의 돌 골드 보너스 1개당 +10%
+{ const p = META.newProfile(); p.stones = 8; t('현자의 돌 8개 → 골드 x1.8', Math.abs(META.modsOf(p).goldMul - 1.8) < 1e-9 && META.STONE_GOLD === 0.1); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

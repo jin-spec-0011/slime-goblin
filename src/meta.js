@@ -103,13 +103,15 @@ export function prestige(p) {
 }
 
 // 게임 엔진에 넘길 보정값
+// 현자의 돌 1개당 골드 획득 보너스 (v2.15.4: 20% → 10% 하향)
+export const STONE_GOLD = 0.1;
 export function modsOf(p) {
   const u = p.upgrades, stone = 1 + 0.05 * p.stones;
   return {
     atk: (1 + 0.1 * u.atk) * stone, hp: 1 + 0.1 * u.hp,
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
-    startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + 0.2 * p.stones,
+    startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones,
   };
 }
 
