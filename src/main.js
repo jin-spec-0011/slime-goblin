@@ -38,7 +38,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.12.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.12.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -857,7 +857,7 @@ function showHelp(after = null) {
   const gbs = Object.entries(GOBLINS).map(([k, d]) => `<tr><td><img class="gimg" src="assets/goblin_${k}.png" alt=""> ${d.name}<br><small>${d.desc || ''}</small></td><td>${atl(d.weak || [])}</td><td>${atl(d.resist || [])}</td><td>-${d.leak}</td></tr>`).join('');
   showModal(`게임 방법 · ${APP_VERSION}`, `
     <p>고블린은 전장의 <b>점선 경로</b>를 따라 이동합니다(챕터마다 모양이 다름). 슬라임이 있는 칸에 들어가면 <b>슬라임 안에 갇혀</b> 대결하고, 슬라임이 없으면 통과합니다. 한 슬라임에는 고블린 1마리만 갇히고, 뒤 고블린은 지나갑니다.</p>
-    <p>고블린은 <b>1초에 1칸</b> 이동하고 1초마다 1마리씩 출발합니다(초대형은 2초에 1칸). <b>챕터</b>: 5라운드에 중간 보스 고블린 왕 1마리, 10라운드에 보스 오우거 1마리·보스 폭식 고블린 1마리·군단(1초 3마리·칸당 3마리)·물량 2배 중 하나가 랜덤 이벤트로 나옵니다. <b>무한의 탑</b>은 10층 고블린 왕(강화, 무리와 함께) → 20층 오우거 → 30층 폭식 고블린(보스 혼자) 순으로 10층마다 보스가 나오고(반복), 11층부터 군단, 41층부터 물량 2배입니다. 층마다 <b>랜덤 필드 디버프</b> 하나가 걸립니다(속성 약화·고블린 강인함·광폭화·철갑·보급 지연). 물 슬라임은 지급되지 않으며 <b>H₂O(H×2+O)</b>가 물 역할을 합니다. 슬라임은 <b>${CFG.DROP_EVERY}초마다 1마리</b>(지급 속도 강화 시 최대 ${dropEvery(UPGRADES.drop.max)}초) 지급되며, 처음에는 <b>필드 빈칸에 랜덤 배치</b>됩니다. 필드 25칸이 모두 차면 덱에 쌓지 않고 <b>같은 원소 슬라임에 자동으로 겹치며</b>(경로 앞쪽 우선), 겹칠 곳이 없으면 지급되지 않습니다. 아래 <b>추천 조합</b> 버튼은 지금 필드에서 만들 수 있는 화학 족보를 보여 줍니다. 필드의 슬라임은 끌어서 옮기거나, 같은 슬라임 위에 놓아 겹칠 수 있습니다(Lv+1, 최대 5).</p>
+    <p>고블린은 <b>1초에 1칸</b> 이동하고 1초마다 1마리씩 출발합니다(초대형은 2초에 1칸). <b>챕터</b>: 5라운드에 중간 보스 고블린 왕 1마리, 10라운드에 보스 오우거 1마리·보스 폭식 고블린 1마리·군단(1초 3마리·칸당 3마리)·물량 2배 중 하나가 랜덤 이벤트로 나옵니다. <b>무한의 탑</b>은 10층 고블린 왕(강화, 무리와 함께) → 20층 오우거 → 30층 폭식 고블린(보스 혼자) 순으로 10층마다 보스가 나오고(반복), 11층부터 군단, 41층부터 물량 2배입니다. <b>5층마다 필드 디버프</b>가 바뀌고(1·5·10·15…층에 알림), 속성 약화나 보급 지연이 걸릴 수 있습니다. 물 슬라임은 지급되지 않으며 <b>H₂O(H×2+O)</b>가 물 역할을 합니다. 슬라임은 <b>${CFG.DROP_EVERY}초마다 1마리</b>(지급 속도 강화 시 최대 ${dropEvery(UPGRADES.drop.max)}초) 지급되며, 처음에는 <b>필드 빈칸에 랜덤 배치</b>됩니다. 필드 25칸이 모두 차면 덱에 쌓지 않고 <b>같은 원소 슬라임에 자동으로 겹치며</b>(경로 앞쪽 우선), 겹칠 곳이 없으면 지급되지 않습니다. 아래 <b>추천 조합</b> 버튼은 지금 필드에서 만들 수 있는 화학 족보를 보여 줍니다. 필드의 슬라임은 끌어서 옮기거나, 같은 슬라임 위에 놓아 겹칠 수 있습니다(Lv+1, 최대 5).</p>
     <p><b>속성</b>: 모든 슬라임은 8속성 중 하나입니다(🔥불 💧물 ⚡전기 ❄얼음 🌪바람 ⛰대지 ☠독 ☢방사). 고블린마다 <b>약점 속성(피해 ×${CFG.WEAK_MUL}, 주황 숫자)</b>과 <b>내성 속성(×${CFG.RESIST_MUL}, 회색 숫자)</b>이 있습니다.</p>
     <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 150% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%</b> ③ 그 외 → 혼합물 70%.</p>
     <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 원소 메가는 제한 없음. <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)는 <b>동시에 ${CFG.COMBO_MEGA_MAX}마리</b>만, 파괴되면 다시 만들 수 있습니다(혼합물 불가).</p>
@@ -877,8 +877,9 @@ function showHelp(after = null) {
 // 보스 경고 배너: 준비 단계 시작(이번 라운드 보스) · 입장 직전 · 입장
 function bossBanner(t, ev, bt) {
   const g = ui.g, unit = g.tower ? '층' : '라운드', e = EVENT_INFO[ev], b = BOSS_INFO[bt] || BOSS_INFO.king;
-  const text = { prep: `${b.icon} 경고! 이번 ${unit}에 ${b.rank} <b>${b.name}</b> 등장`, near: `${b.icon} ${b.rank}가 곧 들어옵니다!`, enter: `${b.icon} ${b.rank} <b>${b.name}</b> 입장!`, event: e ? `${e.icon} ${CFG.ROUNDS}라운드 이벤트: <b>${e.name}</b><br><small>${e.msg}</small>` : '',
-    debuff: g.debuff ? `탑 ${g.round}층 필드 디버프<br><small>${debuffText(g.debuff)}</small>` : '' }[t];
+  const dtxt = g.tower && g.debuffNew ? debuffText(g.debuff) : '';
+  const text = { prep: `${b.icon} 경고! 이번 ${unit}에 ${b.rank} <b>${b.name}</b> 등장${dtxt ? `<br><small>필드 디버프 · ${dtxt}</small>` : ''}`, near: `${b.icon} ${b.rank}가 곧 들어옵니다!`, enter: `${b.icon} ${b.rank} <b>${b.name}</b> 입장!`, event: e ? `${e.icon} ${CFG.ROUNDS}라운드 이벤트: <b>${e.name}</b><br><small>${e.msg}</small>` : '',
+    debuff: dtxt ? `탑 ${g.round}층부터 필드 디버프<br><small>${dtxt}</small>` : '' }[t];
   if (!text) return;
   let el = $('bossBanner');
   if (!el) { el = document.createElement('div'); el.id = 'bossBanner'; el.className = 'bossbanner'; el.setAttribute('role', 'alert'); $('app').appendChild(el); }
@@ -947,7 +948,7 @@ function fieldLine(g) {
     : g.round === MID_BOSS_ROUND ? '<span class="tr">👑 중간 보스 라운드: 고블린 왕</span>'
     : g.round === CFG.ROUNDS && ev ? `<span class="tr">${ev.icon} 이벤트: ${ev.name}</span>`
     : g.round < MID_BOSS_ROUND ? `${MID_BOSS_ROUND}R 중간 보스 · ${CFG.ROUNDS}R 랜덤 이벤트` : `${CFG.ROUNDS}R 랜덤 이벤트`;
-  return `<b>${g.tower ? '♾ 무한의 탑' : `${g.chapter}. ${g.ch.name}`}</b> · 경로 ${g.ch.pathLabel} · ${sched} · ${g.tower && g.debuff ? `<span class="tr">${debuffText(g.debuff)}</span>` : boost ? `환경 ${boost}` : '환경 보정 없음'}`;
+  return `<b>${g.tower ? '♾ 무한의 탑' : `${g.chapter}. ${g.ch.name}`}</b> · 경로 ${g.ch.pathLabel} · ${sched} · ${g.tower && debuffText(g.debuff) ? `<span class="tr">${debuffText(g.debuff)}</span>` : boost ? `환경 ${boost}` : '환경 보정 없음'}`;
 }
 const recAttrs = r => (r.attr ? [r.attr] : [...new Set(Object.keys(r.need).map(k => EL[k]?.attr).filter(Boolean))]);
 const needTxt = r => Object.entries(r.need).map(([k, n]) => `${k === 'WATER' ? 'H₂O' : k}${n > 1 ? '×' + n : ''}`).join('+');

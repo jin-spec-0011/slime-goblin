@@ -507,8 +507,15 @@ for (const c of CHAPTERS) {
   const kc = createGame(9, { chapter: 1, autoField: false }); kc.round = 10; kc.goblins = []; kc.spawnList = ['king']; kc.phase = 'run'; step(kc);
   const k1 = kt.goblins.find(o => o.type === 'king');
   t('탑 고블린 왕 체력 강화 (TOWER_KING_HP)', k1 && Math.abs(k1.maxhp - Math.round(GOBLINS.king.hp * Math.pow(CFG.HP_GROWTH, 9) * TOWER_HP(10) * CFG.TOWER_KING_HP)) <= 2, `${k1?.maxhp}`);
-  const ks = new Set(); for (let f = 1; f <= 60; f++) { tw.round = f; ENG.rollRound(tw); if (tw.debuff) ks.add(tw.debuff.k); }
-  t('탑 디버프: 층마다 하나, 5종 모두 나옴', ks.size === Object.keys(ENG.TOWER_DEBUFFS).length);
+  const ks = new Set(); for (let f = 1; f <= 400; f++) { tw.round = f; ENG.rollRound(tw); if (tw.debuff) ks.add(tw.debuff.k); }
+  t('탑 디버프: 5종 모두 나옴', ks.size === Object.keys(ENG.TOWER_DEBUFFS).length);
+  { const g5 = createGame(21, { tower: 1, autoField: false }), seq = [];
+    for (let f = 1; f <= 21; f++) { g5.round = f; g5.debuffNew = false; ENG.rollRound(g5); seq.push({ f, k: JSON.stringify(g5.debuff), nw: g5.debuffNew }); }
+    const same = (a, b) => seq[a - 1].k === seq[b - 1].k;
+    t('탑 디버프: 5층 단위 (1~4 · 5~9 · 10~14 · 15~19 같은 효과)', same(1, 4) && same(5, 9) && same(10, 14) && same(15, 19) && same(20, 21));
+    t('탑 디버프 알림: 1·5·10·15·20층에서만', seq.filter(x => x.nw).every(x => x.f === 1 || x.f % 5 === 0));
+    t('탑 디버프 알림: 플레이어 약화(속성 약화·보급 지연)만', seq.filter(x => x.nw).every(x => ['attrDown', 'slowDrop'].includes(JSON.parse(x.k).k))); }
+  t('고블린 강화(체력·공격·방어)는 문구 없음', ['gobHp', 'gobAtk', 'gobDef'].every(k => ENG.debuffText({ k }) === '') && ENG.debuffText({ k: 'slowDrop' }).includes('보급 지연'));
   const dd = createGame(9, { tower: 1, autoField: false }); dd.debuff = { k: 'gobDef' }; dd.goblins = []; dd.spawnList = ['fighter']; dd.phase = 'run'; step(dd);
   const d0 = createGame(9, { tower: 1, autoField: false }); d0.debuff = { k: 'gobHp' }; d0.goblins = []; d0.spawnList = ['fighter']; d0.phase = 'run'; step(d0);
   t('탑 디버프: 철갑 방어 +3', dd.goblins[0] && d0.goblins[0] && dd.goblins[0].def - d0.goblins[0].def === CFG.DEBUFF_DEF);

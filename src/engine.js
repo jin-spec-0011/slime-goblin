@@ -471,15 +471,20 @@ export const BOSS_INFO = {
   glutton: { icon: '😋', name: '폭식 고블린', rank: '보스' },
 };
 export const TOWER_BOSSES = ['king', 'giant', 'glutton'];
-// 무한의 탑 층별 랜덤 필드 디버프 (층마다 하나, 그 층에만 적용)
+// 무한의 탑 랜덤 필드 효과: 5층 단위로 바뀜 (1~4층 · 5~9층 · 10~14층 …), 바뀌는 층(1·5·10·15…)에서만 알림
+//  shown: 플레이어 쪽 약화(−)만 알림·표시 · 고블린 쪽 강화(+)는 알리지 않음 (몰래 적용)
 export const TOWER_DEBUFFS = {
-  attrDown: { icon: '🌀', name: '속성 약화', desc: a => `${ATTRS[a].icon}${ATTRS[a].label} 슬라임 공격 −40%` },
-  gobHp: { icon: '❤', name: '고블린 강인함', desc: () => '고블린 체력 +30%' },
-  gobAtk: { icon: '🗡', name: '고블린 광폭화', desc: () => '고블린 공격 +30%' },
-  gobDef: { icon: '🛡', name: '고블린 철갑', desc: () => '고블린 방어 +3' },
-  slowDrop: { icon: '⏳', name: '보급 지연', desc: () => '슬라임 지급 간격 1.5배' },
+  attrDown: { icon: '🌀', name: '속성 약화', shown: true, desc: a => `${ATTRS[a].icon}${ATTRS[a].label} 슬라임 공격 −40%` },
+  slowDrop: { icon: '⏳', name: '보급 지연', shown: true, desc: () => '슬라임 지급 간격 1.5배' },
+  gobHp: { icon: '❤', name: '고블린 강인함', shown: false, desc: () => '고블린 체력 +30%' },
+  gobAtk: { icon: '🗡', name: '고블린 광폭화', shown: false, desc: () => '고블린 공격 +30%' },
+  gobDef: { icon: '🛡', name: '고블린 철갑', shown: false, desc: () => '고블린 방어 +3' },
 };
-export const debuffText = d => (d ? `${TOWER_DEBUFFS[d.k].icon} ${TOWER_DEBUFFS[d.k].name}: ${TOWER_DEBUFFS[d.k].desc(d.attr)}` : '');
+export const DEBUFF_FLOORS = 5;
+export const debuffBlock = floor => (floor < DEBUFF_FLOORS ? 0 : Math.floor(floor / DEBUFF_FLOORS));
+export const debuffShown = d => !!(d && TOWER_DEBUFFS[d.k]?.shown);
+// 플레이어에게 보여 줄 문구 (고블린 강화는 빈 문자열)
+export const debuffText = d => (debuffShown(d) ? `${TOWER_DEBUFFS[d.k].icon} ${TOWER_DEBUFFS[d.k].name}: ${TOWER_DEBUFFS[d.k].desc(d.attr)}` : '');
 const dbf = (s, k) => !!(s.tower && s.debuff && s.debuff.k === k);
 export const towerBossOf = floor => (floor % TOWER_STAGE_FLOORS === 0 ? TOWER_BOSSES[(floor / TOWER_STAGE_FLOORS - 1) % TOWER_BOSSES.length] : null);
 export const EVENT_INFO = {
@@ -550,10 +555,16 @@ export function rollRound(s) {
     : r === CFG.ROUNDS && s.event === 'ogre' ? 'giant' : r === CFG.ROUNDS && s.event === 'glutton' ? 'glutton' : null;
   s.boss = boss; s.bossRound = boss ? r : 0; s.bossNear = false;
   if (s.tower) {
-    const keys = Object.keys(TOWER_DEBUFFS), k = keys[Math.floor(s.rng() * keys.length)], at = Object.keys(ATTRS);
-    s.debuff = { k, attr: k === 'attrDown' ? at[Math.floor(s.rng() * at.length)] : null };
-    say(s, `탑 ${r}층 디버프 — ${debuffText(s.debuff)}`);
-    if (!boss) s.fx.push({ k: 'debuff' });
+    const blk = debuffBlock(r);
+    s.debuffNew = false;
+    if (!s.debuff || s.debuffBlock !== blk) {
+      const keys = Object.keys(TOWER_DEBUFFS), k = keys[Math.floor(s.rng() * keys.length)], at = Object.keys(ATTRS);
+      s.debuff = { k, attr: k === 'attrDown' ? at[Math.floor(s.rng() * at.length)] : null }; s.debuffBlock = blk;
+      if (debuffShown(s.debuff)) {                                  // 플레이어 약화만 알림 (고블린 강화는 조용히)
+        s.debuffNew = true; say(s, `탑 ${r}층부터 필드 디버프 — ${debuffText(s.debuff)}`);
+        if (!boss) s.fx.push({ k: 'debuff' });
+      }
+    }
   } else s.debuff = null;
   const unit = s.tower ? '층' : '라운드';
   if (!s.tower && r === CFG.ROUNDS) { const e = EVENT_INFO[s.event]; say(s, `${e.icon} ${r}라운드 이벤트: ${e.msg}`); s.fx.push({ k: 'event', e: s.event }); }
