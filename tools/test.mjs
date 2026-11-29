@@ -587,7 +587,7 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
 }
 // v2.15.4: 현자의 돌 골드 보너스 1개당 +10%
 { const p = META.newProfile(); p.stones = 8; t('현자의 돌 8개 → 골드 x1.8', Math.abs(META.modsOf(p).goldMul - 1.8) < 1e-9 && META.STONE_GOLD === 0.1); }
-// v2.15.5: 고블린이 있는 칸에는 새 슬라임이 떨어지지 않음 (메가 구역 보스 정지 방지)
+// v2.15.5/6: 보스가 있는 칸에는 새 슬라임이 떨어지지 않음 (메가 구역 보스 정지 방지), 일반 고블린 칸은 그대로
 {
   const g = createGame(401, { chapter: 3, autoField: true }), [ex, ey] = PATH[6];
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!g.cells[0][y][x]) put(g, 'C', x, y, 0);
@@ -595,9 +595,15 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   g.goblins = []; g.spawnList = []; g.phase = 'run'; g.queue = [];
   g.goblins.push({ id: 999, type: 'king', idx: 6, hp: 1e9, maxhp: 1e9, atk: 0, def: 0, spd: 0, leak: 1, st: {}, weak: [], resist: [], immune: ['stun', 'freeze', 'slow'], pit: true, multi: 1, range: 0, atkBuff: 1, mv: 0 });
   let landed = false; for (let i = 0; i < 40; i++) { step(g); if (g.cells[0][ey][ex]) landed = true; }
-  t('고블린(보스)이 있는 빈칸에는 새 슬라임이 떨어지지 않음', !landed);
+  t('보스가 있는 빈칸에는 새 슬라임이 떨어지지 않음', !landed);
   const h = createGame(402, { chapter: 3, autoField: true }); h.cells.forEach(f => f.forEach(r => r.fill(null))); h.goblins = []; h.spawnList = []; h.queue = [];
   for (let i = 0; i < 12; i++) step(h);
   t('고블린이 없으면 빈칸에 정상 지급', h.cells.flat(2).filter(Boolean).length > 0);
+  const n = createGame(403, { chapter: 3, autoField: true }), [nx, ny] = PATH[6];
+  for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!n.cells[0][y][x]) put(n, 'C', x, y, 0);
+  n.cells[0][ny][nx] = null; n.goblins = []; n.spawnList = []; n.phase = 'run'; n.queue = [];
+  n.goblins.push({ id: 998, type: 'fighter', idx: 6, hp: 1e9, maxhp: 1e9, atk: 0, def: 0, spd: 0, leak: 1, st: {}, weak: [], resist: [], immune: ['stun', 'freeze', 'slow'], pit: true, multi: 1, range: 0, atkBuff: 1, mv: 0 });
+  let got = false; for (let i = 0; i < 40; i++) { step(n); if (n.cells[0][ny][nx]) got = true; }
+  t('일반 고블린 칸에는 새 슬라임이 떨어짐 (보스만 제외)', got);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
