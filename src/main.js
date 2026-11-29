@@ -10,7 +10,7 @@ import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, lvMult, craftable, serializeGame, restoreGame, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
+  getCell, slimeCount, PATH, lvMult, craftable, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -38,7 +38,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.13.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.14.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -381,6 +381,7 @@ function renderHud() {
   $('hPhase').textContent = g.phase === 'prep' ? `준비 ${g.prepLeft}` : g.phase === 'run' ? `전투 ${g.spawnList.length + g.goblins.length}` : '종료';
   { const de = g.mods?.dropEvery || CFG.DROP_EVERY; $('hTick').style.width = `${Math.min(100, (((g.dropAcc || 0) + ui.acc / CFG.TICK_MS) / de) * 100)}%`; }
   $('bStart').disabled = g.phase !== 'prep';
+  $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
   $('bCombo').classList.toggle('on', ui.combo);
   $('bCombo').textContent = ui.megaMode ? '취소' : ui.combo ? '조합 실행' : '조합';
   $('bMega').classList.toggle('on', !!ui.megaMode);
@@ -668,6 +669,26 @@ function startGame(ch, back = showHome, fresh = false) {
     note: tower ? '♾ <b>무한의 탑</b> 입장 전 덱을 확인하세요.' : `⚔ <b>챕터 ${ch}. ${CHAPTERS[ch - 1].name}</b> 입장 전 덱을 확인하세요.` });
 }
 $('bUpg').onclick = () => showUpgrades('up');
+// ---------- 전투 중 상점: 3가지 옵션, 가격 따로, 같은 판에서 살 때마다 x1.5 ----------
+function showShop(note = '') {
+  const g = ui.g; commitEarnings(0);
+  const state = { cat: `보유 촉매 ${g.catalysts}개`, repair: `거점 ${Math.max(0, Math.ceil(g.baseHp))} / ${g.mods.baseHp}`, slime: `필드 ${slimeCount(g)} / ${CFG.CAP}` };
+  const rows = Object.entries(SHOP).map(([k, it]) => {
+    const price = shopPrice(g, k), chk = shopCheck(g, k), can = chk.ok && PROF.gold >= price, bought = (g.shop && g.shop[k]) || 0;
+    const why = !chk.ok ? chk.msg : PROF.gold < price ? '골드 부족' : '';
+    return `<div class="uprow"><span class="ic">${it.icon}</span><span class="tx"><b>${it.name}</b><span>${it.desc} · ${state[k]}${bought ? ` · 이번 판 ${bought}회 구매` : ''}</span>${why ? `<span class="why">${why}</span>` : ''}</span>
+      <button class="btn ${can ? '' : 'cant'}" data-shop="${k}" ${can ? '' : 'disabled'}>💰 ${price.toLocaleString()}</button></div>`;
+  }).join('');
+  showModal('🛒 상점', `${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화) · 상점이 열려 있는 동안 시간이 멈춥니다.</p>${rows}`, { okText: '닫기' });
+  for (const b of document.querySelectorAll('[data-shop]')) b.onclick = () => {
+    const k = b.dataset.shop, price = shopPrice(ui.g, k);
+    if (PROF.gold < price) { showShop('골드가 부족합니다.'); return; }
+    const r = shopApply(ui.g, k);
+    if (r.ok) { PROF.gold -= price; saveProf(true); }
+    render(); showShop(r.ok ? `${r.msg} (💰${price.toLocaleString()})` : r.msg);
+  };
+}
+$('bShop').onclick = () => { if (ui.g.phase === 'over' || ui.g.phase === 'won') return; showShop(); };
 $('bDeck').onclick = () => showDeck({ okText: '저장', cancelText: '취소' });
 
 // ---------- 홈 · 챕터 · 무한의 탑 · 계정 ----------
@@ -907,6 +928,7 @@ function showHelp(after = null) {
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다.</p>
+    <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(💰1,500)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
     <p><b>챕터</b>: 5개 챕터 × 10라운드. 챕터마다 경로 모양, 환경 효과(속성 약화), 주력 고블린이 다릅니다. 챕터를 클리어하면 다음 챕터가 열립니다. 상단의 <b>챕터-라운드</b>를 누르면 챕터를 고를 수 있습니다.</p>
     <table><tr><th>고블린</th><th>약점</th><th>내성</th><th>거점</th></tr>${gbs}</table>`, { onOk: after });

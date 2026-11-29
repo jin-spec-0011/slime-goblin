@@ -26,7 +26,7 @@ export function createGame(seed = Date.now(), opts = {}) {
   const mods = { ...DEFAULT_MODS, ...(opts.mods || {}) };
   const s = {
     seed, rs: seed | 0, tick: 0, round: tower || 1, phase: 'prep', prepLeft: CFG.FIRST_PREP,
-    event: null, baseHp: mods.baseHp, catalysts: CFG.CATALYST_START, mods, deck: opts.deck || null, tower: !!tower,
+    event: null, shop: { cat: 0, repair: 0, slime: 0 }, baseHp: mods.baseHp, catalysts: CFG.CATALYST_START, mods, deck: opts.deck || null, tower: !!tower,
     gold: 0, crystals: 0, dropAcc: 0, autoRounds: new Set(),
     cells: Array.from({ length: CFG.D }, () => Array.from({ length: CFG.H }, () => Array(CFG.W).fill(null))),
     queue: [], goblins: [], spawnList: [], megas: [], nextId: 1, kills: 0, lost: 0,
@@ -37,6 +37,34 @@ export function createGame(seed = Date.now(), opts = {}) {
   rollRound(s);
   say(s, s.autoField ? '준비 단계: 슬라임이 필드에 랜덤 배치됩니다. 끌어서 겹치거나 옮기세요.' : '준비 단계: 슬라임을 배치하세요.');
   return s;
+}
+
+// ---------- 전투 중 상점 (골드 소모) ----------
+// 3가지 옵션, 가격은 각각 따로 · 같은 판에서 살 때마다 x1.5 (판이 바뀌면 초기화)
+export const SHOP = {
+  cat: { icon: '🧪', name: '촉매 +1', base: 2000, desc: '조합·메가에 쓰는 촉매 1개' },
+  repair: { icon: '🏰', name: '거점 수리', base: 5000, desc: '거점 체력 최대치의 20% 회복' },
+  slime: { icon: '🫧', name: '슬라임 지급', base: 1500, desc: '덱 슬라임 1마리 즉시 지급' },
+};
+export const SHOP_GROWTH = 1.5, SHOP_REPAIR = 0.2;
+export const shopPrice = (s, k) => Math.round(SHOP[k].base * Math.pow(SHOP_GROWTH, (s.shop && s.shop[k]) || 0));
+// 살 수 있는지 (골드 제외): { ok, msg }
+export function shopCheck(s, k) {
+  if (!SHOP[k]) return err('없는 상품입니다.');
+  if (s.phase === 'over' || s.phase === 'won') return err('게임이 끝났습니다.');
+  if (k === 'repair' && s.baseHp >= s.mods.baseHp) return err('거점 체력이 가득 차 있습니다.');
+  if (k === 'slime' && slimeCount(s) >= CFG.CAP && !PATH.some(([x, y]) => { const c = s.cells[0][y][x]; return c && c.kind === 'element' && c.lv < CFG.MAX_LV; })) return err('필드가 가득 차 지급할 자리가 없습니다.');
+  return { ok: true };
+}
+// 효과 적용 (골드 차감은 호출하는 쪽에서). 성공하면 구매 횟수 +1 → 다음 가격 상승
+export function shopApply(s, k) {
+  const c = shopCheck(s, k); if (!c.ok) return c;
+  if (k === 'cat') s.catalysts += 1;
+  if (k === 'repair') { const add = Math.max(1, Math.ceil(s.mods.baseHp * SHOP_REPAIR)); s.baseHp = Math.min(s.mods.baseHp, s.baseHp + add); }
+  if (k === 'slime' && !addQueue(s)) return err('지급할 자리가 없습니다.');
+  s.shop = { ...(s.shop || {}), [k]: ((s.shop && s.shop[k]) || 0) + 1 };
+  say(s, `🛒 ${SHOP[k].name} 구매`);
+  return ok(`🛒 ${SHOP[k].icon} ${SHOP[k].name}!`);
 }
 
 // ---------- 저장 · 복원 (일시정지) ----------

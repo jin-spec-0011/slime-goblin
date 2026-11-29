@@ -563,4 +563,17 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   let bad = false; try { ENG.restoreGame('{"v":0}'); } catch { bad = true; }
   t('잘못된 저장 데이터는 거부', bad);
 }
+// v2.14.0: 전투 중 상점 — 3가지, 가격 따로, 같은 판에서 살 때마다 x1.5
+{
+  const g = createGame(301, { chapter: 2 });
+  t('상점 첫 가격: 촉매 2000 · 수리 5000 · 슬라임 1500', ENG.shopPrice(g, 'cat') === 2000 && ENG.shopPrice(g, 'repair') === 5000 && ENG.shopPrice(g, 'slime') === 1500);
+  const c0 = g.catalysts; ENG.shopApply(g, 'cat');
+  t('촉매 +1 · 다음 가격 3000 (다른 상품 가격은 그대로)', g.catalysts === c0 + 1 && ENG.shopPrice(g, 'cat') === 3000 && ENG.shopPrice(g, 'repair') === 5000);
+  t('거점 가득이면 수리 불가', !ENG.shopApply(g, 'repair').ok && ENG.shopPrice(g, 'repair') === 5000);
+  g.baseHp = 5; ENG.shopApply(g, 'repair');
+  t('거점 수리: 최대치 20% 회복', g.baseHp === 5 + Math.ceil(g.mods.baseHp * 0.2));
+  const n0 = g.cells.flat(2).filter(Boolean).length; ENG.shopApply(g, 'slime');
+  t('슬라임 즉시 지급', g.cells.flat(2).filter(Boolean).length === n0 + 1 && ENG.shopPrice(g, 'slime') === 2250);
+  t('새 판이면 가격 초기화', ENG.shopPrice(createGame(302, { chapter: 2 }), 'cat') === 2000);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
