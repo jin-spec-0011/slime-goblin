@@ -38,7 +38,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.13.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.13.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -501,7 +501,7 @@ window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghos
 // ---------- 버튼 ----------
 $('bStart').onclick = () => { flash(skipPrep(ui.g)); ui.acc = CFG.TICK_MS; render(); };
 $('bSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1; render(); };
-// 일시정지: 1회 💰1,000 · 그 상태를 기기에 저장 → 재개 또는 홈 (홈에서 ▶ 이어하기)
+// 일시정지: 무료 · 그 상태를 기기에 저장 → 재개(무료) 또는 홈 → 홈에서 ▶ 이어하기 할 때 💰1,000
 const PAUSE_COST = 1000, LS_SAVE = 'esd.savedGame';
 function savedInfo() { try { const d = JSON.parse(lsGet(LS_SAVE) || 'null'); return d && d.v && Array.isArray(d.cells) ? d : null; } catch { return null; } }
 const saveLabel = d => (d.tower ? `무한의 탑 ${d.round}층` : `챕터 ${d.chapter}-${d.round}`);
@@ -509,23 +509,26 @@ const clearSave = () => lsSet(LS_SAVE, '');
 function pauseGame() {
   const g = ui.g;
   if (g.phase === 'over' || g.phase === 'won') return;
-  commitEarnings(0);
-  if (PROF.gold < PAUSE_COST) { ui.msg = `일시정지에는 💰${PAUSE_COST.toLocaleString()}이 필요합니다. (보유 💰${fmt(PROF.gold)})`; render(); return; }
-  PROF.gold -= PAUSE_COST; saveProf(true);
+  commitEarnings(0); saveProf(true);
   ui.paused = true; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
   try { localStorage.setItem(LS_SAVE, serializeGame(g)); } catch { ui.msg = '저장 공간이 부족해 일시정지 상태를 저장하지 못했습니다.'; }
   render();
   showModal('⏸ 일시정지', `<p><b>${saveLabel(g)}</b> · 거점 ${Math.max(0, Math.ceil(g.baseHp))} · 슬라임 ${slimeCount(g)}마리</p>
-    <p>지금 상태를 저장했습니다. 홈으로 가도 <b>▶ 이어하기</b>로 이 상태부터 계속할 수 있습니다.</p>
-    <p style="color:var(--sub)">일시정지 비용 💰${PAUSE_COST.toLocaleString()} 차감 · 보유 💰${fmt(PROF.gold)}</p>`,
+    <p>지금 상태를 저장했습니다. <b>▶ 재개</b>는 무료이고, 홈으로 가면 나중에 <b>▶ 이어하기</b>로 이 상태부터 계속할 수 있습니다.</p>
+    <p style="color:var(--sub)">이어하기 비용 💰${PAUSE_COST.toLocaleString()} · 보유 💰${fmt(PROF.gold)}</p>`,
     { okText: '▶ 재개', onOk: () => { clearSave(); ui.paused = false; ui.acc = 0; render(); }, altText: '🏠 홈', onAlt: showHome });
 }
 function resumeSaved() {
   let g;
   try { g = restoreGame(lsGet(LS_SAVE)); } catch { clearSave(); ui.msg = '저장된 게임을 불러오지 못했습니다.'; showHome(); return; }
+  if (PROF.gold < PAUSE_COST) {                       // 이어하기 비용 부족: 저장본은 그대로 두고 홈으로
+    showModal('골드가 부족합니다', `<p>이어하기에는 💰${PAUSE_COST.toLocaleString()}이 필요합니다. (보유 💰${fmt(PROF.gold)})</p><p style="color:var(--sub)">저장된 상태는 그대로 남아 있습니다.</p>`, { okText: '◀ 홈', onOk: showHome });
+    return;
+  }
+  PROF.gold -= PAUSE_COST; saveProf(true);
   clearSave();
   ui.g = g; ui.commitGold = g.gold; ui.commitCrys = g.crystals;
-  resetUi(); ui.msg = `▶ ${saveLabel(g)}부터 이어서 진행합니다.`; render();
+  resetUi(); ui.msg = `▶ ${saveLabel(g)}부터 이어서 진행합니다. (💰${PAUSE_COST.toLocaleString()} 차감)`; render();
 }
 $('bPause').onclick = () => { if (!ui.paused) pauseGame(); else { clearSave(); ui.paused = false; render(); } };
 $('bCombo').onclick = () => {
@@ -653,7 +656,7 @@ function startGame(ch, back = showHome, fresh = false) {
   const sv = savedInfo();
   if (sv && !fresh) {
     showModal('저장된 게임이 있습니다', `<p><b>${saveLabel(sv)}</b> 일시정지 상태가 저장되어 있습니다.</p><p style="color:var(--sub)">새로 시작하면 저장된 상태는 사라집니다.</p>`,
-      { okText: '▶ 이어하기', onOk: resumeSaved, altText: '새로 시작', onAlt: () => { clearSave(); startGame(ch, back, true); } });
+      { okText: `▶ 이어하기 (💰${PAUSE_COST.toLocaleString()})`, onOk: resumeSaved, altText: '새로 시작', onAlt: () => { clearSave(); startGame(ch, back, true); } });
     return;
   }
   if (ch === 1 && !lsGet('esd.storySeen')) {
@@ -714,7 +717,7 @@ function showHome() {
     ? `<div class="acct"><span>👤 <b>${escHtml(ACC.nick)}</b></span><button class="lnk" id="hLogout">로그아웃</button></div>`
     : `<div class="acct"><span>👤 게스트 <small>랭킹 미등록</small></span><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
   const sv = savedInfo();
-  const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태</span></button>` : '';
+  const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   showModal('Element Slime Defense', `${acct}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 골드 대량 획득' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
