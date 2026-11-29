@@ -457,11 +457,20 @@ export function towerRound(floor) {
 // ---------- 고블린 ----------
 // 챕터 (v2.10.0): 1~9라운드는 기본 (1초 1마리 · 칸당 1마리 · 오우거·폭식 없음 · 물량 x1)
 //   X-5: 중간 보스 고블린 왕 · X-10: 오우거 / 폭식 / 군단 / 물량 2배 중 하나가 랜덤 이벤트로 등장
-// 무한의 탑: 10층마다 한 단계씩 (1~10층 기본 · 11층 군단 · 21층 오우거 · 31층 폭식 · 41층~ 물량 x2), 10층 단위로 보스
+// 무한의 탑: 10층마다 한 단계씩 (1~10층 기본 · 11층~ 군단 · 41층~ 물량 x2)
+// 보스는 해당 라운드(층)에만 1마리: 중간 보스 = 고블린 왕, 보스 = 오우거·폭식
+//   챕터 X-5 고블린 왕 · X-10 이벤트가 오우거/폭식이면 그 보스 1마리 · 탑 10층 왕 → 20층 오우거 → 30층 폭식 → 40층 왕 … 반복
 export const STAGE_MAX = 4, MID_BOSS_ROUND = 5;
 export const TOWER_STAGE_FLOORS = 10;
 export const towerStage = floor => Math.min(STAGE_MAX, Math.floor((floor - 1) / TOWER_STAGE_FLOORS));
 export const EVENTS = ['ogre', 'glutton', 'horde', 'double'];
+export const BOSS_INFO = {
+  king: { icon: '👑', name: '고블린 왕', rank: '중간 보스' },
+  giant: { icon: '🪓', name: '오우거', rank: '보스' },
+  glutton: { icon: '😋', name: '폭식 고블린', rank: '보스' },
+};
+export const TOWER_BOSSES = ['king', 'giant', 'glutton'];
+export const towerBossOf = floor => (floor % TOWER_STAGE_FLOORS === 0 ? TOWER_BOSSES[(floor / TOWER_STAGE_FLOORS - 1) % TOWER_BOSSES.length] : null);
 export const EVENT_INFO = {
   ogre: { icon: '🪓', name: '오우거', msg: '오우거 등장! 모든 슬라임과 싸우는 거인' },
   glutton: { icon: '😋', name: '폭식 고블린', msg: '폭식 고블린 등장! Lv2 이하 슬라임을 먹어 치웁니다' },
@@ -470,25 +479,22 @@ export const EVENT_INFO = {
 };
 // 이번 라운드(층)에 켜진 특수 요소
 export function feat(s) {
-  if (s.tower) { const st = towerStage(s.round); return { horde: st >= 1, ogre: st >= 2, glutton: st >= 3, double: st >= 4 }; }
+  if (s.tower) { const st = towerStage(s.round); return { horde: st >= 1, double: st >= 4 }; }
   const e = s.round === CFG.ROUNDS ? s.event : null;
-  return { horde: e === 'horde', ogre: e === 'ogre', glutton: e === 'glutton', double: e === 'double' };
+  return { horde: e === 'horde', double: e === 'double' };
 }
 export const surfaceCap = s => (feat(s).horde ? CFG.SURFACE_CAP : 1);
 const spawnPerTick = s => (feat(s).horde ? CFG.SPAWN_PER_TICK : 1);
 function buildSpawn(s, round) {
   const f = feat(s), base = s.tower ? towerRound(round) : s.ch.rounds[round - 1];
-  // 오우거·폭식은 켜진 라운드에만 (꺼져 있으면 오우거는 빠지고, 폭식은 같은 수의 일반 고블린)
-  const table = base.filter(([t]) => f.ogre || t !== 'giant').map(([t, n]) => [t === 'glutton' && !f.glutton ? 'normal' : t, n]);
-  if (f.ogre && !table.some(([t]) => t === 'giant')) table.push(['giant', 1]);
-  if (f.glutton && !table.some(([t]) => t === 'glutton')) table.push(['glutton', 2]);
-  // 물량 배율 (오우거·보스 수는 그대로)
-  const mul = f.double ? CFG.SPAWN_COUNT_MUL : 1;
-  const groups = table.map(([t, n]) => Array(t === 'giant' ? n : Math.round(n * mul)).fill(t));
+  // 편성표의 오우거는 빼고 폭식은 같은 수의 일반 고블린으로 (보스는 아래에서 해당 라운드에만 1마리)
+  const table = base.filter(([t]) => t !== 'giant').map(([t, n]) => [t === 'glutton' ? 'normal' : t, n]);
+  const mul = f.double ? CFG.SPAWN_COUNT_MUL : 1;                // 물량 배율 (보스 제외)
+  const groups = table.map(([t, n]) => Array(Math.round(n * mul)).fill(t));
   const out = []; let more = true;
   while (more) { more = false; for (const g of groups) if (g.length) { out.push(g.shift()); more = true; } }
-  // 보스(고블린 왕): 챕터는 X-5 중간 보스, 무한의 탑은 10층 단위. 준비 단계에서 미리 정해 경고를 띄운다
-  if (s.bossRound === round) out.splice(Math.floor(out.length / 2), 0, 'king');
+  // 보스·중간 보스: 준비 단계에서 정한 1마리를 무리 한가운데에
+  if (s.bossRound === round && s.boss) out.splice(Math.floor(out.length / 2), 0, s.boss);
   return out;
 }
 
@@ -521,13 +527,14 @@ const pitOcc = (s, idx, self = null) => s.goblins.some(g => !g.dead && g.pit && 
 
 // 준비 단계 시작 시 이번 라운드(층)의 보스·이벤트를 미리 정하고 경고 메시지
 export function rollRound(s) {
-  const r = s.round, boss = s.tower ? r % TOWER_STAGE_FLOORS === 0 : r === MID_BOSS_ROUND;
-  s.bossRound = boss ? r : 0; s.bossNear = false;
-  if (boss) { say(s, `👑 경고! 이번 ${s.tower ? '층' : '라운드'}에 ${s.tower ? '' : '중간 '}보스 고블린 왕이 나타납니다`); s.fx.push({ k: 'boss', t: 'prep' }); }
-  if (!s.tower && r === CFG.ROUNDS) {
-    s.event = EVENTS[Math.floor(s.rng() * EVENTS.length)];
-    const e = EVENT_INFO[s.event]; say(s, `${e.icon} ${r}라운드 이벤트: ${e.msg}`); s.fx.push({ k: 'event', e: s.event });
-  }
+  const r = s.round;
+  s.event = s.tower ? null : r === CFG.ROUNDS ? EVENTS[Math.floor(s.rng() * EVENTS.length)] : s.event;
+  const boss = s.tower ? towerBossOf(r) : r === MID_BOSS_ROUND ? 'king'
+    : r === CFG.ROUNDS && s.event === 'ogre' ? 'giant' : r === CFG.ROUNDS && s.event === 'glutton' ? 'glutton' : null;
+  s.boss = boss; s.bossRound = boss ? r : 0; s.bossNear = false;
+  const unit = s.tower ? '층' : '라운드';
+  if (!s.tower && r === CFG.ROUNDS) { const e = EVENT_INFO[s.event]; say(s, `${e.icon} ${r}라운드 이벤트: ${e.msg}`); s.fx.push({ k: 'event', e: s.event }); }
+  else if (boss) { const b = BOSS_INFO[boss]; say(s, `${b.icon} 경고! 이번 ${unit}에 ${b.rank} ${b.name}이(가) 나타납니다`); s.fx.push({ k: 'boss', t: 'prep', b: boss }); }
 }
 export const rollBoss = rollRound;
 function startRound(s) {
@@ -766,12 +773,12 @@ export function step(s) {
   }
   computeCounts(s);
   // 스폰
-  { const ki = s.spawnList.indexOf('king'); if (ki >= 0 && ki <= 6 && !s.bossNear) { s.bossNear = true; s.fx.push({ k: 'boss', t: 'near' }); say(s, '👑 보스가 곧 들어옵니다!'); } }
+  { const ki = s.boss ? s.spawnList.indexOf(s.boss) : -1; if (ki >= 0 && ki <= 6 && !s.bossNear) { s.bossNear = true; s.fx.push({ k: 'boss', t: 'near', b: s.boss }); say(s, `${BOSS_INFO[s.boss].icon} ${BOSS_INFO[s.boss].rank}가 곧 들어옵니다!`); } }
   for (let k = 0, per = spawnPerTick(s); k < per && s.spawnList.length; k++) {   // 1초 입장 수 (군단 단계면 SPAWN_PER_TICK)
     const type = s.spawnList[0], w = (GOBLINS[type].size || 1) > 1 ? surfaceCap(s) : 1;
     if (surfaceOcc(s, 0, w)) break;
     const g = makeGoblin(s, s.spawnList.shift());
-    if (g.type === 'king') { s.fx.push({ k: 'boss', t: 'enter' }); say(s, '👑 보스 고블린 왕 입장!'); }
+    if (s.boss && g.type === s.boss && s.bossRound === s.round) { const b = BOSS_INFO[s.boss]; s.fx.push({ k: 'boss', t: 'enter', b: s.boss }); say(s, `${b.icon} ${b.rank} ${b.name} 입장!`); }
     if (trapAt(s, PATH[0][0], PATH[0][1]) && !pitOcc(s, 0)) g.pit = true;
     s.goblins.push(g);
   }

@@ -465,7 +465,7 @@ for (const c of CHAPTERS) {
 // v2.10.0: 챕터 1~9라운드 기본 · X-5 중간 보스 · X-10 랜덤 이벤트 (오우거/폭식/군단/물량 2배) · 탑은 10층 단계
 {
   const H = (seed, chapter) => createGame(seed, { autoField: false, chapter });
-  const spawnAt = (gm, r, ev) => { gm.cells.forEach(f => f.forEach(rw => rw.fill(null))); gm.queue = []; gm.round = r; ENG.rollRound(gm); if (ev) gm.event = ev; gm.prepLeft = 1; gm.phase = 'prep'; gm.spawnList = []; gm.goblins = []; step(gm); return [...gm.spawnList, ...gm.goblins.map(o => o.type)]; };
+  const spawnAt = (gm, r, ev) => { gm.cells.forEach(f => f.forEach(rw => rw.fill(null))); gm.queue = []; gm.round = r; ENG.rollRound(gm); if (ev) { gm.event = ev; gm.boss = ev === 'ogre' ? 'giant' : ev === 'glutton' ? 'glutton' : null; gm.bossRound = gm.boss ? r : 0; } gm.prepLeft = 1; gm.phase = 'prep'; gm.spawnList = []; gm.goblins = []; step(gm); return [...gm.spawnList, ...gm.goblins.map(o => o.type)]; };
   const n0 = H(107, 3); t('1~9라운드: 1초 1마리·칸당 1마리', ENG.surfaceCap(n0) === 1 && !ENG.feat(n0).horde);
   const r6 = spawnAt(H(108, 4), 6); t('1~9라운드: 오우거·폭식 없음 (폭식 자리는 일반)', !r6.includes('giant') && !r6.includes('glutton'));
   t('물량 x1: 1-3 18마리', spawnAt(H(107, 1), 3).length === 18);
@@ -475,7 +475,9 @@ for (const c of CHAPTERS) {
   t('10라운드: 4종 중 하나 랜덤 이벤트 + 경고', ENG.EVENTS.includes(g10.event) && g10.fx.some(f => f.k === 'event' && f.e === g10.event));
   const seen = new Set(); for (let sd = 1; sd <= 40; sd++) { const g = H(200 + sd, 3); g.round = 10; ENG.rollRound(g); seen.add(g.event); }
   t('10라운드 이벤트: 4종 모두 나옴 (40판)', seen.size === 4);
-  t('이벤트 오우거: 10라운드에 오우거 1마리', spawnAt(H(140, 2), 10, 'ogre').filter(x => x === 'giant').length === 1);
+  t('이벤트 오우거: 10라운드에 오우거 1마리 (폭식 없음)', (l => l.filter(x => x === 'giant').length === 1 && !l.includes('glutton'))(spawnAt(H(140, 2), 10, 'ogre')));
+  t('이벤트 폭식: 10라운드에 폭식 1마리 (오우거 없음)', (l => l.filter(x => x === 'glutton').length === 1 && !l.includes('giant'))(spawnAt(H(140, 3), 10, 'glutton')));
+  t('중간 보스: 5라운드 고블린 왕 1마리', spawnAt(H(144, 4), 5).filter(x => x === 'king').length === 1);
   const gl = spawnAt(H(141, 3), 10, 'glutton'), gn = spawnAt(H(141, 3), 10, 'horde');
   t('이벤트 폭식: 폭식 등장 (다른 이벤트에는 없음)', gl.includes('glutton') && !gn.includes('glutton') && !gn.includes('giant'));
   const d1 = spawnAt(H(142, 4), 10, 'horde').filter(x => x !== 'giant' && x !== 'king').length, d2 = spawnAt(H(142, 4), 10, 'double').filter(x => x !== 'giant' && x !== 'king').length;
@@ -483,6 +485,15 @@ for (const c of CHAPTERS) {
   const hg = H(143, 1); spawnAt(hg, 10, 'horde'); step(hg);
   t('이벤트 군단: 1초 3마리·칸당 3마리', ENG.surfaceCap(hg) === CFG.SURFACE_CAP && hg.goblins.length === CFG.SPAWN_PER_TICK);
   t('보스: 탑 편성표에는 없음', !towerRound(20).some(([k]) => k === 'king'));
+}
+// v2.10.2: 무한의 탑 보스 — 10층 왕 · 20층 오우거 · 30층 폭식 · 40층 왕 … 해당 층에만 1마리
+{
+  const tw = createGame(9, { tower: 1, autoField: false });
+  const at = f => { tw.cells.forEach(a => a.forEach(r => r.fill(null))); tw.round = f; ENG.rollRound(tw); tw.prepLeft = 1; tw.phase = 'prep'; tw.spawnList = []; tw.goblins = []; step(tw); return [...tw.spawnList, ...tw.goblins.map(o => o.type)]; };
+  const bosses = ['king', 'giant', 'glutton'], cnt = (l, k) => l.filter(x => x === k).length;
+  const ok = [[10, 'king'], [20, 'giant'], [30, 'glutton'], [40, 'king'], [50, 'giant']].every(([f, k]) => { const l = at(f); return cnt(l, k) === 1 && bosses.filter(b => b !== k).every(b => cnt(l, b) === 0); });
+  t('탑 보스: 10 왕 · 20 오우거 · 30 폭식 · 40 왕 · 50 오우거, 각 1마리', ok);
+  t('탑 보스: 보스 층 외에는 보스 없음', [9, 21, 35, 47].every(f => bosses.every(b => !at(f).includes(b))));
 }
 // v2.9.0: 비밀 족보 슬라임 공격·방어 x1.3
 {
