@@ -7,6 +7,7 @@ import {
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking } from './online.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
+import { showStory } from './story.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, lvMult, craftable, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
@@ -37,7 +38,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.11.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.12.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -621,7 +622,12 @@ function showDeck(opts = {}) {
   };
 }
 // 게임 입장: 챕터·무한의 탑 모두 덱 확인(8종) 후 시작
+// 프롤로그: 챕터 1을 처음 시작할 때 한 번 자동 재생 (이미 1챕터를 해 본 플레이어는 홈의 📖 스토리로만)
 function startGame(ch, back = showHome) {
+  if (ch === 1 && !lsGet('esd.storySeen')) {
+    lsSet('esd.storySeen', '1');
+    if (!lsGet(lsBest(1))) { showStory(() => startGame(1, back)); return; }
+  }
   const tower = ch >= TOWER_ID;
   showDeck({ okText: tower ? '♾ 무한의 탑 입장' : `⚔ 챕터 ${ch} 입장`, onConfirm: () => newGame(ch), cancelText: '◀ 뒤로', onCancel: back,
     note: tower ? '♾ <b>무한의 탑</b> 입장 전 덱을 확인하세요.' : `⚔ <b>챕터 ${ch}. ${CHAPTERS[ch - 1].name}</b> 입장 전 덱을 확인하세요.` });
@@ -678,9 +684,10 @@ function showHome() {
   showModal('Element Slime Defense', `${acct}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 골드 대량 획득' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
-    <div class="hrow"><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
+    <div class="hrow"><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   $('hTower').onclick = () => { closeModal(); showTower(); };
+  $('hStory').onclick = () => { closeModal(); showStory(showHome); };
   $('hCoupon').onclick = () => { closeModal(); showCoupon(); };
   $('hNotes').onclick = () => { closeModal(); showNotes(showHome); };
   // 관리자 계정이면 관리자 페이지(쿠폰 관리) 링크 표시
