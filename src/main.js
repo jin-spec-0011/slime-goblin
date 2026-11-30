@@ -11,7 +11,7 @@ import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, lvMult, craftable, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
+  getCell, slimeCount, PATH, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -39,7 +39,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.22.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.23.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -437,8 +437,17 @@ function applyDrop(src, cell) {
   return moveSlime(g, src, cell);
 }
 
+// 수동 모드 더블탭: 그 슬라임이 가장 가까운 같은 슬라임에게 찾아가 겹쳐짐
+const DOUBLE_TAP_MS = 350;
 function tapCell(cell) {
-  const g = ui.g;
+  const g = ui.g, now = performance.now(), lt = ui.lastTap;
+  const dbl = lt && now - lt.t < DOUBLE_TAP_MS && lt.x === cell.x && lt.y === cell.y && lt.z === cell.z;
+  ui.lastTap = dbl ? null : { ...cell, t: now };
+  if (dbl && !ui.auto && !ui.combo && getCell(g, cell.x, cell.y, cell.z)) {
+    const r = mergeToNearest(g, cell); flash(r); ui.sel = null;
+    if (r.ok && r.to) { const i = PATH_IDX.get(`${r.to.x},${r.to.y}`); if (i !== undefined) ui.floats.push({ idx: i, text: '⬆Lv', col: '#6be08a', t0: now, dx: 0 }); }
+    return;
+  }
   if (ui.combo) {
     if (!getCell(g, cell.x, cell.y, cell.z)) return;
     const i = ui.comboList.findIndex(p => p.x === cell.x && p.y === cell.y && p.z === cell.z);
@@ -952,6 +961,7 @@ function showHelp(after = null) {
     <table><tr><th>비밀 족보</th><th>재료</th><th>힌트·효과</th></tr>${jokeRows()}</table>
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
+    <p><b>👆 더블탭 겹치기</b>: 자동이 꺼져 있을 때 슬라임을 두 번 빠르게 누르면 가장 가까운 같은 슬라임에게 찾아가 겹쳐집니다(합쳐서 Lv5 이하).</p>
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다.</p>
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(최고 기록 −10층까지).</p>

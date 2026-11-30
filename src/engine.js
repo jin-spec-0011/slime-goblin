@@ -298,6 +298,25 @@ export function moveSlime(s, a, b) {
   s.cells[b.z][b.y][b.x] = A; s.cells[a.z][a.y][a.x] = B; return ok('위치 교환');
 }
 
+// 수동 더블탭: 이 칸의 슬라임이 가장 가까운 같은 슬라임을 찾아가 겹치기 (합쳐서 Lv5 이하인 것만, v2.23.0)
+// 거리 = 가로+세로 칸 수, 같으면 레벨 높은 쪽 → 경로 앞쪽
+export function mergeToNearest(s, pos) {
+  const A = getCell(s, pos.x, pos.y, pos.z || 0);
+  if (!A) return err('슬라임이 없습니다.');
+  if (!['element', 'compound', 'fusion', 'joke'].includes(A.kind)) return err('겹칠 수 없는 슬라임입니다.');
+  let best = null;
+  for (const [i, [x, y]] of PATH.entries()) {
+    if (x === pos.x && y === pos.y) continue;
+    const B = getCell(s, x, y, 0);
+    if (!B || B.key !== A.key || B.kind !== A.kind || A.lv + B.lv > CFG.MAX_LV) continue;
+    const d = Math.abs(x - pos.x) + Math.abs(y - pos.y);
+    if (!best || d < best.d || (d === best.d && (B.lv > best.lv || (B.lv === best.lv && i < best.i)))) best = { x, y, d, lv: B.lv, i };
+  }
+  if (!best) return err(`합칠 수 있는 ${A.label} 슬라임이 없습니다.`);
+  const r = moveSlime(s, { x: pos.x, y: pos.y, z: pos.z || 0 }, { x: best.x, y: best.y, z: 0 });
+  return r.ok ? { ...r, to: { x: best.x, y: best.y } } : r;
+}
+
 export function recipeHint(s, list) {
   const sl = list.map(p => getCell(s, p.x, p.y, p.z)).filter(Boolean);
   if (sl.length < 2) return { state: 'none', text: '슬라임 2개 이상을 선택하세요.' };

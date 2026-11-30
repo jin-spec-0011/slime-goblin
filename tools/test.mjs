@@ -693,4 +693,16 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const lost = 99999 - g.megas[0].hp;
   t('공성: 메가 구역에서 메가를 직접 공격 (x4)', o && lost > 0 && o.megaMul === 4);
 }
+// v2.23.0: 수동 더블탭 → 가장 가까운 같은 슬라임에 겹치기 (찾아가는 쪽이 사라지고 대상이 Lv+)
+{
+  const g = cg(601); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = [];
+  put(g, 'H', 0, 0, 0); put(g, 'H', 0, 4, 0); put(g, 'H', 3, 0, 0); put(g, 'H', 3, 0, 0);  // (1,1) Lv1 · (1,5) Lv1 · (4,1) Lv2
+  const r = ENG.mergeToNearest(g, { x: 0, y: 0, z: 0 });
+  t('더블탭: 가장 가까운 같은 원소(거리 3, Lv2)에 합쳐짐', r.ok && !getCell(g, 0, 0, 0) && getCell(g, 3, 0, 0).lv === 3 && getCell(g, 0, 4, 0).lv === 1);
+  const h = cg(602); h.cells.forEach(f => f.forEach(rw => rw.fill(null))); put(h, 'H', 0, 0, 0); put(h, 'H', 0, 4, 0);
+  const r2 = ENG.mergeToNearest(h, { x: 0, y: 0, z: 0 });
+  t('더블탭: (1,1) Lv1 → (1,5) Lv1 = Lv2', r2.ok && !getCell(h, 0, 0, 0) && getCell(h, 0, 4, 0).lv === 2);
+  const k = cg(603); k.cells.forEach(f => f.forEach(rw => rw.fill(null))); put(k, 'H', 0, 0, 0); for (let i = 0; i < 5; i++) put(k, 'H', 1, 0, 0); put(k, 'O', 2, 0, 0);
+  t('더블탭: Lv5 초과·다른 원소는 대상 아님', !ENG.mergeToNearest(k, { x: 0, y: 0, z: 0 }).ok && getCell(k, 0, 0, 0).lv === 1);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
