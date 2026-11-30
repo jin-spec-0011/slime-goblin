@@ -114,8 +114,9 @@ export const burnLevel = p => Math.max(0, Math.min(BURN_MAX, p.burn | 0));
 export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0, Math.min(BURN_MAX, b0 + (won ? 1 : -1))); return { from: b0, to: p.burn }; }
 // 현자의 돌 1개당 골드 획득 보너스 (v2.15.4: 20% → 10% 하향)
 export const STONE_GOLD = 0.1;
+export const STONE_ATK = 0.05;      // 현자의 돌 1개당 슬라임 공격 보너스
 export function modsOf(p) {
-  const u = p.upgrades, stone = 1 + 0.05 * p.stones;
+  const u = p.upgrades, stone = 1 + STONE_ATK * p.stones;
   return {
     atk: (1 + 0.1 * u.atk) * stone, hp: 1 + 0.1 * u.hp,
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
