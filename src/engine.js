@@ -59,7 +59,7 @@ export function chapterBoost(ch, now = Date.now()) {
 export const SHOP = {
   cat: { icon: '🧪', name: '촉매 +1', base: 2000, desc: '조합·메가에 쓰는 촉매 1개' },
   repair: { icon: '🏰', name: '거점 수리', base: 5000, desc: '거점 체력 최대치의 20% 회복' },
-  slime: { icon: '🫧', name: '슬라임 지급', base: 1500, desc: '덱 슬라임 1마리 즉시 지급' },
+  slime: { icon: '🫧', name: '슬라임 지급', base: 1500, desc: '덱 슬라임 1마리 즉시 지급 (챕터: Lv5)' },
 };
 export const SHOP_GROWTH = 1.5, SHOP_REPAIR = 0.2;
 export const shopPrice = (s, k) => Math.round(SHOP[k].base * Math.pow(SHOP_GROWTH, (s.shop && s.shop[k]) || 0));
@@ -68,15 +68,26 @@ export function shopCheck(s, k) {
   if (!SHOP[k]) return err('없는 상품입니다.');
   if (s.phase === 'over' || s.phase === 'won') return err('게임이 끝났습니다.');
   if (k === 'repair' && s.baseHp >= s.mods.baseHp) return err('거점 체력이 가득 차 있습니다.');
-  if (k === 'slime' && slimeCount(s) >= CFG.CAP && !PATH.some(([x, y]) => { const c = s.cells[0][y][x]; return c && c.kind === 'element' && c.lv < CFG.MAX_LV; })) return err('필드가 가득 차 지급할 자리가 없습니다.');
+  if (k === 'slime' && !s.tower && !shopLv5Cell(s)) return err('필드에 빈칸이 없어 Lv5 슬라임을 놓을 자리가 없습니다.');
+  if (k === 'slime' && s.tower && slimeCount(s) >= CFG.CAP && !PATH.some(([x, y]) => { const c = s.cells[0][y][x]; return c && c.kind === 'element' && c.lv < CFG.MAX_LV; })) return err('필드가 가득 차 지급할 자리가 없습니다.');
   return { ok: true };
+}
+// 챕터 상점 Lv5 슬라임 자리: 보스가 없는 빈칸 중 경로 가장 앞쪽
+function shopLv5Cell(s) {
+  if (slimeCount(s) >= CFG.CAP) return null;
+  const boss = new Set(s.goblins.filter(g => !g.dead && PATH[g.idx] && BOSS_INFO[g.type]).map(g => g.idx));
+  for (const [i, [x, y]] of PATH.entries()) if (!s.cells[0][y][x] && !boss.has(i)) return [x, y];
+  return null;
 }
 // 효과 적용 (골드 차감은 호출하는 쪽에서). 성공하면 구매 횟수 +1 → 다음 가격 상승
 export function shopApply(s, k) {
   const c = shopCheck(s, k); if (!c.ok) return c;
   if (k === 'cat') s.catalysts += 1;
   if (k === 'repair') { const add = Math.max(1, Math.ceil(s.mods.baseHp * SHOP_REPAIR)); s.baseHp = Math.min(s.mods.baseHp, s.baseHp + add); }
-  if (k === 'slime' && !addQueue(s)) return err('지급할 자리가 없습니다.');
+  if (k === 'slime' && !s.tower) {                           // 챕터: Lv5 슬라임을 빈칸에 즉시 배치 (v2.24.0)
+    const [x, y] = shopLv5Cell(s), e = dropElement(s), sl = makeElement(s, e.sym);
+    sl.lv = CFG.MAX_LV; recalc(sl); s.cells[0][y][x] = sl; s.fx.push({ k: 'drop', x, y }); computeCounts(s);
+  } else if (k === 'slime' && !addQueue(s)) return err('지급할 자리가 없습니다.');
   s.shop = { ...(s.shop || {}), [k]: ((s.shop && s.shop[k]) || 0) + 1 };
   say(s, `🛒 ${SHOP[k].name} 구매`);
   return ok(`🛒 ${SHOP[k].icon} ${SHOP[k].name}!`);
@@ -195,10 +206,14 @@ export function setMods(s, mods) {
 // ---------- 지급 큐 ----------
 // 슬라임 지급: 필드에 빈칸이 있으면 빈칸에 랜덤 배치. 필드가 가득 차면 덱에 쌓지 않고 (v2.9.1)
 // 같은 원소 슬라임(Lv5 미만, 경로 앞쪽 우선)에 자동으로 겹치고, 겹칠 곳도 없으면 지급되지 않는다
-function addQueue(s) {
+// 지급할 원소 1종 (덱 편성 반영)
+function dropElement(s) {
   let pool = ELEMENTS.filter(e => !e.noDrop && (s.ch.unlockAll || e.unlock <= s.round));
   if (s.deck && s.deck.length) { const d = pool.filter(e => s.deck.includes(e.sym)); if (d.length) pool = d; } // 덱 편성
-  const e = pool[Math.floor(s.rng() * pool.length)];
+  return pool[Math.floor(s.rng() * pool.length)];
+}
+function addQueue(s) {
+  const e = dropElement(s);
   if (s.autoField) {
     // 보스(고블린 왕·오우거·폭식)가 있는 칸에는 새 슬라임을 넣지 않는다: 보스가 같은 칸에서 새 슬라임과 끝없이 싸우며 멈추는 문제 (v2.15.5)
     // 일반 고블린 칸에는 그대로 떨어진다 (v2.15.6: 고블린이 필드를 덮으면 놓을 곳이 없어지는 문제 방지)

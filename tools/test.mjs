@@ -579,7 +579,12 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   g.baseHp = 5; ENG.shopApply(g, 'repair');
   t('거점 수리: 최대치 20% 회복', g.baseHp === 5 + Math.ceil(g.mods.baseHp * 0.2));
   const n0 = g.cells.flat(2).filter(Boolean).length; ENG.shopApply(g, 'slime');
-  t('슬라임 즉시 지급', g.cells.flat(2).filter(Boolean).length === n0 + 1 && ENG.shopPrice(g, 'slime') === 2250);
+  const newSl = g.cells.flat(2).filter(Boolean);
+  t('슬라임 즉시 지급 (챕터: Lv5)', newSl.length === n0 + 1 && newSl.some(c => c.lv === 5) && ENG.shopPrice(g, 'slime') === 2250);
+  const full = createGame(304, { chapter: 2 }); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (!full.cells[0][y][x]) put(full, 'C', x, y, 0);
+  t('챕터 상점 슬라임: 빈칸 없으면 구매 불가', !ENG.shopCheck(full, 'slime').ok);
+  const tw = createGame(305, { tower: 1 }); const lv0 = tw.cells.flat(2).filter(Boolean).map(c => c.lv).join(); ENG.shopApply(tw, 'slime');
+  t('탑 상점 슬라임은 기존대로 Lv1', tw.cells.flat(2).filter(Boolean).every(c => c.lv <= 2));
   t('새 판이면 가격 초기화', ENG.shopPrice(createGame(302, { chapter: 2 }), 'cat') === 2000);
 }
 // v2.15.0: 탑 시작층 구매 (11·21·31…층, 💰50,000부터 x4) · v2.15.1: 골드 → 💎 교환 제거
