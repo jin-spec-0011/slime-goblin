@@ -740,4 +740,9 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const e = ENG.restoreGame(v1);
   t('이전 저장(v1) 불러오기 → 1F', e.floor === 0 && e.floorStore.length === 3 && e.floorStore[0] === null && e.floorsOpen >= 1);
 }
+// 슬라임 정보: 강화 버프 출처별 배율 (골드 강화 · 환생)
+{
+  const p = META.newProfile(); p.upgrades.atk = 3; p.stones = 4; const m = META.modsOf(p);
+  t('강화 버프 출처: 골드 공격 ×1.3 · 환생 ×1.2 · 합계 = atk', Math.abs(m.atkUp - 1.3) < 1e-9 && Math.abs(m.stoneAtk - 1.2) < 1e-9 && Math.abs(m.atk - m.atkUp * m.stoneAtk) < 1e-9);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

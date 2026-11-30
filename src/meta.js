@@ -119,6 +119,7 @@ export function modsOf(p) {
   const u = p.upgrades, stone = 1 + STONE_ATK * p.stones;
   return {
     atk: (1 + 0.1 * u.atk) * stone, hp: 1 + 0.1 * u.hp,
+    atkUp: 1 + 0.1 * u.atk, stoneAtk: stone,                     // 출처별 배율 (슬라임 정보에 표시용)
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],

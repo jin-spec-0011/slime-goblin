@@ -40,7 +40,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.5'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.6'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -405,6 +405,20 @@ function slimeInfo(sl) {
   return `<b>${sl.name} ${sl.label} Lv${sl.lv}</b> · ${at} · ${kind}${sl.pierce ? ' · 방어 관통' : ''} · HP ${Math.ceil(sl.hp)}/${sl.maxhp} · 공격 ${sl.atk.toFixed(1)} · 방어 ${sl.def.toFixed(1)} · 효과: ${sts}`;
 }
 
+// 슬라임에 붙은 강화 버프 출처: 💰골드 강화 · 💎다이아 속성 연구 · 🔮환생(현자의 돌)
+const pct = m => `+${Math.round((m - 1) * 100)}%`;
+function buffInfo(sl) {
+  const m = ui.g.mods || {};
+  const gAtk = m.atkUp || 1, gHp = m.hp || 1, stone = m.stoneAtk || 1;
+  const dia = sl.attrs.length ? sl.attrs.reduce((a, k) => a + ((m.attrAtk || {})[k] || 1), 0) / sl.attrs.length : 1;
+  const parts = [
+    gAtk > 1 || gHp > 1 ? `💰골드 강화 공격 ${pct(gAtk)} · 체력 ${pct(gHp)}` : '💰골드 강화 없음',
+    dia > 1 ? `💎다이아 연구(${sl.attrs.map(a => ATTRS[a].icon).join('')}) 공격 ${pct(dia)}` : '💎다이아 연구 없음',
+    stone > 1 ? `🔮환생 공격 ${pct(stone)}` : '🔮환생 없음',
+  ];
+  return `<span class="buffs"><b>강화 버프</b> ${parts.join(' · ')} → <b>공격 ×${(gAtk * dia * stone).toFixed(2)} · 체력 ×${gHp.toFixed(2)}</b></span>`;
+}
+
 function refreshInfo() {
   const g = ui.g;
   if (ui.megaMode) { setInfo(`<b>메가 모드</b> · Lv5 같은 슬라임 3개 선택 (${ui.comboList.length}/3) 후 메가 버튼 · 조합 메가 ${comboMegaCount(ui.g)}/${CFG.COMBO_MEGA_MAX}`); return; }
@@ -413,7 +427,7 @@ function refreshInfo() {
     setInfo(`<b>조합 모드</b> (촉매 ${g.catalysts}) · 선택 ${ui.comboList.length}개 · ${h.text}`);
     return;
   }
-  if (ui.sel?.t === 'c') { const sl = getCell(g, ui.sel.x, ui.sel.y, ui.sel.z); if (sl) { setInfo(slimeInfo(sl) + ' · 다른 칸을 탭하면 이동/겹치기'); return; } }
+  if (ui.sel?.t === 'c') { const sl = getCell(g, ui.sel.x, ui.sel.y, ui.sel.z); if (sl) { setInfo(slimeInfo(sl) + ' · 다른 칸을 탭하면 이동/겹치기' + buffInfo(sl)); return; } }
   if (ui.sel?.t === 'q') { const q = g.queue.find(v => v.id === ui.sel.id); if (q) { setInfo(`<b>${EL[q.sym].name}(${q.sym})</b> 선택됨 · 판의 칸을 탭해 배치 (같은 원소 위 = 겹치기)`); return; } }
   setInfo(ui.msg || g.log[g.log.length - 1] || '');
 }
