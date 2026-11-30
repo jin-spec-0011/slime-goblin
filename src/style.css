@@ -322,3 +322,5 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 /* v2.26.15: 위쪽 여백 확보(시계·주소창에 가리지 않게), 아래 빈 공간은 줄이고 화면 가운데 쪽으로 */
 #app { padding-top: calc(max(12px, env(safe-area-inset-top)) + 14px); padding-bottom: max(6px, env(safe-area-inset-bottom));
   min-height: 100vh; min-height: 100dvh; box-sizing: border-box; justify-content: center; }
+/* v2.26.16: 아래 정보창 높이 고정 (슬라임을 누를 때마다 판이 위아래로 움직이던 문제) · 넘치면 창 안에서 스크롤 */
+.info { height: 96px; min-height: 96px; overflow-y: auto; box-sizing: border-box; flex: none; }

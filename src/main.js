@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.15'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.16'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -461,7 +461,7 @@ function refreshInfo() {
     return;
   }
   if (ui.megaInfo) { const mg = megaAt(g, ui.megaInfo.x, ui.megaInfo.y); if (mg) { setInfo(megaInfo(mg)); return; } ui.megaInfo = null; }
-  if (ui.sel?.t === 'c') { const sl = getCell(g, ui.sel.x, ui.sel.y, ui.sel.z); if (sl) { setInfo(slimeInfo(sl) + ' · 다른 칸을 탭하면 이동/겹치기' + buffInfo(sl)); return; } }
+  if (ui.sel?.t === 'c') { const sl = getCell(g, ui.sel.x, ui.sel.y, ui.sel.z); if (sl) { setInfo(slimeInfo(sl) + buffInfo(sl)); return; } }
   if (ui.sel?.t === 'q') { const q = g.queue.find(v => v.id === ui.sel.id); if (q) { setInfo(`<b>${EL[q.sym].name}(${q.sym})</b> 선택됨 · 판의 칸을 탭해 배치 (같은 원소 위 = 겹치기)`); return; } }
   setInfo(ui.msg || g.log[g.log.length - 1] || '');
 }
