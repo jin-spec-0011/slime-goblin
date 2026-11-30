@@ -1,0 +1,150 @@
+# Android 앱 (TWA: GitHub Pages의 PWA를 크롬 엔진으로 전체화면 실행)
+# - build   : AAB(플레이 스토어 업로드용) + APK(폰 직접 설치용) 생성 → Actions 실행 화면 하단 Artifacts에서 다운로드
+# - keystore: 업로드 키를 1회 생성해 암호화 파일(android/upload-keystore.jks.enc)로 저장소에 커밋
+# 필요한 Secret: ANDROID_KEYSTORE_PASSWORD (Settings → Secrets and variables → Actions, 24자 이상 무작위 권장)
+name: Android build
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['android/**', '.github/workflows/android.yml', 'src/main.js']
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'build = 앱 빌드 / keystore = 업로드 키 최초 생성(1회만)'
+        type: choice
+        options: [build, keystore]
+        default: build
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  KS_ENC: android/upload-keystore.jks.enc
+  KS_ALIAS: upload
+jobs:
+  keystore:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'keystore'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Generate and encrypt upload key
+        env:
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PW}" ]; then echo "::error::Secret ANDROID_KEYSTORE_PASSWORD가 없습니다. 먼저 등록하세요."; exit 1; fi
+          if [ "${#PW}" -lt 16 ]; then echo "::error::비밀번호가 너무 짧습니다 (16자 이상, 24자 이상 권장)."; exit 1; fi
+          if [ -f "$KS_ENC" ]; then echo "::error::$KS_ENC 가 이미 있습니다. 키를 덮어쓰면 기존 앱 업데이트가 막히므로 중단합니다."; exit 1; fi
+          KS="$RUNNER_TEMP/upload.jks"
+          keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 -alias "$KS_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$PW" -keypass "$PW" \
+            -dname "CN=Element Slime Defense, O=slime-goblin, C=KR"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$KS" -out "$KS_ENC" -pass env:PW
+          FP=$(keytool -list -v -keystore "$KS" -alias "$KS_ALIAS" -storepass "$PW" | awk -F': ' '/SHA256:/{print $2; exit}')
+          rm -f "$KS"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$KS_ENC"
+          git commit -m "android: 업로드 키 생성 (암호화 저장)"
+          git push
+          {
+            echo "## 업로드 키 생성 완료"
+            echo "- 암호화 파일: \`$KS_ENC\` (복호화 비밀번호 = Secret ANDROID_KEYSTORE_PASSWORD)"
+            echo "- 업로드 키 SHA-256: \`$FP\`"
+            echo "- ⚠ Secret 비밀번호를 별도 보관하세요. 분실 시 Play Console에서 업로드 키 재설정 필요."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    if: github.event_name == 'push' || inputs.task == 'build'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Version from src/main.js
+        id: ver
+        run: |
+          set -euo pipefail
+          V=$(sed -nE "s/^export const APP_VERSION = 'v([0-9]+)\.([0-9]+)\.([0-9]+)'.*/\1 \2 \3/p" src/main.js)
+          if [ -z "$V" ]; then echo "::error::src/main.js에서 APP_VERSION을 찾지 못했습니다."; exit 1; fi
+          read -r MA MI PA <<< "$V"
+          if [ "$MI" -ge 1000 ] || [ "$PA" -ge 1000 ]; then echo "::error::minor/patch는 999 이하여야 합니다."; exit 1; fi
+          # versionCode = major*1,000,000 + minor*1,000 + patch (v2.27.0 → 2027000). 버전을 올리면 항상 증가.
+          echo "code=$((MA*1000000 + MI*1000 + PA))" >> "$GITHUB_OUTPUT"
+          echo "name=$MA.$MI.$PA" >> "$GITHUB_OUTPUT"
+      - name: Decrypt upload key
+        id: key
+        env:
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -f "$KS_ENC" ] && [ -n "${PW}" ]; then
+            KS="$RUNNER_TEMP/upload.jks"
+            if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$KS_ENC" -out "$KS" -pass env:PW; then
+              echo "::error::업로드 키 복호화 실패: Secret ANDROID_KEYSTORE_PASSWORD가 키 생성 때와 다릅니다."; exit 1
+            fi
+            FP=$(keytool -list -v -keystore "$KS" -alias "$KS_ALIAS" -storepass "$PW" | awk -F': ' '/SHA256:/{print $2; exit}')
+            echo "ANDROID_KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "fp=$FP" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::업로드 키 없음 → 테스트용 debug APK만 서명됩니다 (스토어 업로드 불가)."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Gradle build
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ env.KS_ALIAS }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          TASKS="assembleDebug"
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then TASKS="bundleRelease assembleRelease"; fi
+          ./gradlew --no-daemon $TASKS \
+            -PappVersionCode=${{ steps.ver.outputs.code }} \
+            -PappVersionName=${{ steps.ver.outputs.name }}
+      - name: Collect outputs
+        run: |
+          set -euo pipefail
+          N=slime-defense-${{ steps.ver.outputs.name }}
+          mkdir -p out
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            cp android/app/build/outputs/bundle/release/app-release.aab "out/$N.aab"
+            cp android/app/build/outputs/apk/release/app-release.apk "out/$N.apk"
+            cat > out/assetlinks.json <<EOF
+          [{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+              "namespace": "android_app",
+              "package_name": "io.github.jinspec0011.slimedefense",
+              "sha256_cert_fingerprints": ["${{ steps.key.outputs.fp }}"]
+            }
+          }]
+          EOF
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "out/$N-debug.apk"
+          fi
+          {
+            echo "## Android ${{ steps.ver.outputs.name }} (versionCode ${{ steps.ver.outputs.code }})"
+            echo "- 서명: ${{ steps.key.outputs.signed == 'true' && '업로드 키 (스토어 업로드 가능)' || 'debug (폰 설치 테스트 전용)' }}"
+            [ -n "${{ steps.key.outputs.fp }}" ] && echo "- 업로드 키 SHA-256: \`${{ steps.key.outputs.fp }}\`"
+            echo "- 파일: $(ls out | tr '\n' ' ')"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ steps.ver.outputs.name }}
+          path: out/
+          retention-days: 30
+          if-no-files-found: error

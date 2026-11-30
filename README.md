@@ -29,6 +29,11 @@ ES Module과 Service Worker 때문에 `file://`로는 실행되지 않습니다.
 ## 배포
 GitHub 저장소 Settings → Pages → Source를 **GitHub Actions**로 설정한 뒤 `main`에 push.
 
+## Android 앱 (TWA)
+
+- `android/` (Bubblewrap 생성 프로젝트) + `.github/workflows/android.yml` → AAB·APK 자동 빌드
+- 출시 절차·업로드 키·도메인 인증: [`docs/ANDROID.md`](docs/ANDROID.md), 개인정보처리방침: `privacy.html`
+
 ## 온라인 랭킹 (v2.3.0)
 
 - 닉네임 + 비밀번호 계정, 무한의 탑 TOP 100 랭킹. Firebase Auth·Realtime Database를 SDK 없이 REST로 호출 (`src/online.js`)

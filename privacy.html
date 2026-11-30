@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b3447">
+<title>개인정보처리방침 · Element Slime Defense</title>
+<style>
+  :root { --bg: #2b3447; --panel: #3a4660; --line: #5b6a8a; --text: #eef2fa; --sub: #a9b6d0; --accent: #ffd34d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6;
+    font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; color: var(--accent); margin: 28px 0 8px; }
+  p, li { font-size: 14px; }
+  .sub { color: var(--sub); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .wrap { overflow-x: auto; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>개인정보처리방침</h1>
+  <p class="sub">Element Slime Defense (웹 · Android 앱 공통) · 시행일 2026-12-01</p>
+
+  <h2>1. 수집하는 정보</h2>
+  <p>게임은 계정 없이 플레이할 수 있습니다. 온라인 랭킹·쿠폰을 쓰기 위해 계정을 만든 경우에만 아래 정보를 서버(Google Firebase)에 저장합니다.</p>
+  <div class="wrap">
+  <table>
+    <tr><th>항목</th><th>목적</th><th>저장 위치</th></tr>
+    <tr><td>닉네임, 비밀번호(암호화되어 Firebase 인증에 저장, 운영자도 볼 수 없음)</td><td>로그인</td><td>Firebase Authentication</td></tr>
+    <tr><td>무한의 탑 최고 층, 기록 시각, 보유 재화 요약(골드·결정·현자의 돌)</td><td>랭킹 표시, 부정 기록 점검</td><td>Firebase Realtime Database</td></tr>
+    <tr><td>사용한 쿠폰 코드</td><td>쿠폰 중복 사용 방지</td><td>Firebase Realtime Database</td></tr>
+  </table>
+  </div>
+  <p>이메일, 전화번호, 위치, 연락처, 광고 식별자는 수집하지 않습니다. 게임 진행 데이터(강화·덱 등)는 기기 안에만 저장되며 서버로 전송되지 않습니다.</p>
+
+  <h2>2. 제3자 제공 · 처리 위탁</h2>
+  <p>정보를 판매하거나 광고 목적으로 제공하지 않습니다. 서버 저장·인증은 Google Firebase(Google LLC)를 이용하며, 데이터는 아시아(싱가포르) 리전에 저장됩니다.</p>
+
+  <h2>3. 보관 기간 · 삭제</h2>
+  <ul>
+    <li>계정 정보와 랭킹 기록은 계정 삭제 요청 시까지 보관합니다.</li>
+    <li>계정 삭제를 원하면 저장소 이슈(<a href="https://github.com/jin-spec-0011/slime-goblin/issues">GitHub Issues</a>)에 닉네임과 함께 요청하세요. 확인 후 7일 이내에 인증 계정, 닉네임, 랭킹, 쿠폰 사용 기록을 모두 삭제합니다.</li>
+    <li>기기 안의 진행 데이터는 앱 삭제 또는 브라우저 사이트 데이터 삭제로 지워집니다.</li>
+  </ul>
+
+  <h2>4. 아동</h2>
+  <p>만 14세 미만 아동의 개인정보를 의도적으로 수집하지 않습니다. 닉네임에 실명 등 개인을 알아볼 수 있는 정보를 쓰지 마세요.</p>
+
+  <h2>5. 변경</h2>
+  <p>방침이 바뀌면 이 페이지와 게임 내 업데이트 노트로 알립니다.</p>
+</main>
+</body>
+</html>
