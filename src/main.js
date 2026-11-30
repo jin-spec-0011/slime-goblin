@@ -6,7 +6,8 @@ import {
   towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones,
+  cloudKeyOk, fetchSave, fetchSaveAt, uploadSave, loadCloudLink, saveCloudLink, CLOUD_AUTO_MS } from './online.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -26,7 +27,9 @@ const TOWER_ID = CHAPTERS.length + 1;
 const STORE = { getItem: k => lsGet(k), setItem: (k, v) => lsSet(k, v) };
 const PROF = loadProfile(STORE);
 let lastSave = 0;
+let cloudRestoring = false;                         // 클라우드 복원 중: 메모리의 옛 프로필이 복원본을 덮어쓰지 않도록 저장 중지
 function saveProf(force = false) {
+  if (cloudRestoring) return;
   const now = performance.now();
   if (!force && now - lastSave < 2000) return;
   lastSave = now; PROF.lastSeen = Date.now(); saveProfile(STORE, PROF);
@@ -40,7 +43,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.9'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.27.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -812,7 +815,8 @@ function showHome() {
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 골드 대량 획득' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <div class="sndrow"><button class="btn sm" id="hSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="hVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
-    <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
+    <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>
+    <button class="btn cloudbtn${cloudConflict ? ' warn' : ''}" id="hCloud">☁ 클라우드 저장 <small>${cloudLabel()}</small></button>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   $('hTower').onclick = () => { closeModal(); showTower(); };
   if ($('hResume')) $('hResume').onclick = () => { closeModal(); resumeSaved(); };
@@ -823,13 +827,15 @@ function showHome() {
   $('hStory').onclick = () => { closeModal(); showStory(showHome); };
   $('hCoupon').onclick = () => { closeModal(); showCoupon(); };
   $('hNotes').onclick = () => { closeModal(); showNotes(showHome); };
+  $('hCloud').onclick = () => { closeModal(); showCloud(showHome); };
   // 관리자 계정이면 관리자 페이지(쿠폰 관리) 링크 표시
   if (ACC) checkAdmin().then(ok => {
-    if (!ok || !$('hNotes') || $('hAdmin')) return;
+    if (!ok || !$('hCloud') || $('hAdmin')) return;
     const a = document.createElement('a'); a.id = 'hAdmin'; a.className = 'btn adminbtn'; a.href = 'admin.html'; a.textContent = '🛠 운영자 페이지';
-    $('hNotes').parentElement.after(a);
+    $('hCloud').after(a);
   });
   if ($('hLogin')) $('hLogin').onclick = () => { closeModal(); showAccount('login', showHome); };
+  cloudAuto();                                         // 연결된 기기면 5분마다 자동 백업
   if ($('hLogout')) $('hLogout').onclick = () => { closeModal(); showModal('로그아웃', `<p><b>${escHtml(ACC.nick)}</b> 계정에서 로그아웃할까요?</p><p style="color:var(--sub)">게임 진행 데이터는 이 기기에 그대로 남습니다.</p>`, { okText: '로그아웃', onOk: () => { setAcc(null); ui.msg = '로그아웃했습니다.'; showHome(); }, altText: '취소', onAlt: showHome }); };
 }
 
@@ -928,7 +934,7 @@ function showAccount(mode = 'signup', after = showHome) {
       <label>비밀번호 <small>${PW_MIN}자 이상</small>
         <input id="aPw" type="password" name="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="${PW_MIN}" required></label>
       ${signup ? `<label>비밀번호 확인<input id="aPw2" type="password" autocomplete="new-password" minlength="${PW_MIN}" required></label>` : ''}
-      ${signup ? '<p class="tnote warn">⚠ 이메일 없이 닉네임으로 가입하므로 <b>비밀번호를 잊으면 복구할 수 없습니다.</b> 게임 진행 데이터는 지금처럼 이 기기에 저장되고, 계정은 닉네임과 탑 랭킹에만 쓰입니다.</p>' : ''}
+      ${signup ? '<p class="tnote warn">⚠ 이메일 없이 닉네임으로 가입하므로 <b>비밀번호를 잊으면 복구할 수 없습니다.</b> 게임 진행은 이 기기에 저장되고, 홈 > ☁ 클라우드 저장으로 계정에 백업해 다른 기기에서 이어갈 수 있습니다.</p>' : ''}
       <p class="astat" id="aMsg"></p>
       <button class="btn go" id="aSubmit" type="submit">${signup ? '가입하고 시작' : '로그인'}</button>
       <button class="lnk" id="aSwitch" type="button">${signup ? '이미 계정이 있어요 · 로그인' : '처음이에요 · 계정 만들기'}</button>
@@ -953,8 +959,143 @@ function showAccount(mode = 'signup', after = showHome) {
     closeModal(); after();
     syncFloor();                                      // 이 기기의 탑 기록을 바로 등록
     pushStats(true);                                  // 보유 현황 동기화
+    cloudAfterLogin(signup, after);                   // 클라우드 저장본 확인 (있으면 불러오기 제안, 없으면 첫 백업)
   });
   setTimeout(() => { try { $('aNick').focus({ preventScroll: true }); } catch { /* 무시 */ } }, 50);
+}
+
+// ---------- 클라우드 저장 (v2.27.0) ----------
+// 수동: 홈 > ☁ 클라우드 저장에서 올리기 / 불러오기. 한 번 올리거나 불러온 기기는 '연결'되어 5분마다 자동 백업
+// 충돌 방지: 다른 기기가 마지막 동기화 이후 저장했으면 자동 백업을 멈추고 사용자에게 선택을 맡긴다
+let cloudBusy = false, cloudLastAuto = 0, cloudLastKey = '', cloudConflict = false, cloudView = 0;
+function localEntries() {
+  saveProf(true);
+  const out = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (cloudKeyOk(k)) { const v = localStorage.getItem(k); if (v) out[k] = v; }
+    }
+  } catch { /* 저장소 접근 불가 */ }
+  return out;
+}
+const localSum = () => ({ gold: PROF.gold, crystals: PROF.crystals, stones: PROF.stones, towerBest: PROF.towerBest, chapter: chaptersCleared() });
+const fmtTime = ms => { if (!ms) return '-'; const d = new Date(ms), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const sumHtml = s => `💰 <b>${fmt(s.gold)}</b> · 💎 <b>${fmt(s.crystals)}</b> · 🔮 <b>${fmt(s.stones)}</b><br>♾ 탑 <b>${s.towerBest}F</b> · ⚔ 챕터 <b>${s.chapter}/${CHAPTERS.length}</b> 클리어`;
+function cloudLabel() {
+  if (!ACC) return '로그인 필요';
+  if (cloudConflict) return '⚠ 다른 기기 저장 확인';
+  const l = loadCloudLink(STORE);
+  return l && l.uid === ACC.uid ? `자동 백업 · ${fmtTime(l.at)}` : '백업 안 됨';
+}
+function cloudAccount(r) {                             // 토큰 갱신 결과 반영 (만료면 로그아웃)
+  if (r.account && ACC) setAcc({ ...ACC, ...r.account });
+  if (r.expired) setAcc(null);
+}
+async function cloudUpload() {
+  if (!ACC || cloudBusy) return { ok: false, msg: '잠시 후 다시 시도해 주세요.' };
+  cloudBusy = true;
+  try {
+    const ent = localEntries(), r = await uploadSave(ACC, ent, localSum(), APP_VERSION);
+    cloudAccount(r);
+    if (r.ok && ACC) { saveCloudLink(STORE, ACC.uid, r.at); cloudLastKey = JSON.stringify(ent); cloudLastAuto = Date.now(); cloudConflict = false; }
+    return r;
+  } catch { return { ok: false, msg: '업로드 중 오류가 발생했습니다.' }; } finally { cloudBusy = false; }
+}
+// 자동 백업: 이 기기가 이 계정에 연결되어 있고, 5분이 지났고, 진행이 바뀌었고, 다른 기기 저장이 없을 때만
+async function cloudAuto(force = false) {
+  if (!ACC || cloudBusy || cloudConflict || cloudRestoring) return;
+  const l = loadCloudLink(STORE); if (!l || l.uid !== ACC.uid) return;
+  if (!force && Date.now() - cloudLastAuto < CLOUD_AUTO_MS) return;
+  const key = JSON.stringify(localEntries()); if (key === cloudLastKey) return;
+  cloudLastAuto = Date.now();
+  try {
+    const c = await fetchSaveAt(ACC); cloudAccount(c);
+    if (!c.ok || !ACC) return;
+    if (c.at > l.at) { cloudConflict = true; ui.msg = '☁ 다른 기기에서 저장한 진행이 있습니다. 홈 > ☁ 클라우드 저장에서 확인하세요.'; return; }
+    await cloudUpload();
+  } catch { /* 자동 백업 실패는 조용히 무시 (다음 기회에 재시도) */ }
+}
+// 복원: 진행 키를 클라우드 내용으로 통째로 바꾸고 새로고침 (실패 시 원래 값으로 되돌림)
+function cloudRestore(save) {
+  const backup = {};
+  cloudRestoring = true;
+  try {
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (cloudKeyOk(k)) backup[k] = localStorage.getItem(k); }
+    Object.keys(backup).forEach(k => localStorage.removeItem(k));
+    const ent = { ...save.entries };
+    try { const p = JSON.parse(ent['esd.profile.v1']); p.lastSeen = Date.now(); ent['esd.profile.v1'] = JSON.stringify(p); } catch { /* parseSave에서 검증됨 */ }
+    for (const [k, v] of Object.entries(ent)) localStorage.setItem(k, v);   // 복원 시각부터 오프라인 보상 계산 (다른 기기 플레이 시간 중복 방지)
+    saveCloudLink(STORE, ACC.uid, save.at);
+  } catch {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (cloudKeyOk(k)) localStorage.removeItem(k); }
+      for (const [k, v] of Object.entries(backup)) if (v !== null) localStorage.setItem(k, v);
+    } catch { /* 되돌리기 실패 */ }
+    cloudRestoring = false;
+    showModal('☁ 불러오기 실패', '<p>기기 저장 공간이 부족해 불러오지 못했습니다. 이 기기의 진행은 그대로입니다.</p>', { okText: '확인', onOk: showHome });
+    return;
+  }
+  showModal('☁ 불러오기 완료', '<p>클라우드 진행을 불러왔습니다. 게임을 다시 시작합니다…</p>', { noOk: true });
+  setTimeout(() => location.reload(), 600);
+}
+function showCloud(back = showHome, note = '') {
+  if (!ACC) {
+    showModal('☁ 클라우드 저장', '<p>클라우드 저장은 계정에 보관되어 <b>로그인</b>이 필요합니다.</p><p style="color:var(--sub)">다른 기기에서 같은 닉네임으로 로그인하면 진행을 이어갈 수 있습니다.</p>',
+      { okText: '로그인 · 가입', onOk: () => showAccount('login', () => showCloud(back)), altText: '◀ 홈', onAlt: back });
+    return;
+  }
+  const link = loadCloudLink(STORE), linked = link?.uid === ACC.uid, view = ++cloudView;
+  showModal('☁ 클라우드 저장', `${note ? `<p class="cnote">${note}</p>` : ''}<div class="cbox">
+      <div class="crow"><span class="ck">📱 이 기기</span><span class="cv">${sumHtml(localSum())}</span></div>
+      <div class="crow"><span class="ck">☁ 클라우드</span><span class="cv" id="cCloud">확인 중…</span></div>
+    </div>
+    <p class="astat" id="cMsg"></p>
+    <div class="hrow"><button class="btn up" id="cUp" disabled>⬆ 클라우드에 저장</button><button class="btn" id="cDown" disabled>⬇ 이 기기로 불러오기</button></div>
+    <p class="tnote">${linked ? `🔄 자동 백업 켜짐 · 마지막 동기화 ${fmtTime(link.at)}<br>홈 화면을 열거나 앱을 내릴 때 5분마다 이 기기 진행을 올립니다.` : '이 기기에서 한 번 저장하거나 불러오면 이후 <b>자동 백업</b>이 켜집니다.'}<br>업데이트 노트·소리 등 기기 설정은 올리지 않습니다.</p>`,
+    { okText: '◀ 돌아가기', onOk: back });
+  const live = () => view === cloudView && !$('modal').classList.contains('hidden') && $('cCloud');
+  const setMsg = (t, ok = false) => { if (live()) { $('cMsg').textContent = t; $('cMsg').classList.toggle('ok', ok); } };
+  let cloud = null;
+  fetchSave(ACC).then(r => {
+    cloudAccount(r);
+    if (!live()) return;
+    if (!ACC) { $('cCloud').textContent = '로그인이 만료되었습니다.'; return; }
+    if (!r.ok) { $('cCloud').textContent = r.corrupt ? '저장본 손상 (새로 저장하면 덮어씁니다)' : `확인 실패: ${r.msg}`; $('cUp').disabled = !r.corrupt; return; }
+    cloud = r.save;
+    $('cCloud').innerHTML = cloud ? `${sumHtml(cloud.sum)}<br><small>${fmtTime(cloud.at)} 저장${cloud.ver ? ` · ${escHtml(cloud.ver)}` : ''}</small>` : '저장본 없음';
+    $('cUp').disabled = false; $('cDown').disabled = !cloud;
+    if (cloud && linked && cloud.at > link.at) setMsg('⚠ 다른 기기에서 더 나중에 저장했습니다. 어느 쪽을 남길지 골라 주세요.');
+  });
+  $('cUp').onclick = () => {
+    const doUp = async () => {
+      showCloud(back, '⬆ 올리는 중…');
+      const r = await cloudUpload();
+      showCloud(back, r.ok ? `✅ 클라우드에 저장했습니다.${r.dropped ? ' (일시정지 저장본은 용량 때문에 제외)' : ''}` : `❌ 저장 실패: ${escHtml(r.msg || '')}`);
+    };
+    if (!cloud) { doUp(); return; }
+    const s = cloud.sum, l = localSum(), lose = s.towerBest > l.towerBest || s.stones > l.stones || s.chapter > l.chapter;
+    showModal('⬆ 클라우드에 덮어쓰기', `<p>클라우드 저장본을 <b>이 기기 진행으로 덮어씁니다.</b></p><div class="cbox"><div class="crow"><span class="ck">지워질 클라우드</span><span class="cv">${sumHtml(s)}</span></div><div class="crow"><span class="ck">올릴 이 기기</span><span class="cv">${sumHtml(l)}</span></div></div>${lose ? '<p class="tnote warn">⚠ 클라우드 쪽 진행(탑·현자의 돌·챕터)이 더 많습니다. 덮어쓰면 되돌릴 수 없습니다.</p>' : ''}`,
+      { okText: '⬆ 덮어쓰기', onOk: doUp, altText: '취소', onAlt: () => showCloud(back) });
+  };
+  $('cDown').onclick = () => {
+    if (!cloud) return;
+    const g = ui.g, playing = g && g.phase !== 'over' && g.phase !== 'won' && (g.phase === 'run' || g.round > 1);
+    showModal('⬇ 이 기기로 불러오기', `<p>이 기기 진행을 <b>클라우드 저장본으로 바꿉니다.</b></p><div class="cbox"><div class="crow"><span class="ck">지워질 이 기기</span><span class="cv">${sumHtml(localSum())}</span></div><div class="crow"><span class="ck">불러올 클라우드</span><span class="cv">${sumHtml(cloud.sum)}</span></div></div><p class="tnote warn">⚠ 이 기기의 현재 진행은 사라지고 되돌릴 수 없습니다.${playing ? ' 진행 중인 판도 끝납니다.' : ''}</p>`,
+      { okText: '⬇ 불러오기', onOk: () => cloudRestore(cloud), altText: '취소', onAlt: () => showCloud(back) });
+  };
+}
+// 로그인 직후: 클라우드 저장본이 있으면 불러오기를 제안, 없으면 이 기기 진행으로 첫 백업 (가입 직후 포함)
+async function cloudAfterLogin(signup, after) {
+  if (!ACC) return;
+  cloudConflict = false;                              // 다른 계정의 충돌 표시 초기화
+  const link = loadCloudLink(STORE);
+  if (link && link.uid === ACC.uid) { cloudAuto(true); return; }      // 이미 연결된 기기
+  const r = await fetchSave(ACC); cloudAccount(r);
+  if (!r.ok || !ACC) return;
+  if (!r.save) { await cloudUpload(); if (!$('modal').classList.contains('hidden') && $('hCloud')) $('hCloud').querySelector('small').textContent = cloudLabel(); return; }
+  if (signup) return;
+  showCloud(after, '☁ 이 계정에 클라우드 저장본이 있습니다. 이어서 하려면 <b>⬇ 이 기기로 불러오기</b>를 누르세요.');
 }
 
 // ---------- 비밀 족보 발견 기록 ----------
@@ -1234,11 +1375,11 @@ function firstScreen() {
     if (!ACC && !lsGet('esd.accountAsked')) { lsSet('esd.accountAsked', '1'); showAccount('signup', showHome); }
     else showHome();
   }
-  syncFloor(); pushStats(true);
+  syncFloor(); pushStats(true); cloudAuto(true);
 }
 if (!lsGet('esd.seenComic')) { lsSet('esd.seenComic', '1'); lsSet('esd.seenHelp', '1'); showComic(afterIntro); }
 else afterIntro();
-document.addEventListener('visibilitychange', () => { if (document.hidden) { saveProf(true); pushStats(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveProf(true); pushStats(true); cloudAuto(); } });
 window.addEventListener('pagehide', () => saveProf(true));
 // HUD의 챕터-라운드를 누르면 홈 (진행 중이면 포기 확인)
 $('hRound').parentElement.style.cursor = 'pointer';

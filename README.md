@@ -49,3 +49,10 @@ GitHub 저장소 Settings → Pages → Source를 **GitHub Actions**로 설정�
 - 전투력 = 공격 x 덱 속성 연구 평균 x sqrt(체력) x sqrt(지급 속도) x sqrt(거점 체력)
 - 전투력이 기준보다 높으면 고블린 체력 x 비율^(ADAPT_ALPHA + ADAPT_CURVE x ln 비율), 공격·골드 보상은 그 제곱근. 기준보다 낮으면 변화 없음
 - 무한의 탑은 적용하지 않음 (랭킹 공정성)
+
+## 클라우드 저장 (v2.27.0)
+
+- 홈 > ☁ 클라우드 저장: 진행 데이터(`esd.profile.v1`, 챕터 기록, 비밀 족보, 일시정지 저장본)를 `saves/{uid}`에 백업·복원. 로그인 필요
+- 저장 형식: `{ v:1, data:"<JSON 문자열>", at(서버 시각), ver, sum }`, data 최대 200,000자 (`src/online.js` `CLOUD_MAX`와 규칙 동일)
+- 한 번 저장·불러오기 한 기기는 `esd.cloudLink`로 연결되어 5분마다 자동 백업. 다른 기기가 더 나중에 저장했으면 자동 백업을 멈추고 사용자 선택
+- 배포 전 `database.rules.json`의 `saves` 규칙을 Firebase 콘솔에 게시해야 동작 (미게시 시 "권한이 없습니다")

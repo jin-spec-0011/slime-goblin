@@ -758,4 +758,27 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   setMods(g, { atk: 3, hp: 1.2, attrAtk: { [mg.attrs[0]]: 1.2 } });
   t('메가: 쉬는 층 메가에도 강화 반영', Math.abs(mg.atk - a0 * 3.6) < 1e-6 && g.floorStore[0].megas[0] === mg);
 }
+// v2.27.0: 클라우드 저장 (순수 함수)
+{
+  t('클라우드 키: 진행 키만 허용', ON.cloudKeyOk('esd.profile.v1') && ON.cloudKeyOk('esd.best.3') && ON.cloudKeyOk('esd.jokes') && !ON.cloudKeyOk('esd.account') && !ON.cloudKeyOk('esd.sound') && !ON.cloudKeyOk('esd.rankCache') && !ON.cloudKeyOk('esd.cloudLink') && !ON.cloudKeyOk('esd.best.x'));
+  const prof = META.newProfile(); prof.gold = 1234.7; prof.towerBest = 12; prof.stones = 3;
+  const ent = { 'esd.profile.v1': JSON.stringify(prof), 'esd.best.1': '11', 'esd.account': '{"uid":"x"}', 'esd.jokes': '', 'esd.unlockedChapter': '2' };
+  const pk = ON.packSave(ent, { ...prof, chapter: 1 }, 'v2.27.0');
+  const data = pk.ok ? JSON.parse(pk.body.data) : {};
+  t('packSave: 계정·빈 값 제외, 진행 키 포함', pk.ok && !('esd.account' in data) && !('esd.jokes' in data) && data['esd.best.1'] === '11' && data['esd.unlockedChapter'] === '2');
+  t('packSave: 요약 정수화', pk.ok && pk.body.sum.gold === 1234 && pk.body.sum.towerBest === 12 && pk.body.sum.chapter === 1 && pk.body.v === 1);
+  t('packSave: 프로필 없으면 거부', !ON.packSave({ 'esd.best.1': '11' }, {}).ok);
+  const big = ON.packSave({ ...ent, 'esd.savedGame': 'x'.repeat(ON.CLOUD_MAX) }, prof);
+  t('packSave: 용량 초과 시 일시정지 저장본 제외', big.ok && big.dropped && !JSON.parse(big.body.data)['esd.savedGame']);
+  t('packSave: 그래도 초과면 거부', !ON.packSave({ 'esd.profile.v1': 'x'.repeat(ON.CLOUD_MAX + 1) }, prof).ok);
+  const ps = ON.parseSave({ ...pk.body, at: 1700000000000 });
+  t('parseSave: 왕복', ps && ps.at === 1700000000000 && ps.entries['esd.best.1'] === '11' && ps.sum.stones === 3 && ps.ver === 'v2.27.0');
+  t('parseSave: 손상·형식 불일치 거부', ON.parseSave(null) === null && ON.parseSave({ v: 1, data: '{bad' }) === null && ON.parseSave({ v: 2, data: '{}' }) === null && ON.parseSave({ v: 1, data: '{"esd.best.1":"11"}' }) === null && ON.parseSave({ v: 1, data: JSON.stringify({ 'esd.profile.v1': '{"v":9}' }) }) === null);
+  t('parseSave: 허용 안 된 키 무시', ON.parseSave({ v: 1, data: JSON.stringify({ 'esd.profile.v1': JSON.stringify(prof), 'esd.account': 'hack' }) })?.entries['esd.account'] === undefined);
+  const mem = {}; const st = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
+  ON.saveCloudLink(st, 'u1', 123);
+  t('클라우드 연결 저장/읽기', ON.loadCloudLink(st)?.uid === 'u1' && ON.loadCloudLink(st)?.at === 123 && ON.loadCloudLink({ getItem: () => '{bad' }) === null);
+  const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'));
+  t('DB 규칙: saves 본인만 · 길이 상한 일치', rules.rules.saves?.$uid?.['.read']?.includes('auth.uid === $uid') && rules.rules.saves.$uid['.validate'].includes(`<= ${ON.CLOUD_MAX}`));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

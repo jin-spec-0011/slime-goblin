@@ -1,6 +1,6 @@
 // 온라인 기능: 닉네임 계정 + 무한의 탑 랭킹 (Firebase Auth / Realtime Database REST)
 // - SDK 없이 fetch만 사용 (PWA 용량 증가 없음)
-// - 진행 데이터(골드·강화 등)는 업로드하지 않는다. 클라우드에는 닉네임·탑 최고 층만 저장
+// - 진행 데이터(골드·강화 등)는 기본적으로 기기 저장. 클라우드 저장(v2.27.0)은 saves/{uid}에 본인만 읽기/쓰기
 // - 네트워크 실패는 예외 대신 { ok:false, msg } 로 돌려준다 (게임은 오프라인으로 계속)
 // DOM 의존 없음: Node 테스트에서 순수 함수 검증 가능
 
@@ -310,4 +310,72 @@ export async function hideFromRanking(acc) {
   const w = await req(dbUrl(`ranking/${t.account.uid}`, t.account.idToken), { method: 'DELETE' });
   if (w.ok) rankMem = null;
   return { ok: w.ok, account: t.account, msg: w.ok ? '' : dbErr(w) };
+}
+
+// ---------- 클라우드 저장 (v2.27.0) ----------
+// saves/{uid} = { v:1, data:"<진행 키 JSON 문자열>", at(서버 시각), ver, sum:{gold,crystals,stones,towerBest,chapter} }
+// 본인만 읽기/쓰기. data를 문자열로 저장하는 이유: Firebase 키 제약('.' 금지) 회피 + 규칙에서 길이 상한 검사
+export const CLOUD_LINK_KEY = 'esd.cloudLink';      // 이 기기가 클라우드와 연결된 계정·마지막 동기화 시각 { uid, at }
+export const CLOUD_MAX = 200000;                    // data 문자열 최대 길이 (규칙과 동일)
+export const CLOUD_AUTO_MS = 5 * 60 * 1000;         // 자동 백업 최소 간격 5분 (무료 한도 절약)
+const CLOUD_EXACT = ['esd.profile.v1', 'esd.unlockedChapter', 'esd.bestRound', 'esd.jokes', 'esd.savedGame', 'esd.storySeen'];
+// 진행 데이터 키만 올린다 (계정·랭킹 캐시·소리·도움말 표시 여부 등 기기 설정은 제외)
+export const cloudKeyOk = k => typeof k === 'string' && (CLOUD_EXACT.includes(k) || /^esd\.best\.\d{1,3}$/.test(k));
+const num0 = v => Math.max(0, Math.floor(+v || 0));
+export function saveSummary(profile, chapter) {
+  return { gold: num0(profile?.gold), crystals: num0(profile?.crystals), stones: num0(profile?.stones), towerBest: num0(profile?.towerBest), chapter: num0(chapter) };
+}
+// 진행 키 묶기: 허용 키 + 비어 있지 않은 문자열만. 너무 크면 일시정지 저장본부터 뺀다
+export function packSave(entries, sum, ver = '') {
+  const keep = {};
+  for (const [k, v] of Object.entries(entries || {})) if (cloudKeyOk(k) && typeof v === 'string' && v !== '') keep[k] = v;
+  if (!keep['esd.profile.v1']) return { ok: false, msg: '저장할 진행 데이터가 없습니다.' };
+  let data = JSON.stringify(keep), dropped = false;
+  if (data.length > CLOUD_MAX && keep['esd.savedGame']) { delete keep['esd.savedGame']; data = JSON.stringify(keep); dropped = true; }
+  if (data.length > CLOUD_MAX) return { ok: false, msg: '진행 데이터가 너무 커서 올릴 수 없습니다.' };
+  return { ok: true, dropped, body: { v: 1, data, ver: String(ver).slice(0, 20), sum: saveSummary(sum, sum?.chapter) } };
+}
+// 서버 응답 -> { at, ver, sum, entries } (손상·형식 불일치면 null)
+export function parseSave(body) {
+  if (!body || typeof body !== 'object' || body.v !== 1 || typeof body.data !== 'string') return null;
+  let raw; try { raw = JSON.parse(body.data); } catch { return null; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const entries = {};
+  for (const [k, v] of Object.entries(raw)) if (cloudKeyOk(k) && typeof v === 'string') entries[k] = v;
+  if (!entries['esd.profile.v1']) return null;
+  try { const p = JSON.parse(entries['esd.profile.v1']); if (!p || p.v !== 1) return null; } catch { return null; }
+  return { at: typeof body.at === 'number' ? body.at : 0, ver: typeof body.ver === 'string' ? body.ver : '', sum: saveSummary(body.sum, body.sum?.chapter), entries };
+}
+export function loadCloudLink(storage) {
+  try { const l = JSON.parse(storage?.getItem(CLOUD_LINK_KEY) || 'null'); return l && typeof l.uid === 'string' && typeof l.at === 'number' ? l : null; } catch { return null; }
+}
+export function saveCloudLink(storage, uid, at) { try { storage?.setItem(CLOUD_LINK_KEY, JSON.stringify({ uid, at })); } catch { /* 무시 */ } }
+
+// 클라우드 저장본 전체 (없으면 save: null)
+export async function fetchSave(acc) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const r = await req(dbUrl(`saves/${t.account.uid}`, t.account.idToken));
+  if (!r.ok) return { ok: false, msg: dbErr(r), account: t.account };
+  if (r.body === null) return { ok: true, save: null, account: t.account };
+  const save = parseSave(r.body);
+  if (!save) return { ok: false, msg: '클라우드 저장본이 손상되었습니다.', account: t.account, corrupt: true };
+  return { ok: true, save, account: t.account };
+}
+// 저장 시각만 (자동 백업 전 다른 기기 저장 여부 확인용, 작은 요청)
+export async function fetchSaveAt(acc) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const r = await req(dbUrl(`saves/${t.account.uid}/at`, t.account.idToken));
+  if (!r.ok) return { ok: false, msg: dbErr(r), account: t.account };
+  return { ok: true, at: typeof r.body === 'number' ? r.body : 0, account: t.account };
+}
+// 업로드 (덮어쓰기). 성공 시 서버 시각 at을 돌려준다
+export async function uploadSave(acc, entries, sum, ver) {
+  const pk = packSave(entries, sum, ver); if (!pk.ok) return pk;
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const a = t.account;
+  const w = await req(dbUrl(`saves/${a.uid}`, a.idToken), json('PUT', { ...pk.body, at: { '.sv': 'timestamp' } }));
+  if (!w.ok) return { ok: false, msg: dbErr(w), account: a };
+  let at = typeof w.body?.at === 'number' ? w.body.at : 0;
+  if (!at) { const r = await req(dbUrl(`saves/${a.uid}/at`, a.idToken)); at = typeof r.body === 'number' ? r.body : Date.now(); }
+  return { ok: true, at, dropped: pk.dropped, account: a };
 }
