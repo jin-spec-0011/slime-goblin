@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.14'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.13'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -413,10 +413,7 @@ function renderHud() {
   $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
 }
 
-function setInfo(html) {
-  const el = $('info'); if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html;
-  if (html) { const a = document.querySelector('.actions'); if (a) el.style.top = `${a.offsetTop - el.offsetHeight - 6}px`; }   // 버튼 바로 위에 띄움
-}
+function setInfo(html) { $('info').innerHTML = html; }
 
 function slimeInfo(sl) {
   const sts = sl.status.map(s => STATUS[s.name].label).join(', ');
@@ -463,8 +460,7 @@ function refreshInfo() {
   if (ui.megaInfo) { const mg = megaAt(g, ui.megaInfo.x, ui.megaInfo.y); if (mg) { setInfo(megaInfo(mg)); return; } ui.megaInfo = null; }
   if (ui.sel?.t === 'c') { const sl = getCell(g, ui.sel.x, ui.sel.y, ui.sel.z); if (sl) { setInfo(slimeInfo(sl) + ' · 다른 칸을 탭하면 이동/겹치기' + buffInfo(sl)); return; } }
   if (ui.sel?.t === 'q') { const q = g.queue.find(v => v.id === ui.sel.id); if (q) { setInfo(`<b>${EL[q.sym].name}(${q.sym})</b> 선택됨 · 판의 칸을 탭해 배치 (같은 원소 위 = 겹치기)`); return; } }
-  if (ui.msg !== ui.lastMsg) { ui.lastMsg = ui.msg; ui.msgAt = performance.now(); }
-  setInfo(ui.msg || '');   // v2.26.14: 평소에는 안내창 없음 (진행 기록 대신 알림·선택 정보만 잠깐 표시)
+  setInfo(ui.msg || g.log[g.log.length - 1] || '');
 }
 
 // ---------- 입력 ----------
@@ -1216,7 +1212,7 @@ function frame(t) {
   if (!ui.paused && !modalOpen && g.phase !== 'over' && g.phase !== 'won' && !document.hidden) {
     ui.acc += dt * ui.speed;
     while (ui.acc >= CFG.TICK_MS) {
-      ui.acc -= CFG.TICK_MS; step(g); collectFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
+      ui.acc -= CFG.TICK_MS; step(g); collectFx(); ui.msg = '';
       if (ui.auto) runAuto();
       if (ui.sel?.t === 'q' && !g.queue.some(q => q.id === ui.sel.id)) ui.sel = null;
       if (ui.sel?.t === 'c' && !getCell(g, ui.sel.x, ui.sel.y, ui.sel.z)) ui.sel = null;
