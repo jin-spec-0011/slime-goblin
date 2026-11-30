@@ -39,7 +39,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.20.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.20.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -758,7 +758,9 @@ function showHome() {
     : `<div class="acct"><span>👤 게스트 <small>랭킹 미등록</small></span><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
-  showModal('Element Slime Defense', `${acct}${resume}
+  const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
+  const wallet = `<div class="wallet"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정">💎 <b>${num(PROF.crystals)}</b></span><span title="현자의 돌">🔮 <b>${num(PROF.stones)}</b></span></div>`;
+  showModal('Element Slime Defense', `${acct}${wallet}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 골드 대량 획득' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });

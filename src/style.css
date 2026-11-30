@@ -270,3 +270,8 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 
 /* 랭킹: 현자의 돌 배지 */
 .rank .nm .stn { font-style: normal; font-size: 11px; color: #d7c2ff; background: #3a2a55; border-radius: 99px; padding: 0 6px; margin-left: 5px; white-space: nowrap; }
+
+/* 홈: 계정 아래 보유 재화 */
+.wallet { display: grid; grid-template-columns: 1.8fr 1fr 1fr; gap: 6px; margin: -2px 0 10px; }
+.wallet span { display: flex; align-items: center; justify-content: center; gap: 4px; background: #1f2636; border: 2px solid var(--line); border-radius: 10px; padding: 7px 4px; font-size: 14px; white-space: nowrap; min-width: 0; }
+.wallet b { color: var(--accent); font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
