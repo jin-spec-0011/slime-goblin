@@ -774,4 +774,17 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('도감: 불 슬라임 공격 = 기본 × 1.8 × 1.2, HP = 기본 × 1.3', Math.abs(s.atk - b.atk * 1.8 * 1.2) < 1e-9 && s.maxhp === Math.round(b.maxhp / (b.modHp || 1) * 1.3));
   t('도감: Lv5가 Lv1보다 강함 · 화학/합성/비밀 족보도 생성', s5.atk > s.atk && ENG.codexSlime('compound', RECIPES[0].key) && ENG.codexSlime('fusion', FUSIONS[0].key) && ENG.codexSlime('joke', JOKES[0].key) && !ENG.codexSlime('element', 'NOPE'));
 }
+// v2.28.0: 신규 원소 4종 · 화학 족보 5종 · 비밀 족보 8종 — 조합으로 만들어지고 그림이 있음
+{
+  const mk = (need) => { const g = cg(910); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.catalysts = 9; g.round = 9; let i = 0;
+    for (const [sym, n] of Object.entries(need)) for (let k = 0; k < n; k++) { put(g, sym, i % 5, Math.floor(i / 5), 0); i++; }
+    const cells = []; for (let j = 0; j < i; j++) cells.push({ x: j % 5, y: Math.floor(j / 5), z: 0 });
+    const r = combine(g, cells); return r.ok ? getCell(g, 0, 0, 0) : null; };
+  const newR = ['LiOH', 'HF', 'CaO', 'CaCO3', 'HI'], newJ = ['NACHO', 'CHOCO', 'NOON', 'COCO', 'LION', 'UFO', 'CAN', 'HIHI'];
+  const okR = newR.every(k => mk(RECIPES.find(r => r.key === k).need)?.key === k), okJ = newJ.every(k => mk(JOKES.find(j => j.key === k).need)?.key === k);
+  t('신규 화학 족보 5종 조합 성공', okR);
+  t('신규 비밀 족보 8종 조합 성공', okJ);
+  t('신규 원소·족보 그림 파일 17개 존재', ['Li', 'F', 'Ca', 'I', ...newR, ...newJ].every(k => existsSync(`assets/slime_${k}.png`)));
+  t('신규 원소는 덱에 넣어야 지급 (기본 덱에 없음)', !META.newProfile().deck.some(s => ['Li', 'F', 'Ca', 'I'].includes(s)) && META.DECK_POOL.includes('Li'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

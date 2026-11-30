@@ -132,6 +132,11 @@ export const ELEMENTS = [
   { sym: 'Cl', attr: 'poison', name: '염소',   color: '#8fd14f', hp: 30, atk: 4, def: 1, unlock: 5, st: { name: 'poison', every: 1, dur: 4, mul: 0.5 } },
   { sym: 'S',  attr: 'fire', name: '황',     color: '#f2d21b', hp: 35, atk: 4, def: 2, unlock: 5, st: { name: 'corrode', every: 1, dur: 3, mul: 0.5 } },
   { sym: 'U',  attr: 'rad', name: '우라늄', color: '#a64dff', hp: 40, atk: 8, def: 2, unlock: 7, st: { name: 'radiate', every: 1, dur: 3, mul: 0.5, aoe: 0.3 } },
+  // ---- v2.28.0 신규 원소 4종 (덱에 넣어야 지급됨) ----
+  { sym: 'Li', attr: 'elec', name: '리튬',     color: '#d8d6f0', hp: 22, atk: 6, def: 0, unlock: 5, st: { name: 'chain', every: 1, mul: 0.7 } },
+  { sym: 'F',  attr: 'poison', name: '플루오린', color: '#8ad44a', hp: 26, atk: 6, def: 0, unlock: 5, st: { name: 'corrode', every: 1, dur: 3, mul: 0.8 } },
+  { sym: 'Ca', attr: 'earth', name: '칼슘',     color: '#c8c8c8', hp: 52, atk: 3, def: 3, unlock: 7, st: { name: 'stun', every: 3, dur: 1 } },
+  { sym: 'I',  attr: 'ice', name: '아이오딘',   color: '#9a7ae0', hp: 28, atk: 4, def: 1, unlock: 7, st: { name: 'slow', every: 1, dur: 3 } },
 ];
 
 // 화합물 족보 (재료는 원소 슬라임 개수 기준)
@@ -151,6 +156,12 @@ export const RECIPES = [
   { key: 'UO2',   label: 'UO₂',   name: '이산화우라늄', need: { U: 1, O: 2 },    hp: 50, atk: 11, def: 3, color: '#4a5a3a', st: { name: 'radiate', every: 1, dur: 3, mul: 0.8, aoe: 0.4 } },
   { key: 'NaOH',  label: 'NaOH',  name: '가성소다', need: { Na: 1, O: 1, H: 1 }, hp: 44, atk: 9, def: 2, color: '#eef0ff', st: { name: 'corrode', every: 1, dur: 4, mul: 0.7 } },
   { key: 'H2O2',  label: 'H₂O₂',  name: '과산화수소', need: { H: 2, O: 2 },      hp: 40, atk: 8, def: 1, color: '#bfe8ff', st: { name: 'burn', every: 1, dur: 3, mul: 0.6 } },
+  // ---- v2.28.0 신규 원소 화학 족보 5종 ----
+  { key: 'LiOH',  label: 'LiOH',  name: '수산화리튬', need: { Li: 1, O: 1, H: 1 }, hp: 42, atk: 9, def: 2, color: '#cfe6ff', st: { name: 'chain', every: 1, mul: 0.8 } },
+  { key: 'HF',    label: 'HF',    name: '플루오린화수소', need: { H: 1, F: 1 },    hp: 36, atk: 10, def: 1, color: '#bfe6b0', st: { name: 'corrode', every: 1, dur: 3, mul: 0.8 } },
+  { key: 'CaO',   label: 'CaO',   name: '산화칼슘',   need: { Ca: 1, O: 1 },       hp: 60, atk: 5, def: 4, color: '#eeeeee', st: { name: 'burn', every: 1, dur: 3, mul: 0.6 } },
+  { key: 'CaCO3', label: 'CaCO₃', name: '탄산칼슘',   need: { Ca: 1, C: 1, O: 3 }, hp: 75, atk: 6, def: 6, color: '#f4f4f4', st: { name: 'stun', every: 3, dur: 1 } },
+  { key: 'HI',    label: 'HI',    name: '아이오딘화수소', need: { H: 1, I: 1 },    hp: 38, atk: 8, def: 1, color: '#9a7ae0', st: { name: 'corrode', every: 1, dur: 3, mul: 0.6 } },
 ];
 
 // 비밀 족보: 말도 안 되지만 위트 있는 '화학식'. 정확히 일치하면 화학 족보·속성 합성보다 우선
@@ -167,6 +178,15 @@ export const JOKES = [
   { key: 'COOKER', label: '전기밥솥', name: '전기밥솥', need: { FIRE: 1, WATER: 1, ELEC: 1 }, hint: '불·물·전기로 밥을 짓는 기계', color: '#e8eef8', hp: 70, atk: 4, def: 4, healAura: 0.04, st: [{ name: 'slow', every: 2, dur: 1 }] },
   { key: 'NADIVE', label: 'Na+물',  name: '나트륨 다이빙', need: { Na: 1, WATER: 1 },   hint: '절대 물에 넣지 마시오',        color: '#4aa8ff', hp: 30, atk: 10, def: 0, st: [{ name: 'explode', every: 2, mul: 2.0 }] },
   { key: 'FEFEFE', label: 'FeFeFe', name: '철벽',       need: { Fe: 3 },               hint: '철철철',                       color: '#6a7080', hp: 110, atk: 4, def: 9, st: [{ name: 'defdown', every: 1, dur: 3, val: 2, cap: 10 }] },
+  // ---- v2.28.0 신규 비밀 족보 8종 ----
+  { key: 'NACHO',  label: 'NaCHO',  name: '나초',       need: { Na: 1, C: 1, H: 1, O: 1 }, hint: '바삭한 멕시코 과자',       color: '#f2c24a', hp: 40, atk: 10, def: 1, st: [{ name: 'explode', every: 2, mul: 1.2 }, { name: 'burn', every: 1, dur: 2, mul: 0.5 }] },
+  { key: 'CHOCO',  label: 'CHOCO',  name: '초코',       need: { C: 2, H: 1, O: 2 },    hint: '달콤한 갈색 간식',             color: '#7a4a2a', hp: 60, atk: 5,  def: 2, healAura: 0.03, st: [{ name: 'slow', every: 1, dur: 2 }] },
+  { key: 'NOON',   label: 'NOON',   name: '정오',       need: { N: 2, O: 2 },          hint: '해가 가장 높은 시간',          color: '#ffd23a', hp: 46, atk: 10, def: 1, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.7, aoe: 0.3 }] },
+  { key: 'COCO',   label: 'COCO',   name: '코코',       need: { C: 2, O: 2 },          hint: '단단한 열대 열매',             color: '#8a5a3a', hp: 90, atk: 4,  def: 7, st: [{ name: 'stun', every: 3, dur: 1 }] },
+  { key: 'LION',   label: 'LiON',   name: '라이온',     need: { Li: 1, O: 1, N: 1 },   hint: '초원의 왕',                    color: '#f0a83a', hp: 50, atk: 13, def: 2, st: [{ name: 'chain', every: 1, mul: 0.6 }, { name: 'stun', every: 4, dur: 1 }] },
+  { key: 'UFO',    label: 'UFO',    name: '유에프오',   need: { U: 1, F: 1, O: 1 },    hint: '하늘의 미확인 비행 물체',      color: '#a89ae8', hp: 44, atk: 11, def: 1, st: [{ name: 'float', every: 2, dur: 2 }, { name: 'radiate', every: 1, dur: 2, mul: 0.5 }] },
+  { key: 'CAN',    label: 'CAN',    name: '캔',         need: { Ca: 1, N: 1 },         hint: '따는 뚜껑이 달린 통',          color: '#e8e8e8', hp: 95, atk: 4,  def: 8, st: [{ name: 'slow', every: 1, dur: 2 }] },
+  { key: 'HIHI',   label: 'HIHI',   name: '하이',       need: { H: 2, I: 2 },          hint: '반갑게 두 번 인사',            color: '#f0f0ff', hp: 40, atk: 6,  def: 2, healAura: 0.03, st: [{ name: 'freeze', every: 2, dur: 1 }] },
 ];
 
 // 속성 합성 (촉매 1개 + 서로 다른 속성 슬라임 2마리). pair 순서 무관
