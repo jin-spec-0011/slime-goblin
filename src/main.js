@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.10'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.11'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -426,7 +426,7 @@ function buffInfo(sl, isMega = false) {
   if (atkMul <= 1 && hpMul <= 1) return '<span class="buffs"><b>강화 버프</b> 아직 없음 (강화·연구·환생으로 올릴 수 있습니다)</span>';
   const baseAtk = sl.atk / atkMul, baseHp = sl.maxhp / hpMul;
   const src = [];
-  if (gAtk > 1 || hpMul > 1) src.push(`💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)}`);
+  if (gAtk > 1 || hpMul > 1) src.push('💰골드 ' + [gAtk > 1 ? `공격 ${pct(gAtk)}` : '', hpMul > 1 ? `HP ${pct(hpMul)}` : ''].filter(Boolean).join(' · '));   // +0% 항목은 숨김
   if (dia > 1) src.push(`💎다이아 ${pct(dia)}`);
   if (stone > 1) src.push(`🔮환생 ${pct(stone)}`);
   return `<span class="buffs"><b>강화로 HP +${Math.round(sl.maxhp - baseHp)}</b> (${Math.round(baseHp)} → ${sl.maxhp}) · <b>공격 +${n1(sl.atk - baseAtk)}</b> (${n1(baseAtk)} → ${n1(sl.atk)})
@@ -578,10 +578,19 @@ function pauseGame() {
     <p style="color:var(--sub)">이어하기 비용 💰${PAUSE_COST.toLocaleString()} · 보유 💰${fmt(PROF.gold)}</p>`,
     { okText: '▶ 재개', onOk: () => { clearSave(); ui.paused = false; ui.acc = 0; render(); }, altText: '🏠 홈', onAlt: showHome });
 }
+// v2.26.6 이전에 저장한 판은 mods에 출처별 배율(atkUp·stoneAtk)이 없어 슬라임 정보에 골드 공격 +0%로 보이던 문제 (v2.26.11)
+// 저장된 공격 배율(atk = 골드 × 환생)과 현재 현자의 돌 수로 나눠 채운다. 슬라임 능력치 자체는 바꾸지 않음
+function fillModsBreakdown(g) {
+  const m = g.mods || (g.mods = {});
+  if (m.atkUp !== undefined && m.stoneAtk !== undefined) return;
+  const stone = 1 + STONE_ATK * (PROF.stones || 0);
+  m.stoneAtk = stone; m.atkUp = Math.max(1, (m.atk || 1) / stone);
+}
 function resumeSaved() {
   let g;
   try { g = restoreGame(lsGet(LS_SAVE)); } catch { clearSave(); ui.msg = '저장된 게임을 불러오지 못했습니다.'; showHome(); return; }
   if (!FLOORS_ON) disableFloors(g);                               // 다층 전장 꺼짐: 1F로 되돌림
+  fillModsBreakdown(g);                                           // v2.26.6 이전 저장 판: 버프 출처 값 채우기
   if (PROF.gold < PAUSE_COST) {                       // 이어하기 비용 부족: 저장본은 그대로 두고 홈으로
     showModal('골드가 부족합니다', `<p>이어하기에는 💰${PAUSE_COST.toLocaleString()}이 필요합니다. (보유 💰${fmt(PROF.gold)})</p><p style="color:var(--sub)">저장된 상태는 그대로 남아 있습니다.</p>`, { okText: '◀ 홈', onOk: showHome });
     return;
