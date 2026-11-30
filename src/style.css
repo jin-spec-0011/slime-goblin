@@ -267,3 +267,6 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .metabar .res.burn[hidden] { display: none; }
 .burnline { background: #3a2418; border: 1px solid #ff9a3c; border-radius: 8px; padding: 6px 10px; color: #ffcf9a; }
 .burnline.up b { color: #ffd34d; } .burnline.down b { color: #ff8a8a; }
+
+/* 랭킹: 현자의 돌 배지 */
+.rank .nm .stn { font-style: normal; font-size: 11px; color: #d7c2ff; background: #3a2a55; border-radius: 99px; padding: 0 6px; margin-left: 5px; white-space: nowrap; }

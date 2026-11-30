@@ -1,7 +1,7 @@
 // 핵심 규칙 단위 테스트: node tools/test.mjs
 import { CFG, ROUND_TABLE, GOBLINS, CHAPTERS, FUSIONS, RECIPES, ATTRS, JOKES, ELEMENTS } from '../src/data.js';
 const ELEMENTS_U = ELEMENTS.find(e => e.sym === 'U');
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as META from '../src/meta.js';
 import * as ON from '../src/online.js';
 import * as NOTES from '../src/notes.js';
@@ -652,5 +652,12 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   for (const g of [t0, t3]) { g.goblins = []; g.spawnList = []; g.phase = 'run'; step(g); }
   t('버닝: 탑에는 적용 안 됨', t0.gold === t3.gold && t0.gold > 0);
   const pr = META.newProfile(); pr.burn = 3; pr.towerBest = 30; pr.gold = 10; META.prestige(pr); t('버닝: 환생해도 유지', pr.burn === 3);
+}
+// v2.19.0: 랭킹에 현자의 돌 개수 표시
+{
+  const l = ON.parseRanking({ a: { nick: 'A', floor: 20, at: 1, score: 20e10, stones: 14 }, b: { nick: 'B', floor: 25, at: 1, score: 25e10 }, c: { nick: 'C', floor: 5, at: 1, score: 5e10, stones: -3 } });
+  t('랭킹: 돌 개수 읽기 (없거나 음수면 0)', l[0].nick === 'B' && l[0].stones === 0 && l[1].stones === 14 && l[2].stones === 0);
+  const R = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'));
+  t('보안 규칙: 랭킹 stones 0~999 숫자만', /isNumber\(\) && newData.val\(\) >= 0 && newData.val\(\) <= 999/.test(R.rules.ranking.$uid.stones['.validate']));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

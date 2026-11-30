@@ -48,7 +48,7 @@ export function parseRanking(obj) {
   if (!obj || typeof obj !== 'object') return [];
   return Object.entries(obj)
     .filter(([, v]) => v && typeof v.floor === 'number' && typeof v.nick === 'string')
-    .map(([uid, v]) => ({ uid, nick: v.nick, floor: v.floor, at: v.at || 0, score: typeof v.score === 'number' ? v.score : rankScore(v.floor, v.at || 0) }))
+    .map(([uid, v]) => ({ uid, nick: v.nick, floor: v.floor, at: v.at || 0, stones: typeof v.stones === 'number' && v.stones > 0 ? Math.floor(v.stones) : 0, score: typeof v.score === 'number' ? v.score : rankScore(v.floor, v.at || 0) }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -145,20 +145,33 @@ export async function freshToken(acc) {
   return { ok: true, account: { ...acc, idToken: r.body.id_token, refreshToken: r.body.refresh_token, exp: Date.now() + (+r.body.expires_in || 3600) * 1000 - 60000 } };
 }
 
-// 탑 최고 층 등록 (서버 기록보다 높을 때만)
-export async function submitFloor(acc, floor) {
+// 탑 최고 층 등록 (서버 기록보다 높을 때만) · 현자의 돌 개수도 함께 (v2.19.0)
+const stonesOk = v => Math.max(0, Math.min(999, Math.floor(+v || 0)));
+export async function submitFloor(acc, floor, stones = 0) {
   if (!acc || !(floor >= 1)) return { ok: false, msg: '등록할 기록이 없습니다.' };
   if (floor <= (acc.submitted || 0)) return { ok: true, account: acc, skipped: true };
   const t = await freshToken(acc); if (!t.ok) return t;
   const a = t.account;
   const cur = await req(dbUrl(`ranking/${a.uid}`));
   if (cur.ok && typeof cur.body?.floor === 'number' && cur.body.floor >= floor) return { ok: true, account: { ...a, submitted: cur.body.floor }, skipped: true };
-  const w = await req(dbUrl(`ranking/${a.uid}`, a.idToken), json('PUT', {
-    nick: a.nick, floor: Math.floor(floor), at: { '.sv': 'timestamp' }, score: rankScore(Math.floor(floor), Date.now()),
-  }));
+  const body = { nick: a.nick, floor: Math.floor(floor), at: { '.sv': 'timestamp' }, score: rankScore(Math.floor(floor), Date.now()) };
+  let w = await req(dbUrl(`ranking/${a.uid}`, a.idToken), json('PUT', { ...body, stones: stonesOk(stones) }));
+  if (!w.ok && w.status !== 0) w = await req(dbUrl(`ranking/${a.uid}`, a.idToken), json('PUT', body));   // 규칙 게시 전 안전장치: 돌 없이 재시도
   if (!w.ok) return { ok: false, msg: dbErr(w), account: a };
   rankMem = null;                                   // 내 기록이 바뀌었으니 캐시 무효화
-  return { ok: true, account: { ...a, submitted: Math.floor(floor) }, msg: `🏆 랭킹 등록: ${Math.floor(floor)}층` };
+  return { ok: true, account: { ...a, submitted: Math.floor(floor), stonesSent: stonesOk(stones) }, msg: `🏆 랭킹 등록: ${Math.floor(floor)}층` };
+}
+// 현자의 돌 개수만 갱신 (환생 직후 등, 랭킹에 내 기록이 있을 때만)
+export async function submitStones(acc, stones) {
+  if (!acc) return { ok: false };
+  const n = stonesOk(stones); if (acc.stonesSent === n) return { ok: true, account: acc, skipped: true };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const a = t.account, cur = await req(dbUrl(`ranking/${a.uid}`));
+  if (!cur.ok || !cur.body || typeof cur.body.floor !== 'number') return { ok: true, account: a, skipped: true };   // 랭킹 기록 없음
+  const w = await req(dbUrl(`ranking/${a.uid}`, a.idToken), json('PATCH', { stones: n }));
+  if (!w.ok) return { ok: false, msg: dbErr(w), account: a };
+  rankMem = null;
+  return { ok: true, account: { ...a, stonesSent: n } };
 }
 
 // 랭킹 TOP 100 (60초 캐시: 메모리 + storage)

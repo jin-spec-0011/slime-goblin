@@ -6,7 +6,7 @@ import {
   towerStartOptions, BURN_MULS, BURN_MAX, burnLevel, burnAfter,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones } from './online.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import {
@@ -39,7 +39,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.18.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.19.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -628,7 +628,7 @@ function showUpgrades(tab = 'up', after = null) {
   const pb = document.getElementById('doPrestige');
   if (pb) pb.onclick = () => {
     const r = prestige(PROF); ui.msg = r.msg;
-    if (r.ok) { saveProf(true); closeModal(); showModal('🔮 환생 완료', `<p>현자의 돌 <b>+${r.gain}</b> (총 ${PROF.stones}개)</p><p>더 강해졌습니다. 다시 성장해 보세요!</p>`, { okText: '새로 시작', onOk: () => { newGame(1); showHome(); } }); }
+    if (r.ok) { saveProf(true); syncFloor(); closeModal(); showModal('🔮 환생 완료', `<p>현자의 돌 <b>+${r.gain}</b> (총 ${PROF.stones}개)</p><p>더 강해졌습니다. 다시 성장해 보세요!</p>`, { okText: '새로 시작', onOk: () => { newGame(1); showHome(); } }); }
   };
 }
 
@@ -718,8 +718,12 @@ async function syncFloor(force = false) {
     if (adminHidden !== ACC.uid) { const uid = ACC.uid, h = await hideFromRanking(ACC); if (h.account) setAcc({ ...ACC, ...h.account }); if (h.ok) adminHidden = uid; }
     return null;
   }
-  if (!(PROF.towerBest >= 1) || (!force && PROF.towerBest <= (ACC.submitted || 0))) return null;
-  const r = await submitFloor(ACC, PROF.towerBest);
+  if (!(PROF.towerBest >= 1) || (!force && PROF.towerBest <= (ACC.submitted || 0))) {
+    // 기록은 그대로지만 현자의 돌이 바뀌었으면(환생 등) 랭킹의 🔮만 갱신
+    if (PROF.stones !== ACC.stonesSent) { const st = await submitStones(ACC, PROF.stones); if (st.account) setAcc({ ...ACC, ...st.account }); }
+    return null;
+  }
+  const r = await submitFloor(ACC, PROF.towerBest, PROF.stones);
   if (r.account) setAcc(r.account);
   if (r.expired) setAcc(null);
   if (r.msg && !r.skipped) { ui.msg = r.ok ? r.msg : `랭킹 등록 실패: ${r.msg}`; }
@@ -840,12 +844,12 @@ function showTower(force = false) {
   for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => { closeModal(); startGame(TOWER_ID, showTower, false, { floor: +b.dataset.start, price: +b.dataset.price }); };
   (async () => {
     const adm = ACC ? await checkAdmin() : false;      // 운영자: 랭킹 비공개 (기록을 내리고 목록에서도 제외)
-    if (adm || (ACC && PROF.towerBest > (ACC.submitted || 0))) await syncFloor();
+    if (adm || (ACC && (PROF.towerBest > (ACC.submitted || 0) || PROF.stones !== ACC.stonesSent))) await syncFloor();
     const r0 = await fetchRanking(STORE, force || adm), r = r0.ok && adm ? { ...r0, list: r0.list.filter(e => e.uid !== ACC.uid) } : r0;
     if (view !== towerView || $('modal').classList.contains('hidden') || !$('tRank')) return;
     if (!r.ok) { $('tRank').innerHTML = `<li class="empty">랭킹을 불러오지 못했습니다. ${escHtml(r.msg)}</li>`; if ($('tMyRank')) $('tMyRank').textContent = '순위 확인 실패'; return; }
     $('tRank').innerHTML = r.list.length
-      ? r.list.map((e, i) => `<li class="${ACC && e.uid === ACC.uid ? 'me' : ''}"><span class="n">${i + 1}</span><span class="nm">${escHtml(e.nick)}${ACC && e.uid === ACC.uid ? '<small>나</small>' : ''}</span><span class="f">${e.floor}F</span></li>`).join('')
+      ? r.list.map((e, i) => `<li class="${ACC && e.uid === ACC.uid ? 'me' : ''}"><span class="n">${i + 1}</span><span class="nm">${escHtml(e.nick)}${e.stones ? `<i class="stn" title="현자의 돌">🔮${e.stones}</i>` : ''}${ACC && e.uid === ACC.uid ? '<small>나</small>' : ''}</span><span class="f">${e.floor}F</span></li>`).join('')
       : '<li class="empty">아직 등록된 기록이 없습니다. 첫 번째 주인공이 되어 보세요!</li>';
     if ($('tMyRank')) {
       const i = ACC ? r.list.findIndex(e => e.uid === ACC.uid) : -1;
