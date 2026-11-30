@@ -59,10 +59,10 @@ export function chapterBoost(ch, now = Date.now()) {
 export const SHOP = {
   cat: { icon: '🧪', name: '촉매 +1', base: 2000, desc: '조합·메가에 쓰는 촉매 1개' },
   repair: { icon: '🏰', name: '거점 수리', base: 5000, desc: '거점 체력 최대치의 20% 회복' },
-  slime: { icon: '🫧', name: '슬라임 지급', base: 1500, desc: '덱 슬라임 1마리 즉시 지급 (챕터: Lv5)' },
+  slime: { icon: '🫧', name: '슬라임 지급', base: 1500, baseChapter: 5000, desc: '덱 슬라임 1마리 즉시 지급 (챕터: Lv5)' },
 };
 export const SHOP_GROWTH = 1.5, SHOP_REPAIR = 0.2;
-export const shopPrice = (s, k) => Math.round(SHOP[k].base * Math.pow(SHOP_GROWTH, (s.shop && s.shop[k]) || 0));
+export const shopPrice = (s, k) => Math.round((!s.tower && SHOP[k].baseChapter ? SHOP[k].baseChapter : SHOP[k].base) * Math.pow(SHOP_GROWTH, (s.shop && s.shop[k]) || 0));   // 챕터 Lv5 슬라임은 💰5,000부터 (v2.24.1)
 // 살 수 있는지 (골드 제외): { ok, msg }
 export function shopCheck(s, k) {
   if (!SHOP[k]) return err('없는 상품입니다.');

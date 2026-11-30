@@ -572,7 +572,7 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
 // v2.14.0: 전투 중 상점 — 3가지, 가격 따로, 같은 판에서 살 때마다 x1.5
 {
   const g = createGame(301, { chapter: 2 });
-  t('상점 첫 가격: 촉매 2000 · 수리 5000 · 슬라임 1500', ENG.shopPrice(g, 'cat') === 2000 && ENG.shopPrice(g, 'repair') === 5000 && ENG.shopPrice(g, 'slime') === 1500);
+  t('상점 첫 가격: 촉매 2000 · 수리 5000 · 슬라임 5000(챕터) / 1500(탑)', ENG.shopPrice(g, 'cat') === 2000 && ENG.shopPrice(g, 'repair') === 5000 && ENG.shopPrice(g, 'slime') === 5000 && ENG.shopPrice(createGame(1, { tower: 1 }), 'slime') === 1500);
   const c0 = g.catalysts; ENG.shopApply(g, 'cat');
   t('촉매 +1 · 다음 가격 3000 (다른 상품 가격은 그대로)', g.catalysts === c0 + 1 && ENG.shopPrice(g, 'cat') === 3000 && ENG.shopPrice(g, 'repair') === 5000);
   t('거점 가득이면 수리 불가', !ENG.shopApply(g, 'repair').ok && ENG.shopPrice(g, 'repair') === 5000);
@@ -580,7 +580,7 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('거점 수리: 최대치 20% 회복', g.baseHp === 5 + Math.ceil(g.mods.baseHp * 0.2));
   const n0 = g.cells.flat(2).filter(Boolean).length; ENG.shopApply(g, 'slime');
   const newSl = g.cells.flat(2).filter(Boolean);
-  t('슬라임 즉시 지급 (챕터: Lv5)', newSl.length === n0 + 1 && newSl.some(c => c.lv === 5) && ENG.shopPrice(g, 'slime') === 2250);
+  t('슬라임 즉시 지급 (챕터: Lv5)', newSl.length === n0 + 1 && newSl.some(c => c.lv === 5) && ENG.shopPrice(g, 'slime') === 7500);
   const full = createGame(304, { chapter: 2 }); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (!full.cells[0][y][x]) put(full, 'C', x, y, 0);
   t('챕터 상점 슬라임: 빈칸 없으면 구매 불가', !ENG.shopCheck(full, 'slime').ok);
   const tw = createGame(305, { tower: 1 }); const lv0 = tw.cells.flat(2).filter(Boolean).map(c => c.lv).join(); ENG.shopApply(tw, 'slime');
