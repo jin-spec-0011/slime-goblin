@@ -524,7 +524,7 @@ function goldFor(s, base) {
 export const TOWER_GIANT_EVERY = 4;
 export function towerRound(floor) {
   const total = Math.min(60, 34 + floor), giants = Math.min(GIANT_MAX, Math.ceil(floor / TOWER_GIANT_EVERY));   // 오우거: 4층마다 1마리씩 늘어 최대 5
-  const types = Object.keys(GOBLINS).filter(k => k !== 'giant' && !GOBLINS[k].boss), each = Math.floor((total - giants) / types.length);
+  const types = Object.keys(GOBLINS).filter(k => k !== 'giant' && !GOBLINS[k].boss && !GOBLINS[k].special), each = Math.floor((total - giants) / types.length);
   const row = types.map(k => [k, each]); row[0][1] += total - giants - each * types.length;
   row.push(['giant', giants]);
   return row;
@@ -587,9 +587,13 @@ function buildSpawn(s, round) {
   const out = []; let more = true;
   while (more) { more = false; for (const g of groups) if (g.length) { out.push(g.shift()); more = true; } }
   // 보스·중간 보스: 준비 단계에서 정한 1마리를 무리 한가운데에
+  if (s.bossRound === round && s.boss && s.tower && BOSS_INFO[s.boss].rank === '보스') return [s.boss];   // 탑 보스 층(오우거·폭식)은 보스 혼자
+  // 공성 고블린 (탑 40층부터): 필드의 메가 수만큼 무리 사이에 섞여 등장 (메가를 쌓을수록 많이 옴)
+  if (s.tower && round >= CFG.SIEGE_FROM) {
+    const n = Math.min(CFG.SIEGE_MAX, Math.round(s.megas.filter(m => m.hp > 0).length * (heavy ? CFG.BOSS_MINION_MUL : 1)));
+    for (let i = 0; i < n; i++) out.splice(Math.floor(((i + 1) * out.length) / (n + 1)), 0, 'siege');
+  }
   if (s.bossRound === round && s.boss) {
-    // 무한의 탑 보스 층(오우거·폭식)은 보스 혼자 등장 · 중간 보스(왕) 층은 무리와 함께
-    if (s.tower && BOSS_INFO[s.boss].rank === '보스') return [s.boss];
     out.splice(Math.floor(out.length / 2), 0, s.boss);
   }
   return out;
@@ -612,7 +616,7 @@ function makeGoblin(s, type) {
     id: s.nextId++, type, name: d.name, ch: d.ch, color: d.color, hp, maxhp: hp,
     atk: d.atk * (1 + CFG.ATK_GROWTH * r) * atkMul * (d.chAnchor ? 1 : CFG.GOBLIN_ATK_MUL), def: d.def + Math.floor(r / 3) + (dbf(s, 'gobDef') ? CFG.DEBUFF_DEF : 0), spd: d.spd, leak: d.leak,
     multi: d.multi || 1, range: d.range || 0, aura: !!d.aura, evade: d.evade || 0, cleanse: !!d.cleanse,
-    weak: d.weak || [], resist: d.resist || [], immune: d.immune || [], heal: d.heal || 0, feast: d.feast || 0, lv5Only: !!d.lv5Only, megaStomp: !!d.megaStomp, eatLv: d.eatLv || 0, stRes: d.stRes || null, atkBuff: 1,
+    weak: d.weak || [], resist: d.resist || [], immune: d.immune || [], heal: d.heal || 0, feast: d.feast || 0, lv5Only: !!d.lv5Only, megaStomp: !!d.megaStomp, megaMul: d.megaMul || 0, eatLv: d.eatLv || 0, stRes: d.stRes || null, atkBuff: 1,
     idx: 0, pit: false, st: {}, fights: 0, dead: false,
   };
 }
@@ -802,11 +806,12 @@ function fight(s, g, x, y) {
     const gatk = g.atk * aura * g.atkBuff * (hasSt(g, 'suffocate') ? 0.5 : 1);
     if (mega && g.megaStomp) {
       // 오우거 짓밟기: 메가 구역에서는 칸의 슬라임을 무시하고 메가를 직접 강타 (피해 x GIANT_STOMP_MUL)
-      const d = Math.max(1, Math.round(gatk * CFG.GIANT_STOMP_MUL - mega.def));
+      // 공성 고블린(megaMul): 메가 전용 공격 (충격파 없음)
+      const d = Math.max(1, Math.round(gatk * (g.megaMul || CFG.GIANT_STOMP_MUL) - mega.def));
       mega.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' }, { k: 'stomp', idx: g.idx });
-      if (!g.stompSaid) { g.stompSaid = true; say(s, `🦶 오우거가 ${mega.name}을(를) 짓밟습니다!`); }
+      if (!g.stompSaid) { g.stompSaid = true; say(s, g.megaMul ? `🛡 공성 고블린이 ${mega.name}을(를) 공격합니다!` : `🦶 오우거가 ${mega.name}을(를) 짓밟습니다!`); }
       // 짓밟기 충격파: 서 있는 칸 + 상하좌우의 슬라임 전부 (레벨 무관) 오우거 공격력 x GIANT_STOMP_SPLASH
-      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!g.megaMul) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const sx = x + dx, sy = y + dy; if (sx < 0 || sy < 0 || sx >= CFG.W || sy >= CFG.H) continue;
         for (const t of columnSlimes(s, sx, sy)) {
           const d2 = Math.max(1, Math.round(gatk * CFG.GIANT_STOMP_SPLASH - t.def));

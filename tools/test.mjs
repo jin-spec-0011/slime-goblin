@@ -673,4 +673,24 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const b = mk(true); for (let i = 0; i < 3; i++) autoPlay(b, 1);
   t('자동 메가 우선: Lv5 원소를 조합 재료로 쓰지 않음', b.megas.length === 1);
 }
+// v2.21.0: 공성 고블린 — 탑 40층부터, 필드의 메가 수만큼, 메가 공격 x4
+{
+  const mega = i => ({ id: 'M' + i, kind: 'mega', key: 'FeM', label: '철', name: '메가 철', els: ['Fe'], attrs: ['earth'], lv: 6, maxhp: 5000, hp: 5000, atk: 1, def: 0, status: [], color: '#888', zx: 1, zy: 1, cd: 0, sealed: 0 });
+  const at = (f, nm) => { const g = createGame(11, { tower: 1, autoField: false }); g.megas = Array.from({ length: nm }, (_, i) => mega(i)); g.round = f; ENG.rollRound(g); g.prepLeft = 1; g.phase = 'prep'; g.spawnList = []; g.goblins = []; step(g); return [...g.spawnList, ...g.goblins.map(o => o.type)]; };
+  t('공성: 39층에는 없음', !at(39, 5).includes('siege'));
+  t('공성: 41층, 메가 5개 → 5마리', at(41, 5).filter(x => x === 'siege').length === 5);
+  t('공성: 메가 0개면 없음', !at(41, 0).includes('siege'));
+  t('공성: 최대 20마리', at(43, 30).filter(x => x === 'siege').length === CFG.SIEGE_MAX);
+  t('공성: 40층(고블린 왕 층)은 절반', at(40, 6).filter(x => x === 'siege').length === 3);
+  t('공성: 50층 오우거 단독 층에는 없음', JSON.stringify(at(50, 6)) === '["giant"]');
+  t('공성: 일반 탑 편성·챕터 편성에는 없음', !towerRound(45).some(([k]) => k === 'siege') && CHAPTERS.every(c => c.rounds.every(r => !r.some(([k]) => k === 'siege'))));
+  // 메가 직접 공격 x4
+  const g = createGame(12, { tower: 41, autoField: false }); g.cells.forEach(f => f.forEach(r => r.fill(null)));
+  const [mx, my] = PATH[3]; put(g, 'Fe', mx, my, 0);
+  g.megas = [{ ...mega(0), zx: Math.max(0, Math.min(CFG.W - 3, mx - 1)), zy: Math.max(0, Math.min(CFG.H - 3, my - 1)), maxhp: 99999, hp: 99999 }];
+  g.prepLeft = 1; step(g); g.goblins = []; g.spawnList = ['siege'];
+  let o = null; for (let i = 0; i < 12; i++) { step(g); o = g.goblins.find(v => v.type === 'siege') || o; }
+  const lost = 99999 - g.megas[0].hp;
+  t('공성: 메가 구역에서 메가를 직접 공격 (x4)', o && lost > 0 && o.megaMul === 4);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

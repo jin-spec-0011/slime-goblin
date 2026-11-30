@@ -37,6 +37,7 @@ export const CFG = {
   SPAWN_COUNT_MUL: 2,           // 라운드 고블린 물량 배율 (오우거·보스 제외, 진행 단계 4부터)
   TOWER_KING_HP: 5, TOWER_KING_ATK: 2,   // 무한의 탑 중간 보스(고블린 왕) 추가 배율 (v2.10.3)
   DEBUFF_ATTR: 0.6, DEBUFF_GOB: 1.3, DEBUFF_DEF: 3, DEBUFF_DROP: 1.5,   // 무한의 탑 층별 필드 디버프 세기
+  SIEGE_FROM: 40, SIEGE_MAX: 20, // 공성 고블린: 무한의 탑 40층부터, 메가 수만큼 (최대 20)
   BOSS_MINION_MUL: 0.5,         // 보스·중간 보스·군단 라운드의 미니언 물량 배율 (v2.16.0)
   JOKE_ATK_BUFF: 1.3, JOKE_DEF_BUFF: 1.3,   // 비밀 족보 슬라임 공격·방어 추가 배율 (v2.9.0)
   GLUTTON_HEAL: 0.2,            // 폭식 고블린: 슬라임 한 마리 먹을 때마다 최대 체력의 20% 회복
@@ -209,6 +210,7 @@ export const GOBLINS = {
   gasmask: { name: '방독', desc: '독·질식 면역', ch: '독', hp: 34,  atk: 4,  def: 1, spd: 1, leak: 2,  immune: ['poison', 'suffocate'], color: '#5f7a4a', weak: ['fire'], resist: ['poison', 'wind'] }, // 독·질식 면역
   armored: { name: '중갑', desc: '방어 6 (관통 슬라임에 약함)', ch: '갑', hp: 70,  atk: 4,  def: 6, spd: 1, leak: 3,  color: '#8e96a3', weak: ['elec', 'water'], resist: ['earth', 'fire'] }, // 방어 6 (관통 슬라임에 약함)
   shaman:  { name: '주술사', desc: '2초마다 주변 고블린 8% 회복', ch: '주', hp: 26, atk: 2,  def: 0, spd: 1, leak: 2,  heal: 0.08, color: '#4b4f7a', weak: ['rad'], resist: ['ice'] }, // 2틱마다 앞뒤 2칸 고블린 최대HP 8% 회복
+  siege:   { name: '공성', desc: '무한의 탑 40층부터 · 필드의 메가 수만큼 등장 · 메가 구역에서는 메가를 직접 공격 (공격 x4)', ch: '공', hp: 60, atk: 5, def: 3, spd: 1, leak: 3, megaStomp: true, megaMul: 4, special: true, scale: 1.4, color: '#c04848', weak: ['elec'], resist: ['earth'] }, // v2.21.0 메가 전용
   king:    { name: '고블린 왕', desc: '중간 보스 · 챕터 X-5 · 탑 10·40·70…층 · 1.2칸 크기, 주변 고블린 공격·방어 강화 + 2초마다 8% 회복, 기절 면역', ch: '왕', hp: 500, atk: 6, def: 4, spd: 1, leak: 8, size: 1.2, aura: true, heal: 0.08, boss: true, immune: ['stun'], color: '#e0b030', weak: ['rad'], resist: ['elec'] }, // v2.9.0 보스
   cook:    { name: '요리사', desc: '쓰러지면 주변 고블린 40% 회복 + 공격 +20%', ch: '요', hp: 38, atk: 3,  def: 1, spd: 1, leak: 2,  feast: 0.4, color: '#d9c2a0', weak: ['water'], resist: ['fire'] },  // 쓰러지면 앞뒤 2칸 고블린 40% 회복 + 공격 +20%
 };
