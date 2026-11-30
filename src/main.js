@@ -12,7 +12,7 @@ import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
+  getCell, slimeCount, PATH, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -40,7 +40,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.25.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -485,7 +485,11 @@ function onMove(e) {
     im.onerror = () => { im.remove(); gh.textContent = sym; };
     gh.appendChild(im); document.body.appendChild(gh); d.ghost = gh;
   }
-  if (d.ghost) { d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px'; }
+  if (d.ghost) {
+    d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+    const side = d.src.t === 'c' ? arrowAt(e.clientX, e.clientY) : null;
+    $('flL').classList.toggle('hot', side === 'L'); $('flR').classList.toggle('hot', side === 'R');
+  }
 }
 
 function onUp(e) {
@@ -496,6 +500,9 @@ function onUp(e) {
     if (d.src.t === 'q') ui.sel = ui.sel?.t === 'q' && ui.sel.id === d.src.id ? null : d.src;
     else tapCell(d.src);
   } else {
+    $('flL').classList.remove('hot'); $('flR').classList.remove('hot');
+    const side = d.src.t === 'c' ? arrowAt(e.clientX, e.clientY) : null;
+    if (side) { const r = moveToFloor(ui.g, d.src.x, d.src.y, flSides()[side]); flash(r); if (r.ok) { ui.sel = null; sfx('click'); } render(); return; }
     const cell = cellAt(boardCv, e.clientX, e.clientY);
     if (cell) { const res = applyDrop(d.src, cell); flash(res); if (res.ok) ui.sel = null; }
   }
@@ -510,7 +517,7 @@ boardCv.addEventListener('pointerdown', e => {
 });
 window.addEventListener('pointermove', onMove, { passive: false });
 window.addEventListener('pointerup', onUp);
-window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghost.remove(); ui.drag = null; void e; });
+window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghost.remove(); ui.drag = null; $('flL').classList.remove('hot'); $('flR').classList.remove('hot'); void e; });
 
 // ---------- 버튼 ----------
 $('bStart').onclick = () => { flash(skipPrep(ui.g)); ui.acc = CFG.TICK_MS; render(); };
@@ -571,7 +578,7 @@ function runAuto() {
 $('bAuto').onclick = () => {
   ui.auto = !ui.auto; lsSet('esd.auto', ui.auto ? '1' : '0');
   if (ui.auto && ui.megaMode) ui.g.megaFirst = true;               // 메가를 누른 상태에서 자동 → 메가 우선
-  if (!ui.auto) ui.g.megaFirst = false;
+  if (!ui.auto) { ui.g.megaFirst = false; ui.g.autoMode = false; }
   ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
   ui.msg = ui.auto ? (ui.g.megaFirst ? '🤖 자동 ON · 메가 우선: 조합보다 메가를 먼저 만듭니다' : '🤖 자동 조합 ON: 끌 때까지 최적의 조합·배치를 계속합니다 (메가 버튼 = 메가 우선)') : '자동 조합 OFF';
   if (ui.auto) runAuto();
@@ -1102,7 +1109,40 @@ function renderTut() {
   if (noCat) { const n = document.createElement('span'); n.className = 'none'; n.textContent = '촉매가 없어 조합할 수 없습니다.'; box.appendChild(n); }
 }
 
-function render() { renderHud(); renderQueue(); renderTut(); drawBoard(); refreshInfo(); }
+// ---------- 다층 전장 (v2.26.0): 좌 = 아래층(1F에서는 3F), 우 = 위층(3F에서는 1F) ----------
+const flSides = () => { const f = ui.g.floor || 0, n = CFG.FLOORS; return { L: (f + n - 1) % n, R: (f + 1) % n }; };
+function renderFloors() {
+  const g = ui.g; if (!g) return;
+  const open = g.floorsOpen || 1, sides = flSides();
+  $('flBadge').textContent = `${(g.floor || 0) + 1}F 전투 중`;
+  for (const [id, side, ar] of [['flL', 'L', '◀'], ['flR', 'R', '▶']]) {
+    const el = $(id), f = sides[side], lock = f >= open;
+    el.dataset.f = f; el.classList.toggle('lock', lock);
+    el.setAttribute('aria-label', lock ? `${f + 1}F 잠김 (챕터 ${f + 1}부터)` : `${f + 1}F로 전환 · 슬라임을 끌어다 놓으면 ${f + 1}F로 이동`);
+    let sig;
+    if (lock) sig = `L${f}`;
+    else { const grid = floorGrid(g, f), cnt = floorCount(g, f); sig = `${f}|${grid.flat().map(c => c ? 1 : 0).join('')}|${g.floorCd || 0}`;
+      if (el.dataset.sig !== sig) el.innerHTML = `<span class="ar">${ar}</span><span class="fl">${f + 1}F</span><span class="cnt">${cnt}/${CFG.CAP}</span>
+        <span class="mini">${grid.flat().map(c => `<i class="${c ? 'on' : ''}"></i>`).join('')}</span>${cnt >= CFG.CAP ? '<span class="full">가득</span>' : ''}${g.floorCd > 0 ? `<span class="cd">${g.floorCd}s</span>` : ''}`; }
+    if (lock && el.dataset.sig !== sig) el.innerHTML = `<span class="ar">${ar}</span><span class="fl">${f + 1}F</span><span class="cnt">🔒</span><span class="cnt">챕터${f + 1}</span>`;
+    el.dataset.sig = sig;
+  }
+}
+function tapFloor(side) {
+  const g = ui.g; if (!g || ui.paused) return;
+  const f = flSides()[side];
+  const r = switchFloor(g, f); flash(r);
+  if (r.ok) { ui.sel = null; ui.comboList = []; ui.lastTap = null; sfx('round'); }
+  render();
+}
+$('flL').addEventListener('click', () => tapFloor('L'));
+$('flR').addEventListener('click', () => tapFloor('R'));
+// 드래그 중 화살표 위에 있으면 그 쪽 (L/R)
+function arrowAt(x, y) {
+  for (const id of ['flL', 'flR']) { const r = $(id).getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return id === 'flL' ? 'L' : 'R'; }
+  return null;
+}
+function render() { renderHud(); renderQueue(); renderTut(); renderFloors(); drawBoard(); refreshInfo(); }
 
 function frame(t) {
   const dt = Math.min(250, t - (ui.last || t)); ui.last = t;

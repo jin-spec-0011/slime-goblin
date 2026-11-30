@@ -710,4 +710,34 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const k = cg(603); k.cells.forEach(f => f.forEach(rw => rw.fill(null))); put(k, 'H', 0, 0, 0); for (let i = 0; i < 5; i++) put(k, 'H', 1, 0, 0); put(k, 'O', 2, 0, 0);
   t('더블탭: Lv5 초과·다른 원소는 대상 아님', !ENG.mergeToNearest(k, { x: 0, y: 0, z: 0 }).ok && getCell(k, 0, 0, 0).lv === 1);
 }
+// v2.26.0: 다층 전장 (1F·2F·3F, 보이는 층만 전투, 고블린 위치 유지)
+{
+  t('열리는 층: 챕터1=1 · 챕터2=2 · 챕터3+=3 · 탑=3', createGame(1, { chapter: 1 }).floorsOpen === 1 && createGame(1, { chapter: 2 }).floorsOpen === 2 && createGame(1, { chapter: 4 }).floorsOpen === 3 && createGame(1, { tower: 1 }).floorsOpen === 3);
+  t('챕터 1은 2F 전환 불가', !ENG.switchFloor(createGame(2, { chapter: 1 }), 1).ok);
+  // 1F 가득 → 2F 자동 지급
+  const a = createGame(701, { chapter: 3 }); a.goblins = []; a.spawnList = [];
+  for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!a.cells[0][y][x]) a.cells[0][y][x] = { ...a.cells.flat(2).find(Boolean) };
+  const n2 = ENG.floorCount(a, 1); for (let i = 0; i < 12; i++) step(a);
+  t('1F 가득 → 새 슬라임은 2F 빈칸에 지급', ENG.floorCount(a, 0) === CFG.CAP && ENG.floorCount(a, 1) > n2 && ENG.floorCount(a, 2) === 0);
+  // 화살표로 이동
+  const b = cg(702); b.floorsOpen = 3; b.cells.forEach(f => f.forEach(r => r.fill(null))); put(b, 'H', 2, 2, 0);
+  const sl = getCell(b, 2, 2, 0), r = ENG.moveToFloor(b, 2, 2, 1);
+  t('슬라임을 2F 화살표로 → 2F 같은 좌표로 이동', r.ok && !getCell(b, 2, 2, 0) && ENG.floorGrid(b, 1)[2][2] === sl);
+  t('같은 층·잠긴 층으로는 이동 불가', !ENG.moveToFloor(b, 2, 2, 0).ok && (() => { const c = cg(703); put(c, 'H', 0, 0, 0); return !ENG.moveToFloor(c, 0, 0, 1).ok; })());
+  // 전환: 고블린 유지, 2F 슬라임이 보이는 판, 쿨타임
+  b.goblins = [{ id: 1, type: 'normal', idx: 4, hp: 50, maxhp: 50, pit: false, st: {}, dead: false }];
+  const s1 = ENG.switchFloor(b, 1);
+  t('2F로 전환: 보이는 판 = 2F, 고블린 위치 그대로', s1.ok && b.floor === 1 && getCell(b, 2, 2, 0) === sl && b.goblins[0].idx === 4 && ENG.floorGrid(b, 0)[2][2] === null);
+  t('전환 쿨타임 3초', !ENG.switchFloor(b, 0).ok && b.floorCd === CFG.FLOOR_CD);
+  // 쉬는 층 회복
+  const c = cg(704); c.floorsOpen = 3; c.cells.forEach(f => f.forEach(r2 => r2.fill(null))); put(c, 'O', 1, 1, 0);
+  const o = getCell(c, 1, 1, 0); ENG.moveToFloor(c, 1, 1, 2); o.hp = 1; step(c);
+  t('쉬는 층 슬라임은 초당 최대 체력 5% 회복', Math.abs(o.hp - (1 + o.maxhp * CFG.FLOOR_REST_HEAL)) < 1e-6);
+  // 저장·복원 + v1 호환
+  const d = ENG.restoreGame(ENG.serializeGame(b));
+  t('저장/복원: 층·쉬는 층 슬라임 유지', d.floor === 1 && d.floorStore[0] && d.floorStore[1] === null && getCell(d, 2, 2, 0).key === 'H');
+  const v1 = JSON.parse(ENG.serializeGame(cg(705))); v1.v = 1; delete v1.floor; delete v1.floorStore; delete v1.floorsOpen; delete v1.floorCd;
+  const e = ENG.restoreGame(v1);
+  t('이전 저장(v1) 불러오기 → 1F', e.floor === 0 && e.floorStore.length === 3 && e.floorStore[0] === null && e.floorsOpen >= 1);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

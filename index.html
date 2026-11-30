@@ -33,9 +33,13 @@
   </div>
 
   <section class="panel">
-    <div class="ptitle">전장 <span class="sub">점선 경로를 따라 오는 고블린이 슬라임 칸에 들어가면 갇혀 대결</span></div>
+    <div class="ptitle"><span class="pt">전장</span> <span class="sub">점선 경로를 따라 오는 고블린이 슬라임 칸에 들어가면 갇혀 대결</span><b id="flBadge" class="flbadge">1F 전투 중</b></div>
     <div id="tut" class="tut"></div>
-    <canvas id="boardCv" aria-label="전장 5x5"></canvas>
+    <div class="stage">
+      <button class="flarrow" id="flL" type="button" aria-label="왼쪽 층"></button>
+      <canvas id="boardCv" aria-label="전장 5x5"></canvas>
+      <button class="flarrow" id="flR" type="button" aria-label="오른쪽 층"></button>
+    </div>
   </section>
 
   <section class="panel deck">

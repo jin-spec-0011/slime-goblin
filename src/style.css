@@ -285,3 +285,22 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .sndrow { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
 .sndrow .btn { flex: none; min-height: 34px; white-space: nowrap; }
 .sndrow input[type=range] { flex: 1; accent-color: var(--accent); min-width: 0; }
+
+/* 다층 전장 (v2.26.0): 좌우 층 화살표 */
+.stage { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 5px; align-items: stretch; }
+.stage canvas { width: 100%; min-width: 0; }
+.flarrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--panel2, #46536f); border: 2px solid var(--line); border-radius: 9px; color: var(--text); font: inherit; font-weight: 800; padding: 4px 1px; position: relative; cursor: pointer; touch-action: manipulation; min-height: 44px; }
+.flarrow .ar { font-size: 20px; line-height: 1; }
+.flarrow .fl { font-size: 12px; background: #1f2636; border-radius: 6px; padding: 2px 3px; }
+.flarrow .cnt { font-size: 10px; color: var(--sub); }
+.flarrow .mini { display: grid; grid-template-columns: repeat(5, 4px); gap: 1px; }
+.flarrow .mini i { width: 4px; height: 4px; border-radius: 1px; background: #1f2636; }
+.flarrow .mini i.on { background: #8fd14f; }
+.flarrow .full { position: absolute; top: -8px; right: -5px; background: var(--danger); color: #fff; font-size: 9px; border-radius: 99px; padding: 1px 4px; }
+.flarrow .cd { font-size: 10px; color: var(--accent); }
+.flarrow.lock { opacity: .45; cursor: default; }
+.flarrow.hot { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 211, 77, .3); }
+.flbadge { margin-left: auto; background: var(--accent); color: #1b1300; border-radius: 99px; padding: 1px 9px; font-size: 11px; white-space: nowrap; }
+.ptitle:has(.flbadge) { display: flex; align-items: center; gap: 6px; }
+.ptitle .pt { white-space: nowrap; flex: none; }
+.ptitle:has(.flbadge) .sub { flex: 1; min-width: 0; }
