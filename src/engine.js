@@ -290,7 +290,7 @@ export function placeFromQueue(s, qi, x, y, z) {
   if (cur) {
     if (cur.kind !== 'element' || cur.key !== q.sym) return err('같은 슬라임에만 겹칠 수 있습니다.');
     if (cur.lv >= CFG.MAX_LV) return err('이미 최대 레벨입니다.');
-    cur.lv += 1; recalc(cur); s.queue.splice(qi, 1);
+    cur.lv += 1; recalc(cur); s.queue.splice(qi, 1); s.fx.push({ k: 'merge' });
     return ok(`${cur.label} Lv${cur.lv}`);
   }
   if (slimeCount(s) >= CFG.CAP) return err(`배치 상한(${CFG.CAP})입니다.`);
@@ -307,7 +307,7 @@ export function moveSlime(s, a, b) {
   const stackable = A.key === B.key && (A.kind === 'element' || A.kind === 'compound' || A.kind === 'fusion' || A.kind === 'joke');
   if (stackable) {
     if (A.lv + B.lv > CFG.MAX_LV) return err('합치면 Lv5를 초과합니다.');
-    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s);
+    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge' });
     return ok(`${B.label} Lv${B.lv}`);
   }
   s.cells[b.z][b.y][b.x] = A; s.cells[a.z][a.y][a.x] = B; return ok('위치 교환');
@@ -390,7 +390,7 @@ export function combine(s, list) {
   if (oc?.catalysts) { s.catalysts += oc.catalysts; say(s, `${res.name}: 선물로 촉매 +${oc.catalysts}`); }
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
   const p0 = list[0]; s.cells[p0.z][p0.y][p0.x] = res;
-  s.catalysts--; computeCounts(s);
+  s.catalysts--; computeCounts(s); s.fx.push({ k: 'combo' });
   if (h.state === 'joke') return { ok: true, msg: `🎉 비밀 족보 발견! ${res.label} ${res.name}`, joke: h.joke.key };
   return ok(h.state === 'match' ? `${res.label} 합성 성공!` : h.state === 'fusion' ? `속성 합성: ${res.label}!` : `혼합물 ${res.label} 생성`);
 }
@@ -432,7 +432,7 @@ export function makeMega(s, list) {
   }
   mega.hp = mega.maxhp;
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
-  s.megas.push(mega); computeCounts(s);
+  s.megas.push(mega); computeCounts(s); s.fx.push({ k: 'mega' });
   say(s, `${mega.name} 슬라임 가동! (구역 ${zx + 1},${zy + 1} 기준 3×3)`);
   return ok(combo ? `조합 메가 생성: ${mega.name}` : '메가 슬라임 생성');
 }
@@ -977,6 +977,7 @@ export function step(s) {
       s.crystals += Math.round(c);
       s.phase = 'won'; say(s, `챕터 ${s.chapter} ${s.ch.name} 클리어! 골드 +${g0}, 원소 결정 +${Math.round(c)}${manual ? ' (직접 지휘 1.5배)' : ''}`); return;
     }
+    s.fx.push({ k: 'round' });
     s.round++; s.phase = 'prep'; rollRound(s); s.prepLeft = s.tower ? CFG.TOWER_PREP : CFG.PREP_TICKS; s.catalysts += s.mods.catPerRound;
     for (let i = 0; i < CFG.ROUND_BONUS_SLIMES; i++) addQueue(s);
     say(s, `${s.tower ? `탑 ${s.round - 1}층` : `라운드 ${s.round - 1}`} 클리어! 골드 +${g0}, 촉매 +${s.mods.catPerRound}`);

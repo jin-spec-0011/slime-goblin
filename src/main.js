@@ -9,6 +9,7 @@ import {
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones } from './online.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
+import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
@@ -39,7 +40,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.24.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.25.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -425,7 +426,7 @@ function cellAt(cv, clientX, clientY) {
   return { x, y, z: 0 };
 }
 
-function flash(res) { ui.msg = res.msg; if (!res.ok && navigator.vibrate) { try { navigator.vibrate(30); } catch { /* 미지원 */ } } }
+function flash(res) { ui.msg = res.msg; if (!res.ok) sfx('error'); if (!res.ok && navigator.vibrate) { try { navigator.vibrate(30); } catch { /* 미지원 */ } } }
 
 function applyDrop(src, cell) {
   const g = ui.g;
@@ -709,7 +710,7 @@ function showShop(note = '') {
     const k = b.dataset.shop, price = shopPrice(ui.g, k);
     if (PROF.gold < price) { showShop('골드가 부족합니다.'); return; }
     const r = shopApply(ui.g, k);
-    if (r.ok) { PROF.gold -= price; saveProf(true); }
+    if (r.ok) { PROF.gold -= price; saveProf(true); sfx('buy'); }
     render(); showShop(r.ok ? `${r.msg} (💰${price.toLocaleString()})` : r.msg);
   };
 }
@@ -773,11 +774,15 @@ function showHome() {
   showModal('Element Slime Defense', `${acct}${wallet}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 골드 대량 획득' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
+    <div class="sndrow"><button class="btn sm" id="hSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="hVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
     <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   $('hTower').onclick = () => { closeModal(); showTower(); };
   if ($('hResume')) $('hResume').onclick = () => { closeModal(); resumeSaved(); };
   $('hUpg').onclick = () => { closeModal(); showUpgrades('up', showHome); };
+  $('hSnd').onclick = () => { setSound(!soundOn()); $('hSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('hVol').disabled = !soundOn(); sfx('click'); };
+  $('hVol').oninput = () => setSound(true, +$('hVol').value / 100);
+  $('hVol').onchange = () => sfx('merge');
   $('hStory').onclick = () => { closeModal(); showStory(showHome); };
   $('hCoupon').onclick = () => { closeModal(); showCoupon(); };
   $('hNotes').onclick = () => { closeModal(); showNotes(showHome); };
@@ -990,8 +995,14 @@ function bossBanner(t, ev, bt) {
 function collectFx() {
   const now = performance.now();
   for (const f of ui.g.fx) {
-    if (f.k === 'boss') bossBanner(f.t, null, f.b);
-    if (f.k === 'event') bossBanner('event', f.e);
+    if (f.k === 'boss') { bossBanner(f.t, null, f.b); if (f.t !== 'near') sfx('boss'); }
+    if (f.k === 'kill') sfx('kill');
+    if (f.k === 'merge') sfx('merge');
+    if (f.k === 'combo') sfx('combo');
+    if (f.k === 'mega') sfx('mega');
+    if (f.k === 'bounty') sfx('bounty');
+    if (f.k === 'round') sfx('round');
+    if (f.k === 'event') { bossBanner('event', f.e); sfx('boss'); }
     if (f.k === 'debuff') bossBanner('debuff');
     if (f.k === 'dmg') {
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
@@ -1023,6 +1034,7 @@ function checkEnd() {
   if (g.phase === 'over' || g.phase === 'won') {
     ui.endShown = true;
     commitEarnings(0); saveProf(true); pushStats(); clearSave();
+    sfx(g.phase === 'won' ? 'win' : 'lose');
     const earned = `<p>획득: 💰 ${fmt(g.gold)} · 💎 ${g.crystals}</p>`;
     if (g.tower) {
       const prev = PROF.towerBest; PROF.towerBest = Math.max(PROF.towerBest, g.round); saveProf(true);
@@ -1124,6 +1136,9 @@ function resetUi() {
   $('queue').dataset.ids = '';
   ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false;
 }
+
+// 버튼 누름 소리 (게임·팝업 버튼)
+document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('button')) sfx('click'); }, { passive: true });
 
 // 디버그/테스트용 접근점
 window.__esd = { ui, lvMult };

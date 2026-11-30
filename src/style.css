@@ -280,3 +280,8 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .stonebonus { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 10px; align-items: center; background: #2e2546; border: 2px solid #b48cff; border-radius: 10px; padding: 8px 12px; margin: 6px 0 10px; font-size: 13px; }
 .stonebonus span { color: var(--sub); font-size: 12px; }
 .stonebonus b { color: #d7c2ff; } .stonebonus b.up { color: var(--accent); }
+
+/* 홈: 소리 설정 */
+.sndrow { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.sndrow .btn { flex: none; min-height: 34px; white-space: nowrap; }
+.sndrow input[type=range] { flex: 1; accent-color: var(--accent); min-width: 0; }
