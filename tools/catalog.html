@@ -56,10 +56,6 @@ section(`고블린 ${Object.keys(GOBLINS).length}종`, `기본 능력치 (공격
     `${d.desc || ''} · 거점 -${d.leak}`,
   ])));
 
-// 오우거 걷기 모션
-const h = document.createElement('h2'); h.innerHTML = '오우거 걷기 모션 <small>영상에서 추출한 16프레임</small>';
-const s = document.createElement('div'); s.className = 'strip'; s.innerHTML = '<img src="../assets/goblin_giant_walk.png" alt="">';
-root.append(h, s);
 
 // 오우거 특수 규칙
 const og = document.createElement('div'); og.className = 'strip rules';
