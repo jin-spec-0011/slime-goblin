@@ -40,7 +40,10 @@ export const CFG = {
   SIEGE_FROM: 40, SIEGE_MAX: 20, // 공성 고블린: 무한의 탑 40층부터, 메가 수만큼 (최대 20)
   BOSS_MINION_MUL: 0.5,         // 보스·중간 보스·군단 라운드의 미니언 물량 배율 (v2.16.0)
   JOKE_ATK_BUFF: 1.3, JOKE_DEF_BUFF: 1.3,   // 비밀 족보 슬라임 공격·방어 추가 배율 (v2.9.0)
-  GLUTTON_HEAL: 0.2,            // 폭식 고블린: 슬라임 한 마리 먹을 때마다 최대 체력의 20% 회복
+  GLUTTON_HEAL: 0.3,            // 폭식 고블린: 슬라임 한 마리 먹을 때마다 최대 체력의 30% 회복 (v2.22.0: 20 → 30%)
+  GLUTTON_GROW: 0.1, GLUTTON_GROW_MAX: 0.5,   // 먹을 때마다 최대 체력 +10% (최대 +50%)
+  TOWER_BOSS_HP: { giant: 0.23, glutton: 0.5 },  // 탑 보스 체력 배율 (처치율 약 30% 목표, v2.22.0)
+  BOSS_BOUNTY: 20,              // 오우거·폭식 처치 보상: 일반 처치 골드의 20배 + 💎1
   GOBLIN_ATK_MUL: 1.3,          // 오우거를 제외한 고블린 공격력 배율 (v2.5.2 +30%)
   GIANT_STOMP_SPLASH: 0.5,      // 짓밟기 충격파: + 모양 5칸 슬라임에 오우거 공격력 x 0.5 (레벨 무관)
   GIANT_STOMP_MUL: 2,           // 오우거 짓밟기: 메가 구역에서 메가를 직접 공격할 때 피해 배율
@@ -203,10 +206,10 @@ export const GOBLINS = {
   rider:   { name: '기마', desc: '2칸씩 이동',   ch: '기', hp: 22,  atk: 4,  def: 1, spd: 2, leak: 2,  color: '#d6b13c', weak: ['water', 'ice'], resist: ['wind'] },
   archer:  { name: '궁수', desc: '앞 2칸 슬라임 저격',   ch: '궁', hp: 18,  atk: 4,  def: 0, spd: 1, leak: 2,  range: 2, color: '#4fb39a', weak: ['wind'], resist: ['water'] },
   captain: { name: '대장', desc: '주변 고블린 공격·방어 강화',   ch: '대', hp: 40,  atk: 5,  def: 2, spd: 1, leak: 3,  aura: true, color: '#d64a4a', weak: ['poison'], resist: ['elec'] },
-  giant:   { name: '초대형', desc: '보스 · 챕터 X-10 이벤트 · 탑 20·50…층 · 1.5칸 크기, 모든 슬라임과 싸우고 모든 슬라임에게 피해를 받음, 메가 구역에서는 메가를 2배 피해로 짓밟고 + 모양 5칸 슬라임에 충격파, 속성 상성 없음, 빙결·기절 면역, 피폭 내성 50%, 느림', ch: '초', hp: 1200, atk: 20, def: 4, spd: 0.5, leak: 10, multi: 2, size: 1.5, fatigue: 0.2, megaStomp: true, chAnchor: true, stRes: { radiate: 0.5 }, immune: ['freeze', 'stun'], color: '#7a5a3a', weak: [], resist: [] }, // 속성 상성 없음 (v2.4.3) · 2틱에 1칸, 2칸 크기
+  giant:   { name: '초대형', desc: '보스 · 챕터 X-10 이벤트 · 탑 20·50…층 · 1.5칸 크기, 모든 슬라임과 싸우고 모든 슬라임에게 피해를 받음, 메가 구역에서는 메가를 2배 피해로 짓밟고 + 모양 5칸 슬라임에 충격파, 속성 상성 없음, 빙결·기절 면역, 피폭 내성 50%, 느림', ch: '초', hp: 1200, atk: 20, def: 1, spd: 0.5, leak: 10, multi: 1, size: 1.5, fatigue: 0.2, megaStomp: true, chAnchor: true, stRes: { radiate: 0.5 }, immune: ['freeze', 'stun'], color: '#7a5a3a', weak: [], resist: [] }, // 속성 상성 없음 (v2.4.3) · 2틱에 1칸, 2칸 크기
   smart:   { name: '지능형', desc: '함정 1회 회피, 상태이상 정화', ch: '지', hp: 30,  atk: 4,  def: 1, spd: 1, leak: 3,  evade: 1, cleanse: true, color: '#3ab0d6', weak: ['water'], resist: ['poison'] },
   // ---- 개편 추가 4종 ----
-  glutton: { name: '폭식', desc: '보스 · 챕터 X-10 이벤트 · 탑 30·60…층 · 1.5칸 크기, Lv2 이하 슬라임을 먹어 치우며 지나감 (한 입마다 체력 20% 회복, Lv2 이하의 피해 무시), Lv3 이상에서는 갇힘', ch: '폭', hp: 500, atk: 4, def: 2, spd: 1, leak: 3, eatLv: 2, size: 1.5, color: '#6d8a3a', weak: ['poison'], resist: ['water'] }, // v2.6.0
+  glutton: { name: '폭식', desc: '보스 · 챕터 X-10 이벤트 · 탑 30·60…층 · 1.5칸 크기, Lv2 이하 슬라임을 먹어 치우며 지나감 (한 입마다 최대 체력 +10%·최대 +50%, 체력 30% 회복, Lv2 이하의 피해 무시), Lv3 이상에서는 갇힘', ch: '폭', hp: 500, atk: 4, def: 4, spd: 1, leak: 3, eatLv: 2, size: 1.5, fatigue: 0.2, color: '#6d8a3a', weak: ['poison'], resist: ['water'] }, // v2.6.0
   gasmask: { name: '방독', desc: '독·질식 면역', ch: '독', hp: 34,  atk: 4,  def: 1, spd: 1, leak: 2,  immune: ['poison', 'suffocate'], color: '#5f7a4a', weak: ['fire'], resist: ['poison', 'wind'] }, // 독·질식 면역
   armored: { name: '중갑', desc: '방어 6 (관통 슬라임에 약함)', ch: '갑', hp: 70,  atk: 4,  def: 6, spd: 1, leak: 3,  color: '#8e96a3', weak: ['elec', 'water'], resist: ['earth', 'fire'] }, // 방어 6 (관통 슬라임에 약함)
   shaman:  { name: '주술사', desc: '2초마다 주변 고블린 8% 회복', ch: '주', hp: 26, atk: 2,  def: 0, spd: 1, leak: 2,  heal: 0.08, color: '#4b4f7a', weak: ['rad'], resist: ['ice'] }, // 2틱마다 앞뒤 2칸 고블린 최대HP 8% 회복

@@ -610,6 +610,7 @@ function makeGoblin(s, type) {
   if (d.chAnchor && !s.tower) { hpMul = 1; atkMul = 1; }   // v2.9.2: 오우거는 챕터 배율 없이 고정 능력치 (라운드 성장·적응형만)
   if (!s.tower) { hpMul *= s.mods.diffHp || 1; atkMul *= s.mods.diffAtk || 1; } // 적응형 난이도 (플레이어 전투력 비례)
   if (s.tower && type === 'king') { hpMul *= CFG.TOWER_KING_HP; atkMul *= CFG.TOWER_KING_ATK; }   // 탑 중간 보스 강화
+  if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   const hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
   return {
@@ -693,6 +694,10 @@ function hurt(s, g, dmg, aff = 1) {
   if (g.hp <= 0) {
     g.dead = true; s.kills++; s.fx.push({ k: 'kill', idx: g.idx, type: g.type });
     s.gold += goldFor(s, (g.leak + 1));
+    if (g.type === 'giant' || g.type === 'glutton') {                  // 보스 처치 보상 (v2.22.0): 골드 x20 + 💎1
+      s.gold += goldFor(s, (g.leak + 1) * (CFG.BOSS_BOUNTY - 1)); s.crystals += 1;
+      say(s, `🏆 ${g.name} 처치! 보상 골드 + 원소 결정 +1`); s.fx.push({ k: 'bounty', idx: g.idx });
+    }
     if (g.feast) { // 요리사: 쓰러지면서 앞뒤 2칸 고블린에게 음식 -> 회복 + 공격 +20%
       for (const o of s.goblins) if (!o.dead && Math.abs(o.idx - g.idx) <= 2) {
         o.hp = Math.min(o.maxhp, o.hp + o.maxhp * g.feast); o.atkBuff = 1.2;
@@ -761,6 +766,10 @@ function moveGoblin(s, g) {
 // 폭식 고블린: Lv(eatLv) 이하 슬라임을 통째로 먹고 체력을 회복한 뒤 계속 걷는다 (메가는 먹지 않음)
 function eatSlime(s, g, sl) {
   removeSlime(s, sl); computeCounts(s);
+  // 먹을 때마다 최대 체력 +10% (기본 체력의 최대 +50%까지), 그다음 회복
+  g.base0 ??= g.maxhp;
+  const grow = Math.min(g.base0 * CFG.GLUTTON_GROW_MAX, g.base0 * CFG.GLUTTON_GROW), room = g.base0 * (1 + CFG.GLUTTON_GROW_MAX) - g.maxhp;
+  if (room > 0) { const add = Math.min(grow, room); g.maxhp += add; g.hp += add; }
   const heal = g.maxhp * CFG.GLUTTON_HEAL; g.hp = Math.min(g.maxhp, g.hp + heal);
   s.fx.push({ k: 'eat', idx: g.idx }, { k: 'heal', idx: g.idx, v: Math.round(heal) });
   if (!g.ateSaid) { g.ateSaid = true; say(s, `😋 폭식 고블린이 ${sl.label} 슬라임(Lv${sl.lv})을 먹어 치웠습니다!`); }
