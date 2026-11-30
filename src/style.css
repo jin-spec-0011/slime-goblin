@@ -319,3 +319,6 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .hud .timer { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 5px 10px; }
 .hud .timer .k { display: inline-block; min-width: 64px; text-align: left; font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; }
 .hud .timer .bar { flex: 1; height: 10px; margin-top: 0; border-radius: 5px; }
+/* v2.26.15: 위쪽 여백 확보(시계·주소창에 가리지 않게), 아래 빈 공간은 줄이고 화면 가운데 쪽으로 */
+#app { padding-top: calc(max(12px, env(safe-area-inset-top)) + 14px); padding-bottom: max(6px, env(safe-area-inset-bottom));
+  min-height: 100vh; min-height: 100dvh; box-sizing: border-box; justify-content: center; }

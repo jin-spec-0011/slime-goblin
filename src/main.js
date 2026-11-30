@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.13'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.15'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -72,7 +72,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 불
 const boardCv = $('boardCv');
 const bctx = boardCv.getContext('2d');
 // 판 위 여백: 2칸 크기 오우거가 맨 윗줄에 있어도 머리가 잘리지 않도록 (칸 높이 기준 배수)
-const BOARD_PAD = 1.1; // 2칸 크기 오우거가 맨 윗줄에서도 머리가 들어가도록 1칸 이상
+const BOARD_PAD = 1.3;   // v2.26.15: 판 위 3줄(메가·약화·보스 알림) + 고블린 진입 자리 (이전 1.1)
 const BOARD_ASPECT = (CFG.H + BOARD_PAD) / CFG.W;
 const MEGA_ALPHA = 0.25; // 메가 슬라임 겹침 표시 불투명도 (이전 0.6)
 
@@ -171,7 +171,10 @@ function drawBoard() {
   pixelText(ctx, g.tower ? `♾ 무한의 탑 ${g.round}층` : `${g.chapter}. ${g.ch.name}`, w - 6, 16, 12, '#ffd34d', 'right');
   // 필드 약화(−)만 판 위에 표시 (v2.26.12: 위쪽 안내줄 대신). 탑은 공개 디버프, 챕터는 환경 약화
   { const env = g.tower ? debuffText(g.debuff) : Object.entries(g.envBoost || g.ch.boost || {}).filter(([, m]) => m < 1).map(([a, m]) => `${attrTxt(a)} -${Math.round((1 - m) * 100)}%`).join(' ');
-    if (env) pixelText(ctx, env, w - 6, 34, 12, '#ff7b7b', 'right'); }
+    if (env) pixelText(ctx, env, w - 6, 34, 12, '#ff7b7b', 'right');
+    // v2.26.15: 보스 미리 알림 (보스·이벤트 라운드면 깜빡이는 빨강)
+    const bs = bossSched(g), blink = bs.alert && Math.sin(performance.now() / 260) > -0.2;
+    pixelText(ctx, bs.text, w - 6, 52, 12, bs.alert ? (blink ? '#ff5a5a' : '#ffb0b0') : '#ffd34d', 'right'); }
   // 메가 보유 현황 (원소 메가는 제한 없음, 조합 메가는 동시 COMBO_MEGA_MAX마리)
   { const cm = comboMegaCount(g), em = g.megas.length - cm;
     pixelText(ctx, `원소 메가 : ${em}개`, 6, 16, 12, em ? '#ffd34d' : '#a9b6d0', 'left');
@@ -1132,6 +1135,14 @@ function checkEnd() {
 // ---------- 튜토리얼 (무한의 탑 10층 전까지): 상성 표기 · 챕터별 조합 설명 · 추천 조합 ----------
 // 상단: 이번 필드(챕터)의 특성 · 하단: 지금 만들 수 있는 화학 족보 추천 (비밀 족보 제외)
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
+// 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
+function bossSched(g) {
+  const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event], tb = BOSS_INFO[towerBossOf(nextBoss)];
+  if (g.tower) return g.round % 10 === 0 ? { text: `${tb.icon} ${tb.rank} 층: ${tb.name}`, alert: true } : { text: `다음 ${tb.rank} ${nextBoss}층 ${tb.name}`, alert: false };
+  if (g.round === MID_BOSS_ROUND) return { text: '👑 중간 보스: 고블린 왕', alert: true };
+  if (g.round === CFG.ROUNDS && ev) return { text: `${ev.icon} 이벤트: ${ev.name}`, alert: true };
+  return { text: g.round < MID_BOSS_ROUND ? `${MID_BOSS_ROUND}R 중간 보스 · ${CFG.ROUNDS}R 랜덤 이벤트` : `${CFG.ROUNDS}R 랜덤 이벤트`, alert: false };
+}
 function fieldLine(g) {
   const boost = Object.entries(g.envBoost || g.ch.boost || {}).filter(([, m]) => m < 1).map(([a, m]) => `<span class="tr">${attrTxt(a)} −${Math.round((1 - m) * 100)}%</span>`).join(' ');   // 약화(−)만 표시
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event];
