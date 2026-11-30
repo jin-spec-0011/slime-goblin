@@ -637,4 +637,20 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const q = META.newProfile(); q.goldRate = 100; q.lastSeen = now - 2 * 3600 * 1000;
   t('오프라인: 상한 아래면 그대로 (분당 100 x 20% x 120분 = 2,400)', META.offlineReward(q, now).gold === 2400 && !META.offlineReward(q, now).capped);
 }
+// v2.18.0: 챕터 골드 버닝 (승리 +1 · 패배 -1 · 0~5단계 · 챕터만)
+{
+  const p = META.newProfile();
+  t('버닝: 시작 0단계 x1', META.burnLevel(p) === 0 && META.modsOf(p).burnMul === 1);
+  for (let i = 0; i < 7; i++) META.burnAfter(p, true);
+  t('버닝: 승리마다 +1, 최대 5단계 x3', p.burn === 5 && META.modsOf(p).burnMul === 3);
+  META.burnAfter(p, false); t('버닝: 패배 -1', p.burn === 4 && META.modsOf(p).burnMul === 2.5);
+  const q = META.newProfile(); META.burnAfter(q, false); t('버닝: 0단계에서 패배해도 0', q.burn === 0);
+  const g0 = createGame(9, { chapter: 2, mods: { burnMul: 1 } }), g3 = createGame(9, { chapter: 2, mods: { burnMul: 3 } });
+  for (const g of [g0, g3]) { g.goblins = []; g.spawnList = []; g.phase = 'run'; step(g); }
+  t('버닝: 챕터 라운드 골드 x3', g3.gold === Math.round(g0.gold / 1) * 3 || Math.abs(g3.gold - g0.gold * 3) <= 2);
+  const t0 = createGame(9, { tower: 1, mods: { burnMul: 1 } }), t3 = createGame(9, { tower: 1, mods: { burnMul: 3 } });
+  for (const g of [t0, t3]) { g.goblins = []; g.spawnList = []; g.phase = 'run'; step(g); }
+  t('버닝: 탑에는 적용 안 됨', t0.gold === t3.gold && t0.gold > 0);
+  const pr = META.newProfile(); pr.burn = 3; pr.towerBest = 30; pr.gold = 10; META.prestige(pr); t('버닝: 환생해도 유지', pr.burn === 3);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

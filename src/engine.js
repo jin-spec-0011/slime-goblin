@@ -509,7 +509,7 @@ export function skipPrep(s) {
 function goldFor(s, base) {
   const prog = s.tower ? 1 + 0.2 * (CFG.ROUNDS - 1) : 1 + 0.2 * (s.round - 1);
   const chMul = s.tower ? s.ch.goldMul * Math.pow(CFG.TOWER_GOLD_GROWTH, s.round - 1) : s.ch.goldMul;
-  return Math.round(base * prog * chMul * s.mods.goldMul * (s.tower ? 1 : s.mods.diffGold || 1) * CFG.GOLD_SCALE);
+  return Math.round(base * prog * chMul * s.mods.goldMul * (s.tower ? 1 : (s.mods.diffGold || 1) * (s.mods.burnMul || 1)) * CFG.GOLD_SCALE);   // 챕터: 적응형 x 골드 버닝
 }
 // 무한의 탑 층별 편성: 모든 종류 섞임, 층이 오를수록 수·오우거 증가
 export const TOWER_GIANT_EVERY = 4;

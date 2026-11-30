@@ -107,6 +107,11 @@ export function prestige(p) {
 }
 
 // 게임 엔진에 넘길 보정값
+// 챕터 골드 버닝 (v2.18.0): 챕터를 이기면 +1단계, 지면 -1단계 (0~5) · 챕터 골드에만 적용
+export const BURN_MULS = [1, 1.3, 1.6, 2, 2.5, 3];
+export const BURN_MAX = BURN_MULS.length - 1;
+export const burnLevel = p => Math.max(0, Math.min(BURN_MAX, p.burn | 0));
+export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0, Math.min(BURN_MAX, b0 + (won ? 1 : -1))); return { from: b0, to: p.burn }; }
 // 현자의 돌 1개당 골드 획득 보너스 (v2.15.4: 20% → 10% 하향)
 export const STONE_GOLD = 0.1;
 export function modsOf(p) {
@@ -115,7 +120,7 @@ export function modsOf(p) {
     atk: (1 + 0.1 * u.atk) * stone, hp: 1 + 0.1 * u.hp,
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
-    startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones,
+    startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
   };
 }
 
