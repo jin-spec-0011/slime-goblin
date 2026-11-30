@@ -745,4 +745,17 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const p = META.newProfile(); p.upgrades.atk = 3; p.stones = 4; const m = META.modsOf(p);
   t('강화 버프 출처: 골드 공격 ×1.3 · 환생 ×1.2 · 합계 = atk', Math.abs(m.atkUp - 1.3) < 1e-9 && Math.abs(m.stoneAtk - 1.2) < 1e-9 && Math.abs(m.atk - m.atkUp * m.stoneAtk) < 1e-9);
 }
+// v2.26.9: 판 도중 강화 → 이미 만든 메가(쉬는 층 포함)에도 반영, 받은 피해는 유지
+{
+  const g = cg(801); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.catalysts = 5; g.round = 6; g.floorsOpen = 3;
+  for (const x of [0, 1, 2]) for (let i = 0; i < 5; i++) put(g, 'H', x, 0, 0);
+  const r = makeMega(g, [0, 1, 2].map(x => ({ x, y: 0, z: 0 })));
+  const mg = g.megas[0], a0 = mg.atk, h0 = mg.maxhp; mg.hp = h0 - 100;
+  setMods(g, { atk: 1.5, hp: 1.2, attrAtk: { [mg.attrs[0]]: 1.2 } });
+  t('메가: 강화 사면 공격 ×1.5×1.2 반영', r.ok && Math.abs(mg.atk - a0 * 1.8) < 1e-6);
+  t('메가: 최대 체력 ×1.2, 받은 피해(100) 유지', mg.maxhp === Math.round(h0 * 1.2) && mg.hp === mg.maxhp - 100);
+  ENG.switchFloor(g, 1);                                       // 메가는 1F에 남아 쉬는 층으로
+  setMods(g, { atk: 3, hp: 1.2, attrAtk: { [mg.attrs[0]]: 1.2 } });
+  t('메가: 쉬는 층 메가에도 강화 반영', Math.abs(mg.atk - a0 * 3.6) < 1e-6 && g.floorStore[0].megas[0] === mg);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

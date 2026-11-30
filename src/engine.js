@@ -267,11 +267,26 @@ function applySlimeMods(s, sl) {
   sl.modAtk = s.mods.atk * at; sl.modHp = s.mods.hp;
 }
 // 게임 중 강화를 사면 즉시 반영 (필드 슬라임 재계산·회복, 거점 체력 증가분 추가)
+// 메가 공격 배율 = 강화 공격(골드×환생) × 속성 연구(메가 속성 평균) · 체력 배율 = 강화 체력
+export const megaAtkMul = (mods, attrs) => (mods.atk || 1) * (attrs.length ? attrs.reduce((a, k) => a + ((mods.attrAtk || {})[k] || 1), 0) / attrs.length : 1);
+export function allMegas(s) {
+  const out = [...s.megas];
+  for (const st of s.floorStore || []) if (st) out.push(...st.megas);
+  return out;
+}
 export function setMods(s, mods) {
+  const oldMods = s.mods;
   const prevBase = s.mods.baseHp, keep = { diffHp: s.mods.diffHp, diffAtk: s.mods.diffAtk, diffGold: s.mods.diffGold, diffBase: s.mods.diffBase };
   s.mods = { ...DEFAULT_MODS, ...keep, ...mods };   // 적응형 난이도는 게임 시작 시 고정 (게임 중 강화로 바뀌지 않음)
   for (const k of Object.keys(keep)) if (mods[k] === undefined) s.mods[k] = keep[k];
   for (const sl of allSlimes(s)) { applySlimeMods(s, sl); recalc(sl); }
+  // v2.26.9: 이미 만든 메가(쉬는 층 포함)에도 강화 반영. 이전 배율로 나눠 기본값을 구한 뒤 새 배율을 곱함
+  // 체력은 받은 피해를 유지한 채 최대 체력 증가분만큼 더함 (줄어들면 현재 체력은 최대치로 제한)
+  for (const m of allMegas(s)) {
+    const oa = megaAtkMul(oldMods, m.attrs), na = megaAtkMul(s.mods, m.attrs), oh = oldMods.hp || 1, nh = s.mods.hp || 1;
+    if (oa !== na) m.atk = m.atk / oa * na;
+    if (oh !== nh) { const mx = Math.max(1, Math.round(m.maxhp / oh * nh)); m.hp = Math.max(1, Math.min(mx, m.hp + (mx - m.maxhp))); m.maxhp = mx; }
+  }
   if (s.mods.baseHp > prevBase && s.phase !== 'over') s.baseHp += s.mods.baseHp - prevBase;   // v2.9.2: 거점 배율(범핑) 없음
 }
 

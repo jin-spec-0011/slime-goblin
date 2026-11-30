@@ -12,7 +12,7 @@ import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
+  getCell, slimeCount, PATH, megaAt, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -40,7 +40,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.8'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.9'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -409,9 +409,9 @@ function slimeInfo(sl) {
 // 출처: 💰골드 강화(공격·HP) · 💎다이아 속성 연구(공격, 그 슬라임 속성 평균) · 🔮환생(공격). 서로 곱해서 적용
 const n1 = v => (Math.round(v * 10) / 10).toString();
 const pct = m => `+${Math.round((m - 1) * 100)}%`;
-function buffInfo(sl) {
+function buffInfo(sl, isMega = false) {
   const m = ui.g.mods || {};
-  const gAtk = m.atkUp || 1, stone = m.stoneAtk || 1, hpMul = sl.modHp || 1;
+  const gAtk = m.atkUp || 1, stone = m.stoneAtk || 1, hpMul = isMega ? (m.hp || 1) : (sl.modHp || 1);
   const dia = sl.attrs.length ? sl.attrs.reduce((a, k) => a + ((m.attrAtk || {})[k] || 1), 0) / sl.attrs.length : 1;
   const atkMul = gAtk * dia * stone;
   if (atkMul <= 1 && hpMul <= 1) return '<span class="buffs"><b>강화 버프</b> 아직 없음 (강화·연구·환생으로 올릴 수 있습니다)</span>';
@@ -423,6 +423,14 @@ function buffInfo(sl) {
   return `<span class="buffs"><b>강화로 HP +${Math.round(sl.maxhp - baseHp)}</b> (${Math.round(baseHp)} → ${sl.maxhp}) · <b>공격 +${n1(sl.atk - baseAtk)}</b> (${n1(baseAtk)} → ${n1(sl.atk)})
     <small>${src.join(' · ')}</small></span>`;
 }
+// 메가 슬라임 정보 (메가 구역의 빈칸을 누르면 표시)
+function megaInfo(mg) {
+  const sts = (mg.status || []).filter(Boolean).map(s => STATUS[s.name]?.label).filter(Boolean).join(', ') || '-';
+  const at = mg.attrs.map(a => ATTRS[a].icon + ATTRS[a].label).join('+');
+  const title = mg.name.endsWith(mg.label) ? mg.name : `${mg.name} ${mg.label}`;   // '메가 전기 전기' 중복 방지
+  return `<b>${title}</b> · ${mg.combo ? '조합 메가' : '원소 메가'} · ${at} · HP ${Math.ceil(mg.hp)}/${mg.maxhp} · 공격 ${mg.atk.toFixed(1)} · 방어 ${mg.def.toFixed(1)}${mg.pierce ? ' · 방어 관통' : ''} · 효과: ${sts}${mg.sealed > 0 ? ` · 🔒봉인 ${mg.sealed}초` : ''} · 3×3 구역`
+    + buffInfo(mg, true);
+}
 
 function refreshInfo() {
   const g = ui.g;
@@ -432,6 +440,7 @@ function refreshInfo() {
     setInfo(`<b>조합 모드</b> (촉매 ${g.catalysts}) · 선택 ${ui.comboList.length}개 · ${h.text}`);
     return;
   }
+  if (ui.megaInfo) { const mg = megaAt(g, ui.megaInfo.x, ui.megaInfo.y); if (mg) { setInfo(megaInfo(mg)); return; } ui.megaInfo = null; }
   if (ui.sel?.t === 'c') { const sl = getCell(g, ui.sel.x, ui.sel.y, ui.sel.z); if (sl) { setInfo(slimeInfo(sl) + ' · 다른 칸을 탭하면 이동/겹치기' + buffInfo(sl)); return; } }
   if (ui.sel?.t === 'q') { const q = g.queue.find(v => v.id === ui.sel.id); if (q) { setInfo(`<b>${EL[q.sym].name}(${q.sym})</b> 선택됨 · 판의 칸을 탭해 배치 (같은 원소 위 = 겹치기)`); return; } }
   setInfo(ui.msg || g.log[g.log.length - 1] || '');
@@ -463,6 +472,7 @@ function tapCell(cell) {
   const g = ui.g, now = performance.now(), lt = ui.lastTap;
   const dbl = lt && now - lt.t < DOUBLE_TAP_MS && lt.x === cell.x && lt.y === cell.y && lt.z === cell.z;
   ui.lastTap = dbl ? null : { ...cell, t: now };
+  ui.megaInfo = null;
   if (dbl && !ui.auto && !ui.combo && getCell(g, cell.x, cell.y, cell.z)) {
     const r = mergeToNearest(g, cell); flash(r); ui.sel = null;
     if (r.ok && r.to) { const i = PATH_IDX.get(`${r.to.x},${r.to.y}`); if (i !== undefined) ui.floats.push({ idx: i, text: '⬆Lv', col: '#6be08a', t0: now, dx: 0 }); }
@@ -483,6 +493,7 @@ function tapCell(cell) {
     return;
   }
   if (getCell(g, cell.x, cell.y, cell.z)) ui.sel = { t: 'c', ...cell };
+  else if (megaAt(g, cell.x, cell.y)) ui.megaInfo = { x: cell.x, y: cell.y };   // 메가 구역 빈칸 → 메가 정보
 }
 
 function beginDrag(e, src) {
@@ -1151,7 +1162,7 @@ function tapFloor(side) {
   const g = ui.g; if (!g || ui.paused) return;
   const f = flSides()[side];
   const r = switchFloor(g, f); flash(r);
-  if (r.ok) { ui.sel = null; ui.comboList = []; ui.lastTap = null; sfx('round'); }
+  if (r.ok) { ui.sel = null; ui.comboList = []; ui.lastTap = null; ui.megaInfo = null; sfx('round'); }
   render();
 }
 $('flL').addEventListener('click', () => tapFloor('L'));
