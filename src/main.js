@@ -12,10 +12,19 @@ import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, megaAt, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
+  getCell, slimeCount, PATH, megaAt, disableFloors, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
+// 다층 전장 기능 플래그 (v2.26.10: 운영 기본 꺼짐). 주소에 ?floors=1 → 이 기기에서 켜짐 유지, ?floors=0 → 끔
+const FLOORS_ON = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('floors');
+    if (q === '1') localStorage.setItem('esd.floors', '1');
+    if (q === '0') localStorage.removeItem('esd.floors');
+    return localStorage.getItem('esd.floors') === '1';
+  } catch { return false; }
+})();
 const EL = Object.fromEntries(ELEMENTS.map(e => [e.sym, e]));
 const LS_BEST = 'esd.bestRound';
 const LS_UNLOCK = 'esd.unlockedChapter'; // 열린 최고 챕터 번호
@@ -40,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.9'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.10'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -572,6 +581,7 @@ function pauseGame() {
 function resumeSaved() {
   let g;
   try { g = restoreGame(lsGet(LS_SAVE)); } catch { clearSave(); ui.msg = '저장된 게임을 불러오지 못했습니다.'; showHome(); return; }
+  if (!FLOORS_ON) disableFloors(g);                               // 다층 전장 꺼짐: 1F로 되돌림
   if (PROF.gold < PAUSE_COST) {                       // 이어하기 비용 부족: 저장본은 그대로 두고 홈으로
     showModal('골드가 부족합니다', `<p>이어하기에는 💰${PAUSE_COST.toLocaleString()}이 필요합니다. (보유 💰${fmt(PROF.gold)})</p><p style="color:var(--sub)">저장된 상태는 그대로 남아 있습니다.</p>`, { okText: '◀ 홈', onOk: showHome });
     return;
@@ -1143,6 +1153,7 @@ function renderTut() {
 const flSides = () => { const f = ui.g.floor || 0, n = CFG.FLOORS; return { L: (f + n - 1) % n, R: (f + 1) % n }; };
 function renderFloors() {
   const g = ui.g; if (!g) return;
+  if (!FLOORS_ON) return;
   const open = g.floorsOpen || 1, sides = flSides();
   $('flBadge').textContent = `${(g.floor || 0) + 1}F 전투 중`;
   for (const [id, side, ar] of [['flL', 'L', '◀'], ['flR', 'R', '▶']]) {
@@ -1159,16 +1170,18 @@ function renderFloors() {
   }
 }
 function tapFloor(side) {
-  const g = ui.g; if (!g || ui.paused) return;
+  const g = ui.g; if (!g || ui.paused || !FLOORS_ON) return;
   const f = flSides()[side];
   const r = switchFloor(g, f); flash(r);
   if (r.ok) { ui.sel = null; ui.comboList = []; ui.lastTap = null; ui.megaInfo = null; sfx('round'); }
   render();
 }
+if (!FLOORS_ON) { document.querySelector('.stage')?.classList.add('single'); $('flBadge').hidden = true; }   // 화살표·층 표시 숨김
 $('flL').addEventListener('click', () => tapFloor('L'));
 $('flR').addEventListener('click', () => tapFloor('R'));
 // 드래그 중 화살표 위에 있으면 그 쪽 (L/R)
 function arrowAt(x, y) {
+  if (!FLOORS_ON) return null;
   for (const id of ['flL', 'flR']) { const r = $(id).getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return id === 'flL' ? 'L' : 'R'; }
   return null;
 }
@@ -1197,7 +1210,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1) {
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
   const diff = tower ? {} : adaptiveDiff(mods, chapter, deck);           // 챕터: 플레이어 전투력에 맞춘 난이도 (탑은 고정)
-  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck });
+  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON });
   ui.commitGold = 0; ui.commitCrys = 0;
   resetUi(); ui.msg = '';
 }

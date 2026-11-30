@@ -712,10 +712,11 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
 }
 // v2.26.0: 다층 전장 (1F·2F·3F, 보이는 층만 전투, 고블린 위치 유지)
 {
-  t('열리는 층: 챕터1=1 · 챕터2=2 · 챕터3+=3 · 탑=3', createGame(1, { chapter: 1 }).floorsOpen === 1 && createGame(1, { chapter: 2 }).floorsOpen === 2 && createGame(1, { chapter: 4 }).floorsOpen === 3 && createGame(1, { tower: 1 }).floorsOpen === 3);
+  t('열리는 층: 챕터1=1 · 챕터2=2 · 챕터3+=3 · 탑=3', createGame(1, { chapter: 1, floors: true }).floorsOpen === 1 && createGame(1, { chapter: 2, floors: true }).floorsOpen === 2 && createGame(1, { chapter: 4, floors: true }).floorsOpen === 3 && createGame(1, { tower: 1, floors: true }).floorsOpen === 3);
+  t('다층 전장 플래그 꺼짐(기본): 모든 챕터·탑 1개 층', createGame(1, { chapter: 4 }).floorsOpen === 1 && createGame(1, { tower: 1 }).floorsOpen === 1);
   t('챕터 1은 2F 전환 불가', !ENG.switchFloor(createGame(2, { chapter: 1 }), 1).ok);
   // 1F 가득 → 2F 자동 지급
-  const a = createGame(701, { chapter: 3 }); a.goblins = []; a.spawnList = [];
+  const a = createGame(701, { chapter: 3, floors: true }); a.goblins = []; a.spawnList = [];
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!a.cells[0][y][x]) a.cells[0][y][x] = { ...a.cells.flat(2).find(Boolean) };
   const n2 = ENG.floorCount(a, 1); for (let i = 0; i < 12; i++) step(a);
   t('1F 가득 → 새 슬라임은 2F 빈칸에 지급', ENG.floorCount(a, 0) === CFG.CAP && ENG.floorCount(a, 1) > n2 && ENG.floorCount(a, 2) === 0);
@@ -733,6 +734,14 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const c = cg(704); c.floorsOpen = 3; c.cells.forEach(f => f.forEach(r2 => r2.fill(null))); put(c, 'O', 1, 1, 0);
   const o = getCell(c, 1, 1, 0); ENG.moveToFloor(c, 1, 1, 2); o.hp = 1; step(c);
   t('쉬는 층 슬라임은 초당 최대 체력 5% 회복', Math.abs(o.hp - (1 + o.maxhp * CFG.FLOOR_REST_HEAL)) < 1e-6);
+  // 플래그 꺼짐: 1F 가득 → 기존처럼 같은 원소에 겹치기 (다른 층으로 안 감) · 2F 저장 판은 1F로 되돌림
+  const off = createGame(702, { chapter: 3 }); off.goblins = []; off.spawnList = [];
+  for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!off.cells[0][y][x]) off.cells[0][y][x] = { ...off.cells.flat(2).find(Boolean) };
+  for (let i = 0; i < 12; i++) step(off);
+  t('플래그 꺼짐: 1F가 가득 차도 2F에 지급 안 됨', ENG.floorCount(off, 1) === 0 && ENG.floorCount(off, 2) === 0);
+  const z = cg(706); z.floorsOpen = 3; z.cells.forEach(f => f.forEach(r => r.fill(null))); put(z, 'H', 1, 1, 0); ENG.switchFloor(z, 1);
+  ENG.disableFloors(z);
+  t('플래그 꺼짐으로 불러오면 1F로 복귀·층 닫힘', z.floor === 0 && z.floorsOpen === 1 && getCell(z, 1, 1, 0)?.key === 'H');
   // 저장·복원 + v1 호환
   const d = ENG.restoreGame(ENG.serializeGame(b));
   t('저장/복원: 층·쉬는 층 슬라임 유지', d.floor === 1 && d.floorStore[0] && d.floorStore[1] === null && getCell(d, 2, 2, 0).key === 'H');

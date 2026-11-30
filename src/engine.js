@@ -31,7 +31,8 @@ export function createGame(seed = Date.now(), opts = {}) {
     cells: Array.from({ length: CFG.D }, () => Array.from({ length: CFG.H }, () => Array(CFG.W).fill(null))),
     queue: [], goblins: [], spawnList: [], megas: [], nextId: 1, kills: 0, lost: 0,
     log: [], fx: [], counts: {}, autoField: opts.autoField ?? CFG.AUTO_FIELD, chapter, ch,
-    floor: 0, floorsOpen: floorsOpenFor(tower, chapter), floorCd: 0, floorStore: emptyStore(),
+    floor: 0, floorsOpen: opts.floors ? floorsOpenFor(tower, chapter) : 1,   // 다층 전장은 기능 플래그(opts.floors)일 때만 (v2.26.10: 운영 기본 꺼짐)
+    floorCd: 0, floorStore: emptyStore(),
   };
   s.rng = makeRng(s);
   for (let i = 0; i < mods.startSlimes; i++) addQueue(s);
@@ -56,6 +57,15 @@ export function allSlimes(s) {
   const out = s.cells.flat(2).filter(Boolean);
   for (const st of s.floorStore || []) if (st) out.push(...st.grid.flat().filter(Boolean));
   return out;
+}
+// 다층 전장 끄기 (기능 플래그 꺼짐 상태에서 다층 저장 판을 불러올 때): 1F로 되돌리고 2F·3F는 닫음
+export function disableFloors(s) {
+  if (s.floor && s.floorStore?.[0]) {
+    const to = s.floorStore[0];
+    s.floorStore[s.floor] = { grid: s.cells[0], megas: s.megas };
+    s.cells[0] = to.grid; s.megas = to.megas; s.floorStore[0] = null; s.floor = 0;
+  }
+  s.floorsOpen = 1; s.floorCd = 0; computeCounts(s);
 }
 // 층 전환: 쿨타임 FLOOR_CD초
 export function switchFloor(s, f) {
