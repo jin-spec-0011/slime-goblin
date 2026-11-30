@@ -37,7 +37,7 @@ export function createGame(seed = Date.now(), opts = {}) {
   s.rng = makeRng(s);
   for (let i = 0; i < mods.startSlimes; i++) addQueue(s);
   rollRound(s);
-  say(s, s.autoField ? '준비 단계: 슬라임이 필드에 랜덤 배치됩니다. 끌어서 겹치거나 옮기세요.' : '준비 단계: 슬라임을 배치하세요.');
+  // v2.26.13: 시작 안내 메시지(준비 단계…) 제거
   return s;
 }
 

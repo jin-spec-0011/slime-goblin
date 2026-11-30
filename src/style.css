@@ -314,3 +314,8 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 #tut { display: none; }
 .ptitle .pt, .ptitle:has(.flbadge) .sub { display: none; }
 .ptitle[hidden] { display: none; }
+/* v2.26.13: 타이머를 챕터 줄 아래 한 줄로 길게 */
+.hud { grid-template-columns: repeat(4, 1fr); }
+.hud .timer { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 5px 10px; }
+.hud .timer .k { display: inline-block; min-width: 64px; text-align: left; font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.hud .timer .bar { flex: 1; height: 10px; margin-top: 0; border-radius: 5px; }
