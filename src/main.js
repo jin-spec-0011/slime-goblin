@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.11'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.12'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -167,8 +167,11 @@ function drawBoard() {
   ctx.fillStyle = g.ch.color; ctx.fillRect(0, 0, w, h); // 챕터별 바탕색
   ctx.fillStyle = '#28324a'; ctx.fillRect(0, 0, w, pad);
   // 입구가 맨 윗줄이면 그 칸 위에 진입 표시 (맨 아래 입구는 칸 안 '입구' 표시만)
-  if (PATH[0][1] === 0) pixelText(ctx, '▼ 고블린 진입', Math.min(w - 50, Math.max(50, PATH[0][0] * cw + cw / 2)), pad - 6, 10, '#9fe08a');
+  if (PATH[0][1] === 0) pixelText(ctx, '▼ 고블린 진입', Math.min(w - 64, Math.max(64, PATH[0][0] * cw + cw / 2)), pad - 6, 14, '#9fe08a');   // v2.26.12: 크게
   pixelText(ctx, g.tower ? `♾ 무한의 탑 ${g.round}층` : `${g.chapter}. ${g.ch.name}`, w - 6, 16, 12, '#ffd34d', 'right');
+  // 필드 약화(−)만 판 위에 표시 (v2.26.12: 위쪽 안내줄 대신). 탑은 공개 디버프, 챕터는 환경 약화
+  { const env = g.tower ? debuffText(g.debuff) : Object.entries(g.envBoost || g.ch.boost || {}).filter(([, m]) => m < 1).map(([a, m]) => `${attrTxt(a)} -${Math.round((1 - m) * 100)}%`).join(' ');
+    if (env) pixelText(ctx, env, w - 6, 34, 12, '#ff7b7b', 'right'); }
   // 메가 보유 현황 (원소 메가는 제한 없음, 조합 메가는 동시 COMBO_MEGA_MAX마리)
   { const cm = comboMegaCount(g), em = g.megas.length - cm;
     pixelText(ctx, `원소 메가 : ${em}개`, 6, 16, 12, em ? '#ffd34d' : '#a9b6d0', 'left');
@@ -230,7 +233,12 @@ function drawBoard() {
     ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.font = '9px sans-serif'; ctx.textAlign = 'right';
     ctx.fillText(`${x + 1},${y + 1}`, X + cw - 5, Y + ch - 5);
     if (i === 0) { ctx.fillStyle = '#9fe08a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('입구', X + cw - 5, Y + 13); }
-    if (i === PATH.length - 1) { ctx.fillStyle = '#ff8a8a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('거점', X + cw - 5, Y + 13); }
+    if (i === PATH.length - 1) {                       // v2.26.12: 거점 칸 테두리 하이라이트 (피해를 받으면 잠깐 밝게)
+      const hurt = (ui.baseHitUntil || 0) > now, a = hurt ? 1 : 0.55 + 0.25 * Math.sin(now / 400);
+      ctx.save(); ctx.strokeStyle = `rgba(255,90,90,${a})`; ctx.lineWidth = hurt ? 4 : 3; ctx.shadowColor = '#ff4040'; ctx.shadowBlur = hurt ? 12 : 6;
+      roundRect(ctx, X + 3, Y + 3, cw - 6, ch - 6, 7); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#ff8a8a'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('🏰거점', X + cw - 5, Y + 15);
+    }
   }
   // ㄹ자 경로선
   ctx.strokeStyle = 'rgba(255,211,77,.3)'; ctx.lineWidth = 3; ctx.setLineDash([5, 6]);
@@ -1067,6 +1075,7 @@ function collectFx() {
     }
     if (f.k === 'kill') ui.puffs.push({ idx: f.idx, t0: now, seed: Math.random() * 6 });
     if (f.k === 'heal') ui.floats.push({ idx: f.idx, text: '+' + f.v, col: '#7dff9a', t0: now, dx: (Math.random() - 0.5) * 18 });
+    if (f.k === 'leak') ui.baseHitUntil = now + 600;
     if (f.k === 'leak') ui.floats.push({ idx: f.idx, text: `거점 -${f.v}`, col: '#ff4040', t0: now, dx: 0 });
     if (f.k === 'eat') ui.floats.push({ idx: f.idx, text: '냠!', col: '#9be36a', t0: now, dx: 12 });
     if (f.k === 'stomp') ui.floats.push({ idx: f.idx, text: '쿵!', col: '#e0b07a', t0: now, dx: -14 });
@@ -1137,7 +1146,7 @@ const recAttrs = r => (r.attr ? [r.attr] : [...new Set(Object.keys(r.need).map(k
 const needTxt = r => Object.entries(r.need).map(([k, n]) => `${k === 'WATER' ? 'H₂O' : k}${n > 1 ? '×' + n : ''}`).join('+');
 function renderTut() {
   const g = ui.g, html = `<div class="aff">${fieldLine(g)}</div>`;
-  if (ui.tutSig !== html) { $('tut').innerHTML = html; ui.tutSig = html; }
+  if (ui.tutSig !== html) { $('tut').innerHTML = html; ui.tutSig = html; }   // (v2.26.12: 화면에서는 숨김, 판 위에 약화만 표시)
   const list = craftable(g), noCat = g.catalysts < 1, over = g.phase === 'over' || g.phase === 'won';
   const sig = list.map(c => c.recipe.key + c.list.map(p => `${p.x},${p.y}`).join(';')).join('|') + `#${noCat}${over}`;
   if (sig === ui.recoSig) return;
@@ -1185,7 +1194,7 @@ function tapFloor(side) {
   if (r.ok) { ui.sel = null; ui.comboList = []; ui.lastTap = null; ui.megaInfo = null; sfx('round'); }
   render();
 }
-if (!FLOORS_ON) { document.querySelector('.stage')?.classList.add('single'); $('flBadge').hidden = true; }   // 화살표·층 표시 숨김
+if (!FLOORS_ON) { document.querySelector('.stage')?.classList.add('single'); $('flBadge').hidden = true; document.querySelector('#flBadge')?.closest('.ptitle')?.setAttribute('hidden', ''); }   // 화살표·층 표시 숨김
 $('flL').addEventListener('click', () => tapFloor('L'));
 $('flR').addEventListener('click', () => tapFloor('R'));
 // 드래그 중 화살표 위에 있으면 그 쪽 (L/R)

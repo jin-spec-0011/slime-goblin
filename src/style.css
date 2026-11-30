@@ -310,3 +310,7 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .stage.single { grid-template-columns: minmax(0, 1fr); }
 .stage.single .flarrow { display: none; }
 .flbadge[hidden] { display: none; }
+/* v2.26.12: 전장 위 제목·안내줄 숨김 (약화는 판 위에 표시) */
+#tut { display: none; }
+.ptitle .pt, .ptitle:has(.flbadge) .sub { display: none; }
+.ptitle[hidden] { display: none; }
