@@ -262,6 +262,15 @@ function makeJoke(s, j, lv) {
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
 }
+// 도감용 슬라임 (v2.27.0): 게임 밖에서 강화(mods)를 반영한 능력치 계산. kind = element | compound | fusion | joke
+export function codexSlime(kind, key, mods = {}, lv = 1) {
+  const s = { mods: { ...DEFAULT_MODS, ...mods }, nextId: 1 };
+  if (kind === 'element') return EL[key] ? makeElement(s, key, lv) : null;
+  if (kind === 'compound') { const r = RECIPES.find(x => x.key === key); return r ? makeCompound(s, r, lv) : null; }
+  if (kind === 'fusion') { const f = FUSIONS.find(x => x.key === key); return f ? makeFusion(s, f, lv) : null; }
+  if (kind === 'joke') { const j = JOKES.find(x => x.key === key); return j ? makeJoke(s, j, lv) : null; }
+  return null;
+}
 const sameCounts = (a, b) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); for (const x of k) if ((a[x] || 0) !== (b[x] || 0)) return false; return true; };
 
 const fusionOf = (a, b) => FUSIONS.find(f => (f.pair[0] === a && f.pair[1] === b) || (f.pair[0] === b && f.pair[1] === a)) || null;

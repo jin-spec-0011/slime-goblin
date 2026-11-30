@@ -12,7 +12,7 @@ import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, megaAt, disableFloors, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
+  getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.16'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.27.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -416,41 +416,13 @@ function renderHud() {
   $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
 }
 
-function setInfo(html) { $('info').innerHTML = html; }
-
-function slimeInfo(sl) {
-  const sts = sl.status.map(s => STATUS[s.name].label).join(', ');
-  const kind = { element: '원소', compound: '화학 족보 150%', fusion: `속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%`, joke: `비밀 족보 ${Math.round(CFG.JOKE_MUL * 100)}%`, mixture: '혼합물 70%' }[sl.kind];
-  const at = sl.attrs.map(a => ATTRS[a].icon + ATTRS[a].label).join('+');
-  return `<b>${sl.name} ${sl.label} Lv${sl.lv}</b> · ${at} · ${kind}${sl.pierce ? ' · 방어 관통' : ''} · HP ${Math.ceil(sl.hp)}/${sl.maxhp} · 공격 ${sl.atk.toFixed(1)} · 방어 ${sl.def.toFixed(1)} · 효과: ${sts}`;
+function setInfo(html) {
+  const el = $('info'); if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html;
+  if (html) { const a = document.querySelector('.actions'); if (a) el.style.top = `${a.offsetTop - el.offsetHeight - 6}px`; }   // 버튼 바로 위에 떠서 표시 (판은 움직이지 않음)
 }
 
-// 슬라임에 붙은 강화 버프 (v2.26.8, C안): 1줄 = HP·공격이 실제로 얼마 올랐나(숫자), 2줄 = 출처별 퍼센트
-// 출처: 💰골드 강화(공격·HP) · 💎다이아 속성 연구(공격, 그 슬라임 속성 평균) · 🔮환생(공격). 서로 곱해서 적용
-const n1 = v => (Math.round(v * 10) / 10).toString();
+// 배율 → 퍼센트 글자 (도감 강화 버프 표시)
 const pct = m => `+${Math.round((m - 1) * 100)}%`;
-function buffInfo(sl, isMega = false) {
-  const m = ui.g.mods || {};
-  const gAtk = m.atkUp || 1, stone = m.stoneAtk || 1, hpMul = isMega ? (m.hp || 1) : (sl.modHp || 1);
-  const dia = sl.attrs.length ? sl.attrs.reduce((a, k) => a + ((m.attrAtk || {})[k] || 1), 0) / sl.attrs.length : 1;
-  const atkMul = gAtk * dia * stone;
-  if (atkMul <= 1 && hpMul <= 1) return '<span class="buffs"><b>강화 버프</b> 아직 없음 (강화·연구·환생으로 올릴 수 있습니다)</span>';
-  const baseAtk = sl.atk / atkMul, baseHp = sl.maxhp / hpMul;
-  const src = [];
-  if (gAtk > 1 || hpMul > 1) src.push('💰골드 ' + [gAtk > 1 ? `공격 ${pct(gAtk)}` : '', hpMul > 1 ? `HP ${pct(hpMul)}` : ''].filter(Boolean).join(' · '));   // +0% 항목은 숨김
-  if (dia > 1) src.push(`💎다이아 ${pct(dia)}`);
-  if (stone > 1) src.push(`🔮환생 ${pct(stone)}`);
-  return `<span class="buffs"><b>강화로 HP +${Math.round(sl.maxhp - baseHp)}</b> (${Math.round(baseHp)} → ${sl.maxhp}) · <b>공격 +${n1(sl.atk - baseAtk)}</b> (${n1(baseAtk)} → ${n1(sl.atk)})
-    <small>${src.join(' · ')}</small></span>`;
-}
-// 메가 슬라임 정보 (메가 구역의 빈칸을 누르면 표시)
-function megaInfo(mg) {
-  const sts = (mg.status || []).filter(Boolean).map(s => STATUS[s.name]?.label).filter(Boolean).join(', ') || '-';
-  const at = mg.attrs.map(a => ATTRS[a].icon + ATTRS[a].label).join('+');
-  const title = mg.name.endsWith(mg.label) ? mg.name : `${mg.name} ${mg.label}`;   // '메가 전기 전기' 중복 방지
-  return `<b>${title}</b> · ${mg.combo ? '조합 메가' : '원소 메가'} · ${at} · HP ${Math.ceil(mg.hp)}/${mg.maxhp} · 공격 ${mg.atk.toFixed(1)} · 방어 ${mg.def.toFixed(1)}${mg.pierce ? ' · 방어 관통' : ''} · 효과: ${sts}${mg.sealed > 0 ? ` · 🔒봉인 ${mg.sealed}초` : ''} · 3×3 구역`
-    + buffInfo(mg, true);
-}
 
 function refreshInfo() {
   const g = ui.g;
@@ -460,10 +432,10 @@ function refreshInfo() {
     setInfo(`<b>조합 모드</b> (촉매 ${g.catalysts}) · 선택 ${ui.comboList.length}개 · ${h.text}`);
     return;
   }
-  if (ui.megaInfo) { const mg = megaAt(g, ui.megaInfo.x, ui.megaInfo.y); if (mg) { setInfo(megaInfo(mg)); return; } ui.megaInfo = null; }
-  if (ui.sel?.t === 'c') { const sl = getCell(g, ui.sel.x, ui.sel.y, ui.sel.z); if (sl) { setInfo(slimeInfo(sl) + buffInfo(sl)); return; } }
+  // v2.27.0: 슬라임·메가 정보는 판 아래에 표시하지 않음 → 📚 도감에서 확인
   if (ui.sel?.t === 'q') { const q = g.queue.find(v => v.id === ui.sel.id); if (q) { setInfo(`<b>${EL[q.sym].name}(${q.sym})</b> 선택됨 · 판의 칸을 탭해 배치 (같은 원소 위 = 겹치기)`); return; } }
-  setInfo(ui.msg || g.log[g.log.length - 1] || '');
+  if (ui.msg !== ui.lastMsg) { ui.lastMsg = ui.msg; ui.msgAt = performance.now(); }
+  setInfo(ui.msg || '');   // 평소에는 표시 없음 (알림·모드 안내만 잠깐 떠서 표시)
 }
 
 // ---------- 입력 ----------
@@ -492,7 +464,6 @@ function tapCell(cell) {
   const g = ui.g, now = performance.now(), lt = ui.lastTap;
   const dbl = lt && now - lt.t < DOUBLE_TAP_MS && lt.x === cell.x && lt.y === cell.y && lt.z === cell.z;
   ui.lastTap = dbl ? null : { ...cell, t: now };
-  ui.megaInfo = null;
   if (dbl && !ui.auto && !ui.combo && getCell(g, cell.x, cell.y, cell.z)) {
     const r = mergeToNearest(g, cell); flash(r); ui.sel = null;
     if (r.ok && r.to) { const i = PATH_IDX.get(`${r.to.x},${r.to.y}`); if (i !== undefined) ui.floats.push({ idx: i, text: '⬆Lv', col: '#6be08a', t0: now, dx: 0 }); }
@@ -513,7 +484,6 @@ function tapCell(cell) {
     return;
   }
   if (getCell(g, cell.x, cell.y, cell.z)) ui.sel = { t: 'c', ...cell };
-  else if (megaAt(g, cell.x, cell.y)) ui.megaInfo = { x: cell.x, y: cell.y };   // 메가 구역 빈칸 → 메가 정보
 }
 
 function beginDrag(e, src) {
@@ -783,6 +753,38 @@ function showShop(note = '') {
 }
 $('bShop').onclick = () => { if (ui.g.phase === 'over' || ui.g.phase === 'won') return; showShop(); };
 $('bDeck').onclick = () => showDeck({ okText: '저장', cancelText: '취소' });
+$('bCodex').onclick = () => showCodex();
+
+// ---------- 📚 도감 (v2.27.0): 슬라임별 기본 능력치 + 내 강화 버프 적용 수치 ----------
+// 원소 · 속성 합성 · 화학 족보 · 비밀 족보(발견한 것만). Lv1/Lv5 전환. 강화 출처: 💰골드 · 💎다이아 연구 · 🔮환생
+const CODEX_TABS = [['element', '원소'], ['fusion', '속성 합성'], ['compound', '화학 족보'], ['joke', '비밀 족보']];
+function codexList(kind) {
+  if (kind === 'element') return ELEMENTS.filter(e => !e.noDrop).map(e => e.sym);   // 물은 H₂O(화학 족보)로 대체
+  if (kind === 'fusion') return FUSIONS.map(f => f.key);
+  if (kind === 'compound') return RECIPES.map(r => r.key);
+  return JOKES.map(j => j.key);
+}
+function showCodex(after, tab = 'element', lv = 1) {
+  const mods = modsOf(PROF), found = foundJokes();
+  const gAtk = mods.atkUp || 1, hpMul = mods.hp || 1, stone = mods.stoneAtk || 1;
+  const res = Object.entries(mods.attrAtk || {}).filter(([, m]) => m > 1).map(([a, m]) => `${attrTxt(a)} ${pct(m)}`).join(' · ');
+  const head = `<div class="cx-buff"><b>내 강화 버프</b> 💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)} · 🔮환생 공격 ${pct(stone)}<br>💎다이아 연구 ${res || '없음'}</div>`;
+  const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}</button>`).join('')}
+    <span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span></div>`;
+  const cards = codexList(tab).map(key => {
+    if (tab === 'joke' && !found.has(key)) return '<div class="cx-card locked"><div class="cx-img">❓</div><b>???</b><small>아직 발견하지 못한 비밀 족보</small></div>';
+    const b = codexSlime(tab, key, {}, lv), s = codexSlime(tab, key, mods, lv); if (!b || !s) return '';
+    const at = s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
+    const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
+    return `<div class="cx-card"><img class="cx-img" src="assets/slime_${key}.png" alt="" onerror="this.style.visibility='hidden'">
+      <b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
+      <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span><small>효과: ${sts}${s.pierce ? ' · 방어 관통' : ''}</small></div>`;
+  }).join('');
+  const jokeNote = tab === 'joke' ? `<p class="cx-note">발견 ${found.size}/${JOKES.length} · 발견하지 못한 족보는 숨겨집니다.</p>` : '';
+  showModal('📚 도감', head + tabs + jokeNote + `<div class="cx-grid">${cards}</div>`, { okText: '닫기', onOk: after || null });
+  document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
+  document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, tab, +el.dataset.cxlv); });
+}
 
 // ---------- 홈 · 챕터 · 무한의 탑 · 계정 ----------
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -842,7 +844,7 @@ function showHome() {
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 골드 대량 획득' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <div class="sndrow"><button class="btn sm" id="hSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="hVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
-    <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
+    <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   $('hTower').onclick = () => { closeModal(); showTower(); };
   if ($('hResume')) $('hResume').onclick = () => { closeModal(); resumeSaved(); };
@@ -851,6 +853,7 @@ function showHome() {
   $('hVol').oninput = () => setSound(true, +$('hVol').value / 100);
   $('hVol').onchange = () => sfx('merge');
   $('hStory').onclick = () => { closeModal(); showStory(showHome); };
+  $('hCodex').onclick = () => { closeModal(); showCodex(showHome); };
   $('hCoupon').onclick = () => { closeModal(); showCoupon(); };
   $('hNotes').onclick = () => { closeModal(); showNotes(showHome); };
   // 관리자 계정이면 관리자 페이지(쿠폰 관리) 링크 표시
@@ -1202,7 +1205,7 @@ function tapFloor(side) {
   const g = ui.g; if (!g || ui.paused || !FLOORS_ON) return;
   const f = flSides()[side];
   const r = switchFloor(g, f); flash(r);
-  if (r.ok) { ui.sel = null; ui.comboList = []; ui.lastTap = null; ui.megaInfo = null; sfx('round'); }
+  if (r.ok) { ui.sel = null; ui.comboList = []; ui.lastTap = null; sfx('round'); }
   render();
 }
 if (!FLOORS_ON) { document.querySelector('.stage')?.classList.add('single'); $('flBadge').hidden = true; document.querySelector('#flBadge')?.closest('.ptitle')?.setAttribute('hidden', ''); }   // 화살표·층 표시 숨김
@@ -1223,7 +1226,7 @@ function frame(t) {
   if (!ui.paused && !modalOpen && g.phase !== 'over' && g.phase !== 'won' && !document.hidden) {
     ui.acc += dt * ui.speed;
     while (ui.acc >= CFG.TICK_MS) {
-      ui.acc -= CFG.TICK_MS; step(g); collectFx(); ui.msg = '';
+      ui.acc -= CFG.TICK_MS; step(g); collectFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
       if (ui.auto) runAuto();
       if (ui.sel?.t === 'q' && !g.queue.some(q => q.id === ui.sel.id)) ui.sel = null;
       if (ui.sel?.t === 'c' && !getCell(g, ui.sel.x, ui.sel.y, ui.sel.z)) ui.sel = null;

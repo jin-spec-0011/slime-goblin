@@ -322,5 +322,21 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 /* v2.26.15: 위쪽 여백 확보(시계·주소창에 가리지 않게), 아래 빈 공간은 줄이고 화면 가운데 쪽으로 */
 #app { padding-top: calc(max(12px, env(safe-area-inset-top)) + 14px); padding-bottom: max(6px, env(safe-area-inset-bottom));
   min-height: 100vh; min-height: 100dvh; box-sizing: border-box; justify-content: center; }
-/* v2.26.16: 아래 정보창 높이 고정 (슬라임을 누를 때마다 판이 위아래로 움직이던 문제) · 넘치면 창 안에서 스크롤 */
-.info { height: 96px; min-height: 96px; overflow-y: auto; box-sizing: border-box; flex: none; }
+/* v2.27.0: 아래 정보창 제거 → 알림·모드 안내만 버튼 위에 떠서 표시 (판은 움직이지 않음) · 판을 넓게 */
+#info { position: absolute; left: 12px; right: 12px; z-index: 6; min-height: 0;
+  background: rgba(24, 30, 44, .96); border: 2px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+#info[hidden] { display: none; }
+#app { max-width: 640px; }
+/* 📚 도감 */
+.cx-buff { background: #1f2636; border-radius: 8px; padding: 6px 8px; font-size: 12px; line-height: 1.6; margin-bottom: 6px; }
+.cx-tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 6px; }
+.cx-tabs .btn.on { background: var(--accent); border-color: var(--accent); color: #1b1300; font-weight: 800; }
+.cx-lv { margin-left: auto; display: flex; gap: 4px; }
+.cx-note { font-size: 11px; color: var(--sub); margin: 0 0 6px; }
+.cx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.cx-card { background: #222a3a; border: 2px solid var(--line); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; text-align: center; }
+.cx-card .cx-img { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; font-size: 34px; line-height: 56px; }
+.cx-card b { font-size: 13px; }
+.cx-card small { color: var(--sub); font-size: 10px; }
+.cx-card em { color: var(--ok); font-style: normal; font-weight: 700; }
+.cx-card.locked { opacity: .55; }

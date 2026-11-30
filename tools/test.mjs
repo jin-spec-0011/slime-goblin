@@ -767,4 +767,11 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   setMods(g, { atk: 3, hp: 1.2, attrAtk: { [mg.attrs[0]]: 1.2 } });
   t('메가: 쉬는 층 메가에도 강화 반영', Math.abs(mg.atk - a0 * 3.6) < 1e-6 && g.floorStore[0].megas[0] === mg);
 }
+// v2.27.0: 도감 슬라임 = 강화 반영 능력치 (게임 안 슬라임과 같은 계산)
+{
+  const mods = { atk: 1.8, hp: 1.3, attrAtk: { fire: 1.2 } };
+  const b = ENG.codexSlime('element', 'FIRE', {}, 1), s = ENG.codexSlime('element', 'FIRE', mods, 1), s5 = ENG.codexSlime('element', 'FIRE', mods, 5);
+  t('도감: 불 슬라임 공격 = 기본 × 1.8 × 1.2, HP = 기본 × 1.3', Math.abs(s.atk - b.atk * 1.8 * 1.2) < 1e-9 && s.maxhp === Math.round(b.maxhp / (b.modHp || 1) * 1.3));
+  t('도감: Lv5가 Lv1보다 강함 · 화학/합성/비밀 족보도 생성', s5.atk > s.atk && ENG.codexSlime('compound', RECIPES[0].key) && ENG.codexSlime('fusion', FUSIONS[0].key) && ENG.codexSlime('joke', JOKES[0].key) && !ENG.codexSlime('element', 'NOPE'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
