@@ -9,7 +9,7 @@ GitHub Pages의 PWA(`https://jin-spec-0011.github.io/slime-goblin/`)를 크롬 �
 | 패키지 ID | `io.github.jinspec0011.slimedefense` (출시 후 변경 불가) |
 | 시작 URL | `/slime-goblin/index.html` |
 | versionCode | `src/main.js` APP_VERSION 자동 변환 (v2.27.0 → 2027000) |
-| minSdk / targetSdk | 21 / 35 |
+| minSdk / targetSdk | 21 / 36 (2026-08 이후 신규 앱 요건) |
 | 프로젝트 | `android/` (Bubblewrap 생성, `android/twa-manifest.json`) |
 | 빌드 | `.github/workflows/android.yml` |
 | 개인정보처리방침 | `https://jin-spec-0011.github.io/slime-goblin/privacy.html` |

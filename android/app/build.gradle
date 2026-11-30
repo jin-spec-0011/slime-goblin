@@ -56,7 +56,7 @@ android {
     defaultConfig {
         applicationId "io.github.jinspec0011.slimedefense"
         minSdkVersion 21
-        targetSdkVersion 35
+        targetSdkVersion 36
         // CI가 -PappVersionCode / -PappVersionName 으로 주입 (src/main.js APP_VERSION 기준)
         versionCode((project.findProperty('appVersionCode') ?: '2027000') as int)
         versionName((project.findProperty('appVersionName') ?: '2.27.0') as String)
