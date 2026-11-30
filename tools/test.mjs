@@ -630,7 +630,10 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const now = Date.now(), p = META.newProfile(); p.goldRate = 10000; p.lastSeen = now - 20 * 3600 * 1000;
   const r = META.offlineReward(p, now);
   t('오프라인: 최대 8시간', r.sec === 8 * 3600);
-  t('오프라인: 최대 💰200,000 (넘으면 잘림)', r.gold === 200000 && r.capped);
+  t('오프라인: 탑 전이면 상한 💰50,000', r.gold === 50000 && r.capped);
+  const cap = f => META.offlineCap({ towerBest: f });
+  t('오프라인 상한: 5층 5만 · 10층 10만 · 15층 15만 · 20층 20만 · 50층도 20만', [cap(5), cap(10), cap(15), cap(20), cap(50)].join() === '50000,100000,150000,200000,200000');
+  p.towerBest = 30; t('오프라인: 탑 30층이어도 최대 💰200,000', META.offlineReward(p, now).gold === 200000);
   const q = META.newProfile(); q.goldRate = 100; q.lastSeen = now - 2 * 3600 * 1000;
   t('오프라인: 상한 아래면 그대로 (분당 100 x 20% x 120분 = 2,400)', META.offlineReward(q, now).gold === 2400 && !META.offlineReward(q, now).capped);
 }

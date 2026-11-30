@@ -39,7 +39,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.17.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.17.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -944,7 +944,7 @@ function showHelp(after = null) {
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(최고 기록 −10층까지).</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(💰1,500)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
-    <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간·💰${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
+    <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간, 상한은 탑 최고 층 × 💰1만 · 최소 5만 · 최대 ${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
     <p><b>챕터</b>: 5개 챕터 × 10라운드. 챕터마다 경로 모양, 환경 효과(속성 약화, 2~5챕터는 매일 08:00 변경), 주력 고블린이 다릅니다. 챕터를 클리어하면 다음 챕터가 열립니다. 상단의 <b>챕터-라운드</b>를 누르면 챕터를 고를 수 있습니다.</p>
     <table><tr><th>고블린</th><th>약점</th><th>내성</th><th>거점</th></tr>${gbs}</table>`, { onOk: after });
 }
@@ -1110,7 +1110,7 @@ const off = offlineReward(PROF);
 const afterIntro = () => {
   if (off.gold > 0) {
     PROF.gold += off.gold; saveProf(true);
-    showModal('💤 오프라인 보상', `<p>자리를 비운 <b>${Math.floor(off.sec / 3600)}시간 ${Math.floor((off.sec % 3600) / 60)}분</b> 동안 슬라임들이 일했습니다.</p><p style="font-size:20px">💰 +${fmt(off.gold)}</p><p style="color:var(--sub)">최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}% · 최대 ${OFFLINE_MAX_SEC / 3600}시간 · 최대 💰${OFFLINE_MAX_GOLD.toLocaleString()}${off.capped ? ' (최대치 도달)' : ''}</p>`, { okText: '받기', onOk: firstScreen });
+    showModal('💤 오프라인 보상', `<p>자리를 비운 <b>${Math.floor(off.sec / 3600)}시간 ${Math.floor((off.sec % 3600) / 60)}분</b> 동안 슬라임들이 일했습니다.</p><p style="font-size:20px">💰 +${fmt(off.gold)}</p><p style="color:var(--sub)">최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}% · 최대 ${OFFLINE_MAX_SEC / 3600}시간 · 지금 상한 💰${off.cap.toLocaleString()}${off.capped ? ' (상한 도달)' : ''}</p><p style="color:var(--sub);font-size:12px">상한은 탑 최고 층에 따라 커집니다 (5층 5만 · 10층 10만 · 20층부터 최대 20만)</p>`, { okText: '받기', onOk: firstScreen });
   } else firstScreen();
 };
 // 첫 실행이면 계정 만들기를 한 번 권하고, 이후에는 홈 화면

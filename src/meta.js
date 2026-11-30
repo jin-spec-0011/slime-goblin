@@ -6,6 +6,9 @@ export const PROFILE_KEY = 'esd.profile.v1';
 export const DECK_SIZE = 8;                 // 덱 편성 장수
 export const OFFLINE_MAX_SEC = 8 * 3600;    // 오프라인 보상 최대 8시간 (v2.17.1)
 export const OFFLINE_MAX_GOLD = 200000;     // 오프라인 보상 최대 금액 (v2.17.1)
+// 오프라인 보상 상한: 탑 최고 층 x 1만 (최소 5만 · 최대 20만) → 5층 5만 · 10층 10만 · 20층부터 20만 (v2.17.2)
+export const OFFLINE_FLOOR_GOLD = 10000, OFFLINE_MIN_GOLD = 50000;
+export const offlineCap = p => Math.min(OFFLINE_MAX_GOLD, Math.max(OFFLINE_MIN_GOLD, (p.towerBest || 0) * OFFLINE_FLOOR_GOLD));
 export const OFFLINE_RATE = 0.2;            // 오프라인 보상 = 최근 분당 골드의 20%
 export const PRESTIGE_MIN_FLOOR = 10;       // 환생 가능 최소 탑 층
 
@@ -121,7 +124,8 @@ export function offlineReward(p, now = Date.now()) {
   const sec = Math.min(OFFLINE_MAX_SEC, Math.max(0, (now - (p.lastSeen || now)) / 1000));
   if (sec < 60 || !p.goldRate) return { sec, gold: 0 };
   const raw = Math.floor((p.goldRate / 60) * sec * OFFLINE_RATE);
-  return { sec, gold: Math.min(OFFLINE_MAX_GOLD, raw), capped: raw > OFFLINE_MAX_GOLD };
+  const cap = offlineCap(p);
+  return { sec, gold: Math.min(cap, raw), capped: raw > cap, cap };
 }
 
 // 숫자 줄여 표시: 1234 -> 1.2K
