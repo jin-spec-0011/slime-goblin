@@ -25,7 +25,7 @@ export const CFG = {
   RESIST_MUL: 0.5,              // 고블린 내성 속성 피해 배율
   TRAP_FATIGUE_AFTER: 30,       // 포획 피로 시작(갇힌 초): 교착 해소용이므로 늦게
   TRAP_FATIGUE_STEP: 0.005,     // 포획 피로: 매초 최대 체력의 0.5%씩 누적 증가
-  MEGA_ROUND: 5,
+  MEGA_ROUND: 1,                // 메가 가능 라운드 (v2.20.0: 5 → 1, 챕터 1라운드부터)
   TOWER_GROWTH: 1.14,           // 무한의 탑: 층마다 고블린 체력 x1.14 (공격은 제곱근)
   TOWER_GOLD_GROWTH: 1.1,       // 무한의 탑: 층마다 골드 x1.1
   TOWER_PREP: 6,

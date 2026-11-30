@@ -450,7 +450,7 @@ function bestAutoAction(s) {
   }
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
   if (s.catalysts > 0) {
-    const els = filled.filter(c => ingKey(c.sl));
+    const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
     const tryList = list => {
       list.sort((p, q) => p.idx - q.idx);
       const h = recipeHint(s, list); if (!['joke', 'match', 'fusion'].includes(h.state)) return;
@@ -475,7 +475,9 @@ function bestAutoAction(s) {
       if (ingAttr(els[i].sl) !== ingAttr(els[j].sl)) tryList([els[i], els[j]]);
   }
   // 4) 메가: Lv5 같은 원소 3개 (가장 앞쪽 3개), 조합 슬라임은 동시에 1마리까지
+  //    메가 우선(s.megaFirst): 만들 수 있으면 다른 행동보다 먼저
   if (s.round >= CFG.MEGA_ROUND || s.tower) {
+    if (s.megaFirst) { const m = megaCandidate(s, filled); if (m) return { gain: 1e9, run: () => makeMega(s, m.list), msg: `메가 우선: ${m.key}` }; }
     const by = {};
     const comboOk = comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
     for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || (comboOk && isComboMegaable(c.sl)))) (by[c.sl.key] ||= []).push(c);
@@ -487,6 +489,13 @@ function bestAutoAction(s) {
   return best;
 }
 
+// 메가 후보: Lv5 같은 슬라임 3개 (원소, 또는 조합 메가 가능 슬라임 · 조합 메가는 동시에 1마리까지)
+function megaCandidate(s, filled) {
+  const by = {}, comboOk = comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
+  for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || (comboOk && isComboMegaable(c.sl)))) (by[c.sl.key] ||= []).push(c);
+  for (const k in by) if (by[k].length >= 3) return { key: k, list: by[k].slice(0, 3).map(({ x, y, z }) => ({ x, y, z })) };
+  return null;
+}
 // 한 번 호출에 최대 maxActions번, 이득이 있는 행동이 없을 때까지 실행. 실행한 행동 결과 목록 반환
 export function autoPlay(s, maxActions = 4) {
   const done = [];

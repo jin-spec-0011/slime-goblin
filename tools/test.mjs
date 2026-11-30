@@ -660,4 +660,17 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const R = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'));
   t('보안 규칙: 랭킹 stones 0~999 숫자만', /isNumber\(\) && newData.val\(\) >= 0 && newData.val\(\) <= 999/.test(R.rules.ranking.$uid.stones['.validate']));
 }
+// v2.20.0: 메가 1라운드부터 · 자동 '메가 우선'이면 조합보다 메가 먼저
+{
+  t('메가: 1라운드부터 가능', CFG.MEGA_ROUND === 1);
+  const mk = mf => { const g = cg(501); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.catalysts = 5; g.round = 1; g.megaFirst = mf;
+    for (const i of [0, 1, 2]) { const [x, y] = PATH[i]; for (let k = 0; k < 5; k++) put(g, 'H', x, y, 0); }
+    for (const i of [3, 4]) { const [x, y] = PATH[i]; put(g, 'H', x, y, 0); }  // H Lv1 2개
+    const [ox, oy] = PATH[5]; put(g, 'O', ox, oy, 0);                          // H2O 재료도 있음
+    return g; };
+  const a = mk(true); const r = autoPlay(a, 1);
+  t('자동 메가 우선: 첫 행동이 메가', a.megas.length === 1 && /메가/.test(r[0]?.msg || ''));
+  const b = mk(true); for (let i = 0; i < 3; i++) autoPlay(b, 1);
+  t('자동 메가 우선: Lv5 원소를 조합 재료로 쓰지 않음', b.megas.length === 1);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

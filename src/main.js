@@ -39,7 +39,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.19.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.20.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -386,7 +386,8 @@ function renderHud() {
   $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
   $('bCombo').classList.toggle('on', ui.combo);
   $('bCombo').textContent = ui.megaMode ? '취소' : ui.combo ? '조합 실행' : '조합';
-  $('bMega').classList.toggle('on', !!ui.megaMode);
+  $('bMega').classList.toggle('on', !!ui.megaMode || (ui.auto && !!g.megaFirst));
+  $('bMega').textContent = ui.auto ? (g.megaFirst ? '메가우선' : '메가') : '메가';
   $('bMega').disabled = !g.tower && g.round < CFG.MEGA_ROUND;
   $('bSpeed').textContent = `×${ui.speed}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
@@ -541,6 +542,8 @@ $('bCombo').onclick = () => {
   ui.combo = false; ui.comboList = []; render();
 };
 $('bMega').onclick = () => {
+  // 자동 중에는 메가 버튼 = '메가 우선' 켜기/끄기 (조합보다 메가를 먼저 만듦)
+  if (ui.auto) { ui.g.megaFirst = !ui.g.megaFirst; ui.msg = ui.g.megaFirst ? '🤖 메가 우선 ON: Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다' : '🤖 메가 우선 OFF'; render(); return; }
   if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; ui.msg = ''; ui.megaMode = true; render(); return; }
   if (ui.megaMode) { flash(makeMega(ui.g, ui.comboList)); ui.combo = false; ui.megaMode = false; ui.comboList = []; render(); }
 };
@@ -557,8 +560,10 @@ function runAuto() {
 }
 $('bAuto').onclick = () => {
   ui.auto = !ui.auto; lsSet('esd.auto', ui.auto ? '1' : '0');
+  if (ui.auto && ui.megaMode) ui.g.megaFirst = true;               // 메가를 누른 상태에서 자동 → 메가 우선
+  if (!ui.auto) ui.g.megaFirst = false;
   ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
-  ui.msg = ui.auto ? '🤖 자동 조합 ON: 끌 때까지 최적의 조합·배치를 계속합니다' : '자동 조합 OFF';
+  ui.msg = ui.auto ? (ui.g.megaFirst ? '🤖 자동 ON · 메가 우선: 조합보다 메가를 먼저 만듭니다' : '🤖 자동 조합 ON: 끌 때까지 최적의 조합·배치를 계속합니다 (메가 버튼 = 메가 우선)') : '자동 조합 OFF';
   if (ui.auto) runAuto();
   render();
 };
@@ -945,7 +950,7 @@ function showHelp(after = null) {
     <table><tr><th>비밀 족보</th><th>재료</th><th>힌트·효과</th></tr>${jokeRows()}</table>
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
-    <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다.</p>
+    <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다.</p>
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(최고 기록 −10층까지).</p>
     <p><b>🔥 골드 버닝</b>: 챕터를 이기면 1단계 오르고 지면 1단계 내려갑니다(최대 5단계). 단계에 따라 챕터에서 얻는 골드가 최대 ×3까지 늘어납니다.</p>
