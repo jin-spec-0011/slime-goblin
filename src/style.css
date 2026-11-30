@@ -306,3 +306,4 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .ptitle:has(.flbadge) .sub { flex: 1; min-width: 0; }
 
 .info .buffs { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed #3a4660; font-size: 11px; }
+.info .buffs small { display: block; font-size: 11px; color: var(--sub); margin-top: 2px; }

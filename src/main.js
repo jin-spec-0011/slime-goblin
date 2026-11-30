@@ -40,7 +40,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.26.6'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.26.7'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -405,18 +405,23 @@ function slimeInfo(sl) {
   return `<b>${sl.name} ${sl.label} Lv${sl.lv}</b> · ${at} · ${kind}${sl.pierce ? ' · 방어 관통' : ''} · HP ${Math.ceil(sl.hp)}/${sl.maxhp} · 공격 ${sl.atk.toFixed(1)} · 방어 ${sl.def.toFixed(1)} · 효과: ${sts}`;
 }
 
-// 슬라임에 붙은 강화 버프 출처: 💰골드 강화 · 💎다이아 속성 연구 · 🔮환생(현자의 돌)
-const pct = m => `+${Math.round((m - 1) * 100)}%`;
+// 슬라임에 붙은 강화 버프: HP·공격이 얼마 올랐는지 + 출처별(💰골드 강화 · 💎다이아 속성 연구 · 🔮환생) 상승량
+const n1 = v => (Math.round(v * 10) / 10).toString();
 function buffInfo(sl) {
   const m = ui.g.mods || {};
-  const gAtk = m.atkUp || 1, gHp = m.hp || 1, stone = m.stoneAtk || 1;
+  const gAtk = m.atkUp || 1, stone = m.stoneAtk || 1, hpMul = sl.modHp || 1;
   const dia = sl.attrs.length ? sl.attrs.reduce((a, k) => a + ((m.attrAtk || {})[k] || 1), 0) / sl.attrs.length : 1;
-  const parts = [
-    gAtk > 1 || gHp > 1 ? `💰골드 강화 공격 ${pct(gAtk)} · 체력 ${pct(gHp)}` : '💰골드 강화 없음',
-    dia > 1 ? `💎다이아 연구(${sl.attrs.map(a => ATTRS[a].icon).join('')}) 공격 ${pct(dia)}` : '💎다이아 연구 없음',
-    stone > 1 ? `🔮환생 공격 ${pct(stone)}` : '🔮환생 없음',
-  ];
-  return `<span class="buffs"><b>강화 버프</b> ${parts.join(' · ')} → <b>공격 ×${(gAtk * dia * stone).toFixed(2)} · 체력 ×${gHp.toFixed(2)}</b></span>`;
+  const atkMul = gAtk * dia * stone;
+  const baseAtk = sl.atk / atkMul, baseHp = sl.maxhp / hpMul;
+  // 출처별 상승량: 골드 → 다이아 → 환생 순서로 곱해 올라간 몫 (합 = 전체 상승량)
+  const a1 = baseAtk * gAtk, a2 = a1 * dia, a3 = a2 * stone;
+  const src = [];
+  if (gAtk > 1 || hpMul > 1) src.push(`💰골드 HP +${Math.round(sl.maxhp - baseHp)} · 공격 +${n1(a1 - baseAtk)}`);
+  if (dia > 1) src.push(`💎다이아 공격 +${n1(a2 - a1)}`);
+  if (stone > 1) src.push(`🔮환생 공격 +${n1(a3 - a2)}`);
+  if (!src.length) return '<span class="buffs"><b>강화 버프</b> 아직 없음 (강화·연구·환생으로 올릴 수 있습니다)</span>';
+  return `<span class="buffs"><b>강화로 HP +${Math.round(sl.maxhp - baseHp)}</b> (${Math.round(baseHp)} → ${sl.maxhp}) · <b>공격 +${n1(sl.atk - baseAtk)}</b> (${n1(baseAtk)} → ${n1(sl.atk)})
+    <small>${src.join(' · ')}</small></span>`;
 }
 
 function refreshInfo() {
