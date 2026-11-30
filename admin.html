@@ -49,6 +49,12 @@
   .bar i { display: block; height: 100%; background: var(--accent); }
   .empty { color: var(--sub); text-align: center; padding: 18px; }
   .hidden { display: none !important; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+  .kpi { background: var(--panel2); border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .kpi span { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi b { font-size: 24px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .kpi small { font-size: 11px; color: var(--sub); }
+  @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 600px) {
     table.stack thead { display: none; }
     table.stack tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -106,6 +112,12 @@
 
   <section class="card hidden" id="playersCard">
     <div class="top"><h2>플레이어 보유 현황 <small id="pCount" style="color:var(--sub);font-weight:400"></small></h2><button class="sm" id="pReload" type="button">↻ 새로고침</button></div>
+    <div class="kpis" id="pKpis">
+      <div class="kpi"><span>👥 총 사용자</span><b id="kTotal">-</b></div>
+      <div class="kpi"><span>🆕 오늘 가입</span><b id="kToday">-</b></div>
+      <div class="kpi"><span>🟢 7일 내 접속</span><b id="kActive">-</b></div>
+      <div class="kpi"><span>🔄 보유 현황 동기화</span><b id="kSynced">-</b></div>
+    </div>
     <div class="row" style="margin-bottom:8px">
       <label>닉네임 검색<input id="pSearch" placeholder="닉네임 일부" autocomplete="off"></label>
       <label style="flex:0 0 150px">정렬<select id="pSort"><option value="gold">💰 골드 많은 순</option><option value="crystals">💎 다이아 많은 순</option><option value="stones">🔮 현자의 돌 많은 순</option><option value="towerBest">🗼 탑 최고층 순</option><option value="at">🕒 최근 접속 순</option><option value="joined">🆕 최근 가입 순</option></select></label>
@@ -199,7 +211,7 @@ const ago = ms => { if (!ms) return '-'; const m = Math.round((Date.now() - ms) 
 async function loadPlayers() {
   msg('pMsg', ''); $('pList').innerHTML = '<tr><td colspan="7" class="empty">불러오는 중…</td></tr>';
   const r = await listPlayers(acc); if (r.account) keep(r.account);
-  if (!r.ok) { $('pList').innerHTML = `<tr><td colspan="7" class="empty">불러오지 못했습니다. ${esc(r.msg)}<br><small>Firebase 보안 규칙(v2.11.0)을 게시했는지 확인하세요.</small></td></tr>`; return; }
+  if (!r.ok) { ['kTotal', 'kToday', 'kActive', 'kSynced'].forEach(id => { $(id).textContent = '-'; }); $('pList').innerHTML = `<tr><td colspan="7" class="empty">불러오지 못했습니다. ${esc(r.msg)}<br><small>Firebase 보안 규칙(v2.11.0)을 게시했는지 확인하세요.</small></td></tr>`; return; }
   players = r.list; renderPlayers();
 }
 function renderPlayers() {
@@ -208,6 +220,13 @@ function renderPlayers() {
   const list = players.filter(p => !q || p.nick.toLowerCase().includes(q)).sort((a, b) => val(b) - val(a));
   const synced = players.filter(p => p.stats).length;
   $('pCount').textContent = `· 가입 ${players.length}명 · 보유 현황 ${synced}명`;
+  // 요약 (v2.27.1): 총 사용자(운영자 포함) · 오늘 가입(기기 날짜 기준) · 7일 내 접속(보유 현황 동기화 시각) · 동기화 인원
+  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+  const week = Date.now() - 7 * 86400000, admins = players.filter(p => p.uid === acc.uid).length;
+  $('kTotal').innerHTML = `${players.length.toLocaleString()}<small> 명${admins ? ` (운영자 ${admins} 포함)` : ''}</small>`;
+  $('kToday').innerHTML = `${players.filter(p => (p.joined || 0) >= day0.getTime()).length}<small> 명</small>`;
+  $('kActive').innerHTML = `${players.filter(p => (p.stats?.at || 0) >= week).length}<small> 명</small>`;
+  $('kSynced').innerHTML = `${synced}<small> / ${players.length} 명</small>`;
   $('pList').innerHTML = list.length ? list.map(p => `<tr>
       <td class="c">${esc(p.nick)}${p.uid === acc.uid ? ' <span class="pill on">운영자</span>' : ''}</td>
       <td>${num(p.stats?.gold)}</td><td>${num(p.stats?.crystals)}</td><td>${num(p.stats?.stones)}</td><td>${p.stats ? `${p.stats.towerBest}F` : '-'}</td>
