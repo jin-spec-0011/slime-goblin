@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.27.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.27.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -766,21 +766,26 @@ function codexList(kind) {
 }
 function showCodex(after, tab = 'element', lv = 1) {
   const mods = modsOf(PROF), found = foundJokes();
+  // 운영자 계정(김진세 등 admins 등록 계정)은 비밀 족보 전체 공개 + 조합법 표시 (v2.27.3). 확인 전이면 확인 후 다시 그림
+  const adminAll = !!(ACC && adminCache && adminCache.uid === ACC.uid && adminCache.ok);
+  if (ACC && !(adminCache && adminCache.uid === ACC.uid)) checkAdmin().then(ok => { if (ok && $('mTitle').textContent === '📚 도감') showCodex(after, tab, lv); }).catch(() => {});
   const gAtk = mods.atkUp || 1, hpMul = mods.hp || 1, stone = mods.stoneAtk || 1;
   const res = Object.entries(mods.attrAtk || {}).filter(([, m]) => m > 1).map(([a, m]) => `${attrTxt(a)} ${pct(m)}`).join(' · ');
   const head = `<div class="cx-buff"><b>내 강화 버프</b> 💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)} · 🔮환생 공격 ${pct(stone)}<br>💎다이아 연구 ${res || '없음'}</div>`;
   const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}</button>`).join('')}
     <span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span></div>`;
   const cards = codexList(tab).map(key => {
-    if (tab === 'joke' && !found.has(key)) return '<div class="cx-card locked"><div class="cx-img">❓</div><b>???</b><small>아직 발견하지 못한 비밀 족보</small></div>';
+    const secret = tab === 'joke' && !found.has(key);
+    if (secret && !adminAll) return '<div class="cx-card locked"><div class="cx-img">❓</div><b>???</b><small>아직 발견하지 못한 비밀 족보</small></div>';
     const b = codexSlime(tab, key, {}, lv), s = codexSlime(tab, key, mods, lv); if (!b || !s) return '';
     const at = s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
     const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
     return `<div class="cx-card"><img class="cx-img" src="assets/slime_${key}.png" alt="" onerror="this.style.visibility='hidden'">
       <b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
-      <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span><small>효과: ${sts}${s.pierce ? ' · 방어 관통' : ''}</small></div>`;
+      <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span><small>효과: ${sts}${s.pierce ? ' · 방어 관통' : ''}</small>
+      ${tab === 'joke' && adminAll ? `<small class="cx-admin">🛠 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미발견' : ''}</small>` : ''}</div>`;
   }).join('');
-  const jokeNote = tab === 'joke' ? `<p class="cx-note">발견 ${found.size}/${JOKES.length} · 발견하지 못한 족보는 숨겨집니다.</p>` : '';
+  const jokeNote = tab === 'joke' ? `<p class="cx-note">발견 ${found.size}/${JOKES.length} · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '발견하지 못한 족보는 숨겨집니다.'}</p>` : '';
   showModal('📚 도감', head + tabs + jokeNote + `<div class="cx-grid">${cards}</div>`, { okText: '닫기', onOk: after || null });
   document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
   document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, tab, +el.dataset.cxlv); });
