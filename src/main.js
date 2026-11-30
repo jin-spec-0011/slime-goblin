@@ -43,7 +43,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.27.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.27.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1127,9 +1127,8 @@ function showHelp(after = null) {
   const rec = RECIPES.map(r => `<tr><td>${r.label} ${r.name}</td><td>${Object.entries(r.need).map(([k, v]) => v > 1 ? `${k}×${v}` : k).join(' + ')}</td><td>${STATUS[r.st.name].label}</td></tr>`).join('');
   const els = ELEMENTS.map(e => `<tr><td>${e.label || e.sym} ${e.label ? '' : e.name}</td><td>${ATTRS[e.attr].icon} ${ATTRS[e.attr].label}</td><td>${STATUS[e.st.name].label}</td><td>${e.noDrop ? 'H₂O로만' : 'R' + e.unlock}</td></tr>`).join('');
   const fj = foundJokes();
-  const jokeRows = () => JOKES.map(j => fj.has(j.key)
-    ? `<tr><td><b>${j.label}</b> ${j.name}</td><td>${needText(j.need)}</td><td>${j.st.map(s => STATUS[s.name].label).join('·')}${j.onCreate?.baseHp ? '·거점+' + j.onCreate.baseHp : ''}${j.onCreate?.catalysts ? '·촉매+' + j.onCreate.catalysts : ''}${j.healAura ? '·회복' : ''}</td></tr>`
-    : `<tr><td>???</td><td>???</td><td>💡 ${j.hint}</td></tr>`).join('');
+  // v2.27.1: 비밀 족보 도감 전체 공개 (발견한 족보는 ✓ 표시, 첫 발견 보상은 그대로)
+  const jokeRows = () => JOKES.map(j => `<tr><td>${fj.has(j.key) ? '✓ ' : ''}<b>${j.label}</b> ${j.name}</td><td>${needText(j.need)}</td><td>${j.st.map(s => STATUS[s.name].label).join('·')}${j.onCreate?.baseHp ? '·거점+' + j.onCreate.baseHp : ''}${j.onCreate?.catalysts ? '·촉매+' + j.onCreate.catalysts : ''}${j.healAura ? '·회복' : ''}</td></tr>`).join('');
   const fus = FUSIONS.map(f => `<tr><td>${ATTRS[f.pair[0]].icon}${ATTRS[f.pair[0]].label} + ${ATTRS[f.pair[1]].icon}${ATTRS[f.pair[1]].label}</td><td><b>${f.label}</b></td><td>${f.st.map(s => STATUS[s.name].label).join('·')}${f.pierce ? '·관통' : ''}</td></tr>`).join('');
   const atl = arr => arr.map(a => ATTRS[a].icon + ATTRS[a].label).join(' ') || '-';
   const gbs = Object.entries(GOBLINS).map(([k, d]) => `<tr><td><img class="gimg" src="assets/goblin_${k}.png" alt=""> ${d.name}<br><small>${d.desc || ''}</small></td><td>${atl(d.weak || [])}</td><td>${atl(d.resist || [])}</td><td>-${d.leak}</td></tr>`).join('');
@@ -1141,7 +1140,7 @@ function showHelp(after = null) {
     <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 원소 메가는 제한 없음. <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)는 <b>동시에 ${CFG.COMBO_MEGA_MAX}마리</b>만, 파괴되면 다시 만들 수 있습니다(혼합물 불가).</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
-    <p><b>비밀 족보</b> (${foundJokes().size}/${JOKES.length} 발견): 말도 안 되지만 위트 있는 '화학식'. 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다. 같은 원소끼리도 됩니다.</p>
+    <p><b>비밀 족보</b> (${fj.size}/${JOKES.length} 발견 · ✓ = 발견): 말도 안 되지만 위트 있는 '화학식'. 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다. 같은 원소끼리도 됩니다. 처음 만들면 💎 보상!</p>
     <table><tr><th>비밀 족보</th><th>재료</th><th>힌트·효과</th></tr>${jokeRows()}</table>
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
