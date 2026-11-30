@@ -49,6 +49,14 @@
   .bar i { display: block; height: 100%; background: var(--accent); }
   .empty { color: var(--sub); text-align: center; padding: 18px; }
   .hidden { display: none !important; }
+  .pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .pcard { background: var(--panel2); border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  .pcard span { color: var(--sub); }
+  .pcard b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .pc-id { font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 5px; border-bottom: 1px dashed var(--line); }
+  .pc-id b { font-size: 16px; }
+  .pc-row { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .pc-time { font-size: 12px; }
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
   .kpi { background: var(--panel2); border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .kpi span { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -122,10 +130,7 @@
       <label>닉네임 검색<input id="pSearch" placeholder="닉네임 일부" autocomplete="off"></label>
       <label style="flex:0 0 150px">정렬<select id="pSort"><option value="gold">💰 골드 많은 순</option><option value="crystals">💎 다이아 많은 순</option><option value="stones">🔮 현자의 돌 많은 순</option><option value="towerBest">🗼 탑 최고층 순</option><option value="at">🕒 최근 접속 순</option><option value="joined">🆕 최근 가입 순</option></select></label>
     </div>
-    <div class="scroll"><table class="stack players">
-      <thead><tr><th>닉네임</th><th>💰 골드</th><th>💎 다이아</th><th>🔮 돌</th><th>🗼 탑</th><th>마지막 동기화</th><th>가입일</th></tr></thead>
-      <tbody id="pList"><tr><td colspan="7" class="empty">불러오는 중…</td></tr></tbody>
-    </table></div>
+    <div class="pcards" id="pList"><p class="empty">불러오는 중…</p></div>
     <p class="msg" id="pMsg"></p>
     <p class="sub" style="margin:6px 0 0">보유 현황은 플레이어가 v2.11.0 이상에서 <b>로그인한 상태로</b> 게임을 끝내거나 앱을 닫을 때 갱신됩니다. 게스트(비로그인) 플레이어는 기기에만 저장되어 볼 수 없습니다.</p>
   </section>
@@ -207,11 +212,10 @@ $('reload').onclick = refresh;
 // ---------- 플레이어 보유 현황 ----------
 let players = [];
 const num = v => (v === undefined || v === null ? '-' : Number(v).toLocaleString());
-const ago = ms => { if (!ms) return '-'; const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
 async function loadPlayers() {
-  msg('pMsg', ''); $('pList').innerHTML = '<tr><td colspan="7" class="empty">불러오는 중…</td></tr>';
+  msg('pMsg', ''); $('pList').innerHTML = '<p class="empty">불러오는 중…</p>';
   const r = await listPlayers(acc); if (r.account) keep(r.account);
-  if (!r.ok) { ['kTotal', 'kToday', 'kActive', 'kSynced'].forEach(id => { $(id).textContent = '-'; }); $('pList').innerHTML = `<tr><td colspan="7" class="empty">불러오지 못했습니다. ${esc(r.msg)}<br><small>Firebase 보안 규칙(v2.11.0)을 게시했는지 확인하세요.</small></td></tr>`; return; }
+  if (!r.ok) { ['kTotal', 'kToday', 'kActive', 'kSynced'].forEach(id => { $(id).textContent = '-'; }); $('pList').innerHTML = `<p class="empty">불러오지 못했습니다. ${esc(r.msg)}<br><small>Firebase 보안 규칙(v2.11.0)을 게시했는지 확인하세요.</small></p>`; return; }
   players = r.list; renderPlayers();
 }
 function renderPlayers() {
@@ -227,11 +231,18 @@ function renderPlayers() {
   $('kToday').innerHTML = `${players.filter(p => (p.joined || 0) >= day0.getTime()).length}<small> 명</small>`;
   $('kActive').innerHTML = `${players.filter(p => (p.stats?.at || 0) >= week).length}<small> 명</small>`;
   $('kSynced').innerHTML = `${synced}<small> / ${players.length} 명</small>`;
-  $('pList').innerHTML = list.length ? list.map(p => `<tr>
-      <td class="c">${esc(p.nick)}${p.uid === acc.uid ? ' <span class="pill on">운영자</span>' : ''}</td>
-      <td>${num(p.stats?.gold)}</td><td>${num(p.stats?.crystals)}</td><td>${num(p.stats?.stones)}</td><td>${p.stats ? `${p.stats.towerBest}F` : '-'}</td>
-      <td><small>${p.stats ? esc(ago(p.stats.at)) : '미동기화'}</small></td><td><small>${esc(fmtDate(p.joined))}</small></td></tr>`).join('')
-    : '<tr><td colspan="7" class="empty">조건에 맞는 플레이어가 없습니다.</td></tr>';
+  // 플레이어 카드 (v2.27.2): 아이디 / 골드 · 무한의 탑 · 현자의 돌 / 다이아 / 접속 날짜 / 최종 접속
+  const dot = ms => { const d = new Date(ms); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
+  const since = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+  $('pList').innerHTML = list.length ? list.map(p => {
+    const s = p.stats;
+    return `<div class="pcard">
+      <div class="pc-id"><span>아이디</span><b>${esc(p.nick)}</b>${p.uid === acc.uid ? ' <span class="pill on">운영자</span>' : ''}</div>
+      <div class="pc-row"><span>💰 골드 <b>${num(s?.gold)}</b></span><span>🗼 무한의 탑 <b>${s ? `${s.towerBest}F` : '-'}</b></span><span>🔮 현자의 돌 <b>${s ? `${num(s.stones)}개` : '-'}</b></span></div>
+      <div class="pc-row"><span>💎 다이아 <b>${s ? `${num(s.crystals)}개` : '-'}</b></span></div>
+      <div class="pc-row pc-time"><span>📅 접속 날짜 <b>${s?.at ? dot(s.at) : '-'}</b></span><span>🕒 최종 접속 <b>${s?.at ? since(s.at) : '미동기화'}</b></span></div>
+    </div>`;
+  }).join('') : '<p class="empty">조건에 맞는 플레이어가 없습니다.</p>';
 }
 $('pReload').onclick = loadPlayers;
 $('pSearch').addEventListener('input', renderPlayers);
