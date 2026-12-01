@@ -432,7 +432,7 @@ function renderHud() {
 
 function setInfo(html) {
   const el = $('info'); if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html;
-  if (html) { const a = document.querySelector('.actions'); if (a) el.style.top = `${a.offsetTop - el.offsetHeight - 6}px`; }   // 버튼 바로 위에 떠서 표시 (판은 움직이지 않음)
+  // v2.33.1: 화면 가장 아래(버튼 줄 밑)에 고정 표시 — 자리를 미리 비워 두어 판 · 버튼을 가리지 않음
 }
 
 // 배율 → 퍼센트 글자 (도감 강화 버프 표시)
