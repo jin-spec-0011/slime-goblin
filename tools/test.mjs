@@ -877,6 +877,30 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const hpOf = s => { s.cells.forEach(f => f.forEach(r => r.fill(null))); s.prepLeft = 1; step(s); step(s); return (s.goblins[0] || {}).maxhp; };
   t('레이드 전투력 보정: 체력 ×2 · 공격 속도 1.5', Math.abs(hpOf(strong) / hpOf(base) - 2) < 0.02 && strong.goblins[0].atkSpd === 1.5);
 }
+// v2.33.0 레이드 패턴: 분노 · 왕 호위병 · 오우거 지진 · 폭식 Lv3 · 보스 처치 즉시 승리
+{
+  const run = (boss, fn) => { const s = createGame(77, { chapter: 5, raid: boss }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.prepLeft = 1; step(s); step(s); const g = s.goblins.find(o => o.type === boss); fn(s, g); return s; };
+  run('giant', (s, g) => {
+    const spd = g.spd, atk = g.atkSpd; g.hp = g.maxhp * 0.4; step(s);
+    t('레이드 분노 1단계: 체력 50% 이하 → 이동 · 공격 속도 ×1.5', g.rage === 1 && Math.abs(g.spd / spd - 1.5) < 1e-9 && Math.abs(g.atkSpd / atk - 1.5) < 1e-9);
+    g.hp = g.maxhp * 0.2; step(s);
+    t('레이드 분노 2단계: 25% 이하 → ×2.25', g.rage === 2 && Math.abs(g.spd / spd - 2.25) < 1e-9);
+  });
+  run('king', (s, g) => {
+    t('레이드 왕: 회복 1% · 피로 내성', g.heal === CFG.RAID_KING_REGEN && g.fatigue === CFG.RAID_FATIGUE);
+    g.patT = CFG.RAID_KING_EVERY - 1; const n0 = s.spawnList.length; step(s);
+    t('레이드 왕: 주기마다 호위병 소환', s.spawnList.length + s.goblins.filter(o => o.type === CFG.RAID_KING_GUARD).length >= n0 + CFG.RAID_KING_GUARDS);
+    g.hp = 0; g.dead = true; step(s);
+    t('레이드: 보스가 쓰러지면 호위병이 남아도 즉시 승리', s.phase === 'won' && !s.goblins.length);
+  });
+  run('giant', (s, g) => {
+    const [px, py] = PATH[g.idx];
+    const [cx, cy] = [[px + 1, py + 1], [px - 1, py + 1], [px + 1, py - 1], [px - 1, py - 1]].find(([x, y]) => x >= 0 && y >= 0 && x < CFG.W && y < CFG.H); s.cells[0][cy][cx] = { key: 'FIRE', label: '불', lv: 5, hp: 1e6, maxhp: 1e6, atk: 1, def: 0, attrs: [] };
+    g.patT = CFG.RAID_OGRE_EVERY - 1; step(s);
+    t('레이드 오우거: 지진이 주변 슬라임을 기절시킴', (s.cells[0][cy][cx]?.sealed || 0) >= CFG.RAID_OGRE_SEAL - 1);
+  });
+  t('레이드 폭식: Lv3 이하를 먹음', ENG.__makeGoblinForTest(createGame(5, { chapter: 5, raid: 'glutton' }), 'glutton').eatLv === CFG.RAID_GLUTTON_EAT);
+}
 // v2.32.0 ☁ 클라우드 저장: 규칙 + 저장/불러오기 왕복 (fetch 가짜)
 {
   const { readFileSync } = await import('node:fs');

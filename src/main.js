@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.32.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.33.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -920,7 +920,7 @@ function showHome() {
   showModal('Element Slime Defense', `${acct}${wallet}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
-    <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? `${raidLeftToday()}/${CFG.RAID_PER_DAY}` : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `보스 체력 ×${CFG.RAID_HP_MUL} · ${CFG.RAID_TIME / 60}분 타임어택 · 하루 ${CFG.RAID_PER_DAY}회` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
+    <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? `${raidLeftToday()}/${CFG.RAID_PER_DAY}` : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `보스 체력 ×${CFG.RAID_HP_MUL.king} · 분노 · 고유 패턴 · ${CFG.RAID_TIME / 60}분 타임어택 · 하루 ${CFG.RAID_PER_DAY}회` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
     <div class="sndrow"><button class="btn sm" id="hSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="hVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 5배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰20,000 × 버닝 단계 <small>~ 12/8(화) 08:00</small></div>` : ''}
     <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
@@ -1184,21 +1184,21 @@ function prestigeTip(record) {
 
 // ---------- ⚔ 보스 레이드 (v2.31.0) ----------
 // 하루 RAID_PER_DAY회 (매일 08:00 한국 시간 초기화) · 보스 체력 ×3 · 제한 RAID_TIME초 · 기록 = 처치 시간
-const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: '주변 고블린 강화 · 회복' }, giant: { img: 'goblin_giant', name: '오우거', note: '짓밟기 · 충격파' }, glutton: { img: 'goblin_glutton', name: '폭식', note: 'Lv2 이하 슬라임을 먹음' } };
+const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${CFG.RAID_KING_EVERY}초마다 호위병 ${CFG.RAID_KING_GUARDS}마리 소환 + 회복` }, giant: { img: 'goblin_giant', name: '오우거', note: `${CFG.RAID_OGRE_EVERY}초마다 3×3 지진 (슬라임 ${CFG.RAID_OGRE_SEAL}초 기절)` }, glutton: { img: 'goblin_glutton', name: '폭식', note: `Lv${CFG.RAID_GLUTTON_EAT} 이하 슬라임을 먹음` } };
 function raidState() { const day = envDay(); if (!PROF.raid || PROF.raid.day !== day) PROF.raid = { day, n: 0, best: PROF.raid?.best || {} }; PROF.raid.best ||= {}; return PROF.raid; }
 const raidLeftToday = () => Math.max(0, CFG.RAID_PER_DAY - raidState().n);
 // 보상: 클리어 💎2 + 빠를수록 💰 (남은 시간 비율 × 탑 최고 층(최소 10) × 💰10,000)
 const raidGold = sec => Math.round(Math.max(0, CFG.RAID_TIME - sec) / CFG.RAID_TIME * Math.max(10, PROF.towerBest || 0) * 10000);
 // v2.31.1: 고블린 왕 · 오우거는 플레이어 전투력(챕터 5 기준 대비)에 따라 체력 · 공격 속도 증가. 폭식은 고정
 function raidScale(boss, mods, deck) {
-  if (boss !== 'king' && boss !== 'giant') return { hp: 1, spd: 1 };
+  const e = CFG.RAID_SCALE_HP[boss] || 0; if (!e) return { hp: 1, spd: 1 };
   const r = Math.max(1, powerOf(mods, deck) / powerOf(planMods(PLAN_LV[CHAPTERS.length]), null));
-  return { hp: Math.pow(r, CFG.RAID_SCALE_HP), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
+  return { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
 }
 function showRaid(after = showHome) {
   const st = raidState(), left = raidLeftToday();
   const cards = RAID_BOSSES.map(b => { const r = RAID_INFO[b], best = st.best[b];
-    return `<div class="raidcard"><img src="assets/${r.img}.png" alt=""><div class="rinfo"><b>${BOSS_INFO[b].icon} ${r.name}</b><small>체력 ×${CFG.RAID_HP_MUL}${b === 'glutton' ? '' : ' · 내 강화에 따라 체력·공속 ↑'} · ${r.note}</small>
+    return `<div class="raidcard"><img src="assets/${r.img}.png" alt=""><div class="rinfo"><b>${BOSS_INFO[b].icon} ${r.name}</b><small>체력 ×${CFG.RAID_HP_MUL[b]} · 내 강화에 따라 체력·공속 ↑ · 😡 체력 50%·25%에서 분노 · ${r.note}</small>
       <small class="best">🏆 내 기록 ${best ? `${best}초` : '없음'} · <span id="rtop-${b}">전체 1위 …</span></small></div>
       <div class="rbtns"><button class="btn ${left ? '' : 'cant'}" data-raid="${b}">⚔ 도전</button><button class="btn sm" data-rrank="${b}">순위</button></div></div>`; }).join('');
   showModal('⚔ 보스 레이드', `<p>보스 1마리를 <b>${CFG.RAID_TIME / 60}분 안에</b> 처치하세요. 빠를수록 보상이 큽니다. 보스가 거점에 닿으면 피해를 주고 경로를 거꾸로 되돌아갑니다.</p>
@@ -1222,7 +1222,7 @@ function startRaid(boss, after) {
 }
 function raidEnd(g) {
   const won = g.phase === 'won', sec = g.raidTime || 0, st = raidState(), prev = st.best[g.raid], b = RAID_INFO[g.raid];
-  let body = `<p>${BOSS_INFO[g.raid].icon} <b>${b.name}</b> (체력 ×${CFG.RAID_HP_MUL})</p>`;
+  let body = `<p>${BOSS_INFO[g.raid].icon} <b>${b.name}</b> (체력 ×${CFG.RAID_HP_MUL[g.raid]})</p>`;
   if (won) {
     const gold = raidGold(sec), rec = !prev || sec < prev;
     PROF.crystals += 2; PROF.gold += gold; PROF.totalGold = (PROF.totalGold || 0) + gold; if (rec) st.best[g.raid] = sec; saveProf(true);
@@ -1278,7 +1278,7 @@ function checkEnd() {
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 // 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
 function bossSched(g) {
-  if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; return { text: `⚔ 레이드: ${b.name} (체력 ×${CFG.RAID_HP_MUL}) · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
+  if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; const rage = g.goblins.find(o => o.type === g.raid)?.rage || 0; return { text: `⚔ 레이드: ${b.name}${rage ? ` 😡${'!'.repeat(rage)} 분노 ${rage}단계` : ` (체력 ×${CFG.RAID_HP_MUL[g.raid]})`} · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event], tb = BOSS_INFO[towerBossOf(nextBoss)];
   if (g.tower) return g.round % 10 === 0 ? { text: `${tb.icon} ${tb.rank} 층: ${tb.name}`, alert: true } : { text: `다음 ${tb.rank} ${nextBoss}층 ${tb.name}`, alert: false };
   if (g.round === MID_BOSS_ROUND) return { text: '👑 중간 보스: 고블린 왕', alert: true };

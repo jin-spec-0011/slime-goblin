@@ -785,7 +785,7 @@ function makeGoblin(s, type) {
   if (!s.tower) { hpMul *= s.mods.diffHp || 1; atkMul *= s.mods.diffAtk || 1; } // 적응형 난이도 (플레이어 전투력 비례)
   if (s.tower && type === 'king') { hpMul *= CFG.TOWER_KING_HP; atkMul *= CFG.TOWER_KING_ATK; }   // 탑 중간 보스 강화
   if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];
-  if (s.raid && type === s.raid) hpMul *= CFG.RAID_HP_MUL * (s.raidHp || 1);   // 레이드 보스 체력 ×3 × 전투력 보정   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
+  if (s.raid && type === s.raid) hpMul *= (CFG.RAID_HP_MUL[type] || 3) * (s.raidHp || 1);   // 레이드 보스 체력 ×3 × 전투력 보정   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   const hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
   return {
@@ -795,6 +795,9 @@ function makeGoblin(s, type) {
     weak: d.weak || [], resist: d.resist || [], immune: d.immune || [], heal: d.heal || 0, feast: d.feast || 0, lv5Only: !!d.lv5Only, megaStomp: !!d.megaStomp, megaMul: d.megaMul || 0, eatLv: d.eatLv || 0, stRes: d.stRes || null, atkBuff: 1,
     idx: 0, pit: false, st: {}, fights: 0, dead: false,
     atkSpd: s.raid && type === s.raid ? (s.raidSpd || 1) : 1,
+    ...(s.raid && type === s.raid && type === 'glutton' ? { eatLv: CFG.RAID_GLUTTON_EAT } : {}),
+    ...(s.raid && type === s.raid && type === 'king' ? { heal: CFG.RAID_KING_REGEN } : {}),   // 레이드 왕: 자체 회복을 낮추고 체력 보정이 의미 있게
+    ...(s.raid && type === s.raid ? { fatigue: Math.min(d.fatigue ?? 1, CFG.RAID_FATIGUE) } : {}),   // v2.33.0 레이드 보스 포획 피로 내성 (체력 보정이 의미 있도록)
   };
 }
 
@@ -913,6 +916,36 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
   void m;
 }
 
+// v2.33.0 레이드 패턴: 분노(체력 50% · 25% 이하 이동 · 공격 속도 ×1.5씩) + 보스별 고유 패턴
+function raidPattern(s) {
+  const g = s.goblins.find(o => !o.dead && o.type === s.raid); if (!g) return;
+  g.spd0 ??= g.spd; g.atkSpd0 ??= g.atkSpd || 1; g.rage ??= 0;
+  const lv = g.hp <= g.maxhp * CFG.RAID_RAGE[1] ? 2 : g.hp <= g.maxhp * CFG.RAID_RAGE[0] ? 1 : 0;
+  if (lv > g.rage) {
+    g.rage = lv; const m = Math.pow(CFG.RAID_RAGE_MUL, lv); g.spd = g.spd0 * m; g.atkSpd = g.atkSpd0 * m;
+    s.fx.push({ k: 'rage', idx: g.idx, lv }); say(s, `😡 ${g.name} 분노 ${lv}단계! 이동 · 공격 속도 ×${m.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}`);
+  }
+  g.patT = (g.patT || 0) + 1;
+  if (g.type === 'king' && g.patT % CFG.RAID_KING_EVERY === 0) {          // 호위병 소환 + 회복
+    for (let i = 0; i < CFG.RAID_KING_GUARDS; i++) s.spawnList.push(CFG.RAID_KING_GUARD);
+    const v = g.maxhp * CFG.RAID_KING_HEAL; g.hp = Math.min(g.maxhp, g.hp + v);
+    s.fx.push({ k: 'heal', idx: g.idx, v: Math.round(v) }); say(s, `📯 고블린 왕이 호위병 ${CFG.RAID_KING_GUARDS}마리를 부르고 체력을 회복합니다!`);
+  }
+  if (g.type === 'giant' && g.patT % CFG.RAID_OGRE_EVERY === 0) {          // 3×3 지진: 피해 + 기절
+    const [px, py] = PATH[Math.max(0, Math.min(PATH.length - 1, g.idx))];
+    const gatk = g.atk * auraOf(s, g).atk * g.atkBuff; let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = px + dx, y = py + dy; if (x < 0 || y < 0 || x >= CFG.W || y >= CFG.H) continue;
+      for (const t of columnSlimes(s, x, y)) {
+        const d = Math.max(1, Math.round(gatk * CFG.RAID_OGRE_SPLASH - t.def)); t.hp -= d; n++;
+        s.fx.push({ k: 'slimeHit', x, y, v: d });
+        if (t.hp <= 0) removeSlime(s, t); else t.sealed = Math.max(t.sealed || 0, CFG.RAID_OGRE_SEAL);
+      }
+    }
+    computeCounts(s); s.fx.push({ k: 'stomp', idx: g.idx }); say(s, `🌋 오우거 지진! 주변 3×3 슬라임 ${n}마리 ${CFG.RAID_OGRE_SEAL}초 기절`);
+  }
+}
+
 // 거점 체력 = 강화 거점 체력 그대로 (v2.9.2)
 function leak(s, g) {
   const d = g.leak;
@@ -955,7 +988,7 @@ function eatSlime(s, g, sl) {
   g.base0 ??= g.maxhp;
   const grow = Math.min(g.base0 * CFG.GLUTTON_GROW_MAX, g.base0 * CFG.GLUTTON_GROW), room = g.base0 * (1 + CFG.GLUTTON_GROW_MAX) - g.maxhp;
   if (room > 0) { const add = Math.min(grow, room); g.maxhp += add; g.hp += add; }
-  const heal = g.maxhp * CFG.GLUTTON_HEAL; g.hp = Math.min(g.maxhp, g.hp + heal);
+  const heal = g.maxhp * (s.raid ? CFG.RAID_GLUTTON_HEAL : CFG.GLUTTON_HEAL); g.hp = Math.min(g.maxhp, g.hp + heal);
   s.fx.push({ k: 'eat', idx: g.idx }, { k: 'heal', idx: g.idx, v: Math.round(heal) });
   if (!g.ateSaid) { g.ateSaid = true; say(s, `😋 폭식 고블린이 ${sl.label} 슬라임(Lv${sl.lv})을 먹어 치웠습니다!`); }
 }
@@ -982,7 +1015,7 @@ function fight(s, g, x, y) {
   g.trapT = (g.trapT || 0) + 1;
   // 초대형은 피로 내성(fatigue 배율)이 있어 슬라임 화력으로 직접 잡아야 한다
   if (g.trapT > CFG.TRAP_FATIGUE_AFTER) {
-    hurt(s, g, g.maxhp * CFG.TRAP_FATIGUE_STEP * (g.trapT - CFG.TRAP_FATIGUE_AFTER) * (GOBLINS[g.type].fatigue ?? 1));
+    hurt(s, g, g.maxhp * CFG.TRAP_FATIGUE_STEP * (g.trapT - CFG.TRAP_FATIGUE_AFTER) * (g.fatigue ?? GOBLINS[g.type].fatigue ?? 1));
     if (g.dead) { computeCounts(s); return; }
   }
   const top = col[0] || null;
@@ -1099,6 +1132,7 @@ export function step(s) {
     if (trapAt(s, PATH[0][0], PATH[0][1]) && !pitOcc(s, 0)) g.pit = true;
     s.goblins.push(g);
   }
+  if (s.raid) raidPattern(s);
   // 지속 피해
   for (const g of s.goblins) {
     if (g.dead) continue;
@@ -1124,7 +1158,10 @@ export function step(s) {
   if (s.baseHp <= 0) { s.baseHp = 0; s.phase = 'over'; say(s, '거점이 함락되었습니다…'); return; }
   if (s.raid) {                                       // 레이드: 처치하면 승리(기록 = 걸린 시간), 시간이 다 되면 실패
     s.raidLeft = Math.max(0, CFG.RAID_TIME - (s.tick - (s.raidStart ?? s.tick)));
-    if (s.phase === 'run' && !s.spawnList.length && !s.goblins.length) { s.raidTime = s.tick - s.raidStart; s.phase = 'won'; say(s, `🏆 레이드 클리어! ${s.raidTime}초`); return; }
+    // v2.33.0: 보스가 쓰러지면 바로 승리 (남은 호위병은 퇴각)
+    if (s.phase === 'run' && !s.spawnList.includes(s.raid) && !s.goblins.some(g => g.type === s.raid)) {
+      s.spawnList = []; s.goblins = []; s.raidTime = s.tick - s.raidStart; s.phase = 'won'; say(s, `🏆 레이드 클리어! ${s.raidTime}초`); return;
+    }
     if (s.phase === 'run' && s.raidLeft <= 0) { s.raidTimeout = true; s.phase = 'over'; say(s, '⏱ 시간 초과!'); return; }
     return;
   }

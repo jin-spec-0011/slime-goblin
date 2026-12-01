@@ -35,12 +35,19 @@ export const CFG = {
   TOWER_REST_EVERY: 20,         // v2.31.0: 무한의 탑 20층마다 쉼터 (고블린 없음)
   TOWER_REST_TICKS: 60,         // 쉼터 시간(게임 초) · [시작]으로 바로 출발
   TOWER_REST_HEAL: 0.3,
-  RAID_HP_MUL: 3,               // v2.31.0: 보스 레이드 — 보스 체력 ×3
+  RAID_HP_MUL: { king: 3, giant: 3, glutton: 3 },   // 보스 레이드 — 보스 체력 배율 (v2.31.0 ×3, v2.33.0 보스별)
   RAID_TIME: 180,               // 제한 시간(게임 초)
   RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)
-  RAID_SCALE_HP: 0.6,           // v2.31.1: 고블린 왕 · 오우거 레이드 — 플레이어 전투력 비율^0.6 만큼 체력 증가
+  RAID_SCALE_HP: { king: 0.6, giant: 0.75, glutton: 0.3 },   // v2.33.0 보스별: 플레이어 전투력 비율^지수 만큼 체력 증가 (v2.31.1 왕 · 오우거 0.6)
   RAID_SCALE_SPD: 0.25,         // 전투력 비율^0.25 만큼 공격 속도 증가 (최대 RAID_SPD_MAX배)
-  RAID_SPD_MAX: 2.5,         // 쉼터 거점 회복 (최대 체력 비율)
+  RAID_SPD_MAX: 2.5,
+  RAID_RAGE: [0.5, 0.25],       // v2.33.0 분노: 체력 50% · 25% 이하에서 이동 · 공격 속도 단계 상승
+  RAID_RAGE_MUL: 1.5,           // 분노 1단계마다 ×1.5
+  RAID_FATIGUE: 0.2,            // 레이드 보스 포획 피로 배율 (고블린 왕 1 → 0.2, 오우거 · 폭식과 같음)
+  RAID_KING_REGEN: 0.01,        // 레이드 고블린 왕 2초마다 회복 8% → 1% (회복이 화력을 이기면 체력 보정이 무의미)
+  RAID_KING_EVERY: 25, RAID_KING_GUARDS: 3, RAID_KING_GUARD: 'normal', RAID_KING_HEAL: 0.05,   // 왕: 25초마다 호위병 3마리 + 체력 5% 회복
+  RAID_OGRE_EVERY: 15, RAID_OGRE_SEAL: 3, RAID_OGRE_SPLASH: 0.5,   // 오우거: 15초마다 3×3 지진 (공격력 ×0.5 피해 + 3초 기절)
+  RAID_GLUTTON_EAT: 3, RAID_GLUTTON_HEAL: 0.1,                     // 폭식: Lv3 이하를 먹음, 한 입마다 체력 10% 회복
   GOLD_SCALE: 0.3,              // 골드 획득 전체 배율 (성장 속도 조절)                // 무한의 탑: 층 사이 준비(초)                // 메가 슬라임 조합 가능 라운드 (이 라운드부터)
   MEGA_MUL: 1.2,
   MEGA_ATK: 2.4,
