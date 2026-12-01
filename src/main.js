@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.28.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.28.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -173,6 +173,8 @@ function drawBoard() {
   { const env = g.tower ? debuffText(g.debuff) : Object.entries(g.envBoost || g.ch.boost || {}).filter(([, m]) => m < 1).map(([a, m]) => `${attrTxt(a)} -${Math.round((1 - m) * 100)}%`).join(' ');
     if (env) pixelText(ctx, env, w - 6, 34, 12, '#ff7b7b', 'right');
     // v2.26.15: 보스 미리 알림 (보스·이벤트 라운드면 깜빡이는 빨강)
+    // 골드 버닝 (챕터 연속 승리 보너스): 판 위 첫 줄 가운데
+    { const bl = burnLevel(PROF); if (bl && !g.tower) pixelText(ctx, `🔥골드 ×${BURN_MULS[bl]}`, w / 2, 16, 12, '#ff9a3c', 'center'); }
     const bs = bossSched(g), blink = bs.alert && Math.sin(performance.now() / 260) > -0.2;
     pixelText(ctx, bs.text, w - 6, 52, 12, bs.alert ? (blink ? '#ff5a5a' : '#ffb0b0') : '#ffd34d', 'right'); }
   // 메가 보유 현황 (원소 메가는 제한 없음, 조합 메가는 동시 COMBO_MEGA_MAX마리)
@@ -395,7 +397,7 @@ function renderQueue() {
 function renderHud() {
   const g = ui.g;
   $('hRound').textContent = g.tower ? `탑${g.round}` : `${g.chapter}-${g.round}`;
-  { const bl = burnLevel(PROF), el = $('mBurn'); el.hidden = !bl || g.tower; el.textContent = `🔥×${BURN_MULS[bl]}`; el.title = `골드 버닝 ${bl}단계: 챕터 골드 ×${BURN_MULS[bl]} (챕터 승리 +1 · 패배 -1)`; }
+  { const bl = burnLevel(PROF), el = $('mBurn'); el.hidden = true; /* v2.28.3: 버닝은 판 위 정보줄에 표시 (위쪽 버튼 줄에서는 숨김) */ el.textContent = `🔥×${BURN_MULS[bl]}`; el.title = `골드 버닝 ${bl}단계: 챕터 골드 ×${BURN_MULS[bl]} (챕터 승리 +1 · 패배 -1)`; }
   $('mGold').textContent = fmt(PROF.gold); $('mCrys').textContent = fmt(PROF.crystals); $('mStone').textContent = fmt(PROF.stones);
   $('hBase').textContent = Math.max(0, Math.ceil(g.baseHp));   // 거점 피해가 소수일 수 있어 올림 표시
   $('hBase').style.color = g.baseHp <= 5 ? 'var(--danger)' : '';
