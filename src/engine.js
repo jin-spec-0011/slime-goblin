@@ -280,7 +280,7 @@ export const ingKey = c => (!c ? null : c.kind === 'element' ? c.key : c.kind ==
 const ingAttr = c => { const k = ingKey(c); return k ? EL[k].attr : null; };
 
 // 강화(공격·체력) + 속성 연구(슬라임 속성들의 평균 배율)
-export const DEFAULT_MODS = { atk: 1, hp: 1, atkUp: 1, stoneAtk: 1, attrAtk: {}, dropEvery: CFG.DROP_EVERY, catPerRound: 1, baseHp: CFG.BASE_HP, startSlimes: CFG.START_SLIMES, goldMul: 1, diffHp: 1, diffAtk: 1, diffGold: 1, diffBase: 1 };
+export const DEFAULT_MODS = { atk: 1, hp: 1, atkUp: 1, stoneAtk: 1, twin: 0, jokeAuto: 0, attrAtk: {}, dropEvery: CFG.DROP_EVERY, catPerRound: 1, baseHp: CFG.BASE_HP, startSlimes: CFG.START_SLIMES, goldMul: 1, diffHp: 1, diffAtk: 1, diffGold: 1, diffBase: 1 };
 function applySlimeMods(s, sl) {
   const at = sl.attrs.length ? sl.attrs.reduce((a, k) => a + (s.mods.attrAtk[k] || 1), 0) / sl.attrs.length : 1;
   sl.modAtk = s.mods.atk * at; sl.modHp = s.mods.hp;
@@ -609,7 +609,16 @@ function bestAutoAction(s) {
         const cand = els.filter(c => ingKey(c.sl) === k && !pick.includes(c)).sort((p, q) => q.sl.lv - p.sl.lv || p.idx - q.idx);
         if (cand.length < n) { okAll = false; break; } pick.push(...cand.slice(0, n));
       }
-      if (okAll) tryList(pick);
+      if (!okAll) continue;
+      // v2.30.0 비밀 조합 감각: 비밀 족보가 가능해진 '그 재료 조합'마다 한 번 확률 판정 → 성공하면 가치와 상관없이 먼저 조합
+      if (s.mods.jokeAuto > 0 && JOKES.includes(r)) {
+        const sig = r.key + ':' + pick.map(c => c.sl.id).sort().join(',');
+        s.jokeTried ||= {};
+        if (!(sig in s.jokeTried)) s.jokeTried[sig] = s.rng() < s.mods.jokeAuto;
+        if (s.jokeTried[sig]) { const list = pick.slice().sort((p, q) => p.idx - q.idx);
+          return { gain: 1e9, run: () => combine(s, list.map(({ x, y, z }) => ({ x, y, z }))), msg: `🤫 비밀 조합 감각: ${r.label}` }; }
+      }
+      tryList(pick);
     }
     // 3-2) 속성 합성: 서로 다른 속성 2마리의 모든 쌍
     for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++)
@@ -1035,7 +1044,10 @@ export function step(s) {
   restFloors(s);
   s.dropAcc += 1; // 지급 속도 강화: 간격이 소수(2.5초 등)여도 누적으로 처리
   const dropEvery = s.mods.dropEvery * (dbf(s, 'slowDrop') ? CFG.DEBUFF_DROP : 1);   // 탑 디버프: 보급 지연
-  while (s.dropAcc >= dropEvery) { s.dropAcc -= dropEvery; if (!addQueue(s)) say(s, '필드가 가득 차고 겹칠 슬라임이 없어 지급되지 않았습니다.'); }
+  while (s.dropAcc >= dropEvery) {
+    s.dropAcc -= dropEvery; if (!addQueue(s)) say(s, '필드가 가득 차고 겹칠 슬라임이 없어 지급되지 않았습니다.');
+    if (s.mods.twin > 0 && s.rng() < s.mods.twin) { addQueue(s); s.fx.push({ k: 'twin' }); }   // v2.30.0: 쌍둥이 소환
+  }
   if (s.phase === 'prep') {
     s.prepLeft--; if (s.prepLeft <= 0) startRound(s);
     return;

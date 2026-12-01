@@ -16,13 +16,13 @@ const SPEED = opt('speed', 3), APM = opt('apm', 30);
 const UP = opt('up', 0), RES = opt('res', 0), TOWER = opt('tower', 0);
 export function modsAt(up, res) {
   const p = newProfile();
-  for (const k of Object.keys(p.upgrades)) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, up) : up;
+  for (const k of Object.keys(p.upgrades)) if (!UPGRADES[k].extra) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, up) : up;
   for (const k of Object.keys(p.research)) p.research[k] = res;
   return modsOf(p);
 }
 function profileMods() {
   const p = newProfile();
-  for (const k of Object.keys(p.upgrades)) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, UP) : UP;
+  for (const k of Object.keys(p.upgrades)) if (!UPGRADES[k].extra) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, UP) : UP;
   for (const k of Object.keys(p.research)) p.research[k] = RES;
   return modsOf(p);
 }

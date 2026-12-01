@@ -351,3 +351,4 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .evtbanner { background: linear-gradient(90deg, #5a2a12, #3a2030); border: 2px solid #ff9a3c; border-radius: 10px; padding: 8px 10px; font-size: 13px; color: #ffd9a8; margin-bottom: 8px; line-height: 1.5; }
 .evtbanner b { color: #ffd34d; } .evtbanner small { color: #ffb37a; white-space: nowrap; }
 .burnbonus .evt { background: #ff5a3c; color: #fff; border-radius: 99px; padding: 0 7px; font-size: 11px; vertical-align: middle; }
+.uprow.locked { opacity: .55; }

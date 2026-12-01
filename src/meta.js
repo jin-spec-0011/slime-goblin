@@ -20,7 +20,12 @@ export const UPGRADES = {
   cat:   { name: '촉매 공급',     icon: '🧪', base: 300, growth: 2.6,  max: 5, desc: lv => `라운드당 +${1 + lv}` },
   base:  { name: '거점 체력',     icon: '🏰', base: 40,  growth: 1.55, desc: lv => `${CFG.BASE_HP + lv * 5}` },
   start: { name: '시작 슬라임',   icon: '🫧', base: 250, growth: 2.4,  max: 5, desc: lv => `${CFG.START_SLIMES + lv * 2}마리` },
+  // v2.30.0: 추가 강화 (extra: 시뮬레이션 기준 강화 레벨·난이도 기준 계산에서는 제외)
+  twin:  { name: '쌍둥이 소환',   icon: '👯', base: 20000, growth: 3,  max: 5, extra: true, needs: { drop: 4 }, desc: lv => (lv ? `소환할 때 ${lv * 10}% 확률로 1마리 더` : '없음') },
+  jsense: { name: '비밀 조합 감각', icon: '🤫', base: 5000, growth: 2.5, max: 5, extra: true, desc: lv => (lv ? `자동 중 비밀 족보를 ${lv * 10}% 확률로 우선 조합` : '없음') },
 };
+// 해금 조건 (needs: { 강화키: 레벨 })
+export const upgradeLocked = (p, key) => { const n = UPGRADES[key].needs; return n ? Object.entries(n).find(([k, lv]) => (p.upgrades[k] || 0) < lv) || null : null; };
 export const dropEvery = lv => Math.max(1, CFG.DROP_EVERY - 0.5 * lv); // 4초 -> 최대 강화 시 2초
 
 // 속성 연구 (원소 결정): 레벨당 해당 속성 슬라임 공격 +10%
@@ -60,6 +65,7 @@ export const isMaxed = (key, lv) => UPGRADES[key].max !== undefined && lv >= UPG
 export function buyUpgrade(p, key) {
   const lv = p.upgrades[key];
   if (isMaxed(key, lv)) return { ok: false, msg: '최대 레벨입니다.' };
+  { const lk = upgradeLocked(p, key); if (lk) return { ok: false, msg: `${UPGRADES[lk[0]].name} Lv${lk[1]} 이후 열립니다.` }; }
   const cost = upgradeCost(key, lv);
   if (p.gold < cost) return { ok: false, msg: `골드가 부족합니다 (${fmt(cost)} 필요)` };
   p.gold -= cost; p.upgrades[key] = lv + 1;
@@ -132,6 +138,7 @@ export function modsOf(p) {
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
+    twin: 0.1 * (u.twin || 0), jokeAuto: 0.1 * (u.jsense || 0),
   };
 }
 
@@ -160,7 +167,7 @@ export const ADAPT_ALPHA = 0.65;                  // 고블린 체력 배율 = (
 export const ADAPT_CURVE = 0.04;                  // 기준보다 훨씬 강할수록 조금 더 강하게 따라감
 export function planMods(lv) {
   const p = newProfile();
-  for (const k of Object.keys(p.upgrades)) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, lv) : lv;
+  for (const k of Object.keys(p.upgrades)) if (!UPGRADES[k].extra) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, lv) : lv;
   for (const k of Object.keys(p.research)) p.research[k] = Math.floor(lv / 3);
   return modsOf(p);
 }
@@ -168,11 +175,13 @@ export function planMods(lv) {
 // 속성 연구는 덱 일부 슬라임에만 적용되고 거점 방어 위주의 승패에서 효과가 작아 가중치를 낮춘다 (v2.9.0)
 const RES_ENV = typeof process !== 'undefined' && process.env ? process.env.RESX : '';
 export const ADAPT_RES_EXP = RES_ENV ? +RES_ENV : 0.5;
+// 쌍둥이 소환의 전투력 가중치 (소환량 (1+확률)^TWIN_POW) — 시뮬레이션으로 보정
+export const TWIN_POW = 1;
 export function powerOf(mods, deck) {
   const syms = deck && deck.length ? deck : newProfile().deck;
   const attrs = syms.map(sym => ELEMENTS.find(e => e.sym === sym)?.attr).filter(Boolean);
   const res = attrs.length ? attrs.reduce((a, at) => a + ((mods.attrAtk && mods.attrAtk[at]) || 1), 0) / attrs.length : 1;
-  return (mods.atk || 1) * Math.pow(res, ADAPT_RES_EXP) * Math.sqrt(mods.hp || 1) * Math.sqrt(CFG.DROP_EVERY / (mods.dropEvery || CFG.DROP_EVERY))
+  return (mods.atk || 1) * Math.pow(res, ADAPT_RES_EXP) * Math.sqrt(mods.hp || 1) * Math.sqrt(CFG.DROP_EVERY / (mods.dropEvery || CFG.DROP_EVERY)) * Math.pow(1 + (mods.twin || 0), TWIN_POW)
     * Math.sqrt((mods.baseHp || CFG.BASE_HP) / CFG.BASE_HP);
 }
 // 방어 투자 = 슬라임 체력 배율 x sqrt(거점 체력). 기준보다 높으면 고블린 공격력을 추가로 올린다 (탱커형 성장 견제)

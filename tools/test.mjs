@@ -7,6 +7,7 @@ import * as ON from '../src/online.js';
 import * as NOTES from '../src/notes.js';
 import { setMods, towerRound } from '../src/engine.js';
 import * as ENG from '../src/engine.js';
+import * as SIM from './sim.mjs';
 const TOWER_HP = f => (1 + (1.05 - 1)) * Math.pow(1.14, f - 1);
 import { createGame, step, affinity, autoPlay, placeFromQueue, moveSlime, combine, makeMega, recipeHint, getCell, PATH } from '../src/engine.js';
 let pass = 0, fail = 0;
@@ -797,5 +798,22 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('이벤트 종료 = 2026-12-08 08:00 한국 시간', new Date(META.BURN_EVENT_END + 9 * 3600e3).toISOString() === '2026-12-08T08:00:00.000Z');
   t('버닝 보너스: 40층 · 1단계 · 챕터1 = 💰160,000 (이벤트, 챕터 1은 20%)', META.burnBonus(40, 1, 1, EV) === 160000);
   t('버닝 보너스: 탑 기록 없음 또는 버닝 0단계면 0', META.burnBonus(0, 5, 5) === 0 && META.burnBonus(40, 0, 5) === 0);
+}
+// v2.30.0: 쌍둥이 소환 · 비밀 조합 감각
+{
+  const p = META.newProfile(); p.gold = 1e9;
+  t('쌍둥이 소환: 지급 속도 최대 전에는 잠김', !META.buyUpgrade(p, 'twin').ok && META.upgradeLocked(p, 'twin'));
+  p.upgrades.drop = 4; const r = META.buyUpgrade(p, 'twin');
+  t('쌍둥이 소환: 지급 속도 4단계 후 구매 · 1단계 = 10%', r.ok && Math.abs(META.modsOf(p).twin - 0.1) < 1e-9);
+  // 쌍둥이 50%면 같은 시간 동안 지급 수가 늘어남
+  const cnt = tw => { const g = createGame(5, { chapter: 1, mods: { twin: tw } }); g.goblins = []; g.spawnList = []; let n = 0;
+    for (let i = 0; i < 60; i++) { const a = g.cells.flat(2).filter(Boolean).reduce((s, c) => s + c.lv, 0) + g.lost; step(g); n += g.cells.flat(2).filter(Boolean).reduce((s, c) => s + c.lv, 0) + g.lost - a; } return n; };
+  t('쌍둥이 50%: 60초 지급량이 약 1.5배', cnt(0.5) > cnt(0) * 1.25);
+  t('시뮬레이션 기준 강화(modsAt)에는 추가 강화 미포함', SIM.modsAt(30, 10).twin === 0 && SIM.modsAt(30, 10).jokeAuto === 0);
+  // 비밀 조합 감각 100%: 가치와 상관없이 비밀 족보 먼저
+  const g = cg(920); g.cells.forEach(f => f.forEach(rw => rw.fill(null))); g.queue = []; g.catalysts = 5; g.round = 6;
+  put(g, 'Fe', 0, 0, 0); put(g, 'Fe', 1, 0, 0); put(g, 'Fe', 2, 0, 0); g.mods.jokeAuto = 1;
+  const done = autoPlay(g, 1);
+  t('비밀 조합 감각 100%: 자동이 FeFeFe를 먼저 조합', done.length === 1 && getCell(g, 0, 0, 0)?.key === 'FEFEFE');
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

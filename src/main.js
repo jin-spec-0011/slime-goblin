@@ -2,7 +2,7 @@
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
+  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
   towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
@@ -656,9 +656,9 @@ function showUpgrades(tab = 'up', after = null) {
   let body = '';
   if (tab === 'up') {
     body = `<p style="color:var(--sub)">💰 ${fmt(PROF.gold)} 보유 · 강화는 진행 중인 게임에도 바로 적용됩니다.</p>` + Object.entries(UPGRADES).map(([k, u]) => {
-      const lv = PROF.upgrades[k], max = isMaxed(k, lv), cost = upgradeCost(k, lv);
-      return `<div class="uprow"><span class="ic">${u.icon}</span><span class="tx"><b>${u.name} Lv${lv}${u.max !== undefined ? `/${u.max}` : ''}</b><span>현재 ${u.desc(lv)}${max ? '' : ` → ${u.desc(lv + 1)}`}</span></span>
-        <button class="btn ${max || PROF.gold < cost ? 'cant' : ''}" data-buy="${k}">${max ? '최대' : `💰 ${fmt(cost)}`}</button></div>`;
+      const lv = PROF.upgrades[k], max = isMaxed(k, lv), cost = upgradeCost(k, lv), lk = upgradeLocked(PROF, k);
+      return `<div class="uprow ${lk ? 'locked' : ''}"><span class="ic">${u.icon}</span><span class="tx"><b>${u.name} Lv${lv}${u.max !== undefined ? `/${u.max}` : ''}</b><span>${lk ? `🔒 ${UPGRADES[lk[0]].name} Lv${lk[1]} 이후 열림` : `현재 ${u.desc(lv)}${max ? '' : ` → ${u.desc(lv + 1)}`}`}</span></span>
+        <button class="btn ${max || lk || PROF.gold < cost ? 'cant' : ''}" data-buy="${k}">${max ? '최대' : lk ? '🔒' : `💰 ${fmt(cost)}`}</button></div>`;
     }).join('');
   } else if (tab === 'res') {
     body = `<p style="color:var(--sub)">💎 ${fmt(PROF.crystals)} 보유 · 속성 연구 1레벨당 그 속성 슬라임 공격 +${Math.round(RESEARCH_PER * 100)}%. 원소 결정은 챕터 클리어, 탑 5층마다, 비밀 족보 첫 발견으로 얻습니다.</p>` +
