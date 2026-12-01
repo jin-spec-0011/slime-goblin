@@ -797,7 +797,7 @@ function makeGoblin(s, type) {
     atkSpd: s.raid && type === s.raid ? (s.raidSpd || 1) : 1,
     ...(s.raid && type === s.raid && type === 'glutton' ? { eatLv: CFG.RAID_GLUTTON_EAT } : {}),
     ...(s.raid && type === s.raid && type === 'king' ? { heal: CFG.RAID_KING_REGEN } : {}),   // 레이드 왕: 자체 회복을 낮추고 체력 보정이 의미 있게
-    ...(s.raid && type === s.raid ? { fatigue: Math.min(d.fatigue ?? 1, CFG.RAID_FATIGUE) } : {}),   // v2.33.0 레이드 보스 포획 피로 내성 (체력 보정이 의미 있도록)
+    ...(s.raid && type === s.raid ? { fatigue: Math.min(d.fatigue ?? 1, CFG.RAID_FATIGUE), hold: CFG.RAID_HOLD || 0 } : {}),   // v2.33.0 레이드 보스 포획 피로 내성 (체력 보정이 의미 있도록)
   };
 }
 
@@ -950,7 +950,7 @@ function raidPattern(s) {
 function leak(s, g) {
   const d = g.leak;
   if (s.raid && g.type === s.raid) {                 // 레이드 보스는 거점에 피해를 주고 입구로 돌아가 계속 걷는다
-    s.baseHp -= d; g.rev = true; g.pit = false;
+    s.baseHp -= d; g.rev = true; g.pit = false; g.broke = {};
     s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d }); say(s, `${g.name}이(가) 거점을 치고 경로를 거꾸로 되돌아갑니다! 거점 -${d}`); return;
   }
   g.dead = true; s.baseHp -= d;
@@ -966,13 +966,13 @@ function moveGoblin(s, g) {
   g.mv -= steps;
   while (steps-- > 0) {
     // v2.31.1 레이드: 거점에 닿은 보스는 경로를 거꾸로 되돌아가고(g.rev), 입구에 닿으면 다시 거점 방향으로
-    if (g.rev && g.idx <= 0) g.rev = false;
+    if (g.rev && g.idx <= 0) { g.rev = false; g.broke = {}; }   // 방향이 바뀌면 다시 붙잡힐 수 있음
     const ni = g.idx + (g.rev ? -1 : 1);
     if (ni >= PATH.length) { leak(s, g); return; }
     if (surfaceOcc(s, ni, laneW(s, g))) break;
     g.idx = ni;
     const [x, y] = PATH[ni];
-    if (trapAt(s, x, y) && !pitOcc(s, ni, g)) {
+    if (trapAt(s, x, y) && !pitOcc(s, ni, g) && !g.broke?.[ni]) {
       if (g.evade > 0) { g.evade--; continue; }
       if (g.eatLv) { const top = columnSlimes(s, x, y)[0]; if (top && (top.lv || 0) <= g.eatLv) { eatSlime(s, g, top); if (!trapAt(s, x, y)) continue; } }
       if (g.lv5Only && !megaAt(s, x, y) && (columnSlimes(s, x, y)[0]?.lv || 0) < CFG.MAX_LV) { stompBy(s, g, x, y); if (g.dead) return; continue; }
@@ -1075,7 +1075,8 @@ function actGoblin(s, g) {
   }
   const [x, y] = PATH[g.idx];
   if (g.pit) {
-    if (!trapAt(s, x, y)) { g.pit = false; g.trapT = 0; moveGoblin(s, g); } else fight(s, g, x, y);
+    if (!trapAt(s, x, y)) { g.pit = false; g.trapT = 0; moveGoblin(s, g); }
+    else { fight(s, g, x, y); if (!g.dead && g.hold && (g.holdT = (g.holdT || 0) + 1) >= g.hold) breakOut(s, g); }
   } else moveGoblin(s, g);
   // 궁수: 이동 후 앞 range칸의 슬라임 저격
   if (!g.dead && g.range && !g.pit) {
@@ -1090,6 +1091,13 @@ function actGoblin(s, g) {
       }
     }
   }
+}
+
+// v2.35.0 레이드 돌파: 붙잡힌 지 hold초가 지나면 빠져나와 다음 칸으로. 같은 칸은 방향이 바뀔 때까지 다시 붙잡히지 않음
+function breakOut(s, g) {
+  g.pit = false; g.trapT = 0; g.holdT = 0; (g.broke ||= {})[g.idx] = 1;
+  s.fx.push({ k: 'break', idx: g.idx });
+  if (!g.breakSaid) { g.breakSaid = true; say(s, `💨 ${g.name}이(가) 슬라임을 뿌리치고 돌파합니다! (칸마다 최대 ${g.hold}초)`); }
 }
 
 function actMega(s, m) {

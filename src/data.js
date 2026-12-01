@@ -43,6 +43,7 @@ export const CFG = {
   RAID_SPD_MAX: 2.5,
   RAID_RAGE: [0.5, 0.25],       // v2.33.0 분노: 체력 50% · 25% 이하에서 이동 · 공격 속도 단계 상승
   RAID_RAGE_MUL: 1.5,           // 분노 1단계마다 ×1.5
+  RAID_HOLD: 0,                 // v2.35.0(준비) 레이드 보스 돌파: 슬라임 칸에 최대 N초만 붙잡힘. 0 = 예전처럼 계속 갇힘 (B안 확정 전까지 꺼 둠)
   RAID_FATIGUE: 0.2,            // 레이드 보스 포획 피로 배율 (고블린 왕 1 → 0.2, 오우거 · 폭식과 같음)
   RAID_KING_REGEN: 0.01,        // 레이드 고블린 왕 2초마다 회복 8% → 1% (회복이 화력을 이기면 체력 보정이 무의미)
   RAID_KING_EVERY: 25, RAID_KING_GUARDS: 3, RAID_KING_GUARD: 'normal', RAID_KING_HEAL: 0.05,   // 왕: 25초마다 호위병 3마리 + 체력 5% 회복
