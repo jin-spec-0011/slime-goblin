@@ -906,6 +906,7 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const { readFileSync } = await import('node:fs');
   const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
   const sv = rules.users.$uid.save;
+  t('규칙: 레이드 랭킹 초기화는 운영자 삭제만', /admins/.test(rules.raid.$boss['.write']) && /!newData\.exists\(\)/.test(rules.raid.$boss['.write']));
   t('규칙: 운영자는 탑 · 레이드 랭킹 쓰기 불가 (삭제만 허용)', [rules.ranking.$uid['.write'], rules.raid.$boss.$uid['.write']].every(w => /admins/.test(w) && /!newData\.exists\(\)/.test(w)));
   t('규칙: users/$uid/save 본인만 쓰기 · 크기 제한', sv && /auth\.uid === \$uid/.test(sv['.write']) && /30000/.test(sv['.validate']) && /hasChildren/.test(sv['.validate']));
   const db = {}, realFetch = globalThis.fetch;

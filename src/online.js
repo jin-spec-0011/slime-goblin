@@ -230,6 +230,14 @@ export async function fetchRaidRanking(boss, limit = 20) {
   return { ok: true, list };
 }
 
+// v2.33.2 운영자: 보스별 레이드 랭킹 초기화 (raid/{boss} 통째로 삭제 · 규칙상 운영자만 · 삭제만 가능)
+export async function resetRaid(acc, boss) {
+  if (!RAID_BOSSES.includes(boss)) return { ok: false, msg: '없는 보스입니다.' };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl(`raid/${boss}`, t.account.idToken), { method: 'DELETE' });
+  return { ok: w.ok, account: t.account, msg: w.ok ? '' : dbErr(w) };
+}
+
 // ---------- 보상 코드 (쿠폰) ----------
 // 서버 구조: codes/{CODE} = { gold, crystals, stones, maxUses(0=무제한), used, expires(ms, 0=없음), active, memo, created }
 //           redeemed/{uid}/{CODE} = 사용 시각   (계정당 1회)
