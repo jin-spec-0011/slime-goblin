@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.28.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.28.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -689,20 +689,29 @@ function showUpgrades(tab = 'up', after = null) {
 // 덱 편성: 초안(draft)을 고치고, 정확히 8종일 때만 저장·입장할 수 있다
 // opts: { draft, okText, onConfirm, cancelText, onCancel, note }
 function showDeck(opts = {}) {
-  const draft = opts.draft ? opts.draft.slice() : PROF.deck.slice(), ready = deckReady(draft);
-  const cards = DECK_POOL.map(sym => {
+  // v2.28.2: 슬라임을 누를 때 창을 닫았다 다시 열지 않고 내용만 바꿈 (창 크기가 작아졌다 커지던 문제)
+  let draft = opts.draft ? opts.draft.slice() : PROF.deck.slice();
+  const cardsHtml = () => DECK_POOL.map(sym => {
     const e = ELEMENTS.find(x => x.sym === sym), on = draft.includes(sym);
     return `<button class="deckcard ${on ? 'on' : ''}" data-sym="${sym}"><img src="assets/slime_${sym}.png" alt="">${e.label || e.name}<small>${ATTRS[e.attr].icon}${ATTRS[e.attr].label}</small></button>`;
   }).join('');
-  const state = ready ? `<p class="dstate ok">✅ ${DECK_SIZE}종 선택 완료</p>` : `<p class="dstate">⚠ 정확히 ${DECK_SIZE}종을 골라야 입장할 수 있습니다. (${draft.length}/${DECK_SIZE}${draft.length < DECK_SIZE ? ` · ${DECK_SIZE - draft.length}종 더` : ''})</p>`;
-  showModal(`🃏 덱 편성 (${draft.length}/${DECK_SIZE})`, `${opts.note ? `<p class="dnote">${opts.note}</p>` : ''}<p style="color:var(--sub);margin:0 0 6px">지급받을 슬라임 ${DECK_SIZE}종을 고르세요. 도전할 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p>${state}<div class="deckgrid">${cards}</div>`,
-    { okText: ready ? (opts.okText || '저장') : `${draft.length}/${DECK_SIZE} 선택`, okDisabled: !ready,
+  const stateHtml = () => deckReady(draft) ? `<p class="dstate ok">✅ ${DECK_SIZE}종 선택 완료</p>`
+    : `<p class="dstate">⚠ 정확히 ${DECK_SIZE}종을 골라야 입장할 수 있습니다. (${draft.length}/${DECK_SIZE}${draft.length < DECK_SIZE ? ` · ${DECK_SIZE - draft.length}종 더` : ''})</p>`;
+  const okTxt = () => deckReady(draft) ? (opts.okText || '저장') : `${draft.length}/${DECK_SIZE} 선택`;
+  showModal(`🃏 덱 편성 (${draft.length}/${DECK_SIZE})`, `${opts.note ? `<p class="dnote">${opts.note}</p>` : ''}<p style="color:var(--sub);margin:0 0 6px">지급받을 슬라임 ${DECK_SIZE}종을 고르세요. 도전할 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p><div id="dState">${stateHtml()}</div><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
+    { okText: okTxt(), okDisabled: !deckReady(draft),
       onOk: () => { PROF.deck = draft.slice(); saveProf(true); if (ui.g) ui.g.deck = PROF.deck.slice(); if (opts.onConfirm) opts.onConfirm(); },
       altText: opts.cancelText || '취소', onAlt: opts.onCancel || null });
-  for (const b of document.querySelectorAll('[data-sym]')) b.onclick = () => {
+  const refresh = () => {
+    $('mTitle').textContent = `🃏 덱 편성 (${draft.length}/${DECK_SIZE})`;
+    $('dState').innerHTML = stateHtml();
+    for (const b of document.querySelectorAll('#dGrid [data-sym]')) b.classList.toggle('on', draft.includes(b.dataset.sym));
+    $('mOk').textContent = okTxt(); $('mOk').disabled = !deckReady(draft);
+  };
+  for (const b of document.querySelectorAll('#dGrid [data-sym]')) b.onclick = () => {
     const tmp = { deck: draft.slice() }, r = toggleDeck(tmp, b.dataset.sym);
     if (!r.ok) { $('mTitle').textContent = r.msg; return; }
-    closeModal(); showDeck({ ...opts, draft: tmp.deck });
+    draft = tmp.deck; refresh();
   };
 }
 // 게임 입장: 챕터·무한의 탑 모두 덱 확인(8종) 후 시작

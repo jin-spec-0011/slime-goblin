@@ -341,3 +341,9 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .cx-card em { color: var(--ok); font-style: normal; font-weight: 700; }
 .cx-card.locked { opacity: .55; }
 .cx-card .cx-admin { color: var(--accent); font-size: 10px; }
+/* v2.28.2: 덱 안내줄 높이 고정 (1줄/2줄로 바뀌며 창이 움직이지 않게) */
+#dState { min-height: 40px; display: flex; align-items: center; }
+#dState .dstate { margin: 0; }
+/* 게임 화면 위쪽 보유 현황(골드·다이아·현자의 돌) 숨김 — 홈 화면에서 확인 */
+.metabar .res:not(.burn) { display: none; }
+.metabar .btn { flex: 1 1 0; margin-left: 0; }
