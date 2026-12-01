@@ -190,20 +190,24 @@ export async function fetchRanking(storage, force = false) {
 }
 
 // ---------- ☁ 클라우드 저장 (v2.32.0) ----------
-// 서버 구조: users/{uid}/save = { v: 1, at: 저장 시각(ms), json: 진행 데이터 JSON 문자열(최대 30,000자) } · 본인만 읽기/쓰기
+// 서버 구조: saves/{uid} = { v: 1, at: 저장 시각(ms), json: 진행 데이터 JSON 문자열(최대 30,000자) } · 본인만 읽기/쓰기
+// v2.34.0: users/{uid}/save → saves/{uid} 로 이동 (운영자 플레이어 목록이 저장 데이터까지 내려받지 않도록). 예전 위치는 불러오기만 하고 새 위치에 저장하면 지운다
 export const CLOUD_MAX = 30000;
+let legacyCleared = false;
 export async function saveCloud(acc, payload) {
   if (!acc) return { ok: false, msg: '로그인이 필요합니다.' };
   const body = JSON.stringify(payload); if (body.length > CLOUD_MAX) return { ok: false, msg: '저장 데이터가 너무 큽니다.' };
   const t = await freshToken(acc); if (!t.ok) return t;
   const at = Date.now();
-  const w = await req(dbUrl(`users/${t.account.uid}/save`, t.account.idToken), json('PUT', { v: 1, at, json: body }));
+  const w = await req(dbUrl(`saves/${t.account.uid}`, t.account.idToken), json('PUT', { v: 1, at, json: body }));
+  if (w.ok && !legacyCleared) { legacyCleared = true; req(dbUrl(`users/${t.account.uid}/save`, t.account.idToken), { method: 'DELETE' }).catch(() => {}); }
   return { ok: w.ok, at, account: t.account, msg: w.ok ? '' : dbErr(w) };
 }
 export async function loadCloud(acc) {
   if (!acc) return { ok: false, msg: '로그인이 필요합니다.' };
   const t = await freshToken(acc); if (!t.ok) return t;
-  const r = await req(dbUrl(`users/${t.account.uid}/save`, t.account.idToken));
+  let r = await req(dbUrl(`saves/${t.account.uid}`, t.account.idToken));
+  if (r.ok && !r.body) r = await req(dbUrl(`users/${t.account.uid}/save`, t.account.idToken));   // 예전 위치
   if (!r.ok) return { ok: false, msg: dbErr(r), account: t.account };
   if (!r.body || typeof r.body.json !== 'string') return { ok: true, empty: true, account: t.account };
   try { return { ok: true, at: +r.body.at || 0, data: JSON.parse(r.body.json), account: t.account }; } catch { return { ok: false, msg: '저장 데이터가 손상되었습니다.', account: t.account }; }
@@ -240,6 +244,95 @@ export async function resetRaidCount(acc) {
   const w = await req(dbUrl('config/raidReset', t.account.idToken), json('PUT', { '.sv': 'timestamp' }));
   return { ok: w.ok, account: t.account, at: w.ok && typeof w.body === 'number' ? w.body : 0, msg: w.ok ? '' : dbErr(w) };
 }
+
+// ---------- v2.34.0 운영 설정 · 개별 지원 · 이용 지표 ----------
+// config/notice = { text(1~200자), on, until(ms, 0=무기한), at } · config/burn = { event, normal(층당 💰), end(ms) } — 누구나 읽기 · 운영자만 쓰기
+export const NOTICE_MAX = 200;
+export async function fetchConfig() {
+  const r = await req(dbUrl('config'));
+  return r.ok && r.body && typeof r.body === 'object' ? r.body : null;
+}
+async function adminPut(acc, path, data, method = 'PUT') {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl(path, t.account.idToken), method === 'DELETE' ? { method } : json(method, data));
+  return { ok: w.ok, account: t.account, body: w.body, msg: w.ok ? '' : dbErr(w) };
+}
+export function validNotice(n) {
+  const text = String(n?.text || '').trim().slice(0, NOTICE_MAX);
+  if (n?.on && !text) return { ok: false, msg: '공지 내용을 입력하세요.' };
+  return { ok: true, notice: { text, on: !!n?.on, until: Math.max(0, Math.floor(+n?.until || 0)), at: { '.sv': 'timestamp' } } };
+}
+export const saveNotice = (acc, n) => { const v = validNotice(n); return v.ok ? adminPut(acc, 'config/notice', v.notice) : Promise.resolve(v); };
+export const BURN_LIMITS = { per: [0, 200000] };
+export function validBurn(b) {
+  const event = Math.floor(+b?.event), normal = Math.floor(+b?.normal), end = Math.floor(+b?.end || 0);
+  const [lo, hi] = BURN_LIMITS.per;
+  if (!(event >= lo && event <= hi) || !(normal >= lo && normal <= hi)) return { ok: false, msg: `층당 보너스는 ${lo}~${hi.toLocaleString()} 사이여야 합니다.` };
+  if (!(end >= 0)) return { ok: false, msg: '종료 시각이 올바르지 않습니다.' };
+  return { ok: true, burn: { event, normal, end } };
+}
+export const saveBurn = (acc, b) => { const v = validBurn(b); return v.ok ? adminPut(acc, 'config/burn', v.burn) : Promise.resolve(v); };
+export const clearBurn = acc => adminPut(acc, 'config/burn', null, 'DELETE');
+
+// 개별 지원: users/{uid}/grant = { gold, crystals, stones, raid(true면 오늘 레이드 횟수 초기화), memo, at } · 운영자 쓰기, 본인은 받은 뒤 삭제만
+export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000 };
+export function validGrant(g) {
+  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), raid: !!g?.raid, memo: String(g?.memo || '').trim().slice(0, 60) };
+  for (const k of ['gold', 'crystals', 'stones']) if (!(out[k] >= 0 && out[k] <= GRANT_MAX[k])) return { ok: false, msg: `${k} 값은 0~${GRANT_MAX[k].toLocaleString()} 사이여야 합니다.` };
+  if (!out.gold && !out.crystals && !out.stones && !out.raid) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
+  return { ok: true, grant: out };
+}
+// 받기 전에 또 보내면 합산 (레이드 초기화는 OR)
+export async function sendGrant(acc, uid, g) {
+  const v = validGrant(g); if (!v.ok) return v;
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const cur = await req(dbUrl(`users/${uid}/grant`, t.account.idToken)), c = cur.ok && cur.body ? cur.body : {};
+  const n = v.grant, merged = { gold: Math.min(GRANT_MAX.gold, (+c.gold || 0) + n.gold), crystals: Math.min(GRANT_MAX.crystals, (+c.crystals || 0) + n.crystals), stones: Math.min(GRANT_MAX.stones, (+c.stones || 0) + n.stones), raid: !!c.raid || n.raid, memo: n.memo || String(c.memo || ''), at: { '.sv': 'timestamp' } };
+  const w = await req(dbUrl(`users/${uid}/grant`, t.account.idToken), json('PUT', merged));
+  return { ok: w.ok, account: t.account, merged: !!cur.body, msg: w.ok ? '' : dbErr(w) };
+}
+export async function fetchGrant(acc) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const r = await req(dbUrl(`users/${t.account.uid}/grant`, t.account.idToken));
+  return { ok: r.ok, account: t.account, grant: r.ok && r.body && typeof r.body === 'object' ? r.body : null };
+}
+export async function clearGrant(acc) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl(`users/${t.account.uid}/grant`, t.account.idToken), { method: 'DELETE' });
+  return { ok: w.ok, account: t.account };
+}
+
+// 이용 지표: activity/{day}/{uid} = { sec(오늘 플레이 초), raid(오늘 레이드 도전 수), at } · 본인만 쓰기 · 운영자만 읽기
+let lastAct = { key: '', at: 0 };
+export async function syncActivity(acc, act, force = false) {
+  if (!acc || !act || !(act.day > 0)) return { ok: false };
+  const sec = Math.max(0, Math.min(86400, Math.floor(+act.sec || 0))), raid = Math.max(0, Math.min(100, act.raid | 0));
+  const key = `${act.day}:${Math.floor(sec / 60)}:${raid}`, now = Date.now();
+  if (!force && (key === lastAct.key || now - lastAct.at < 60000)) return { ok: true, skipped: true, account: acc };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl(`activity/${act.day}/${t.account.uid}`, t.account.idToken), json('PUT', { sec, raid, at: { '.sv': 'timestamp' } }));
+  if (w.ok) lastAct = { key, at: now };
+  return { ok: w.ok, account: t.account };
+}
+export async function fetchActivity(acc, fromDay) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const r = await req(dbUrl('activity', t.account.idToken, `orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${fromDay}"`)}`));
+  return { ok: r.ok, account: t.account, days: r.ok ? (r.body || {}) : {}, msg: r.ok ? '' : dbErr(r) };
+}
+// ☁ 저장 사용자 수 (shallow: 키만 받음)
+export async function countSaves(acc) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const r = await req(dbUrl('saves', t.account.idToken, 'shallow=true'));
+  return { ok: r.ok, account: t.account, n: r.ok && r.body ? Object.keys(r.body).length : 0 };
+}
+// 랭킹 전체 (운영자 화면용) · 개별 기록 삭제
+export async function fetchTowerAll() {
+  const r = await req(dbUrl('ranking', null, `orderBy=${encodeURIComponent('"score"')}&limitToLast=500`));
+  if (!r.ok) return { ok: false, msg: dbErr(r) };
+  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), floor: +v?.floor || 0, stones: +v?.stones || 0, at: +v?.at || 0, score: +v?.score || 0 })).sort((a, b) => b.score - a.score);
+  return { ok: true, list };
+}
+export const deleteRankEntry = (acc, kind, uid) => adminPut(acc, kind === 'tower' ? `ranking/${uid}` : `raid/${kind}/${uid}`, null, 'DELETE');
 
 // v2.33.2 운영자: 보스별 레이드 랭킹 초기화 (raid/{boss} 통째로 삭제 · 규칙상 운영자만 · 삭제만 가능)
 export async function resetRaid(acc, boss) {

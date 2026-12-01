@@ -382,3 +382,6 @@ table.rank tr.me td { color: var(--accent); font-weight: 800; }
   #app { gap: 6px; padding-bottom: calc(max(4px, env(safe-area-inset-bottom)) + 36px); }
   #info { bottom: max(4px, env(safe-area-inset-bottom)); max-height: 32px; font-size: 11px; padding: 4px 10px; }
 }
+/* v2.34.0 운영 공지 · 개별 지급 */
+.notice { background: #1f3a5a; border: 2px solid #5fa8ff; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.45; color: var(--text); margin-bottom: 8px; overflow-wrap: anywhere; }
+.grantlist { background: #222a3a; border-radius: 10px; padding: 10px 12px; line-height: 1.8; }

@@ -22,6 +22,10 @@
         "stats": {
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "newData.hasChildren(['gold', 'crystals', 'stones', 'towerBest', 'at']) && newData.child('gold').isNumber() && newData.child('gold').val() >= 0 && newData.child('crystals').isNumber() && newData.child('crystals').val() >= 0 && newData.child('stones').isNumber() && newData.child('stones').val() >= 0 && newData.child('towerBest').isNumber() && newData.child('towerBest').val() >= 0 && newData.child('at').isNumber() && newData.child('at').val() <= now"
+        },
+        "grant": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).val() === true || (auth.uid === $uid && !newData.exists()))",
+          ".validate": "newData.hasChildren(['gold', 'crystals', 'stones', 'raid', 'at']) && newData.child('gold').isNumber() && newData.child('gold').val() >= 0 && newData.child('gold').val() <= 1000000000 && newData.child('crystals').isNumber() && newData.child('crystals').val() >= 0 && newData.child('crystals').val() <= 10000 && newData.child('stones').isNumber() && newData.child('stones').val() >= 0 && newData.child('stones').val() <= 1000 && newData.child('raid').isBoolean() && newData.child('at').isNumber() && newData.child('at').val() <= now && (!newData.child('memo').exists() || (newData.child('memo').isString() && newData.child('memo').val().length <= 60))"
         }
       }
     },
@@ -31,7 +35,7 @@
         "score"
       ],
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('admins').child(auth.uid).val() !== true)",
+        ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('admins').child(auth.uid).val() !== true)) || (root.child('admins').child(auth.uid).val() === true && !newData.exists()))",
         ".validate": "newData.hasChildren(['nick', 'floor', 'at', 'score']) && newData.child('floor').isNumber() && newData.child('floor').val() >= 1 && newData.child('floor').val() <= 999 && (!data.exists() || newData.child('floor').val() >= data.child('floor').val()) && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.child('score').isNumber() && newData.child('score').val() >= newData.child('floor').val() * 10000000000 && newData.child('score').val() < (newData.child('floor').val() + 1) * 10000000000 && newData.child('nick').val() === root.child('users').child($uid).child('nick').val()",
         "stones": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
@@ -47,7 +51,7 @@
         ".validate": "$boss === 'king' || $boss === 'giant' || $boss === 'glutton'",
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && !newData.exists()",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('admins').child(auth.uid).val() !== true)",
+          ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('admins').child(auth.uid).val() !== true)) || (root.child('admins').child(auth.uid).val() === true && !newData.exists()))",
           ".validate": "newData.hasChildren(['nick', 'sec', 'at']) && newData.child('sec').isNumber() && newData.child('sec').val() >= 1 && newData.child('sec').val() <= 180 && (!data.exists() || newData.child('sec').val() <= data.child('sec').val()) && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.child('nick').val() === root.child('users').child($uid).child('nick').val()"
         }
       }
@@ -82,6 +86,35 @@
         ".read": true,
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
         ".validate": "newData.isNumber() && newData.val() <= now"
+      },
+      "notice": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['text', 'on', 'until', 'at']) && newData.child('text').isString() && newData.child('text').val().length <= 200 && newData.child('on').isBoolean() && newData.child('until').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now"
+      },
+      "burn": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['event', 'normal', 'end']) && newData.child('event').isNumber() && newData.child('event').val() >= 0 && newData.child('event').val() <= 200000 && newData.child('normal').isNumber() && newData.child('normal').val() >= 0 && newData.child('normal').val() <= 200000 && newData.child('end').isNumber() && newData.child('end').val() >= 0"
+      },
+      ".read": true
+    },
+    "saves": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['v', 'at', 'json']) && newData.child('v').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 600000 && newData.child('json').isString() && newData.child('json').val().length <= 30000"
+      }
+    },
+    "activity": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$day": {
+        ".validate": "$day.length <= 6",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['sec', 'raid', 'at']) && newData.child('sec').isNumber() && newData.child('sec').val() >= 0 && newData.child('sec').val() <= 86400 && newData.child('raid').isNumber() && newData.child('raid').val() >= 0 && newData.child('raid').val() <= 100 && newData.child('at').isNumber() && newData.child('at').val() <= now"
+        }
       }
     }
   }

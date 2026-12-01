@@ -920,11 +920,13 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('클라우드: 저장 없으면 empty', empty.ok && empty.empty);
   const payload = { v: 1, prof: { gold: 12345, towerBest: 42, upgrades: { twin: 2 } }, unlocked: '6', best: { 1: '21' }, jokes: ['FeFeFe'] };
   const w = await ON.saveCloud(acc, payload);
-  t('클라우드: 저장 성공 · 서버 구조 {v, at, json}', w.ok && db['users/u1/save']?.v === 1 && typeof db['users/u1/save'].json === 'string' && db['users/u1/save'].at === w.at);
+  t('클라우드: 저장 성공 · 서버 구조 {v, at, json}', w.ok && db['saves/u1']?.v === 1 && typeof db['saves/u1'].json === 'string' && db['saves/u1'].at === w.at);
   const r = await ON.loadCloud(acc);
   t('클라우드: 불러오기 왕복 일치', r.ok && r.at === w.at && JSON.stringify(r.data) === JSON.stringify(payload));
   const big = await ON.saveCloud(acc, { pad: 'x'.repeat(ON.CLOUD_MAX) });
-  t('클라우드: 30,000자 초과는 보내지 않음', !big.ok && db['users/u1/save'].at === w.at);
+  t('클라우드: 30,000자 초과는 보내지 않음', !big.ok && db['saves/u1'].at === w.at);
+  { const acc2 = { ...acc, uid: 'u2' }; db['users/u2/save'] = { v: 1, at: 5, json: JSON.stringify({ v: 1, prof: { gold: 9 } }) };
+    const lg = await ON.loadCloud(acc2); t('클라우드: 예전 위치(users/uid/save)도 불러옴', lg.ok && lg.at === 5 && lg.data.prof.gold === 9); }
   t('클라우드: 비로그인 거부', !(await ON.saveCloud(null, payload)).ok && !(await ON.loadCloud(null)).ok);
   db['config/raidReset'] = undefined;
   t('레이드 횟수 초기화: 값 없으면 0', (await ON.fetchRaidReset()) === 0);
@@ -933,5 +935,22 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('레이드 횟수 초기화: 서버 시각 기록 · 조회', rr.ok && rr.at === 1764590000000 && (await ON.fetchRaidReset()) === 1764590000000);
   t('규칙: config/raidReset 누구나 읽기 · 운영자만 쓰기', rules.config.raidReset['.read'] === true && /admins/.test(rules.config.raidReset['.write']));
   globalThis.fetch = realFetch;
+}
+// v2.34.0 운영 기능: 검증 함수 · 버닝 설정 · 규칙
+{
+  t('공지: 켜기는 내용 필수', !ON.validNotice({ on: true, text: '  ' }).ok && ON.validNotice({ on: true, text: '점검 안내' }).ok && ON.validNotice({ text: 'x'.repeat(300) }).notice.text.length === 200);
+  t('버닝 설정: 범위 검사', ON.validBurn({ event: 24000, normal: 12000, end: 1 }).ok && !ON.validBurn({ event: -1, normal: 0, end: 0 }).ok && !ON.validBurn({ event: 300000, normal: 0, end: 0 }).ok);
+  t('개별 지급: 빈 지급 거부 · 상한', !ON.validGrant({}).ok && ON.validGrant({ raid: true }).ok && !ON.validGrant({ gold: 2e9 }).ok && ON.validGrant({ gold: 5e4, memo: 'x'.repeat(99) }).grant.memo.length === 60);
+  const T0 = Date.UTC(2026, 11, 1);
+  META.setBurnConfig({ event: 24000, normal: 8000, end: T0 + 1000 });
+  t('버닝 서버 설정: 종료 전 이벤트 값 · 후 평상시 값', META.burnBonusPerFloor(T0) === 24000 && META.burnBonusPerFloor(T0 + 2000) === 8000 && META.burnEventTimes() === 6);
+  META.setBurnConfig({ event: 'x' });
+  t('버닝 서버 설정: 잘못된 값이면 기본값', META.burnBonusPerFloor(META.BURN_EVENT_END - 1) === META.BURN_BONUS_EVENT && META.burnBonusPerFloor(META.BURN_EVENT_END + 1) === META.BURN_BONUS_NORMAL);
+  META.setBurnConfig(null);
+  const R = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  t('규칙: 랭킹 · 레이드 운영자 개별 삭제', /admins.*!newData\.exists\(\)\)\)$/.test(R.ranking.$uid['.write']) && /admins.*!newData\.exists\(\)\)\)$/.test(R.raid.$boss.$uid['.write']));
+  t('규칙: saves 본인 · 지급 운영자 쓰기/본인 삭제 · 공지/버닝 공개 읽기 · 이용 지표 운영자 읽기',
+    /auth.uid === \$uid/.test(R.saves.$uid['.write']) && /admins/.test(R.users.$uid.grant['.write']) && /!newData\.exists/.test(R.users.$uid.grant['.write'])
+    && R.config.notice['.read'] === true && R.config.burn['.read'] === true && /admins/.test(R.activity['.read']) && /auth.uid === \$uid/.test(R.activity.$day.$uid['.write']));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

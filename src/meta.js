@@ -122,8 +122,19 @@ export const burnLevel = p => Math.max(0, Math.min(BURN_MAX, p.burn | 0));
 // v2.29.2: 5배 이벤트(층당 💰20,000)는 2026-12-08 08:00 (한국 시간)까지, 이후 자동으로 3배(층당 💰12,000)
 export const BURN_EVENT_END = Date.UTC(2026, 11, 7, 23, 0, 0);   // = 2026-12-08 08:00 KST
 export const BURN_BONUS_EVENT = 20000, BURN_BONUS_NORMAL = 12000;
-export const burnEventOn = (now = Date.now()) => now < BURN_EVENT_END;
-export const burnBonusPerFloor = (now = Date.now()) => (burnEventOn(now) ? BURN_BONUS_EVENT : BURN_BONUS_NORMAL);
+// v2.34.0: 운영자 페이지에서 바꿀 수 있음 (config/burn = { event, normal, end }). 서버 값이 없으면 위 기본값
+export const BURN_UNIT = 4000;   // "n배" 표기 기준 (v2.29.0 층당 💰4,000)
+const BURN_DEFAULT = { event: BURN_BONUS_EVENT, normal: BURN_BONUS_NORMAL, end: BURN_EVENT_END };
+let BURN_CFG = { ...BURN_DEFAULT };
+export function setBurnConfig(c) {
+  const ok = v => Number.isFinite(+v) && +v >= 0 && +v <= 200000;
+  BURN_CFG = c && ok(c.event) && ok(c.normal) && Number.isFinite(+c.end) && +c.end >= 0 ? { event: Math.floor(+c.event), normal: Math.floor(+c.normal), end: Math.floor(+c.end) } : { ...BURN_DEFAULT };
+  return BURN_CFG;
+}
+export const burnConfig = () => ({ ...BURN_CFG });
+export const burnEventOn = (now = Date.now()) => now < BURN_CFG.end && BURN_CFG.event !== BURN_CFG.normal;
+export const burnBonusPerFloor = (now = Date.now()) => (now < BURN_CFG.end ? BURN_CFG.event : BURN_CFG.normal);
+export const burnEventTimes = () => +(BURN_CFG.event / BURN_UNIT).toFixed(1);
 export const BURN_BONUS_PER_FLOOR = BURN_BONUS_EVENT;   // (이전 호환) 이벤트 기준값
 export const burnBonus = (towerBest, level, chapter, now = Date.now()) => Math.max(0, Math.round((towerBest | 0) * burnBonusPerFloor(now) * Math.max(0, level | 0) * Math.min(5, Math.max(1, chapter | 0)) / 5));
 export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0, Math.min(BURN_MAX, b0 + (won ? 1 : -1))); return { from: b0, to: p.burn }; }
