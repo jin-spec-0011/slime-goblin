@@ -172,13 +172,32 @@ export const ADAPT_DEF_EXP = DEFX_ENV ? +DEFX_ENV : 0;   // v2.9.2: 거점 범�
 export let ADAPT_BASE_EXP = 0.1;                   // 챕터 거점 배율 = (전투력 비율)^-BASE_EXP x (거점 비율)^-BASE_HP_EXP · 강한 플레이어가 누수 0으로 손쉽게 이기지 않게
 export const ADAPT_BASE_HP_EXP = 0.5;
 export const defenseOf = mods => (mods.hp || 1) * Math.sqrt((mods.baseHp || CFG.BASE_HP) / CFG.BASE_HP);
+// 거점 배율 (강한 플레이어가 누수 0으로 쉽게 이기지 않게) — 보정표 측정과 실제 게임이 같은 값을 쓰도록 분리
+export function adaptBase(mods, chapter, ratio, baseExp = ADAPT_BASE_EXP) {
+  const plan = planMods(PLAN_LV[chapter] || 1);
+  const baseR = (mods.baseHp || CFG.BASE_HP) / (plan.baseHp || CFG.BASE_HP), baseFix = baseR > 1 ? Math.pow(baseR, -ADAPT_BASE_HP_EXP) : 1;
+  return (ratio > 1 ? Math.pow(ratio, -baseExp) : 1) * baseFix;
+}
+// v2.28.3: 스펙별 보정표 — 챕터마다 '전투력 비율(ln) → 고블린 배율(ln)'. 어떤 스펙이든 승률 약 45~50% (tools/tune_table.mjs로 측정)
+// 표 범위보다 약하면 맨 앞 값, 강하면 마지막 기울기로 이어서 늘림. 표가 없는 챕터는 이전 방식(강할 때만 ratio^alpha)
+export const ADAPT_TABLE = {};
+function tableAt(pts, x) {
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0 || 1); }
+  const [x0, y0] = pts[pts.length - 2], [x1, y1] = pts[pts.length - 1];
+  return y1 + Math.max(0, (y1 - y0) / (x1 - x0 || 1)) * (x - x1);
+}
 export function adaptiveDiff(mods, chapter, deck, alpha = ADAPT_ALPHA, defExp = ADAPT_DEF_EXP, baseExp = ADAPT_BASE_EXP) {
   const lv = PLAN_LV[chapter];
   if (!lv) return { diffHp: 1, diffAtk: 1, diffGold: 1, diffBase: 1, ratio: 1, defRatio: 1 };
   const plan = planMods(lv), ratio = powerOf(mods, deck) / powerOf(plan, null);
   const defRatio = defenseOf(mods) / defenseOf(plan), defAtk = defRatio > 1 ? Math.pow(defRatio, defExp) : 1;
-  const baseR = (mods.baseHp || CFG.BASE_HP) / (plan.baseHp || CFG.BASE_HP), baseFix = baseR > 1 ? Math.pow(baseR, -ADAPT_BASE_HP_EXP) : 1;
-  if (!(ratio > 1)) return { diffHp: 1, diffAtk: defAtk, diffGold: 1, diffBase: baseFix, ratio, defRatio };
+  const diffBase = adaptBase(mods, chapter, ratio, baseExp), pts = ADAPT_TABLE[chapter];
+  if (pts && pts.length >= 2) {
+    const m = Math.exp(tableAt(pts, Math.log(ratio))), m0 = Math.exp(tableAt(pts, 0));
+    return { diffHp: m, diffAtk: Math.sqrt(m) * defAtk, diffGold: Math.sqrt(m / m0), diffBase, ratio, defRatio };   // 골드는 기준 스펙 대비
+  }
+  if (!(ratio > 1)) return { diffHp: 1, diffAtk: defAtk, diffGold: 1, diffBase, ratio, defRatio };
   const hp = Math.pow(ratio, alpha + ADAPT_CURVE * Math.log(ratio));
-  return { diffHp: hp, diffAtk: Math.sqrt(hp) * defAtk, diffGold: Math.sqrt(hp), diffBase: Math.pow(ratio, -baseExp) * baseFix, ratio, defRatio };
+  return { diffHp: hp, diffAtk: Math.sqrt(hp) * defAtk, diffGold: Math.sqrt(hp), diffBase, ratio, defRatio };
 }
