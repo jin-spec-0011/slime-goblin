@@ -176,7 +176,8 @@ export function planMods(lv) {
 const RES_ENV = typeof process !== 'undefined' && process.env ? process.env.RESX : '';
 export const ADAPT_RES_EXP = RES_ENV ? +RES_ENV : 0.5;
 // 쌍둥이 소환의 전투력 가중치 (소환량 (1+확률)^TWIN_POW) — 시뮬레이션으로 보정
-export const TWIN_POW = 1;
+const TWINP_ENV = typeof process !== 'undefined' && process.env ? process.env.TWINPOW : '';
+export const TWIN_POW = TWINP_ENV ? +TWINP_ENV : 1;
 export function powerOf(mods, deck) {
   const syms = deck && deck.length ? deck : newProfile().deck;
   const attrs = syms.map(sym => ELEMENTS.find(e => e.sym === sym)?.attr).filter(Boolean);
