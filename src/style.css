@@ -385,3 +385,15 @@ table.rank tr.me td { color: var(--accent); font-weight: 800; }
 /* v2.34.0 운영 공지 · 개별 지급 */
 .notice { background: #1f3a5a; border: 2px solid #5fa8ff; border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.45; color: var(--text); margin-bottom: 8px; overflow-wrap: anywhere; }
 .grantlist { background: #222a3a; border-radius: 10px; padding: 10px 12px; line-height: 1.8; }
+/* v2.35.0 레이드 주간 시즌 */
+.season { border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-bottom: 6px; }
+.season.on { background: #1f3a2a; border: 2px solid #6be08a; color: #d4f7de; }
+.season.off { background: #2a2540; border: 2px solid #9b8cff; color: #ddd6ff; }
+table.tiers { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+table.tiers th, table.tiers td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+table.tiers th { color: var(--sub); font-weight: 700; }
+.tiernote { font-size: 12px; color: var(--sub); line-height: 1.5; margin: 6px 0 0; }
+.raidpct { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.raidpct .bar { flex: 1; height: 14px; background: #1f2636; border-radius: 7px; overflow: hidden; }
+.raidpct .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff5a5a, #ffd34d); }
+.raidpct b { font-size: 20px; min-width: 56px; text-align: right; }

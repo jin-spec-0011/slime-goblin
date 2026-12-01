@@ -1,0 +1,41 @@
+# v2.35.0 보스 레이드 주간 정산: 매주 토요일 17:00 (한국 시간) 자동 + Actions 탭에서 수동 실행
+# 필요한 Secrets: ADMIN_NICK, ADMIN_PW (운영자 계정 닉네임 · 비밀번호)
+name: Raid weekly settlement
+on:
+  schedule:
+    - cron: '0 8 * * 6'          # UTC 토 08:00 = KST 토 17:00 (GitHub 사정으로 수십 분 늦을 수 있음)
+  workflow_dispatch:
+    inputs:
+      sid:
+        description: '정산할 시즌 번호 (비우면 방금 마감된 시즌)'
+        required: false
+        default: ''
+      dry:
+        description: '시험 실행 (계산 결과만 보고 지급하지 않음)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: raid-season
+  cancel-in-progress: false
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Settle raid season
+        env:
+          ADMIN_NICK: ${{ secrets.ADMIN_NICK }}
+          ADMIN_PW: ${{ secrets.ADMIN_PW }}
+          SID: ${{ inputs.sid }}
+          DRY: ${{ inputs.dry }}
+        run: |
+          ARGS=""
+          if [ -n "$SID" ]; then ARGS="$ARGS --sid $SID"; fi
+          if [ "$DRY" = "true" ]; then ARGS="$ARGS --dry"; fi
+          node tools/season.mjs $ARGS

@@ -1,0 +1,68 @@
+// v2.35.0 보스 레이드 주간 시즌 · 단계 보상 (순수 함수: 앱 · 운영자 페이지 · 주간 정산 스크립트 공용)
+// - 시즌: 매주 월요일 05:00 ~ 토요일 17:00 (한국 시간) 열림, 토 17:00 ~ 월 05:00 닫힘
+// - 판 점수: 깎은 보스 체력 %(최대 100) + 처치 보너스(남은 시간 3초마다 +1, 최대 60)
+// - 판 보상: 30·60·90%·처치 단계별 💰 기본×1~4 (+처치 속도 보너스), 💎 하루 최대 4개
+//   (60% 이상: 하루 첫 달성 💎1 · 90% 이상 또는 처치: 판마다 💎1)
+// - 주간: 보스별 점수 1·2·3위 💎3·2·1, 그 주 3일 이상 도전하면 참가상 💰 기본×10
+// - 💰 기본 = unit × (1 + 누적 접속일 ÷ div), 최대 ×max  (운영자 페이지에서 config/raidGold 로 변경)
+
+export const DAY = 86400000, WEEK = 7 * DAY;
+// 기준점: 1970-01-04(일) 20:00 UTC = 1970-01-05(월) 05:00 KST
+export const SEASON_EPOCH = 3 * DAY + 20 * 3600000;
+export const SEASON_OPEN_MS = 5 * DAY + 12 * 3600000;   // 월 05:00 → 토 17:00 = 5일 12시간
+export const seasonId = (now = Date.now()) => Math.floor((now - SEASON_EPOCH) / WEEK);
+export const seasonStart = sid => SEASON_EPOCH + sid * WEEK;
+export const seasonClose = sid => seasonStart(sid) + SEASON_OPEN_MS;
+export const raidOpen = (now = Date.now()) => now < seasonClose(seasonId(now));
+export const nextOpen = (now = Date.now()) => (raidOpen(now) ? now : seasonStart(seasonId(now) + 1));
+// 정산할 시즌: 마감 이후면 이번 시즌, 열려 있는 동안이면 지난 시즌
+export const settleTarget = (now = Date.now()) => (raidOpen(now) ? seasonId(now) - 1 : seasonId(now));
+// 시즌 안 요일 비트 (월=0 … 토=5)
+export const seasonDayBit = (now = Date.now()) => 1 << Math.min(6, Math.floor((now - seasonStart(seasonId(now))) / DAY));
+export const bitCount = n => { let c = 0; for (let v = n >>> 0; v; v >>>= 1) c += v & 1; return c; };
+
+export const TIERS = [30, 60, 90];                          // 단계 경계 (처치 = 4단계)
+export const SCORE_MAX = 160, KILL_BONUS_MAX = 60, RAID_SEC = 180;
+export const DIA_PER_DAY = 4;
+export const RANK_DIA = [3, 2, 1];
+export const PART_DAYS = 3, PART_MUL = 10;
+export const GOLD_DEFAULT = { unit: 10000, div: 10, max: 5 };
+
+// 판 결과 → 단계(0~4) · 점수
+export function runTier(pct, killed) { if (killed) return 4; return pct >= 90 ? 3 : pct >= 60 ? 2 : pct >= 30 ? 1 : 0; }
+export function runScore(pct, killed, sec) {
+  const p = Math.max(0, Math.min(100, Math.round(killed ? 100 : pct)));
+  const bonus = killed ? Math.max(0, Math.min(KILL_BONUS_MAX, Math.floor((RAID_SEC - sec) / 3))) : 0;
+  return p + bonus;
+}
+export function goldBase(att, cfg = GOLD_DEFAULT) {
+  const c = validGoldCfg(cfg) ? cfg : GOLD_DEFAULT;
+  return Math.round(c.unit * Math.min(c.max, 1 + Math.max(0, att | 0) / c.div));
+}
+export const validGoldCfg = c => !!c && c.unit >= 0 && c.unit <= 1e6 && c.div >= 1 && c.div <= 1000 && c.max >= 1 && c.max <= 100;
+// 판 보상: day = { dia(오늘 받은 💎), got60(오늘 60% 💎 받음) } — 반환값의 day 로 갱신
+export function runReward({ pct, killed, sec, att, cfg, day }) {
+  const tier = runTier(pct, killed), base = goldBase(att, cfg);
+  let gold = tier * base; if (killed) gold += Math.round(base * 4 * Math.max(0, RAID_SEC - sec) / RAID_SEC);
+  let dia = 0; const d = { dia: day?.dia | 0, got60: !!day?.got60 };
+  if (tier >= 2 && !d.got60 && d.dia < DIA_PER_DAY) { dia++; d.got60 = true; d.dia++; }
+  if (tier >= 3 && d.dia < DIA_PER_DAY) { dia++; d.dia++; }
+  return { tier, gold, dia, day: d, score: runScore(pct, killed, sec) };
+}
+// 주간 정산: entries = { boss: { uid: { nick, score, days, att, at } } } → 지급 목록
+export function settle(entries, cfg = GOLD_DEFAULT, exclude = new Set()) {
+  const grants = {}, winners = {};
+  const add = (uid, nick, k, v, why) => { const g = grants[uid] ||= { nick, gold: 0, crystals: 0, why: [] }; g[k] += v; g.why.push(why); };
+  const days = {}, att = {}, nick = {};
+  for (const [boss, list] of Object.entries(entries || {})) {
+    const rows = Object.entries(list || {}).filter(([uid, v]) => !exclude.has(uid) && v && +v.score > 0)
+      .map(([uid, v]) => ({ uid, nick: String(v.nick || '?').slice(0, 12), score: +v.score, at: +v.at || 0 }))
+      .sort((a, b) => b.score - a.score || a.at - b.at);
+    winners[boss] = rows.slice(0, RANK_DIA.length).map((r, i) => ({ ...r, rank: i + 1, dia: RANK_DIA[i] }));
+    for (const w of winners[boss]) add(w.uid, w.nick, 'crystals', w.dia, `${boss} ${w.rank}위 💎${w.dia}`);
+    for (const [uid, v] of Object.entries(list || {})) { if (exclude.has(uid) || !v) continue; days[uid] = (days[uid] | 0) | (+v.days | 0); att[uid] = Math.max(att[uid] | 0, +v.att | 0); nick[uid] = String(v.nick || '?').slice(0, 12); }
+  }
+  let participants = 0;
+  for (const [uid, b] of Object.entries(days)) if (bitCount(b) >= PART_DAYS) { participants++; const g = goldBase(att[uid], cfg) * PART_MUL; add(uid, nick[uid], 'gold', g, `참가상 💰${g.toLocaleString()}`); }
+  return { grants, winners, participants };
+}

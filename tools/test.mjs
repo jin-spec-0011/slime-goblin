@@ -853,7 +853,7 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   for (let i = 0; i < 3; i++) step(g);
   const boss = g.goblins[0], normal = createGame(950, { chapter: 5 });
   normal.round = 10; normal.boss = 'giant'; normal.bossRound = 10;
-  t('레이드: 보스 체력 ×3', boss && boss.maxhp > 0 && Math.abs(boss.maxhp / ENG.__makeGoblinForTest(normal, 'giant').maxhp - 3) < 0.05);
+  t('레이드: 보스 체력 = 보스별 배율 (오우거 ×' + CFG.RAID_HP_MUL.giant + ')', boss && boss.maxhp > 0 && Math.abs(boss.maxhp / ENG.__makeGoblinForTest(normal, 'giant').maxhp - CFG.RAID_HP_MUL.giant) < 0.05);
   // 거점에 닿으면 입구로 돌아가 계속 (죽지 않음)
   boss.idx = PATH.length - 1; boss.pit = false; g.baseHp = 999; const hp0 = g.baseHp;
   for (let i = 0; i < 4; i++) step(g);
@@ -876,6 +876,17 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const base = createGame(961, { chapter: 5, raid: 'king' }), strong = createGame(961, { chapter: 5, raid: 'king', raidScale: { hp: 2, spd: 1.5 } });
   const hpOf = s => { s.cells.forEach(f => f.forEach(r => r.fill(null))); s.prepLeft = 1; step(s); step(s); return (s.goblins[0] || {}).maxhp; };
   t('레이드 전투력 보정: 체력 ×2 · 공격 속도 1.5', Math.abs(hpOf(strong) / hpOf(base) - 2) < 0.02 && strong.goblins[0].atkSpd === 1.5);
+}
+// v2.35.0 레이드 돌파: 칸당 최대 RAID_HOLD초 붙잡힌 뒤 빠져나가고, 같은 칸은 방향이 바뀔 때까지 다시 안 붙잡힘
+{
+  const s = createGame(31, { chapter: 5, raid: 'king' }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.prepLeft = 1; step(s); step(s);
+  const g = s.goblins.find(o => o.type === 'king');
+  const i = 3, [x, y] = PATH[i]; s.cells[0][y][x] = { key: 'FIRE', label: '불', kind: 'element', lv: 5, hp: 1e9, maxhp: 1e9, atk: 1, def: 99, attrs: [], status: [] };
+  g.idx = i; g.pit = true; g.mv = 0;
+  for (let k = 0; k < CFG.RAID_HOLD; k++) step(s);
+  t('레이드 돌파: ' + CFG.RAID_HOLD + '초 뒤 빠져나감', !g.pit && g.broke?.[i] === 1);
+  g.idx = i - 1; g.pit = false; g.rev = false; step(s);
+  t('레이드 돌파: 같은 방향에서는 같은 칸에 다시 안 붙잡힘', !(g.pit && g.idx === i));
 }
 // v2.33.0 레이드 패턴: 분노 · 왕 호위병 · 오우거 지진 · 폭식 Lv3 · 보스 처치 즉시 승리
 {
@@ -952,5 +963,24 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('규칙: saves 본인 · 지급 운영자 쓰기/본인 삭제 · 공지/버닝 공개 읽기 · 이용 지표 운영자 읽기',
     /auth.uid === \$uid/.test(R.saves.$uid['.write']) && /admins/.test(R.users.$uid.grant['.write']) && /!newData\.exists/.test(R.users.$uid.grant['.write'])
     && R.config.notice['.read'] === true && R.config.burn['.read'] === true && /admins/.test(R.activity['.read']) && /auth.uid === \$uid/.test(R.activity.$day.$uid['.write']));
+}
+// v2.35.0 레이드 주간 시즌 · 단계 보상 · 정산
+{
+  const SE = await import('../src/season.js');
+  const mon5 = Date.UTC(2026, 10, 29, 20, 0, 0);   // 2026-11-30(월) 05:00 KST
+  t('시즌: 월 05:00 시작 · 토 17:00 마감', SE.seasonStart(SE.seasonId(mon5)) === mon5 && SE.seasonClose(SE.seasonId(mon5)) === Date.UTC(2026, 11, 5, 8, 0, 0));
+  t('시즌: 월 04:59 닫힘 · 05:00 열림 · 토 16:59 열림 · 17:00 닫힘', !SE.raidOpen(mon5 - 60000) && SE.raidOpen(mon5) && SE.raidOpen(Date.UTC(2026, 11, 5, 7, 59)) && !SE.raidOpen(Date.UTC(2026, 11, 5, 8, 0)));
+  t('시즌: 닫힌 동안 정산 대상 = 방금 마감된 시즌, 열린 동안 = 지난 시즌', SE.settleTarget(Date.UTC(2026, 11, 5, 9, 0)) === SE.seasonId(mon5) && SE.settleTarget(mon5 + 3600e3) === SE.seasonId(mon5) - 1);
+  t('판 점수: 체력 % + 처치 보너스(3초당 1, 최대 60)', SE.runScore(73, false, 0) === 73 && SE.runScore(0, true, 90) === 130 && SE.runScore(0, true, 1) === 159 && SE.runScore(0, true, 0) === 160);
+  t('골드 기본: 1만 × (1 + 접속일/10), 최대 ×5', SE.goldBase(0) === 10000 && SE.goldBase(10) === 20000 && SE.goldBase(30) === 40000 && SE.goldBase(99) === 50000);
+  let day = { dia: 0, got60: false }; const rw = []; for (const [p, k] of [[65, 0], [70, 0], [95, 0], [100, 1], [100, 1], [100, 1]]) { const r = SE.runReward({ pct: p, killed: !!k, sec: 120, att: 0, day }); day = r.day; rw.push(r.dia); }
+  t('💎: 60% 하루 첫 1 · 90% 이상 판마다 1 · 하루 최대 4', rw.join(',') === '1,0,1,1,1,0' && day.dia === 4);
+  t('판 💰: 30%=×1 · 처치=×4 + 속도', SE.runReward({ pct: 35, killed: false, sec: 0, att: 0, day: {} }).gold === 10000 && SE.runReward({ pct: 100, killed: true, sec: 90, att: 0, day: {} }).gold === 40000 + 20000);
+  const st = SE.settle({ king: { a: { nick: 'A', score: 9, days: 0b111, att: 0, at: 2 }, b: { nick: 'B', score: 9, days: 1, att: 0, at: 1 }, c: { nick: 'C', score: 5, days: 0, att: 0, at: 0 }, d: { nick: 'D', score: 1, days: 0, att: 0, at: 0 }, adm: { nick: 'X', score: 99, days: 127, att: 0, at: 0 } } }, SE.GOLD_DEFAULT, new Set(['adm']));
+  t('정산: 동점은 먼저 기록한 사람 위 · 운영자 제외 · 💎3·2·1', st.winners.king.map(w => w.nick + w.dia).join(',') === 'B3,A2,C1');
+  t('정산: 3일 이상만 참가상 (기본 ×10)', st.grants.a.gold === 100000 && !st.grants.b.gold && st.participants === 1);
+  const R2 = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  const sw = R2.season.$sid.$boss.$uid;
+  t('규칙: 시즌 기록 판마다 +1 · 점수 증가 160 이하 · 운영자 등록 불가', /data.child\('n'\).val\(\) \+ 1/.test(sw['.validate']) && /\+ 160/.test(sw['.validate']) && /!== true/.test(sw['.write']) && R2.season.$sid.$boss['.indexOn'].includes('score'));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

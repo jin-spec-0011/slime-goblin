@@ -6,7 +6,8 @@ import {
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -49,7 +50,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.34.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.35.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -945,7 +946,7 @@ function showHome() {
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
-    <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? `${raidLeftToday()}/${CFG.RAID_PER_DAY}` : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `보스 체력 ×${CFG.RAID_HP_MUL.king} · 분노 · 고유 패턴 · ${CFG.RAID_TIME / 60}분 타임어택 · 하루 ${CFG.RAID_PER_DAY}회` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
+    <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? (raidOpen() ? `${raidLeftToday()}/${CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `${raidOpen() ? '주간 시즌 진행 중 · 토 17:00 마감 · 깎은 체력만큼 보상' : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
     <div class="sndrow"><button class="btn sm" id="hSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="hVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
     <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
@@ -1217,7 +1218,7 @@ function actState() { const day = envDay(); if (!PROF.act || PROF.act.day !== da
 function actTick(dt) { const a = actState(); a.ms = (a.ms || 0) + dt; if (a.ms >= 1000) { a.sec += Math.floor(a.ms / 1000); a.ms %= 1000; } }
 function raidState() {
   const day = envDay(); if (!PROF.raid || PROF.raid.day !== day) PROF.raid = { day, n: 0, ts: [], best: PROF.raid?.best || {} };
-  const st = PROF.raid; st.best ||= {}; st.ts ||= [];
+  const st = PROF.raid; st.best ||= {}; st.ts ||= []; st.dia |= 0; st.got60 = !!st.got60;   // v2.35.0 오늘 받은 💎 · 60% 💎 받음
   if (RAID_RESET > (st.resetAt || 0)) { st.resetAt = RAID_RESET; st.ts = st.ts.filter(t => t > RAID_RESET); st.n = st.ts.length; saveProf(true); }
   return st;
 }
@@ -1241,8 +1242,12 @@ const syncRaidReset = syncConfig;
 const noticeOn = () => { const n = CONF?.notice; return !!(n && n.on && n.text && (!n.until || Date.now() < n.until)); };
 const fmtWhen = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const raidLeftToday = () => Math.max(0, CFG.RAID_PER_DAY - raidState().n);
-// 보상: 클리어 💎2 + 빠를수록 💰 (남은 시간 비율 × 탑 최고 층(최소 10) × 💰10,000)
-const raidGold = sec => Math.round(Math.max(0, CFG.RAID_TIME - sec) / CFG.RAID_TIME * Math.max(10, PROF.towerBest || 0) * 10000);
+// v2.35.0 누적 접속일 (앱을 연 날 수, 08:00 기준) → 레이드 💰 기본값
+function attTick() { const d = envDay(); if (PROF.attDay !== d) { PROF.att = (PROF.att | 0) + 1; PROF.attDay = d; saveProf(true); } return PROF.att | 0; }
+const goldCfg = () => (validGoldCfg(CONF?.raidGold) ? CONF.raidGold : GOLD_DEFAULT);
+// 이번 시즌 내 기록 (기기): { sid, score:{boss}, days }
+function seasonState() { const sid = seasonId(); if (!PROF.season || PROF.season.sid !== sid) PROF.season = { sid, score: {}, days: 0 }; PROF.season.score ||= {}; return PROF.season; }
+const leftTime = ms => { const m = Math.max(0, Math.round(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d}일 ${h}시간` : h ? `${h}시간 ${m % 60}분` : `${m % 60}분`; };
 // v2.31.1: 고블린 왕 · 오우거는 플레이어 전투력(챕터 5 기준 대비)에 따라 체력 · 공격 속도 증가. 폭식은 고정
 function raidScale(boss, mods, deck) {
   const e = CFG.RAID_SCALE_HP[boss] || 0; if (!e) return { hp: 1, spd: 1 };
@@ -1250,42 +1255,87 @@ function raidScale(boss, mods, deck) {
   return { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
 }
 function showRaid(after = showHome) {
-  syncRaidReset().then(ch => { if (ch && $('mTitle').textContent === '⚔ 보스 레이드' && !$('modal').classList.contains('hidden')) showRaid(after); });   // 운영자 횟수 초기화 반영
-  const st = raidState(), left = raidLeftToday();
+  syncRaidReset().then(ch => { if (ch && $('mTitle').textContent === '⚔ 보스 레이드' && !$('modal').classList.contains('hidden')) showRaid(after); });   // 운영자 횟수 초기화 · 설정 반영
+  attTick();
+  const st = raidState(), left = raidLeftToday(), open = raidOpen(), ss = seasonState(), base = goldBase(PROF.att, goldCfg());
+  const head = open
+    ? `<div class="season on">🗓 <b>시즌 ${ss.sid}</b> 진행 중 · 토 17:00 마감까지 <b>${leftTime(seasonClose(ss.sid) - Date.now())}</b></div>`
+    : `<div class="season off">🌙 <b>레이드 휴식</b> · 다음 시즌 <b>월요일 05:00</b> 시작 (${leftTime(nextOpen() - Date.now())} 남음)</div>`;
   const cards = RAID_BOSSES.map(b => { const r = RAID_INFO[b], best = st.best[b];
-    return `<div class="raidcard"><img src="assets/${r.img}.png" alt=""><div class="rinfo"><b>${BOSS_INFO[b].icon} ${r.name}</b><small>체력 ×${CFG.RAID_HP_MUL[b]} · 내 강화에 따라 체력·공속 ↑ · 😡 체력 50%·25%에서 분노 · ${r.note}</small>
-      <small class="best">🏆 내 기록 ${best ? `${best}초` : '없음'} · <span id="rtop-${b}">전체 1위 …</span></small></div>
-      <div class="rbtns"><button class="btn ${left ? '' : 'cant'}" data-raid="${b}">⚔ 도전</button><button class="btn sm" data-rrank="${b}">순위</button></div></div>`; }).join('');
-  showModal('⚔ 보스 레이드', `<p>보스 1마리를 <b>${CFG.RAID_TIME / 60}분 안에</b> 처치하세요. 빠를수록 보상이 큽니다. 보스가 거점에 닿으면 피해를 주고 경로를 거꾸로 되돌아갑니다.</p>
-    <p class="raidleft">오늘 남은 도전 <b>${left}/${CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 초기화)</small></p>${cards}
-    <p style="color:var(--sub);font-size:12px">보상: 클리어 💎2 + 💰(남은 시간 × 탑 최고 층) · 기록은 로그인 시 보스별 랭킹에 올라갑니다.</p>`, { okText: '◀ 홈', onOk: after });
+    return `<div class="raidcard"><img src="assets/${r.img}.png" alt=""><div class="rinfo"><b>${BOSS_INFO[b].icon} ${r.name}</b><small>${r.note} · 😡 50%·25%에서 분노 · 💨 칸마다 ${CFG.RAID_HOLD}초 뒤 돌파</small>
+      <small class="best">📊 이번 주 <b>${(ss.score[b] || 0).toLocaleString()}점</b> · <span id="rtop-${b}">순위 …</span>${best ? ` · ⏱ 최단 ${best}초` : ''}</small></div>
+      <div class="rbtns"><button class="btn ${left && open ? '' : 'cant'}" data-raid="${b}">⚔ 도전</button><button class="btn sm" data-rrank="${b}">순위</button></div></div>`; }).join('');
+  const tiers = `<table class="tiers"><tr><th>그 판에 깎은 체력</th><th>💰</th><th>💎</th></tr>
+    <tr><td>${TIERS[0]}% 이상</td><td>${base.toLocaleString()}</td><td>-</td></tr>
+    <tr><td>${TIERS[1]}% 이상</td><td>${(base * 2).toLocaleString()}</td><td>하루 첫 달성 1</td></tr>
+    <tr><td>${TIERS[2]}% 이상</td><td>${(base * 3).toLocaleString()}</td><td>1</td></tr>
+    <tr><td>처치</td><td>${(base * 4).toLocaleString()} + 속도 보너스</td><td>1</td></tr></table>
+    <p class="tiernote">💎 하루 최대 ${DIA_PER_DAY}개 (오늘 ${st.dia}/${DIA_PER_DAY}) · 💰 기본 = 누적 접속 ${PROF.att | 0}일 기준<br>🏆 주간 보스별 점수 1·2·3위 💎${RANK_DIA.join('·')} · ${PART_DAYS}일 이상 도전 시 참가상 💰${(base * PART_MUL).toLocaleString()} (토 17:00 자동 지급)</p>`;
+  showModal('⚔ 보스 레이드', `${head}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 점수는 한 주 동안 보스별로 쌓입니다.</p>
+    <p class="raidleft">오늘 남은 도전 <b>${open ? left : 0}/${CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
+    ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
   document.querySelectorAll('[data-rrank]').forEach(el => { el.onclick = () => showRaidRank(el.dataset.rrank, after); });
-  for (const b of RAID_BOSSES) fetchRaidRanking(b, 1).then(r => { const e = $(`rtop-${b}`); if (e) e.textContent = r.ok && r.list.length ? `전체 1위 ${r.list[0].sec}초` : '전체 1위 없음'; }).catch(() => {});
+  for (const b of RAID_BOSSES) fetchSeason(ss.sid, b, 100).then(r => { const e = $(`rtop-${b}`); if (!e) return;
+    if (!r.ok) { e.textContent = '순위 -'; return; }
+    const i = ACC ? r.list.findIndex(v => v.uid === ACC.uid) : -1;
+    e.textContent = i >= 0 ? `현재 ${i + 1}위 / ${r.list.length}명` : r.list.length ? `1위 ${r.list[0].score.toLocaleString()}점` : '아직 기록 없음'; }).catch(() => {});
 }
-async function showRaidRank(boss, after) {
-  showModal(`🏆 ${RAID_INFO[boss].name} 레이드 순위`, '<p>불러오는 중…</p>', { okText: '◀ 레이드', onOk: () => showRaid(after) });
-  const adm = await checkAdmin(), r0 = await fetchRaidRanking(boss, 20), r = r0.ok && adm ? { ...r0, list: r0.list.filter(v => v.uid !== ACC.uid) } : r0;   // 운영자 본인 기록은 표시하지 않음
-  if ($('mTitle').textContent !== `🏆 ${RAID_INFO[boss].name} 레이드 순위`) return;
-  $('mBody').innerHTML = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !r.list.length ? '<p>아직 기록이 없습니다. 첫 기록에 도전해 보세요!</p>'
-    : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>시간</th></tr>${r.list.map((v, i) => `<tr${ACC && v.uid === ACC.uid ? ' class="me"' : ''}><td>${i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.sec}초</td></tr>`).join('')}</table>`;
+async function showRaidRank(boss, after, tab = 'week') {
+  const title = `🏆 ${RAID_INFO[boss].name} 순위`;
+  const tabs = `<div class="tabs">${[['week', '📊 이번 주 점수'], ['last', '🗓 지난 시즌'], ['best', '⏱ 최단 기록']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-rt="${k}">${l}</button>`).join('')}</div>`;
+  showModal(title, `${tabs}<p>불러오는 중…</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) });
+  document.querySelectorAll('[data-rt]').forEach(el => { el.onclick = () => showRaidRank(boss, after, el.dataset.rt); });
+  const adm = await checkAdmin(), hideMe = l => (adm && ACC ? l.filter(v => v.uid !== ACC.uid) : l);
+  const me = v => (ACC && v.uid === ACC.uid ? ' class="me"' : '');
+  let html = '';
+  if (tab === 'best') {
+    const r = await fetchRaidRanking(boss, 20);
+    html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !hideMe(r.list).length ? '<p>아직 기록이 없습니다.</p>'
+      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>처치 시간</th></tr>${hideMe(r.list).map((v, i) => `<tr${me(v)}><td>${i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.sec}초</td></tr>`).join('')}</table><p style="color:var(--sub);font-size:12px">명예 기록 (보상 없음)</p>`;
+  } else if (tab === 'last') {
+    const sid = seasonId() - (raidOpen() ? 1 : 0), r = await fetchSeasonResult(sid);
+    const w = r.ok && r.result?.winners?.[boss];
+    html = w && w.length ? `<p>시즌 ${sid} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map(v => `<tr${me(v)}><td>${v.rank}</td><td>${escHtml(v.nick)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
+      : `<p>시즌 ${sid} 결과가 아직 없습니다.</p>`;
+  } else {
+    const r = await fetchSeason(seasonId(), boss, 50), list = r.ok ? hideMe(r.list) : [];
+    html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !list.length ? '<p>이번 주 기록이 아직 없습니다. 첫 점수에 도전해 보세요!</p>'
+      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>판</th></tr>${list.map((v, i) => `<tr${me(v)}><td>${i + 1}${i < RANK_DIA.length ? ` 💎${RANK_DIA[i]}` : ''}</td><td>${escHtml(v.nick)}</td><td>${v.score.toLocaleString()}</td><td>${v.n}</td></tr>`).join('')}</table>`;
+  }
+  if ($('mTitle').textContent !== title) return;
+  $('mBody').innerHTML = tabs + html;
+  document.querySelectorAll('[data-rt]').forEach(el => { el.onclick = () => showRaidRank(boss, after, el.dataset.rt); });
 }
 function startRaid(boss, after) {
+  if (!raidOpen()) { showModal('⚔ 보스 레이드', `<p>🌙 지금은 레이드 휴식 시간입니다 (토 17:00 ~ 월 05:00). 다음 시즌은 <b>월요일 05:00</b>에 시작합니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 08:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftToday()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
     onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); newGame(CHAPTERS.length, 1, boss); } });
 }
+// v2.35.0 레이드 결과: 깎은 체력 % → 단계 보상 · 주간 점수 (처치는 최단 기록도 등록)
 function raidEnd(g) {
-  const won = g.phase === 'won', sec = g.raidTime || 0, st = raidState(), prev = st.best[g.raid], b = RAID_INFO[g.raid];
-  let body = `<p>${BOSS_INFO[g.raid].icon} <b>${b.name}</b> (체력 ×${CFG.RAID_HP_MUL[g.raid]})</p>`;
-  if (won) {
-    const gold = raidGold(sec), rec = !prev || sec < prev;
-    PROF.crystals += 2; PROF.gold += gold; PROF.totalGold = (PROF.totalGold || 0) + gold; if (rec) st.best[g.raid] = sec; saveProf(true);
-    body += `<p class="raidtime">⏱ <b>${sec}초</b> ${rec ? '<span class="evt">신기록!</span>' : `(내 기록 ${prev}초)`}</p><p>보상: 💎 2 · 💰 ${gold.toLocaleString()} <small>(남은 ${CFG.RAID_TIME - sec}초 × 탑 ${Math.max(10, PROF.towerBest || 0)}층)</small></p>`;
-    body += ACC ? '<p id="raidRankMsg" style="color:var(--sub)">랭킹 등록 중…</p>' : '<p style="color:var(--sub)">로그인하면 이 기록이 보스별 랭킹에 올라갑니다.</p>';
-    if (ACC) checkAdmin().then(adm => (adm ? { ok: true, msg: '🛠 운영자 계정은 랭킹에 등록되지 않습니다.' } : submitRaid(ACC, g.raid, sec))).then(r => { if (r.account) setAcc({ ...ACC, ...r.account }); const e = $('raidRankMsg'); if (e) e.textContent = r.ok ? (r.skipped ? '🏆 랭킹에는 더 빠른 기록이 있습니다.' : r.msg) : `랭킹 등록 실패: ${r.msg || ''}`; }).catch(() => {});
-  } else body += `<p>${g.raidTimeout ? '⏱ 시간 초과' : '🏰 거점 함락'} · 남은 도전 ${raidLeftToday()}/${CFG.RAID_PER_DAY}회</p>`;
-  showModal(won ? '🏆 레이드 클리어!' : '레이드 실패', body, { okText: '⚔ 레이드 목록', onOk: () => showRaid(), altText: '🏠 홈', onAlt: showHome });
+  const killed = g.phase === 'won', sec = g.raidTime || CFG.RAID_TIME, pct = killed ? 100 : (g.raidPct || 0), st = raidState(), b = RAID_INFO[g.raid];
+  const rw = runReward({ pct, killed, sec, att: attTick(), cfg: goldCfg(), day: { dia: st.dia, got60: st.got60 } });
+  st.dia = rw.day.dia; st.got60 = rw.day.got60;
+  PROF.gold += rw.gold; PROF.totalGold = (PROF.totalGold || 0) + rw.gold; PROF.crystals = (PROF.crystals || 0) + rw.dia;
+  const prev = st.best[g.raid], rec = killed && (!prev || sec < prev); if (rec) st.best[g.raid] = sec;
+  const ss = seasonState(), sameSeason = raidOpen(); if (sameSeason) { ss.score[g.raid] = (ss.score[g.raid] || 0) + rw.score; ss.days |= seasonDayBit(); }
+  saveProf(true);
+  const tierName = ['30% 미만', `${TIERS[0]}% 단계`, `${TIERS[1]}% 단계`, `${TIERS[2]}% 단계`, '처치'][rw.tier];
+  let body = `<p>${BOSS_INFO[g.raid].icon} <b>${b.name}</b> · ${killed ? `⏱ <b>${sec}초</b> 처치${rec ? ' <span class="evt">최단 기록!</span>' : ''}` : g.raidTimeout ? '⏱ 3분 종료' : '🏰 거점 함락'}</p>
+    <div class="raidpct"><div class="bar"><i style="width:${pct}%"></i></div><b>${pct}%</b></div>
+    <p class="raidtime">+<b>${rw.score}</b>점 <small>(${tierName})</small> · 이번 주 ${(ss.score[g.raid] || 0).toLocaleString()}점</p>
+    <p>보상: 💰 ${rw.gold.toLocaleString()}${rw.dia ? ` · 💎 ${rw.dia}` : ''} <small>(오늘 💎 ${st.dia}/${DIA_PER_DAY})</small></p>`;
+  body += ACC ? '<p id="raidRankMsg" style="color:var(--sub)">주간 점수 등록 중…</p>' : '<p style="color:var(--sub)">로그인하면 주간 순위에 참여할 수 있습니다.</p>';
+  if (ACC && sameSeason) checkAdmin().then(async adm => {
+    if (adm) return { ok: true, msg: '🛠 운영자 계정은 순위에 등록되지 않습니다.' };
+    const r = await submitSeason(ACC, seasonId(), g.raid, { score: rw.score, killed, sec, dayBit: seasonDayBit(), att: PROF.att | 0 });
+    if (killed) submitRaid(ACC, g.raid, sec).catch(() => {});
+    const l = r.ok ? await fetchSeason(seasonId(), g.raid, 100) : null, i = l?.ok ? l.list.findIndex(v => v.uid === ACC.uid) : -1;
+    return { ...r, msg: r.ok ? `📊 주간 ${r.entry.score.toLocaleString()}점${i >= 0 ? ` · 현재 ${i + 1}위` : ''}` : r.msg };
+  }).then(r => { if (r.account) setAcc({ ...ACC, ...r.account }); const e = $('raidRankMsg'); if (e) e.textContent = r.ok ? r.msg : `순위 등록 실패: ${r.msg || ''}`; }).catch(() => {});
+  showModal(killed ? '🏆 레이드 처치!' : '⚔ 레이드 종료', body, { okText: '⚔ 레이드 목록', onOk: () => showRaid(), altText: '🏠 홈', onAlt: showHome });
 }
 
 function checkEnd() {
@@ -1333,7 +1383,7 @@ function checkEnd() {
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 // 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
 function bossSched(g) {
-  if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; const rage = g.goblins.find(o => o.type === g.raid)?.rage || 0; return { text: `⚔ 레이드: ${b.name}${rage ? ` 😡${'!'.repeat(rage)} 분노 ${rage}단계` : ` (체력 ×${CFG.RAID_HP_MUL[g.raid]})`} · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
+  if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; const rage = g.goblins.find(o => o.type === g.raid)?.rage || 0; return { text: `⚔ 레이드: ${b.name}${rage ? ` 😡${'!'.repeat(rage)} 분노 ${rage}단계` : ` · 깎은 체력 ${g.raidPct || 0}%`} · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event], tb = BOSS_INFO[towerBossOf(nextBoss)];
   if (g.tower) return g.round % 10 === 0 ? { text: `${tb.icon} ${tb.rank} 층: ${tb.name}`, alert: true } : { text: `다음 ${tb.rank} ${nextBoss}층 ${tb.name}`, alert: false };
   if (g.round === MID_BOSS_ROUND) return { text: '👑 중간 보스: 고블린 왕', alert: true };
@@ -1482,6 +1532,7 @@ function firstScreen() {
   syncFloor(); pushStats(true);
   checkCloud(showHome);                               // v2.32.0: 다른 기기에서 진행했는지 확인
   checkGrant();                                       // v2.34.0 운영자 개별 지급
+  attTick();                                          // v2.35.0 누적 접속일
   syncRaidReset().then(ch => { if (ch && $('mTitle').textContent === 'Element Slime Defense' && !$('modal').classList.contains('hidden')) showHome(); });   // v2.33.3 레이드 횟수 초기화
 }
 if (!lsGet('esd.seenComic')) { lsSet('esd.seenComic', '1'); lsSet('esd.seenHelp', '1'); showComic(afterIntro); }

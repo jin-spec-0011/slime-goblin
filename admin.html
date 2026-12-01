@@ -199,9 +199,28 @@
       <p class="msg" id="rMsg"></p>
     </section>
     <section class="card">
-      <div class="ch"><h2>보스별 현황</h2><button class="sm" id="rReload" type="button">↻ 새로고침</button></div>
-      <div class="kpis" id="rList"><p class="empty">불러오는 중…</p></div>
-      <p class="hint" style="margin-top:10px">기록 삭제는 <b>🏆 랭킹</b> 탭에서 개별 또는 보스별로 할 수 있습니다.</p>
+      <div class="ch"><h2>🗓 이번 주 시즌</h2><button class="sm" id="rReload" type="button">↻ 새로고침</button></div>
+      <div id="sHead" class="burnnow" style="background:#1f3a2a;border-color:var(--ok);color:#d4f7de">불러오는 중…</div>
+      <p class="hint" style="margin-top:8px">보스별 주간 점수 상위 10명 · 토 17:00 정산 때 1·2·3위 💎3·2·1, 3일 이상 도전한 모두 참가상 💰. 조작이 의심되면 <b>삭제</b> (두 번 누르기).</p>
+      <div id="sBoards"></div>
+      <p class="msg" id="sMsg"></p>
+    </section>
+    <section class="card">
+      <div class="ch"><h2>🏁 주간 정산 (자동)</h2><a class="home" style="border-color:var(--info);color:var(--info)" href="https://github.com/jin-spec-0011/slime-goblin/actions/workflows/raid-season.yml" target="_blank" rel="noopener">GitHub에서 실행 ↗</a></div>
+      <p class="hint">매주 <b>토요일 17:00</b> GitHub Actions가 자동 정산 · 지급합니다. 수동 실행: 위 링크 → <b>Run workflow</b> (시즌 번호 비우면 방금 마감된 시즌, <b>dry</b> 체크 시 계산만). 같은 시즌은 두 번 지급되지 않습니다.</p>
+      <div id="sLast"><p class="empty">불러오는 중…</p></div>
+    </section>
+    <section class="card">
+      <div class="ch"><h2>💰 레이드 골드 공식</h2><span id="gState" class="pill adm">기본값</span></div>
+      <p class="hint">기본 💰 = <b>단위</b> × (1 + 누적 접속일 ÷ <b>나눔</b>), 최대 <b>배수</b>배. 30/60/90%/처치 = 기본 ×1/2/3/4, 참가상 = 기본 ×10.</p>
+      <div class="grid">
+        <label>단위 💰<input id="gUnit" type="number" min="0" max="1000000" step="1000" inputmode="numeric"></label>
+        <label>나눔 (일)<input id="gDiv" type="number" min="1" max="1000" step="1" inputmode="numeric"></label>
+        <label>최대 배수<input id="gMax" type="number" min="1" max="100" step="0.5" inputmode="decimal"></label>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>누적 접속</th><th class="num">기본 💰</th><th class="num">처치 💰</th><th class="num">참가상 💰</th></tr></thead><tbody id="gPrev"></tbody></table></div>
+      <div class="row" style="margin-top:12px"><button class="go" id="gSave" type="button">공식 저장</button><button class="sm" id="gReset" type="button">기본값으로</button></div>
+      <p class="msg" id="gMsg"></p>
     </section>
   </div>
 
@@ -266,7 +285,8 @@
 <script type="module">
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
-  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry } from './src/online.js';
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold } from './src/online.js';
+import { seasonId, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './src/season.js';
 import { envDay } from './src/engine.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT } from './src/meta.js';
 
@@ -301,7 +321,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); }, ops: () => loadOps(), coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); }, ops: () => loadOps(), coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -470,10 +490,51 @@ $('kReload').onclick = () => loadRank();
 
 // ---------- ⚔ 레이드 ----------
 async function loadRaid() {
-  $('rList').innerHTML = '<p class="empty">불러오는 중…</p>';
-  const rows = await Promise.all(RAID_BOSSES.map(async b => ({ b, r: await fetchRaidRanking(b, 1000) })));
-  $('rList').innerHTML = rows.map(({ b, r }) => `<div class="kpi"><span>${RAID_NAME[b]}</span><b>${r.ok ? r.list.length : '-'}<small> 명 기록</small></b><small>${r.ok && r.list[0] ? `1위 ${esc(r.list[0].nick)} ${r.list[0].sec}초` : '기록 없음'}</small></div>`).join('');
+  msg('sMsg', '');
+  const sid = seasonId(), open = raidOpen(), left = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)}일 ${Math.floor((m % 1440) / 60)}시간` : `${Math.floor(m / 60)}시간 ${m % 60}분`; };
+  $('sHead').innerHTML = open ? `🗓 <b>시즌 ${sid}</b> 진행 중 · ${fmtTime(seasonStart(sid))} ~ ${fmtTime(seasonClose(sid))} · 마감까지 <b>${left(seasonClose(sid) - Date.now())}</b>`
+    : `🌙 휴식 중 · 시즌 ${sid} 마감됨 · 다음 시즌 ${fmtTime(nextOpen())} 시작 (${left(nextOpen() - Date.now())} 남음)`;
+  $('sBoards').innerHTML = '<p class="empty">불러오는 중…</p>';
+  const rows = await Promise.all(RAID_BOSSES.map(async b => ({ b, r: await fetchSeason(sid, b, 200) })));
+  $('sBoards').innerHTML = rows.map(({ b, r }) => {
+    const list = r.ok ? r.list : [];
+    return `<h3 style="font-size:14px;margin:12px 0 4px">${RAID_NAME[b]} <small style="color:var(--sub);font-weight:400">${r.ok ? `${list.length}명 참여` : esc(r.msg)}</small></h3>
+      ${list.length ? `<div class="scroll"><table><thead><tr><th>순위</th><th>닉네임</th><th class="num">점수</th><th class="num">판</th><th class="num">도전 일수</th><th></th></tr></thead><tbody>${list.slice(0, 10).map((v, i) => `<tr><td>${i + 1}${i < RANK_DIA.length ? ` 💎${RANK_DIA[i]}` : ''}</td><td>${esc(v.nick)}</td><td class="num">${v.score.toLocaleString()}</td><td class="num">${v.n}</td><td class="num">${[0, 1, 2, 3, 4, 5].filter(k => v.days & (1 << k)).length}</td><td><button class="sm warn" data-sdel="${esc(v.uid)}" data-boss="${b}" data-nick="${esc(v.nick)}" type="button">삭제</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">아직 기록이 없습니다.</p>'}`;
+  }).join('');
+  // 지난 정산
+  const ls = settleTarget(), res = await fetchSeasonResult(ls), R = res.result;
+  $('sLast').innerHTML = !res.ok ? `<p class="empty">불러오지 못했습니다. ${esc(res.msg)}</p>` : !R ? `<p class="hint">시즌 ${ls} 정산 기록이 아직 없습니다.${raidOpen() ? '' : ' (토 17:00 이후 자동 실행 · 늦으면 GitHub에서 수동 실행)'}</p>`
+    : `<p><b>시즌 ${ls}</b> ${R.done ? '<span class="pill on">완료</span>' : '<span class="pill exp">진행 중 · 실패분 재실행 필요</span>'} · ${fmtTime(R.at)} · 참가상 ${R.participants || 0}명 · 지급 ${Object.values(R.grants || {}).filter(g => g.sent).length}/${Object.keys(R.grants || {}).length}명</p>
+       <div class="scroll"><table><thead><tr><th>보스</th><th>1위</th><th>2위</th><th>3위</th></tr></thead><tbody>${RAID_BOSSES.map(b => `<tr><td>${RAID_NAME[b]}</td>${[0, 1, 2].map(i => { const w = R.winners?.[b]?.[i]; return `<td>${w ? `${esc(w.nick)} <small>${(+w.score).toLocaleString()}</small>` : '-'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
+$('sBoards').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-sdel]'); if (!b) return;
+  if (!confirmTwice(b, '정말?')) return;
+  b.disabled = true; const r = await deleteSeasonEntry(acc, seasonId(), b.dataset.boss, b.dataset.sdel); if (r.account) keep(r.account);
+  await loadRaid(); msg('sMsg', r.ok ? `${b.dataset.nick}의 이번 주 ${RAID_NAME[b.dataset.boss]} 기록을 삭제했습니다.` : `삭제 실패: ${r.msg}`, r.ok);
+});
+// 💰 골드 공식
+function goldPreview() {
+  const c = { unit: +$('gUnit').value, div: +$('gDiv').value, max: +$('gMax').value }, ok = validGoldCfg(c);
+  $('gPrev').innerHTML = [1, 10, 30, 40, 60].map(d => { const b = goldBase(d, ok ? c : GOLD_DEFAULT); return `<tr><td>${d}일</td><td class="num">${b.toLocaleString()}</td><td class="num">${(b * 4).toLocaleString()} + 속도</td><td class="num">${(b * PART_MUL).toLocaleString()}</td></tr>`; }).join('');
+  $('gSave').disabled = !ok;
+}
+async function loadGold() {
+  const c = (await fetchConfig())?.raidGold, v = validGoldCfg(c) ? c : GOLD_DEFAULT;
+  $('gUnit').value = v.unit; $('gDiv').value = v.div; $('gMax').value = v.max; goldPreview();
+  $('gState').textContent = validGoldCfg(c) ? '서버 설정' : '기본값'; $('gState').className = `pill ${validGoldCfg(c) ? 'on' : 'adm'}`;
+}
+['gUnit', 'gDiv', 'gMax'].forEach(id => $(id).addEventListener('input', goldPreview));
+$('gSave').onclick = async () => {
+  const b = $('gSave'); if (!confirmTwice(b, '모든 플레이어에게 적용할까요?')) return;
+  b.disabled = true; const r = await saveRaidGold(acc, { unit: $('gUnit').value, div: $('gDiv').value, max: $('gMax').value }); restore(b); if (r.account) keep(r.account);
+  msg('gMsg', r.ok ? '저장했습니다. 플레이어가 레이드 화면을 열 때 적용됩니다.' : r.msg, r.ok); if (r.ok) loadGold();
+};
+$('gReset').onclick = async () => {
+  const b = $('gReset'); if (!confirmTwice(b, '기본값으로 되돌릴까요?')) return;
+  b.disabled = true; const r = await clearRaidGold(acc); restore(b); if (r.account) keep(r.account);
+  msg('gMsg', r.ok ? '기본값(💰10,000 · ÷10일 · 최대 ×5)으로 되돌렸습니다.' : r.msg, r.ok); if (r.ok) loadGold();
+};
 async function loadRaidCount() { $('rCountAt').textContent = `마지막 초기화: ${fmtTime(await fetchRaidReset())}`; }
 $('rCount').onclick = async () => {
   const b = $('rCount'); if (!confirmTwice(b, '정말 모든 플레이어 횟수를 초기화할까요?')) return;

@@ -334,6 +334,42 @@ export async function fetchTowerAll() {
 }
 export const deleteRankEntry = (acc, kind, uid) => adminPut(acc, kind === 'tower' ? `ranking/${uid}` : `raid/${kind}/${uid}`, null, 'DELETE');
 
+// ---------- v2.35.0 레이드 주간 시즌 ----------
+// season/{sid}/{boss}/{uid} = { nick, score(주간 누적), n(판 수), days(요일 비트), best(최단 처치 초, 0=없음), att(누적 접속일), at }
+//   규칙: 본인만 · 판마다 n +1 · 점수 증가는 판당 160 이하 · 운영자는 삭제만
+// seasonResult/{sid} = 정산 결과 (누구나 읽기 · 운영자만 쓰기)
+export async function submitSeason(acc, sid, boss, run) {
+  if (!acc || !RAID_BOSSES.includes(boss) || !(sid > 0)) return { ok: false, msg: '등록할 수 없습니다.' };
+  const add = Math.max(0, Math.min(160, Math.round(+run.score || 0)));
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const a = t.account, path = `season/${sid}/${boss}/${a.uid}`;
+  const cur = await req(dbUrl(path)); const c = cur.ok && cur.body ? cur.body : {};
+  const best = run.killed ? (c.best ? Math.min(+c.best, Math.round(run.sec)) : Math.round(run.sec)) : (+c.best || 0);
+  const next = { nick: a.nick, score: (+c.score || 0) + add, n: (+c.n || 0) + 1, days: ((+c.days || 0) | (run.dayBit || 0)) & 127, best, att: Math.max(0, Math.min(100000, run.att | 0)), at: { '.sv': 'timestamp' } };
+  const w = await req(dbUrl(path, a.idToken), json('PUT', next));
+  return { ok: w.ok, account: a, entry: next, msg: w.ok ? '' : dbErr(w) };
+}
+export async function fetchSeason(sid, boss, limit = 50) {
+  if (!RAID_BOSSES.includes(boss)) return { ok: false, msg: '없는 보스입니다.' };
+  const r = await req(dbUrl(`season/${sid}/${boss}`, null, `orderBy=${encodeURIComponent('"score"')}&limitToLast=${limit}`));
+  if (!r.ok) return { ok: false, msg: dbErr(r) };
+  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), score: +v?.score || 0, n: +v?.n || 0, best: +v?.best || 0, days: +v?.days || 0, at: +v?.at || 0 }))
+    .sort((a, b) => b.score - a.score || a.at - b.at);
+  return { ok: true, list };
+}
+export async function fetchSeasonResult(sid) {
+  const r = await req(dbUrl(`seasonResult/${sid}`));
+  return { ok: r.ok, result: r.ok ? r.body : null, msg: r.ok ? '' : dbErr(r) };
+}
+export const saveSeasonResult = (acc, sid, data, method = 'PUT') => adminPut(acc, `seasonResult/${sid}`, data, method);
+export async function fetchSeasonAll(sid) {
+  const r = await req(dbUrl(`season/${sid}`));
+  return { ok: r.ok, entries: r.ok ? (r.body || {}) : {}, msg: r.ok ? '' : dbErr(r) };
+}
+export const deleteSeasonEntry = (acc, sid, boss, uid) => adminPut(acc, `season/${sid}/${boss}/${uid}`, null, 'DELETE');
+export const saveRaidGold = (acc, c) => adminPut(acc, 'config/raidGold', { unit: Math.floor(+c.unit), div: Math.floor(+c.div), max: +(+c.max).toFixed(2) });
+export const clearRaidGold = acc => adminPut(acc, 'config/raidGold', null, 'DELETE');
+
 // v2.33.2 운영자: 보스별 레이드 랭킹 초기화 (raid/{boss} 통째로 삭제 · 규칙상 운영자만 · 삭제만 가능)
 export async function resetRaid(acc, boss) {
   if (!RAID_BOSSES.includes(boss)) return { ok: false, msg: '없는 보스입니다.' };

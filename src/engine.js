@@ -1166,9 +1166,10 @@ export function step(s) {
   if (s.baseHp <= 0) { s.baseHp = 0; s.phase = 'over'; say(s, '거점이 함락되었습니다…'); return; }
   if (s.raid) {                                       // 레이드: 처치하면 승리(기록 = 걸린 시간), 시간이 다 되면 실패
     s.raidLeft = Math.max(0, CFG.RAID_TIME - (s.tick - (s.raidStart ?? s.tick)));
+    { const b = s.goblins.find(g => g.type === s.raid && !g.dead); if (b) s.raidPct = Math.max(s.raidPct || 0, Math.min(99, Math.floor(100 * (1 - b.hp / b.maxhp)))); }   // v2.35.0 깎은 체력 % (가장 많이 깎았던 값)
     // v2.33.0: 보스가 쓰러지면 바로 승리 (남은 호위병은 퇴각)
     if (s.phase === 'run' && !s.spawnList.includes(s.raid) && !s.goblins.some(g => g.type === s.raid)) {
-      s.spawnList = []; s.goblins = []; s.raidTime = s.tick - s.raidStart; s.phase = 'won'; say(s, `🏆 레이드 클리어! ${s.raidTime}초`); return;
+      s.spawnList = []; s.goblins = []; s.raidTime = s.tick - s.raidStart; s.raidPct = 100; s.phase = 'won'; say(s, `🏆 레이드 클리어! ${s.raidTime}초`); return;
     }
     if (s.phase === 'run' && s.raidLeft <= 0) { s.raidTimeout = true; s.phase = 'over'; say(s, '⏱ 시간 초과!'); return; }
     return;
