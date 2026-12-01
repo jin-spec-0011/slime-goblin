@@ -361,9 +361,11 @@ for (const c of CHAPTERS) {
 {
   const base = META.planMods(META.PLAN_LV[4]);
   const d0 = META.adaptiveDiff(base, 4, null);
-  t('적응형: 기준 레벨이면 배율 1', Math.abs(d0.diffHp - 1) < 1e-9 && d0.diffGold === 1);
+  t('적응형(v2.28.3 보정표): 기준 레벨이면 표의 기준값 · 골드 배율 1', Math.abs(d0.diffHp - Math.exp(META.ADAPT_TABLE[4].find(p => p[0] === 0)[1])) < 1e-9 && Math.abs(d0.diffGold - 1) < 1e-9);
   const weak = META.adaptiveDiff(META.planMods(1), 4, null);
-  t('적응형: 기준보다 약하면 쉬워지지 않음 (배율 1)', weak.diffHp === 1 && weak.ratio < 1);
+  t('적응형(v2.28.3): 기준보다 약하면 쉬워짐 (승률 45~50% 목표)', weak.ratio < 1 && weak.diffHp < d0.diffHp);
+  const strongX = META.adaptiveDiff(META.planMods(30), 4, null);
+  t('적응형(v2.28.3): 표보다 강하면 마지막 기울기로 계속 강해짐', strongX.diffHp > Math.exp(META.ADAPT_TABLE[4].at(-1)[1]));
   const strong = META.adaptiveDiff(META.planMods(16), 4, null);
   t('적응형: 기준보다 강하면 고블린 체력·공격·보상 증가', strong.diffHp > 1.5 && strong.diffAtk > 1 && strong.diffGold > 1);
   t('적응형: 강할수록 챕터 거점 배율 감소 (기준이면 1)', strong.diffBase < 1 && d0.diffBase === 1);
@@ -435,13 +437,13 @@ for (const c of CHAPTERS) {
 // v2.6.2: 방어 투자(슬라임 체력·거점)가 기준보다 높으면 고블린 공격력 추가 상승
 {
   const base = META.planMods(META.PLAN_LV[4]);
-  t('방어 연동: 기준 레벨이면 공격 배율 1', Math.abs(META.adaptiveDiff(base, 4, null).diffAtk - 1) < 1e-9);
+  { const d1 = META.adaptiveDiff(base, 4, null); t('방어 연동: 기준 레벨이면 공격 배율 = sqrt(체력 배율)', Math.abs(d1.diffAtk - Math.sqrt(d1.diffHp)) < 1e-9); }
   const tank = { ...base, hp: base.hp * 2, baseHp: base.baseHp * 2 };
   const d = META.adaptiveDiff(tank, 4, null), want = Math.pow(2 * Math.sqrt(2), META.ADAPT_DEF_EXP);
   t('방어 연동: 체력·거점 2배면 공격 배율에 (방어 비율)^0.7 곱함', d.defRatio > 2.8 && Math.abs(d.diffAtk / Math.sqrt(d.diffHp) - want) < 1e-6);
   const weakTank = { ...META.planMods(1), hp: 3, baseHp: 100 };
   const w = META.adaptiveDiff(weakTank, 4, null);
-  t('방어 연동: v2.9.2부터 해제 (방어 과투자여도 공격 배율 1)', META.ADAPT_DEF_EXP === 0 && w.diffHp === 1 && w.diffAtk === 1);
+  t('방어 연동: v2.9.2부터 해제 (방어 과투자여도 추가 공격 배율 없음)', META.ADAPT_DEF_EXP === 0 && Math.abs(w.diffAtk - Math.sqrt(w.diffHp)) < 1e-9);
 }
 // v2.6.3: 폭식 고블린은 Lv2 이하 슬라임의 피해·효과를 받지 않음 (옆 칸 폭발 포함)
 {
