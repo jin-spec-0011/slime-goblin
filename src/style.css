@@ -347,3 +347,4 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 /* 게임 화면 위쪽 보유 현황(골드·다이아·현자의 돌) 숨김 — 홈 화면에서 확인 */
 .metabar .res:not(.burn) { display: none; }
 .metabar .btn { flex: 1 1 0; margin-left: 0; }
+.burnbonus { color: #ffb15a; font-size: 15px; } .burnbonus b { color: #ffd34d; font-size: 18px; } .burnbonus small { color: var(--sub); font-size: 11px; }

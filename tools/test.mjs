@@ -789,4 +789,10 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('신규 원소·족보 그림 파일 17개 존재', ['Li', 'F', 'Ca', 'I', ...newR, ...newJ].every(k => existsSync(`assets/slime_${k}.png`)));
   t('신규 원소는 덱에 넣어야 지급 (기본 덱에 없음)', !META.newProfile().deck.some(s => ['Li', 'F', 'Ca', 'I'].includes(s)) && META.DECK_POOL.includes('Li'));
 }
+// v2.29.0: 버닝 보너스 = 탑 최고 층 × 4,000 × 버닝 단계 × 챕터/5
+{
+  t('버닝 보너스: 40층 · 5단계 · 챕터5 = 💰800,000', META.burnBonus(40, 5, 5) === 800000);
+  t('버닝 보너스: 40층 · 1단계 · 챕터1 = 💰32,000 (챕터 1은 20%)', META.burnBonus(40, 1, 1) === 32000);
+  t('버닝 보너스: 탑 기록 없음 또는 버닝 0단계면 0', META.burnBonus(0, 5, 5) === 0 && META.burnBonus(40, 0, 5) === 0);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

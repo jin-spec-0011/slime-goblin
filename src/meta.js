@@ -111,6 +111,10 @@ export function prestige(p) {
 export const BURN_MULS = [1, 1.3, 1.6, 2, 2.5, 3];
 export const BURN_MAX = BURN_MULS.length - 1;
 export const burnLevel = p => Math.max(0, Math.min(BURN_MAX, p.burn | 0));
+// v2.29.0: 버닝 보너스 — 챕터 승리 시 확정 지급 = 탑 최고 층 × 💰4,000 × 버닝 단계(승리 후) × (챕터 ÷ 5)
+// 성장한 플레이어(탑 40층 등)에게도 체감되는 보상. 탑 기록이 없으면 0, 챕터 1은 20%만 (파밍 방지)
+export const BURN_BONUS_PER_FLOOR = 4000;
+export const burnBonus = (towerBest, level, chapter) => Math.max(0, Math.round((towerBest | 0) * BURN_BONUS_PER_FLOOR * Math.max(0, level | 0) * Math.min(5, Math.max(1, chapter | 0)) / 5));
 export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0, Math.min(BURN_MAX, b0 + (won ? 1 : -1))); return { from: b0, to: p.burn }; }
 // 현자의 돌 1개당 골드 획득 보너스 (v2.15.4: 20% → 10% 하향)
 export const STONE_GOLD = 0.1;
