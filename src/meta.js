@@ -113,8 +113,13 @@ export const BURN_MAX = BURN_MULS.length - 1;
 export const burnLevel = p => Math.max(0, Math.min(BURN_MAX, p.burn | 0));
 // v2.29.0: 버닝 보너스 — 챕터 승리 시 확정 지급 = 탑 최고 층 × 💰20,000 × 버닝 단계(승리 후) × (챕터 ÷ 5)
 // 성장한 플레이어(탑 40층 등)에게도 체감되는 보상. 탑 기록이 없으면 0, 챕터 1은 20%만 (파밍 방지)
-export const BURN_BONUS_PER_FLOOR = 20000;   // v2.29.1: 4,000 → 20,000 (챕터 골드 수급을 탑과 비슷하게)
-export const burnBonus = (towerBest, level, chapter) => Math.max(0, Math.round((towerBest | 0) * BURN_BONUS_PER_FLOOR * Math.max(0, level | 0) * Math.min(5, Math.max(1, chapter | 0)) / 5));
+// v2.29.2: 5배 이벤트(층당 💰20,000)는 2026-12-08 08:00 (한국 시간)까지, 이후 자동으로 3배(층당 💰12,000)
+export const BURN_EVENT_END = Date.UTC(2026, 11, 7, 23, 0, 0);   // = 2026-12-08 08:00 KST
+export const BURN_BONUS_EVENT = 20000, BURN_BONUS_NORMAL = 12000;
+export const burnEventOn = (now = Date.now()) => now < BURN_EVENT_END;
+export const burnBonusPerFloor = (now = Date.now()) => (burnEventOn(now) ? BURN_BONUS_EVENT : BURN_BONUS_NORMAL);
+export const BURN_BONUS_PER_FLOOR = BURN_BONUS_EVENT;   // (이전 호환) 이벤트 기준값
+export const burnBonus = (towerBest, level, chapter, now = Date.now()) => Math.max(0, Math.round((towerBest | 0) * burnBonusPerFloor(now) * Math.max(0, level | 0) * Math.min(5, Math.max(1, chapter | 0)) / 5));
 export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0, Math.min(BURN_MAX, b0 + (won ? 1 : -1))); return { from: b0, to: p.burn }; }
 // 현자의 돌 1개당 골드 획득 보너스 (v2.15.4: 20% → 10% 하향)
 export const STONE_GOLD = 0.1;

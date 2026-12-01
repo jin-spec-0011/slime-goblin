@@ -791,8 +791,11 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
 }
 // v2.29.1: 버닝 보너스 = 탑 최고 층 × 20,000 × 버닝 단계 × 챕터/5
 {
-  t('버닝 보너스: 40층 · 5단계 · 챕터5 = 💰4,000,000', META.burnBonus(40, 5, 5) === 4000000);
-  t('버닝 보너스: 40층 · 1단계 · 챕터1 = 💰160,000 (챕터 1은 20%)', META.burnBonus(40, 1, 1) === 160000);
+  const EV = META.BURN_EVENT_END - 1, AFTER = META.BURN_EVENT_END + 1;
+  t('버닝 보너스(이벤트 5배): 40층 · 5단계 · 챕터5 = 💰4,000,000', META.burnBonus(40, 5, 5, EV) === 4000000);
+  t('버닝 보너스(이벤트 후 3배): 40층 · 5단계 · 챕터5 = 💰2,400,000', META.burnBonus(40, 5, 5, AFTER) === 2400000);
+  t('이벤트 종료 = 2026-12-08 08:00 한국 시간', new Date(META.BURN_EVENT_END + 9 * 3600e3).toISOString() === '2026-12-08T08:00:00.000Z');
+  t('버닝 보너스: 40층 · 1단계 · 챕터1 = 💰160,000 (이벤트, 챕터 1은 20%)', META.burnBonus(40, 1, 1, EV) === 160000);
   t('버닝 보너스: 탑 기록 없음 또는 버닝 0단계면 0', META.burnBonus(0, 5, 5) === 0 && META.burnBonus(40, 0, 5) === 0);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
