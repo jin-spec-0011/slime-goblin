@@ -350,5 +350,6 @@ export async function hideFromRanking(acc) {
   const t = await freshToken(acc); if (!t.ok) return t;
   const w = await req(dbUrl(`ranking/${t.account.uid}`, t.account.idToken), { method: 'DELETE' });
   if (w.ok) rankMem = null;
+  for (const b of RAID_BOSSES) await req(dbUrl(`raid/${b}/${t.account.uid}`, t.account.idToken), { method: 'DELETE' });   // v2.33.1 운영자는 레이드 랭킹에서도 제외
   return { ok: w.ok, account: t.account, msg: w.ok ? '' : dbErr(w) };
 }

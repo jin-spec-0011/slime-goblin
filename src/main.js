@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.33.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.33.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1210,7 +1210,7 @@ function showRaid(after = showHome) {
 }
 async function showRaidRank(boss, after) {
   showModal(`🏆 ${RAID_INFO[boss].name} 레이드 순위`, '<p>불러오는 중…</p>', { okText: '◀ 레이드', onOk: () => showRaid(after) });
-  const r = await fetchRaidRanking(boss, 20);
+  const adm = await checkAdmin(), r0 = await fetchRaidRanking(boss, 20), r = r0.ok && adm ? { ...r0, list: r0.list.filter(v => v.uid !== ACC.uid) } : r0;   // 운영자 본인 기록은 표시하지 않음
   if ($('mTitle').textContent !== `🏆 ${RAID_INFO[boss].name} 레이드 순위`) return;
   $('mBody').innerHTML = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !r.list.length ? '<p>아직 기록이 없습니다. 첫 기록에 도전해 보세요!</p>'
     : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>시간</th></tr>${r.list.map((v, i) => `<tr${ACC && v.uid === ACC.uid ? ' class="me"' : ''}><td>${i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.sec}초</td></tr>`).join('')}</table>`;
@@ -1228,7 +1228,7 @@ function raidEnd(g) {
     PROF.crystals += 2; PROF.gold += gold; PROF.totalGold = (PROF.totalGold || 0) + gold; if (rec) st.best[g.raid] = sec; saveProf(true);
     body += `<p class="raidtime">⏱ <b>${sec}초</b> ${rec ? '<span class="evt">신기록!</span>' : `(내 기록 ${prev}초)`}</p><p>보상: 💎 2 · 💰 ${gold.toLocaleString()} <small>(남은 ${CFG.RAID_TIME - sec}초 × 탑 ${Math.max(10, PROF.towerBest || 0)}층)</small></p>`;
     body += ACC ? '<p id="raidRankMsg" style="color:var(--sub)">랭킹 등록 중…</p>' : '<p style="color:var(--sub)">로그인하면 이 기록이 보스별 랭킹에 올라갑니다.</p>';
-    if (ACC) submitRaid(ACC, g.raid, sec).then(r => { if (r.account) setAcc({ ...ACC, ...r.account }); const e = $('raidRankMsg'); if (e) e.textContent = r.ok ? (r.skipped ? '🏆 랭킹에는 더 빠른 기록이 있습니다.' : r.msg) : `랭킹 등록 실패: ${r.msg || ''}`; }).catch(() => {});
+    if (ACC) checkAdmin().then(adm => (adm ? { ok: true, msg: '🛠 운영자 계정은 랭킹에 등록되지 않습니다.' } : submitRaid(ACC, g.raid, sec))).then(r => { if (r.account) setAcc({ ...ACC, ...r.account }); const e = $('raidRankMsg'); if (e) e.textContent = r.ok ? (r.skipped ? '🏆 랭킹에는 더 빠른 기록이 있습니다.' : r.msg) : `랭킹 등록 실패: ${r.msg || ''}`; }).catch(() => {});
   } else body += `<p>${g.raidTimeout ? '⏱ 시간 초과' : '🏰 거점 함락'} · 남은 도전 ${raidLeftToday()}/${CFG.RAID_PER_DAY}회</p>`;
   showModal(won ? '🏆 레이드 클리어!' : '레이드 실패', body, { okText: '⚔ 레이드 목록', onOk: () => showRaid(), altText: '🏠 홈', onAlt: showHome });
 }

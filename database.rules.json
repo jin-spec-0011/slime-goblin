@@ -46,7 +46,7 @@
         ],
         ".validate": "$boss === 'king' || $boss === 'giant' || $boss === 'glutton'",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('admins').child(auth.uid).val() !== true)",
           ".validate": "newData.hasChildren(['nick', 'sec', 'at']) && newData.child('sec').isNumber() && newData.child('sec').val() >= 1 && newData.child('sec').val() <= 180 && (!data.exists() || newData.child('sec').val() <= data.child('sec').val()) && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.child('nick').val() === root.child('users').child($uid).child('nick').val()"
         }
       }
