@@ -6,7 +6,7 @@ import {
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchRaidReset } from './online.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.33.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.33.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1185,7 +1185,18 @@ function prestigeTip(record) {
 // ---------- ⚔ 보스 레이드 (v2.31.0) ----------
 // 하루 RAID_PER_DAY회 (매일 08:00 한국 시간 초기화) · 보스 체력 ×3 · 제한 RAID_TIME초 · 기록 = 처치 시간
 const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${CFG.RAID_KING_EVERY}초마다 호위병 ${CFG.RAID_KING_GUARDS}마리 소환 + 회복` }, giant: { img: 'goblin_giant', name: '오우거', note: `${CFG.RAID_OGRE_EVERY}초마다 3×3 지진 (슬라임 ${CFG.RAID_OGRE_SEAL}초 기절)` }, glutton: { img: 'goblin_glutton', name: '폭식', note: `Lv${CFG.RAID_GLUTTON_EAT} 이하 슬라임을 먹음` } };
-function raidState() { const day = envDay(); if (!PROF.raid || PROF.raid.day !== day) PROF.raid = { day, n: 0, best: PROF.raid?.best || {} }; PROF.raid.best ||= {}; return PROF.raid; }
+// v2.33.3: 오늘 도전 시각(ts)을 남기고, 운영자가 횟수를 초기화하면(RAID_RESET = 서버 시각) 그 이전 도전은 세지 않는다
+let RAID_RESET = 0;
+function raidState() {
+  const day = envDay(); if (!PROF.raid || PROF.raid.day !== day) PROF.raid = { day, n: 0, ts: [], best: PROF.raid?.best || {} };
+  const st = PROF.raid; st.best ||= {}; st.ts ||= [];
+  if (RAID_RESET > (st.resetAt || 0)) { st.resetAt = RAID_RESET; st.ts = st.ts.filter(t => t > RAID_RESET); st.n = st.ts.length; saveProf(true); }
+  return st;
+}
+async function syncRaidReset() {
+  try { const at = await fetchRaidReset(); if (at > RAID_RESET) { RAID_RESET = at; raidState(); return true; } } catch { /* 오프라인: 무시 */ }
+  return false;
+}
 const raidLeftToday = () => Math.max(0, CFG.RAID_PER_DAY - raidState().n);
 // 보상: 클리어 💎2 + 빠를수록 💰 (남은 시간 비율 × 탑 최고 층(최소 10) × 💰10,000)
 const raidGold = sec => Math.round(Math.max(0, CFG.RAID_TIME - sec) / CFG.RAID_TIME * Math.max(10, PROF.towerBest || 0) * 10000);
@@ -1196,6 +1207,7 @@ function raidScale(boss, mods, deck) {
   return { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
 }
 function showRaid(after = showHome) {
+  syncRaidReset().then(ch => { if (ch && $('mTitle').textContent === '⚔ 보스 레이드' && !$('modal').classList.contains('hidden')) showRaid(after); });   // 운영자 횟수 초기화 반영
   const st = raidState(), left = raidLeftToday();
   const cards = RAID_BOSSES.map(b => { const r = RAID_INFO[b], best = st.best[b];
     return `<div class="raidcard"><img src="assets/${r.img}.png" alt=""><div class="rinfo"><b>${BOSS_INFO[b].icon} ${r.name}</b><small>체력 ×${CFG.RAID_HP_MUL[b]} · 내 강화에 따라 체력·공속 ↑ · 😡 체력 50%·25%에서 분노 · ${r.note}</small>
@@ -1218,7 +1230,7 @@ async function showRaidRank(boss, after) {
 function startRaid(boss, after) {
   if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 08:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftToday()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
-    onConfirm: () => { const st = raidState(); st.n += 1; saveProf(true); clearSave(); newGame(CHAPTERS.length, 1, boss); } });
+    onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); saveProf(true); clearSave(); newGame(CHAPTERS.length, 1, boss); } });
 }
 function raidEnd(g) {
   const won = g.phase === 'won', sec = g.raidTime || 0, st = raidState(), prev = st.best[g.raid], b = RAID_INFO[g.raid];
@@ -1425,6 +1437,7 @@ function firstScreen() {
   }
   syncFloor(); pushStats(true);
   checkCloud(showHome);                               // v2.32.0: 다른 기기에서 진행했는지 확인
+  syncRaidReset().then(ch => { if (ch && $('mTitle').textContent === 'Element Slime Defense' && !$('modal').classList.contains('hidden')) showHome(); });   // v2.33.3 레이드 횟수 초기화
 }
 if (!lsGet('esd.seenComic')) { lsSet('esd.seenComic', '1'); lsSet('esd.seenHelp', '1'); showComic(afterIntro); }
 else afterIntro();

@@ -136,10 +136,13 @@
   </section>
 
   <section class="card hidden" id="raidCard">
-    <div class="top"><h2>⚔ 보스 레이드 랭킹</h2><button class="sm" id="rReload" type="button">↻ 새로고침</button></div>
-    <p style="color:var(--sub);font-size:13px;margin:0 0 8px">초기화하면 해당 보스의 서버 랭킹이 모두 지워집니다 (되돌릴 수 없음). 플레이어 기기의 <b>내 기록 · 오늘 남은 도전 횟수</b>는 그대로입니다.</p>
+    <div class="top"><h2>⚔ 보스 레이드</h2><button class="sm" id="rReload" type="button">↻ 새로고침</button></div>
+    <div class="pcard" style="margin-bottom:10px"><div class="pc-id"><b>🔄 오늘 도전 횟수 초기화</b><span id="rCountAt">마지막 초기화: -</span></div>
+      <div class="pc-row"><span>모든 플레이어의 오늘 레이드 도전 횟수를 다시 3회로 채웁니다. 기록 · 랭킹은 그대로. 앱을 열거나 레이드 화면에 들어갈 때 반영됩니다.</span></div>
+      <div class="row"><button class="go" id="rCount" type="button">🔄 전체 도전 횟수 초기화</button></div></div>
+    <p style="color:var(--sub);font-size:13px;margin:0 0 8px">아래 <b>기록 삭제</b>는 해당 보스의 서버 랭킹을 모두 지웁니다 (되돌릴 수 없음).</p>
     <div class="pcards" id="rList"><p class="empty">불러오는 중…</p></div>
-    <div class="row" style="margin-top:10px"><button class="sm warn" id="rAll" type="button">🗑 전체 레이드 랭킹 초기화</button></div>
+    <div class="row" style="margin-top:10px"><button class="sm warn" id="rAll" type="button">🗑 전체 레이드 기록 삭제</button></div>
     <p class="msg" id="rMsg"></p>
   </section>
 
@@ -154,7 +157,7 @@
 </main>
 
 <script type="module">
-import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, ACCOUNT_KEY, listPlayers, hideFromRanking, fetchRaidRanking, resetRaid, RAID_BOSSES } from './src/online.js';
+import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, ACCOUNT_KEY, listPlayers, hideFromRanking, fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount } from './src/online.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -179,7 +182,7 @@ async function enter() {
   show('who', true); $('out2').onclick = logout;
   if (!r.admin) { $('myUid').textContent = acc.uid; show('notAdmin', true); return; }
   show('playersCard', true); show('createCard', true); show('listCard', true); show('raidCard', true);
-  $('fCode').value = randomCode(); refresh(); loadPlayers(); loadRaid();
+  $('fCode').value = randomCode(); refresh(); loadPlayers(); loadRaid(); loadRaidCount();
   hideFromRanking(acc).then(h => { if (h.account) keep(h.account); });   // 운영자 기록은 랭킹 비공개
 }
 
@@ -293,7 +296,7 @@ async function loadRaid() {
     const top = r.ok ? r.list.slice(0, 3).map((v, i) => `${i + 1}위 ${esc(v.nick)} <b>${v.sec}초</b>`).join(' · ') : '';
     return `<div class="pcard"><div class="pc-id"><b>${RAID_NAME[b]}</b><span>${r.ok ? `기록 ${r.list.length}명` : '불러오기 실패'}</span></div>
       <div class="pc-row"><span>${r.ok ? (top || '기록 없음') : esc(r.msg)}</span></div>
-      <div class="row"><button class="sm warn" data-raid="${b}" type="button"${r.ok && r.list.length ? '' : ' disabled'}>초기화</button></div></div>`;
+      <div class="row"><button class="sm warn" data-raid="${b}" type="button"${r.ok && r.list.length ? '' : ' disabled'}>기록 삭제</button></div></div>`;
   }).join('');
 }
 // 두 번 눌러 확정 (3초 안에) — 쿠폰 삭제와 같은 방식
@@ -310,11 +313,20 @@ async function doReset(bosses) {
 }
 $('rList').addEventListener('click', e => {
   const b = e.target.closest('button[data-raid]'); if (!b || b.disabled) return;
-  if (!confirmTwice(b, '정말 초기화?')) return;
+  if (!confirmTwice(b, '정말 삭제?')) return;
   b.disabled = true; doReset([b.dataset.raid]);
 });
-$('rAll').onclick = () => { const b = $('rAll'); if (!confirmTwice(b, '정말 3종 모두 초기화?')) return; b.disabled = true; doReset(RAID_BOSSES).finally(() => { b.disabled = false; b.dataset.confirm = ''; b.textContent = '🗑 전체 레이드 랭킹 초기화'; }); };
-$('rReload').onclick = () => { msg('rMsg', ''); loadRaid(); };
+$('rAll').onclick = () => { const b = $('rAll'); if (!confirmTwice(b, '정말 3종 기록 모두 삭제?')) return; b.disabled = true; doReset(RAID_BOSSES).finally(() => { b.disabled = false; b.dataset.confirm = ''; b.textContent = '🗑 전체 레이드 기록 삭제'; }); };
+// v2.33.3 도전 횟수 초기화 (config/raidReset = 서버 시각)
+const fmtTime = ms => { if (!ms) return '-'; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+async function loadRaidCount() { $('rCountAt').textContent = `마지막 초기화: ${fmtTime(await fetchRaidReset())}`; }
+$('rCount').onclick = async () => {
+  const b = $('rCount'); if (!confirmTwice(b, '정말 모든 플레이어 횟수 초기화?')) return;
+  b.disabled = true; const r = await resetRaidCount(acc); if (r.account) keep(r.account);
+  b.disabled = false; b.dataset.confirm = ''; b.textContent = '🔄 전체 도전 횟수 초기화';
+  msg('rMsg', r.ok ? '모든 플레이어의 오늘 레이드 도전 횟수를 초기화했습니다.' : `횟수 초기화 실패: ${r.msg}`, r.ok); loadRaidCount();
+};
+$('rReload').onclick = () => { msg('rMsg', ''); loadRaid(); loadRaidCount(); };
 
 if (acc && acc.uid && acc.refreshToken) enter(); else show('loginCard', true);
 </script>

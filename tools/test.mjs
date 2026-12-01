@@ -926,6 +926,12 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const big = await ON.saveCloud(acc, { pad: 'x'.repeat(ON.CLOUD_MAX) });
   t('클라우드: 30,000자 초과는 보내지 않음', !big.ok && db['users/u1/save'].at === w.at);
   t('클라우드: 비로그인 거부', !(await ON.saveCloud(null, payload)).ok && !(await ON.loadCloud(null)).ok);
+  db['config/raidReset'] = undefined;
+  t('레이드 횟수 초기화: 값 없으면 0', (await ON.fetchRaidReset()) === 0);
+  globalThis.fetch = async (url, o = {}) => { const path = String(url).split('.firebasedatabase.app/')[1]?.split('.json')[0]; if (o.method === 'PUT') db[path] = JSON.parse(o.body)['.sv'] ? 1764590000000 : JSON.parse(o.body); return { ok: true, status: 200, json: async () => db[path] ?? null, text: async () => '' }; };
+  const rr = await ON.resetRaidCount(acc);
+  t('레이드 횟수 초기화: 서버 시각 기록 · 조회', rr.ok && rr.at === 1764590000000 && (await ON.fetchRaidReset()) === 1764590000000);
+  t('규칙: config/raidReset 누구나 읽기 · 운영자만 쓰기', rules.config.raidReset['.read'] === true && /admins/.test(rules.config.raidReset['.write']));
   globalThis.fetch = realFetch;
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -76,6 +76,13 @@
           ".validate": "root.child('codes').child($code).child('active').val() === true && (root.child('codes').child($code).child('expires').val() === 0 || root.child('codes').child($code).child('expires').val() > now) && newData.parent().parent().parent().child('codes').child($code).child('used').val() === root.child('codes').child($code).child('used').val() + 1"
         }
       }
+    },
+    "config": {
+      "raidReset": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.isNumber() && newData.val() <= now"
+      }
     }
   }
 }

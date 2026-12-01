@@ -230,6 +230,17 @@ export async function fetchRaidRanking(boss, limit = 20) {
   return { ok: true, list };
 }
 
+// v2.33.3 레이드 도전 횟수 초기화: config/raidReset = 서버 시각(ms). 앱은 이 시각 이전에 쓴 오늘 도전 횟수를 지운다 (누구나 읽기 · 운영자만 쓰기)
+export async function fetchRaidReset() {
+  const r = await req(dbUrl('config/raidReset'));
+  return r.ok && typeof r.body === 'number' ? r.body : 0;
+}
+export async function resetRaidCount(acc) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl('config/raidReset', t.account.idToken), json('PUT', { '.sv': 'timestamp' }));
+  return { ok: w.ok, account: t.account, at: w.ok && typeof w.body === 'number' ? w.body : 0, msg: w.ok ? '' : dbErr(w) };
+}
+
 // v2.33.2 운영자: 보스별 레이드 랭킹 초기화 (raid/{boss} 통째로 삭제 · 규칙상 운영자만 · 삭제만 가능)
 export async function resetRaid(acc, boss) {
   if (!RAID_BOSSES.includes(boss)) return { ok: false, msg: '없는 보스입니다.' };
