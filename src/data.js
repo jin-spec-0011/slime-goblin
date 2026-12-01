@@ -292,4 +292,5 @@ export const CHAPTERS = [
 ];
 
 // 무한의 탑: 챕터 5 클리어 후 열림. 층마다 고블린이 강해지고 끝이 없다 (편성은 engine.towerRound)
-export const TOWER = { id: 6, name: '무한의 탑', path: 'spiral', pathLabel: '나선 (층마다 강해짐)', hpMul: 1.05, atkMul: 1.01, boost: {}, goldMul: 6, unlockAll: true, color: '#3a2830', rounds: [] };
+export const TOWER = { id: 6, name: '무한의 탑', path: 'spiral', pathLabel: '나선 (층마다 강해짐)', hpMul: 1.05, atkMul: 1.01, boost: {}, goldMul: 4.2,   // v2.29.1: 탑 골드 -30% (6 → 4.2)
+  unlockAll: true, color: '#3a2830', rounds: [] };
