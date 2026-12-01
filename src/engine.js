@@ -36,7 +36,8 @@ export function createGame(seed = Date.now(), opts = {}) {
   };
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
-  if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME; }
+  if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME;
+    s.raidHp = opts.raidScale?.hp || 1; s.raidSpd = opts.raidScale?.spd || 1; }   // v2.31.1: 왕 · 오우거는 플레이어 전투력에 따라 체력 · 공격 속도 증가
   for (let i = 0; i < mods.startSlimes; i++) addQueue(s);
   rollRound(s);
   // v2.26.13: 시작 안내 메시지(준비 단계…) 제거
@@ -511,7 +512,6 @@ export const comboMegaCount = s => s.megas.filter(m => m.combo).length;
 export function megaAllowed(s, key, combo) {
   const same = s.megas.find(m => m.key === key + 'M');
   if (same) return (same.star || 1) < CFG.MEGA_STAR_MUL.length;
-  if (s.megas.length >= CFG.MEGA_ZONE_MAX) return false;
   return !combo || comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
 }
 
@@ -538,7 +538,6 @@ export function makeMega(s, list) {
     say(s, `${same.name} ★${same.star}! (공격·체력 ×${CFG.MEGA_STAR_MUL[star]})`);
     return ok(`${same.name} ★${same.star}`);
   }
-  if (s.megas.length >= CFG.MEGA_ZONE_MAX) return err(`메가 구역은 최대 ${CFG.MEGA_ZONE_MAX}개입니다. 같은 메가를 만들면 ★가 오릅니다.`);
   if (combo && comboMegaCount(s) >= CFG.COMBO_MEGA_MAX) return err(`조합 메가는 동시에 ${CFG.COMBO_MEGA_MAX}마리만 가능합니다. 파괴되면 다시 만들 수 있습니다.`);
   const m = lvMult(CFG.MAX_LV), src = sl[0];
   const zx = Math.min(Math.max(list[0].x - 1, 0), CFG.W - 3), zy = Math.min(Math.max(list[0].y - 1, 0), CFG.H - 3);
@@ -785,7 +784,7 @@ function makeGoblin(s, type) {
   if (!s.tower) { hpMul *= s.mods.diffHp || 1; atkMul *= s.mods.diffAtk || 1; } // 적응형 난이도 (플레이어 전투력 비례)
   if (s.tower && type === 'king') { hpMul *= CFG.TOWER_KING_HP; atkMul *= CFG.TOWER_KING_ATK; }   // 탑 중간 보스 강화
   if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];
-  if (s.raid && type === s.raid) hpMul *= CFG.RAID_HP_MUL;                       // 레이드 보스 체력 ×3   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
+  if (s.raid && type === s.raid) hpMul *= CFG.RAID_HP_MUL * (s.raidHp || 1);   // 레이드 보스 체력 ×3 × 전투력 보정   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   const hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
   return {
@@ -794,6 +793,7 @@ function makeGoblin(s, type) {
     multi: d.multi || 1, range: d.range || 0, aura: !!d.aura, evade: d.evade || 0, cleanse: !!d.cleanse,
     weak: d.weak || [], resist: d.resist || [], immune: d.immune || [], heal: d.heal || 0, feast: d.feast || 0, lv5Only: !!d.lv5Only, megaStomp: !!d.megaStomp, megaMul: d.megaMul || 0, eatLv: d.eatLv || 0, stRes: d.stRes || null, atkBuff: 1,
     idx: 0, pit: false, st: {}, fights: 0, dead: false,
+    atkSpd: s.raid && type === s.raid ? (s.raidSpd || 1) : 1,
   };
 }
 
@@ -916,8 +916,8 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
 function leak(s, g) {
   const d = g.leak;
   if (s.raid && g.type === s.raid) {                 // 레이드 보스는 거점에 피해를 주고 입구로 돌아가 계속 걷는다
-    s.baseHp -= d; g.idx = 0; g.pit = false;
-    s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d }); say(s, `${g.name}이(가) 거점을 치고 입구로 돌아갑니다! 거점 -${d}`); return;
+    s.baseHp -= d; g.rev = true; g.pit = false;
+    s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d }); say(s, `${g.name}이(가) 거점을 치고 경로를 거꾸로 되돌아갑니다! 거점 -${d}`); return;
   }
   g.dead = true; s.baseHp -= d;
   s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d });
@@ -931,7 +931,9 @@ function moveGoblin(s, g) {
   let steps = Math.floor(g.mv);
   g.mv -= steps;
   while (steps-- > 0) {
-    const ni = g.idx + 1;
+    // v2.31.1 레이드: 거점에 닿은 보스는 경로를 거꾸로 되돌아가고(g.rev), 입구에 닿으면 다시 거점 방향으로
+    if (g.rev && g.idx <= 0) g.rev = false;
+    const ni = g.idx + (g.rev ? -1 : 1);
     if (ni >= PATH.length) { leak(s, g); return; }
     if (surfaceOcc(s, ni, laneW(s, g))) break;
     g.idx = ni;
@@ -991,7 +993,9 @@ function fight(s, g, x, y) {
     if (!g.dead) slimeStatus(s, top, g, x, y, aff);
     if (top.key === 'U' || top.decay) top.hp -= Math.ceil(top.maxhp * 0.05);
   }
-  // 고블린 반격 (일반 고블린은 공격 불가)
+  // 고블린 반격 (일반 고블린은 공격 불가) · 레이드 보스는 공격 속도(atkSpd)만큼 여러 번 (소수점은 확률)
+  const hits = (g.atkSpd || 1) > 1 ? Math.floor(g.atkSpd) + (s.rng() < g.atkSpd % 1 ? 1 : 0) : 1;
+  for (let hit = 0; hit < hits; hit++)
   if (!g.dead && g.atk > 0 && !locked(s, g)) {
     const aura = auraOf(s, g).atk;
     const gatk = g.atk * aura * g.atkBuff * (hasSt(g, 'suffocate') ? 0.5 : 1);

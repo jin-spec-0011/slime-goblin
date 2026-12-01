@@ -828,8 +828,8 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   g.cells.forEach(f => f.forEach(r => r.fill(null)));
   makeMega(g, three('O', 0));
   t('다른 메가는 두 번째 구역', g.megas.length === 2);
-  t('구역 최대 2개: 세 번째 종류는 거절', !makeMega(g, three('N', 1)).ok && g.megas.length === 2);
-  t('자동 후보 판정: 같은 메가 ★ 가능 · 새 종류 불가', ENG.megaAllowed(g, 'O', false) && !ENG.megaAllowed(g, 'N', false) && !ENG.megaAllowed(g, 'H', false));
+  t('v2.31.1: 구역 제한 없음 · 세 번째 종류도 생성 (겹침 허용)', makeMega(g, three('N', 1)).ok && g.megas.length === 3);
+  t('자동 후보 판정: ★3이면 불가 · 나머지는 가능', ENG.megaAllowed(g, 'O', false) && ENG.megaAllowed(g, 'C', false) && !ENG.megaAllowed(g, 'H', false));
 }
 // v2.31.0: 탑 20층 쉼터
 {
@@ -862,5 +862,17 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   // 처치 → 승리, 기록 = 걸린 시간
   const w = mk('king', 951); w.prepLeft = 1; step(w); step(w); w.goblins.forEach(o => { o.dead = true; }); w.goblins = []; w.spawnList = []; step(w);
   t('레이드: 처치하면 승리 · 기록(초)', w.phase === 'won' && w.raidTime >= 1 && w.raidTime <= CFG.RAID_TIME);
+}
+// v2.31.1: 레이드 보스 역방향 · 전투력 보정
+{
+  const g = createGame(960, { chapter: 5, raid: 'giant' }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.prepLeft = 1; step(g); step(g); step(g);
+  const b = g.goblins[0]; b.idx = PATH.length - 1; b.pit = false; b.spd = 1; g.baseHp = 999;
+  for (let i = 0; i < 3; i++) step(g);
+  t('레이드: 거점에 닿으면 경로를 거꾸로 (idx 감소)', b.rev === true && b.idx < PATH.length - 1);
+  b.idx = 0; step(g);
+  t('레이드: 입구에 닿으면 다시 거점 방향', !b.rev && b.idx >= 1);
+  const base = createGame(961, { chapter: 5, raid: 'king' }), strong = createGame(961, { chapter: 5, raid: 'king', raidScale: { hp: 2, spd: 1.5 } });
+  const hpOf = s => { s.cells.forEach(f => f.forEach(r => r.fill(null))); s.prepLeft = 1; step(s); step(s); return (s.goblins[0] || {}).maxhp; };
+  t('레이드 전투력 보정: 체력 ×2 · 공격 속도 1.5', Math.abs(hpOf(strong) / hpOf(base) - 2) < 0.02 && strong.goblins[0].atkSpd === 1.5);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

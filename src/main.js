@@ -3,7 +3,7 @@ import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKE
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
-  towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END,
+  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES } from './online.js';
@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.31.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.31.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -174,13 +174,14 @@ function drawBoard() {
     if (env) pixelText(ctx, env, w - 6, 34, 12, '#ff7b7b', 'right');
     // v2.26.15: 보스 미리 알림 (보스·이벤트 라운드면 깜빡이는 빨강)
     // 골드 버닝 (챕터 연속 승리 보너스): 판 위 첫 줄 가운데
-    { const bl = burnLevel(PROF); if (bl && !g.tower && !g.raid) pixelText(ctx, `🔥골드 ×${BURN_MULS[bl]}`, w / 2, 16, 12, '#ff9a3c', 'center'); }
+    { const bl = burnLevel(PROF); if (bl && !g.tower && !g.raid) pixelText(ctx, `🔥골드 ×${BURN_MULS[bl]}`, 6, 52, 12, '#ff9a3c', 'left'); }   // 셋째 줄 왼쪽 (메가 목록과 겹치지 않게)
     const bs = bossSched(g), blink = bs.alert && Math.sin(performance.now() / 260) > -0.2;
     pixelText(ctx, bs.text, w - 6, 52, 12, bs.alert ? (blink ? '#ff5a5a' : '#ffb0b0') : '#ffd34d', 'right'); }
   // 메가 보유 현황 (원소 메가는 제한 없음, 조합 메가는 동시 COMBO_MEGA_MAX마리)
-  { const cm = comboMegaCount(g), em = g.megas.length - cm;
-    pixelText(ctx, `원소 메가 : ${em}개`, 6, 16, 12, em ? '#ffd34d' : '#a9b6d0', 'left');
-    pixelText(ctx, `조합 메가 : ${cm}/${CFG.COMBO_MEGA_MAX}개 · 구역 ${g.megas.length}/${CFG.MEGA_ZONE_MAX}`, 6, 34, 12, cm ? '#ff9de6' : '#a9b6d0', 'left'); }
+  // v2.31.1: 메가 이름 · ★ · 체력은 판 위 칸이 아니라 위쪽 정보줄에 (칸 글자와 겹치지 않게). 2줄까지, 나머지는 +n
+  { const ms = g.megas;
+    if (!ms.length) pixelText(ctx, `메가 없음 · 조합 메가 0/${CFG.COMBO_MEGA_MAX}`, 6, 16, 12, '#a9b6d0', 'left');
+    ms.slice(0, 2).forEach((m, i) => pixelText(ctx, `${m.name.replace('메가 ', '메가')}${m.star > 1 ? '★' + m.star : ''} ${Math.max(0, Math.round(m.hp))}/${m.maxhp}${i === 1 && ms.length > 2 ? ` +${ms.length - 2}` : ''}`, 6, 16 + i * 18, 12, m.color || '#ffd34d', 'left')); }
   ctx.save(); ctx.translate(0, pad); // 이하 좌표는 판(5x5) 기준
   // 칸 이동 보간: 틱마다 바뀐 경로 위치(idx)를 짧은 시간 동안 부드럽게 이동
   // 일반: 틱의 60% 동안 이동. 느린 고블린(spd<1, 초대형): 다음 이동까지 쉬지 않고 천천히 걷도록 1/spd 틱에 걸쳐 이동
@@ -261,7 +262,7 @@ function drawBoard() {
     ctx.globalAlpha = 1;
     ctx.strokeStyle = mc; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
     ctx.strokeRect(m.zx * cw + 2, m.zy * ch + 2, cw * 3 - 4, ch * 3 - 4); ctx.setLineDash([]);
-    pixelText(ctx, `${m.name}${m.star > 1 ? ' ' + '★'.repeat(m.star) : ''} ${Math.max(0, Math.round(m.hp))}/${m.maxhp}`, (m.zx + 1.5) * cw, m.zy * ch + 15, 12, '#ffd34d');
+    // (v2.31.1: 구역 위 이름·체력 글자는 칸 글자와 겹쳐서 제거 → 위쪽 정보줄에 표시)
   }
   // 슬라임 + 슬라임 안에 갇힌 고블린
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
@@ -1052,7 +1053,7 @@ function showHelp(after = null) {
     <p>고블린은 <b>1초에 1칸</b> 이동하고 1초마다 1마리씩 출발합니다(초대형은 2초에 1칸). <b>챕터</b>: 5라운드에 중간 보스 고블린 왕 1마리, 10라운드에 보스 오우거 1마리·보스 폭식 고블린 1마리·군단(1초 3마리·칸당 3마리)·물량 2배 중 하나가 랜덤 이벤트로 나옵니다. 보스·군단이 나오는 라운드는 일반 고블린이 절반입니다. <b>무한의 탑</b>은 10층 고블린 왕(강화, 무리와 함께) → 20층 오우거 → 30층 폭식 고블린(보스 혼자) 순으로 10층마다 보스가 나오고(반복), 11층부터 군단, 41층부터 물량 2배입니다. 40층부터는 필드의 메가 수만큼 <b>공성 고블린</b>(메가를 직접 공격)이 섞여 나옵니다. <b>5층마다 필드 디버프</b>가 바뀌고(1·5·10·15…층에 알림), 속성 약화나 보급 지연이 걸릴 수 있습니다. 물 슬라임은 지급되지 않으며 <b>H₂O(H×2+O)</b>가 물 역할을 합니다. 슬라임은 <b>${CFG.DROP_EVERY}초마다 1마리</b>(지급 속도 강화 시 최대 ${dropEvery(UPGRADES.drop.max)}초) 지급되며, 처음에는 <b>필드 빈칸에 랜덤 배치</b>됩니다. 필드 25칸이 모두 차면 덱에 쌓지 않고 <b>같은 원소 슬라임에 자동으로 겹치며</b>(경로 앞쪽 우선), 겹칠 곳이 없으면 지급되지 않습니다. 아래 <b>추천 조합</b> 버튼은 지금 필드에서 만들 수 있는 화학 족보를 보여 줍니다. 필드의 슬라임은 끌어서 옮기거나, 같은 슬라임 위에 놓아 겹칠 수 있습니다(Lv+1, 최대 5).</p>
     <p><b>속성</b>: 모든 슬라임은 8속성 중 하나입니다(🔥불 💧물 ⚡전기 ❄얼음 🌪바람 ⛰대지 ☠독 ☢방사). 고블린마다 <b>약점 속성(피해 ×${CFG.WEAK_MUL}, 주황 숫자)</b>과 <b>내성 속성(×${CFG.RESIST_MUL}, 회색 숫자)</b>이 있습니다.</p>
     <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 150% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%</b> ③ 그 외 → 혼합물 70%.</p>
-    <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 <b>최대 ${CFG.MEGA_ZONE_MAX}개</b>이고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해집니다(★2 ×1.6 · ★3 ×2.2). <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)는 <b>동시에 ${CFG.COMBO_MEGA_MAX}마리</b>만, 파괴되면 다시 만들 수 있습니다(혼합물 불가).</p>
+    <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해집니다(★2 ×1.6 · ★3 ×2.2). <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)는 <b>동시에 ${CFG.COMBO_MEGA_MAX}마리</b>만, 파괴되면 다시 만들 수 있습니다(혼합물 불가).</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
     <p><b>비밀 족보</b> (${foundJokes().size}/${JOKES.length} 발견): 말도 안 되지만 위트 있는 '화학식'. 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다. 같은 원소끼리도 됩니다.</p>
@@ -1131,13 +1132,19 @@ function raidState() { const day = envDay(); if (!PROF.raid || PROF.raid.day !==
 const raidLeftToday = () => Math.max(0, CFG.RAID_PER_DAY - raidState().n);
 // 보상: 클리어 💎2 + 빠를수록 💰 (남은 시간 비율 × 탑 최고 층(최소 10) × 💰10,000)
 const raidGold = sec => Math.round(Math.max(0, CFG.RAID_TIME - sec) / CFG.RAID_TIME * Math.max(10, PROF.towerBest || 0) * 10000);
+// v2.31.1: 고블린 왕 · 오우거는 플레이어 전투력(챕터 5 기준 대비)에 따라 체력 · 공격 속도 증가. 폭식은 고정
+function raidScale(boss, mods, deck) {
+  if (boss !== 'king' && boss !== 'giant') return { hp: 1, spd: 1 };
+  const r = Math.max(1, powerOf(mods, deck) / powerOf(planMods(PLAN_LV[CHAPTERS.length]), null));
+  return { hp: Math.pow(r, CFG.RAID_SCALE_HP), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
+}
 function showRaid(after = showHome) {
   const st = raidState(), left = raidLeftToday();
   const cards = RAID_BOSSES.map(b => { const r = RAID_INFO[b], best = st.best[b];
-    return `<div class="raidcard"><img src="assets/${r.img}.png" alt=""><div class="rinfo"><b>${BOSS_INFO[b].icon} ${r.name}</b><small>체력 ×${CFG.RAID_HP_MUL} · ${r.note}</small>
+    return `<div class="raidcard"><img src="assets/${r.img}.png" alt=""><div class="rinfo"><b>${BOSS_INFO[b].icon} ${r.name}</b><small>체력 ×${CFG.RAID_HP_MUL}${b === 'glutton' ? '' : ' · 내 강화에 따라 체력·공속 ↑'} · ${r.note}</small>
       <small class="best">🏆 내 기록 ${best ? `${best}초` : '없음'} · <span id="rtop-${b}">전체 1위 …</span></small></div>
       <div class="rbtns"><button class="btn ${left ? '' : 'cant'}" data-raid="${b}">⚔ 도전</button><button class="btn sm" data-rrank="${b}">순위</button></div></div>`; }).join('');
-  showModal('⚔ 보스 레이드', `<p>보스 1마리를 <b>${CFG.RAID_TIME / 60}분 안에</b> 처치하세요. 빠를수록 보상이 큽니다. 보스가 거점에 닿으면 피해를 주고 다시 입구로 돌아갑니다.</p>
+  showModal('⚔ 보스 레이드', `<p>보스 1마리를 <b>${CFG.RAID_TIME / 60}분 안에</b> 처치하세요. 빠를수록 보상이 큽니다. 보스가 거점에 닿으면 피해를 주고 경로를 거꾸로 되돌아갑니다.</p>
     <p class="raidleft">오늘 남은 도전 <b>${left}/${CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 초기화)</small></p>${cards}
     <p style="color:var(--sub);font-size:12px">보상: 클리어 💎2 + 💰(남은 시간 × 탑 최고 층) · 기록은 로그인 시 보스별 랭킹에 올라갑니다.</p>`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
@@ -1315,7 +1322,8 @@ function frame(t) {
 
 function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
-    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CHAPTERS.length, raid, mods: modsOf(PROF), deck: PROF.deck.slice() });
+    const mods = modsOf(PROF), deck = PROF.deck.slice();
+    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CHAPTERS.length, raid, mods, deck, raidScale: raidScale(raid, mods, deck) });
     ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; return;
   }
   const tower = chapter >= TOWER_ID;
