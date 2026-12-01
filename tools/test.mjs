@@ -135,9 +135,7 @@ t('거점 0 → 패배', s.phase === 'over');
   const r1 = makeMega(s, made.slice(0, 3));
   t('조합 메가 생성', r1.ok && s.megas.length === 1 && s.megas[0].combo);
   const r2 = makeMega(s, made.slice(3, 6));
-  t('조합 메가는 동시에 1마리만', !r2.ok && s.megas.length === 1);
-  s.megas = [];                                    // 파괴됐다고 가정
-  t('파괴 후 다시 생성 가능', makeMega(s, made.slice(3, 6)).ok);
+  t('같은 조합 메가를 또 만들면 새 구역 대신 ★2 (v2.31.0)', r2.ok && s.megas.length === 1 && s.megas[0].star === 2);
 }
 // 교착 방지: 얼음 내성 주술사 2마리가 질소(빙결) 슬라임에 갇혀 서로 회복해도 결국 쓰러짐
 {
@@ -815,5 +813,54 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   put(g, 'Fe', 0, 0, 0); put(g, 'Fe', 1, 0, 0); put(g, 'Fe', 2, 0, 0); g.mods.jokeAuto = 1;
   const done = autoPlay(g, 1);
   t('비밀 조합 감각 100%: 자동이 FeFeFe를 먼저 조합', done.length === 1 && getCell(g, 0, 0, 0)?.key === 'FEFEFE');
+}
+// v2.31.0: 메가 ★ 단계 · 구역 최대 2개
+{
+  const g = cg(930); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.round = 6;
+  const lv5 = (sym, x, y) => { for (let i = 0; i < 5; i++) put(g, sym, x, y, 0); };
+  const three = (sym, y) => { lv5(sym, 0, y); lv5(sym, 1, y); lv5(sym, 2, y); return [0, 1, 2].map(x => ({ x, y, z: 0 })); };
+  makeMega(g, three('H', 0)); const m = g.megas[0], a0 = m.atk, h0 = m.maxhp;
+  const r2 = makeMega(g, three('H', 1));
+  t('메가 ★2: 공격 · 최대 체력 ×1.6, 구역은 그대로 1개', r2.ok && g.megas.length === 1 && m.star === 2 && Math.abs(m.atk - a0 * 1.6) < 1e-6 && m.maxhp === Math.round(h0 * 1.6));
+  makeMega(g, three('H', 2));
+  t('메가 ★3: 공격 ×2.2', m.star === 3 && Math.abs(m.atk - a0 * 2.2) < 1e-6);
+  t('메가 ★3에서 더 만들 수 없음', !makeMega(g, three('H', 3)).ok);
+  g.cells.forEach(f => f.forEach(r => r.fill(null)));
+  makeMega(g, three('O', 0));
+  t('다른 메가는 두 번째 구역', g.megas.length === 2);
+  t('구역 최대 2개: 세 번째 종류는 거절', !makeMega(g, three('N', 1)).ok && g.megas.length === 2);
+  t('자동 후보 판정: 같은 메가 ★ 가능 · 새 종류 불가', ENG.megaAllowed(g, 'O', false) && !ENG.megaAllowed(g, 'N', false) && !ENG.megaAllowed(g, 'H', false));
+}
+// v2.31.0: 탑 20층 쉼터
+{
+  const g = createGame(940, { tower: 20 }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.phase = 'run'; g.spawnList = []; g.goblins = []; g.baseHp = 10;
+  step(g);
+  t('탑 20층 클리어 → 쉼터 60초 · 거점 30% 회복', g.round === 21 && g.rest && g.prepLeft === CFG.TOWER_REST_TICKS && g.baseHp > 10);
+  const n0 = g.cells.flat(2).filter(Boolean).length; for (let i = 0; i < 10; i++) step(g);
+  t('쉼터 중 슬라임 지급은 계속 · 고블린 없음', g.cells.flat(2).filter(Boolean).length > n0 && g.goblins.length === 0 && g.phase === 'prep');
+  const r = ENG.skipPrep(g); step(g);
+  t('[시작]으로 쉼터 바로 끝내고 출발', r.ok && r.msg.includes('쉼터') && g.phase === 'run' && !g.rest);
+  const h = createGame(941, { tower: 19 }); h.phase = 'run'; h.spawnList = []; h.goblins = []; step(h);
+  t('19층 클리어 뒤에는 쉼터 없음', h.round === 20 && !h.rest && h.prepLeft === CFG.TOWER_PREP);
+}
+// v2.31.0: 보스 레이드
+{
+  const mk = (boss, seed = 950) => { const g = createGame(seed, { chapter: 5, raid: boss }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; return g; };
+  const g = mk('giant'); g.prepLeft = 1; step(g);
+  t('레이드: 시작하면 보스 1마리만', g.phase === 'run' && g.spawnList.length + g.goblins.length === 1 && [...g.spawnList, ...g.goblins.map(o => o.type)][0] === 'giant');
+  for (let i = 0; i < 3; i++) step(g);
+  const boss = g.goblins[0], normal = createGame(950, { chapter: 5 });
+  normal.round = 10; normal.boss = 'giant'; normal.bossRound = 10;
+  t('레이드: 보스 체력 ×3', boss && boss.maxhp > 0 && Math.abs(boss.maxhp / ENG.__makeGoblinForTest(normal, 'giant').maxhp - 3) < 0.05);
+  // 거점에 닿으면 입구로 돌아가 계속 (죽지 않음)
+  boss.idx = PATH.length - 1; boss.pit = false; g.baseHp = 999; const hp0 = g.baseHp;
+  for (let i = 0; i < 4; i++) step(g);
+  t('레이드: 보스가 거점에 닿으면 피해 후 입구로 돌아감', g.baseHp < hp0 && g.goblins.length === 1 && g.goblins[0].idx < PATH.length - 1);
+  // 시간 초과
+  g.raidStart = g.tick - CFG.RAID_TIME; step(g);
+  t('레이드: 제한 시간이 지나면 실패', g.phase === 'over' && g.raidTimeout);
+  // 처치 → 승리, 기록 = 걸린 시간
+  const w = mk('king', 951); w.prepLeft = 1; step(w); step(w); w.goblins.forEach(o => { o.dead = true; }); w.goblins = []; w.spawnList = []; step(w);
+  t('레이드: 처치하면 승리 · 기록(초)', w.phase === 'won' && w.raidTime >= 1 && w.raidTime <= CFG.RAID_TIME);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

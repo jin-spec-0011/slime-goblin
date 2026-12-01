@@ -32,6 +32,12 @@ export const CFG = {
   TOWER_GROWTH: 1.14,           // 무한의 탑: 층마다 고블린 체력 x1.14 (공격은 제곱근)
   TOWER_GOLD_GROWTH: 1.1,       // 무한의 탑: 층마다 골드 x1.1
   TOWER_PREP: 6,
+  TOWER_REST_EVERY: 20,         // v2.31.0: 무한의 탑 20층마다 쉼터 (고블린 없음)
+  TOWER_REST_TICKS: 60,         // 쉼터 시간(게임 초) · [시작]으로 바로 출발
+  TOWER_REST_HEAL: 0.3,
+  RAID_HP_MUL: 3,               // v2.31.0: 보스 레이드 — 보스 체력 ×3
+  RAID_TIME: 180,               // 제한 시간(게임 초)
+  RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)         // 쉼터 거점 회복 (최대 체력 비율)
   GOLD_SCALE: 0.3,              // 골드 획득 전체 배율 (성장 속도 조절)                // 무한의 탑: 층 사이 준비(초)                // 메가 슬라임 조합 가능 라운드 (이 라운드부터)
   MEGA_MUL: 1.2,
   MEGA_ATK: 2.4,
@@ -54,6 +60,8 @@ export const CFG = {
   COMBO_MEGA_ATK: 1.0,          // 조합 메가(화학·비밀 족보·속성 합성 Lv5 x3) 공격 배율 · 동시에 1마리만
   COMBO_MEGA_HP: 0.15,          // 조합 메가 체력 배율 (원소 메가 공식 대비)
   COMBO_MEGA_MAX: 1,
+  MEGA_ZONE_MAX: 2,             // v2.31.0: 메가 구역 동시 최대 2개 (같은 메가를 또 만들면 ★ 단계 상승)
+  MEGA_STAR_MUL: [1, 1.6, 2.2], // ★1 · ★2 · ★3 능력치 배율 (공격·체력)
   MEGA_MAX_TARGETS: 5,
   GROUP2_TAKEN: 0.9,            // 동일 원소 2개 이상: 받는 피해 -10%
   GROUP3_ATK: 1.2,              // 동일 원소 3개 이상: 공격 +20%

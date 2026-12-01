@@ -352,3 +352,16 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .evtbanner b { color: #ffd34d; } .evtbanner small { color: #ffb37a; white-space: nowrap; }
 .burnbonus .evt { background: #ff5a3c; color: #fff; border-radius: 99px; padding: 0 7px; font-size: 11px; vertical-align: middle; }
 .uprow.locked { opacity: .55; }
+/* v2.31.0: 쉼터 중 [시작] 버튼 강조 */
+#bStart.restgo { background: #3d6b45; border-color: var(--ok); color: #eaffef; animation: restpulse 1.2s ease-in-out infinite alternate; }
+@keyframes restpulse { from { box-shadow: 0 0 0 0 rgba(107,224,138,.0); } to { box-shadow: 0 0 0 6px rgba(107,224,138,.35); } }
+/* v2.31.0 보스 레이드 */
+.bigbtn.raidbtn { border-color: #ff7a5a; background: linear-gradient(135deg, #4a2630, #2e2640); }
+.raidcard { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; background: #222a3a; border: 2px solid var(--line); border-radius: 10px; padding: 8px; margin: 6px 0; }
+.raidcard img { width: 64px; height: 64px; object-fit: contain; }
+.raidcard .rinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.raidcard small { color: var(--sub); font-size: 12px; } .raidcard .best { color: var(--accent); }
+.raidcard .rbtns { display: flex; flex-direction: column; gap: 4px; }
+.raidleft b { color: var(--accent); }
+.raidtime b { font-size: 24px; color: var(--ok); }
+table.rank tr.me td { color: var(--accent); font-weight: 800; }

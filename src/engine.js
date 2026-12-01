@@ -35,6 +35,8 @@ export function createGame(seed = Date.now(), opts = {}) {
     floorCd: 0, floorStore: emptyStore(),
   };
   s.rng = makeRng(s);
+  // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
+  if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME; }
   for (let i = 0; i < mods.startSlimes; i++) addQueue(s);
   rollRound(s);
   // v2.26.13: 시작 안내 메시지(준비 단계…) 제거
@@ -505,6 +507,13 @@ export function combine(s, list) {
 const COMBO_KINDS = ['compound', 'fusion', 'joke'];
 export const isComboMegaable = sl => !!sl && COMBO_KINDS.includes(sl.kind);
 export const comboMegaCount = s => s.megas.filter(m => m.combo).length;
+// 이 슬라임으로 메가를 만들(또는 ★ 올릴) 수 있는지 (자동 모드 후보 판정)
+export function megaAllowed(s, key, combo) {
+  const same = s.megas.find(m => m.key === key + 'M');
+  if (same) return (same.star || 1) < CFG.MEGA_STAR_MUL.length;
+  if (s.megas.length >= CFG.MEGA_ZONE_MAX) return false;
+  return !combo || comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
+}
 
 // 메가 슬라임: Lv5 같은 슬라임 3개 -> 3x3 구역
 //  - 원소(순수 속성 포함): 제한 없음
@@ -517,6 +526,19 @@ export function makeMega(s, list) {
   if (sl.some(c => c.lv < CFG.MAX_LV)) return err('Lv5 슬라임만 가능합니다.');
   if (!(sl[0].key === sl[1].key && sl[1].key === sl[2].key)) return err('같은 슬라임 3개여야 합니다.');
   const combo = sl[0].kind !== 'element';
+  // v2.31.0: 같은 메가가 이미 있으면 새 구역 대신 ★ 단계 상승 (★3까지)
+  const same = s.megas.find(m => m.key === sl[0].key + 'M');
+  if (same) {
+    const star = same.star || 1;
+    if (star >= CFG.MEGA_STAR_MUL.length) return err(`${same.name}은(는) 이미 ★${star}(최대)입니다.`);
+    const r = CFG.MEGA_STAR_MUL[star] / CFG.MEGA_STAR_MUL[star - 1], mx = Math.round(same.maxhp * r);
+    same.atk *= r; same.hp = Math.min(mx, same.hp + (mx - same.maxhp)); same.maxhp = mx; same.star = star + 1;
+    list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
+    computeCounts(s); s.fx.push({ k: 'mega' });
+    say(s, `${same.name} ★${same.star}! (공격·체력 ×${CFG.MEGA_STAR_MUL[star]})`);
+    return ok(`${same.name} ★${same.star}`);
+  }
+  if (s.megas.length >= CFG.MEGA_ZONE_MAX) return err(`메가 구역은 최대 ${CFG.MEGA_ZONE_MAX}개입니다. 같은 메가를 만들면 ★가 오릅니다.`);
   if (combo && comboMegaCount(s) >= CFG.COMBO_MEGA_MAX) return err(`조합 메가는 동시에 ${CFG.COMBO_MEGA_MAX}마리만 가능합니다. 파괴되면 다시 만들 수 있습니다.`);
   const m = lvMult(CFG.MAX_LV), src = sl[0];
   const zx = Math.min(Math.max(list[0].x - 1, 0), CFG.W - 3), zy = Math.min(Math.max(list[0].y - 1, 0), CFG.H - 3);
@@ -629,8 +651,7 @@ function bestAutoAction(s) {
   if (s.round >= CFG.MEGA_ROUND || s.tower) {
     if (s.megaFirst) { const m = megaCandidate(s, filled); if (m) return { gain: 1e9, run: () => makeMega(s, m.list), msg: `메가 우선: ${m.key}` }; }
     const by = {};
-    const comboOk = comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
-    for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || (comboOk && isComboMegaable(c.sl)))) (by[c.sl.key] ||= []).push(c);
+    for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || isComboMegaable(c.sl)) && megaAllowed(s, c.sl.key, c.sl.kind !== 'element')) (by[c.sl.key] ||= []).push(c);
     for (const k in by) if (by[k].length >= 3) {
       const three = by[k].slice(0, 3);
       offer(three.reduce((a, c) => a + V(c.sl, c.idx), 0) * 0.8 + refillValue(s) * 3, () => makeMega(s, three.map(({ x, y, z }) => ({ x, y, z }))), `메가 ${k}`);
@@ -641,8 +662,8 @@ function bestAutoAction(s) {
 
 // 메가 후보: Lv5 같은 슬라임 3개 (원소, 또는 조합 메가 가능 슬라임 · 조합 메가는 동시에 1마리까지)
 function megaCandidate(s, filled) {
-  const by = {}, comboOk = comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
-  for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || (comboOk && isComboMegaable(c.sl)))) (by[c.sl.key] ||= []).push(c);
+  const by = {};
+  for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || isComboMegaable(c.sl)) && megaAllowed(s, c.sl.key, c.sl.kind !== 'element')) (by[c.sl.key] ||= []).push(c);
   for (const k in by) if (by[k].length >= 3) return { key: k, list: by[k].slice(0, 3).map(({ x, y, z }) => ({ x, y, z })) };
   return null;
 }
@@ -661,7 +682,7 @@ export function autoPlay(s, maxActions = 4) {
 }
 
 export function skipPrep(s) {
-  if (s.phase === 'prep') { s.prepLeft = 0; return ok('라운드 시작'); }
+  if (s.phase === 'prep') { const r = s.rest; s.prepLeft = 0; return ok(r ? '🏕 쉼터를 마치고 출발!' : '라운드 시작'); }
   return err('이미 진행 중입니다.');
 }
 
@@ -728,6 +749,7 @@ export function feat(s) {
 export const surfaceCap = s => (feat(s).horde ? CFG.SURFACE_CAP : 1);
 const spawnPerTick = s => (feat(s).horde ? CFG.SPAWN_PER_TICK : 1);
 function buildSpawn(s, round) {
+  if (s.raid) return [s.raid];                        // 레이드: 보스 1마리만
   const f = feat(s), base = s.tower ? towerRound(round) : s.ch.rounds[round - 1];
   // 편성표의 오우거는 빼고 폭식은 같은 수의 일반 고블린으로 (보스는 아래에서 해당 라운드에만 1마리)
   const table = base.filter(([t]) => t !== 'giant').map(([t, n]) => [t === 'glutton' ? 'normal' : t, n]);
@@ -750,6 +772,7 @@ function buildSpawn(s, round) {
   return out;
 }
 
+export const __makeGoblinForTest = (s, type) => makeGoblin(s, type);   // 테스트용
 function makeGoblin(s, type) {
   const d = GOBLINS[type], r = s.tower ? CFG.ROUNDS - 1 : s.round - 1;
   // 챕터 배율은 라운드가 갈수록 커진다: 1라운드 30% 적용 -> 10라운드 100% (초반 붕괴 방지)
@@ -761,7 +784,8 @@ function makeGoblin(s, type) {
   if (d.chAnchor && !s.tower) { hpMul = 1; atkMul = 1; }   // v2.9.2: 오우거는 챕터 배율 없이 고정 능력치 (라운드 성장·적응형만)
   if (!s.tower) { hpMul *= s.mods.diffHp || 1; atkMul *= s.mods.diffAtk || 1; } // 적응형 난이도 (플레이어 전투력 비례)
   if (s.tower && type === 'king') { hpMul *= CFG.TOWER_KING_HP; atkMul *= CFG.TOWER_KING_ATK; }   // 탑 중간 보스 강화
-  if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
+  if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];
+  if (s.raid && type === s.raid) hpMul *= CFG.RAID_HP_MUL;                       // 레이드 보스 체력 ×3   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   const hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
   return {
@@ -783,6 +807,7 @@ const pitOcc = (s, idx, self = null) => s.goblins.some(g => !g.dead && g.pit && 
 // 준비 단계 시작 시 이번 라운드(층)의 보스·이벤트를 미리 정하고 경고 메시지
 export function rollRound(s) {
   const r = s.round;
+  if (s.raid) { s.event = null; s.boss = s.raid; s.bossRound = r; s.bossNear = false; s.fx.push({ k: 'boss', t: 'prep', b: s.raid }); return; }
   s.event = s.tower ? null : r === CFG.ROUNDS ? EVENTS[Math.floor(s.rng() * EVENTS.length)] : s.event;
   const boss = s.tower ? towerBossOf(r) : r === MID_BOSS_ROUND ? 'king'
     : r === CFG.ROUNDS && s.event === 'ogre' ? 'giant' : r === CFG.ROUNDS && s.event === 'glutton' ? 'glutton' : null;
@@ -805,6 +830,8 @@ export function rollRound(s) {
 }
 export const rollBoss = rollRound;
 function startRound(s) {
+  s.rest = false;
+  if (s.raid) s.raidStart = s.tick;
   s.phase = 'run'; s.spawnList = buildSpawn(s, s.round);
   say(s, `라운드 ${s.round} 시작! 고블린 ${s.spawnList.length}마리`);
 }
@@ -888,6 +915,10 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
 // 거점 체력 = 강화 거점 체력 그대로 (v2.9.2)
 function leak(s, g) {
   const d = g.leak;
+  if (s.raid && g.type === s.raid) {                 // 레이드 보스는 거점에 피해를 주고 입구로 돌아가 계속 걷는다
+    s.baseHp -= d; g.idx = 0; g.pit = false;
+    s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d }); say(s, `${g.name}이(가) 거점을 치고 입구로 돌아갑니다! 거점 -${d}`); return;
+  }
   g.dead = true; s.baseHp -= d;
   s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d });
   say(s, `${g.name} 고블린이 거점에 도달! 거점 -${d}`);
@@ -1086,6 +1117,12 @@ export function step(s) {
   computeCounts(s);
 
   if (s.baseHp <= 0) { s.baseHp = 0; s.phase = 'over'; say(s, '거점이 함락되었습니다…'); return; }
+  if (s.raid) {                                       // 레이드: 처치하면 승리(기록 = 걸린 시간), 시간이 다 되면 실패
+    s.raidLeft = Math.max(0, CFG.RAID_TIME - (s.tick - (s.raidStart ?? s.tick)));
+    if (s.phase === 'run' && !s.spawnList.length && !s.goblins.length) { s.raidTime = s.tick - s.raidStart; s.phase = 'won'; say(s, `🏆 레이드 클리어! ${s.raidTime}초`); return; }
+    if (s.phase === 'run' && s.raidLeft <= 0) { s.raidTimeout = true; s.phase = 'over'; say(s, '⏱ 시간 초과!'); return; }
+    return;
+  }
   if (!s.spawnList.length && !s.goblins.length) {
     // 라운드 보상: 골드, 보스(10라운드)를 자동 없이 직접 깨면 1.5배
     const boss = !s.tower && s.round >= CFG.ROUNDS, manual = boss && !s.autoRounds.has(s.round);
@@ -1100,6 +1137,13 @@ export function step(s) {
     }
     s.fx.push({ k: 'round' });
     s.round++; s.phase = 'prep'; rollRound(s); s.prepLeft = s.tower ? CFG.TOWER_PREP : CFG.PREP_TICKS; s.catalysts += s.mods.catPerRound;
+    // v2.31.0: 탑 20층마다 쉼터 — 고블린 없이 최대 60초(슬라임 지급은 계속), 거점 30% 회복, [시작]으로 바로 출발
+    s.rest = !!(s.tower && (s.round - 1) % CFG.TOWER_REST_EVERY === 0);
+    if (s.rest) {
+      s.prepLeft = CFG.TOWER_REST_TICKS;
+      const heal = Math.ceil(s.mods.baseHp * CFG.TOWER_REST_HEAL); s.baseHp = Math.min(s.mods.baseHp, s.baseHp + heal);
+      s.fx.push({ k: 'rest', heal }); say(s, `🏕 ${s.round - 1}층 쉼터: 고블린이 오지 않습니다. 준비가 끝나면 [시작]으로 바로 출발!`);
+    }
     for (let i = 0; i < CFG.ROUND_BONUS_SLIMES; i++) addQueue(s);
     say(s, `${s.tower ? `탑 ${s.round - 1}층` : `라운드 ${s.round - 1}`} 클리어! 골드 +${g0}, 촉매 +${s.mods.catPerRound}`);
   }

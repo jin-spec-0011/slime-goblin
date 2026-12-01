@@ -189,6 +189,27 @@ export async function fetchRanking(storage, force = false) {
   return { ok: true, list: rankMem.list, cached: false, at: now };
 }
 
+// ---------- 보스 레이드 랭킹 (v2.31.0) ----------
+// 서버 구조: raid/{king|giant|glutton}/{uid} = { nick, sec(처치 시간 1~180초, 더 빠를 때만 갱신), at }
+export const RAID_BOSSES = ['king', 'giant', 'glutton'];
+export async function submitRaid(acc, boss, sec) {
+  if (!acc || !RAID_BOSSES.includes(boss) || !(sec >= 1 && sec <= 180)) return { ok: false, msg: '등록할 기록이 없습니다.' };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const a = t.account, path = `raid/${boss}/${a.uid}`;
+  const cur = await req(dbUrl(path));
+  if (cur.ok && typeof cur.body?.sec === 'number' && cur.body.sec <= sec) return { ok: true, account: a, skipped: true };
+  const w = await req(dbUrl(path, a.idToken), json('PUT', { nick: a.nick, sec: Math.round(sec), at: { '.sv': 'timestamp' } }));
+  return { ok: w.ok, account: a, msg: w.ok ? `🏆 레이드 랭킹 등록: ${Math.round(sec)}초` : dbErr(w) };
+}
+export async function fetchRaidRanking(boss, limit = 20) {
+  if (!RAID_BOSSES.includes(boss)) return { ok: false, msg: '없는 보스입니다.' };
+  const r = await req(dbUrl(`raid/${boss}`, null, `orderBy=${encodeURIComponent('"sec"')}&limitToFirst=${limit}`));
+  if (!r.ok) return { ok: false, msg: dbErr(r) };
+  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), sec: +v?.sec || 999 }))
+    .filter(v => v.sec >= 1 && v.sec <= 180).sort((a, b) => a.sec - b.sec);
+  return { ok: true, list };
+}
+
 // ---------- 보상 코드 (쿠폰) ----------
 // 서버 구조: codes/{CODE} = { gold, crystals, stones, maxUses(0=무제한), used, expires(ms, 0=없음), active, memo, created }
 //           redeemed/{uid}/{CODE} = 사용 시각   (계정당 1회)

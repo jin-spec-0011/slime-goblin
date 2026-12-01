@@ -6,12 +6,12 @@ import {
   towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES } from './online.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import {
-  autoPlay, setMods, createGame, step, placeFromQueue, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
+  autoPlay, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
@@ -174,13 +174,13 @@ function drawBoard() {
     if (env) pixelText(ctx, env, w - 6, 34, 12, '#ff7b7b', 'right');
     // v2.26.15: 보스 미리 알림 (보스·이벤트 라운드면 깜빡이는 빨강)
     // 골드 버닝 (챕터 연속 승리 보너스): 판 위 첫 줄 가운데
-    { const bl = burnLevel(PROF); if (bl && !g.tower) pixelText(ctx, `🔥골드 ×${BURN_MULS[bl]}`, w / 2, 16, 12, '#ff9a3c', 'center'); }
+    { const bl = burnLevel(PROF); if (bl && !g.tower && !g.raid) pixelText(ctx, `🔥골드 ×${BURN_MULS[bl]}`, w / 2, 16, 12, '#ff9a3c', 'center'); }
     const bs = bossSched(g), blink = bs.alert && Math.sin(performance.now() / 260) > -0.2;
     pixelText(ctx, bs.text, w - 6, 52, 12, bs.alert ? (blink ? '#ff5a5a' : '#ffb0b0') : '#ffd34d', 'right'); }
   // 메가 보유 현황 (원소 메가는 제한 없음, 조합 메가는 동시 COMBO_MEGA_MAX마리)
   { const cm = comboMegaCount(g), em = g.megas.length - cm;
     pixelText(ctx, `원소 메가 : ${em}개`, 6, 16, 12, em ? '#ffd34d' : '#a9b6d0', 'left');
-    pixelText(ctx, `조합 메가 : ${cm}/${CFG.COMBO_MEGA_MAX}개`, 6, 34, 12, cm ? '#ff9de6' : '#a9b6d0', 'left'); }
+    pixelText(ctx, `조합 메가 : ${cm}/${CFG.COMBO_MEGA_MAX}개 · 구역 ${g.megas.length}/${CFG.MEGA_ZONE_MAX}`, 6, 34, 12, cm ? '#ff9de6' : '#a9b6d0', 'left'); }
   ctx.save(); ctx.translate(0, pad); // 이하 좌표는 판(5x5) 기준
   // 칸 이동 보간: 틱마다 바뀐 경로 위치(idx)를 짧은 시간 동안 부드럽게 이동
   // 일반: 틱의 60% 동안 이동. 느린 고블린(spd<1, 초대형): 다음 이동까지 쉬지 않고 천천히 걷도록 1/spd 틱에 걸쳐 이동
@@ -253,13 +253,15 @@ function drawBoard() {
   // 메가 슬라임 (3x3 구역)
   for (const m of g.megas) {
     // 구역 안 슬라임이 잘 보이도록 메가 그림은 연하게(MEGA_ALPHA), 구역은 노란 테두리로 표시
-    ctx.fillStyle = 'rgba(255,211,77,0.07)'; ctx.fillRect(m.zx * cw, m.zy * ch, cw * 3, ch * 3);
-    ctx.globalAlpha = MEGA_ALPHA;
-    drawSlimeArt(ctx, m, (m.zx + 1.5) * cw, (m.zy + 3) * ch - 8, cw * 2.9, ch * 2.8);
+    // v2.31.0: 점선 테두리 + 옅은 색(메가 색) + 가운데 그림 하나 · ★ 단계 표시
+    const mc = m.color || '#ffd34d';
+    ctx.save(); ctx.globalAlpha = 0.12; ctx.fillStyle = mc; ctx.fillRect(m.zx * cw, m.zy * ch, cw * 3, ch * 3); ctx.restore();
+    ctx.globalAlpha = 0.55;
+    drawSlimeArt(ctx, m, (m.zx + 1.5) * cw, (m.zy + 2.2) * ch, cw * 1.7, ch * 1.5);
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-    ctx.strokeRect(m.zx * cw + 1, m.zy * ch + 1, cw * 3 - 2, ch * 3 - 2); ctx.setLineDash([]);
-    pixelText(ctx, `${m.name} ${Math.max(0, Math.round(m.hp))}/${m.maxhp}`, (m.zx + 1.5) * cw, m.zy * ch + 15, 12, '#ffd34d');
+    ctx.strokeStyle = mc; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+    ctx.strokeRect(m.zx * cw + 2, m.zy * ch + 2, cw * 3 - 4, ch * 3 - 4); ctx.setLineDash([]);
+    pixelText(ctx, `${m.name}${m.star > 1 ? ' ' + '★'.repeat(m.star) : ''} ${Math.max(0, Math.round(m.hp))}/${m.maxhp}`, (m.zx + 1.5) * cw, m.zy * ch + 15, 12, '#ffd34d');
   }
   // 슬라임 + 슬라임 안에 갇힌 고블린
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
@@ -396,14 +398,15 @@ function renderQueue() {
 
 function renderHud() {
   const g = ui.g;
-  $('hRound').textContent = g.tower ? `탑${g.round}` : `${g.chapter}-${g.round}`;
+  $('hRound').textContent = g.raid ? '레이드' : g.tower ? `탑${g.round}` : `${g.chapter}-${g.round}`;
   { const bl = burnLevel(PROF), el = $('mBurn'); el.hidden = true; /* v2.28.3: 버닝은 판 위 정보줄에 표시 (위쪽 버튼 줄에서는 숨김) */ el.textContent = `🔥×${BURN_MULS[bl]}`; el.title = `골드 버닝 ${bl}단계: 챕터 골드 ×${BURN_MULS[bl]} (챕터 승리 +1 · 패배 -1)`; }
   $('mGold').textContent = fmt(PROF.gold); $('mCrys').textContent = fmt(PROF.crystals); $('mStone').textContent = fmt(PROF.stones);
   $('hBase').textContent = Math.max(0, Math.ceil(g.baseHp));   // 거점 피해가 소수일 수 있어 올림 표시
   $('hBase').style.color = g.baseHp <= 5 ? 'var(--danger)' : '';
   $('hCount').textContent = `${slimeCount(g)}/${CFG.CAP}`;
   $('hCat').textContent = g.catalysts;
-  $('hPhase').textContent = g.phase === 'prep' ? `준비 ${g.prepLeft}` : g.phase === 'run' ? `전투 ${g.spawnList.length + g.goblins.length}` : '종료';
+  $('bStart').classList.toggle('restgo', !!(g.rest && g.phase === 'prep'));
+  $('hPhase').textContent = g.raid && g.phase === 'run' ? `⏱ 남은 ${g.raidLeft ?? CFG.RAID_TIME}초` : g.phase === 'prep' ? (g.rest ? `🏕 쉼터 ${g.prepLeft}` : `준비 ${g.prepLeft}`) : g.phase === 'run' ? `전투 ${g.spawnList.length + g.goblins.length}` : '종료';
   { const de = g.mods?.dropEvery || CFG.DROP_EVERY; $('hTick').style.width = `${Math.min(100, (((g.dropAcc || 0) + ui.acc / CFG.TICK_MS) / de) * 100)}%`; }
   $('bStart').disabled = g.phase !== 'prep';
   $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
@@ -859,11 +862,13 @@ function showHome() {
   showModal('Element Slime Defense', `${acct}${wallet}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
+    <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? `${raidLeftToday()}/${CFG.RAID_PER_DAY}` : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `보스 체력 ×${CFG.RAID_HP_MUL} · ${CFG.RAID_TIME / 60}분 타임어택 · 하루 ${CFG.RAID_PER_DAY}회` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
     <div class="sndrow"><button class="btn sm" id="hSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="hVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 5배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰20,000 × 버닝 단계 <small>~ 12/8(화) 08:00</small></div>` : ''}
     <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   $('hTower').onclick = () => { closeModal(); showTower(); };
+  $('hRaid').onclick = () => { closeModal(); if (unlocked() > CHAPTERS.length) showRaid(); else showModal('⚔ 보스 레이드', `<p>챕터 ${CHAPTERS.length}을(를) 클리어하면 열립니다.</p>`, { okText: '◀ 홈', onOk: showHome }); };
   if ($('hResume')) $('hResume').onclick = () => { closeModal(); resumeSaved(); };
   $('hUpg').onclick = () => { closeModal(); showUpgrades('up', showHome); };
   $('hSnd').onclick = () => { setSound(!soundOn()); $('hSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('hVol').disabled = !soundOn(); sfx('click'); };
@@ -1047,7 +1052,7 @@ function showHelp(after = null) {
     <p>고블린은 <b>1초에 1칸</b> 이동하고 1초마다 1마리씩 출발합니다(초대형은 2초에 1칸). <b>챕터</b>: 5라운드에 중간 보스 고블린 왕 1마리, 10라운드에 보스 오우거 1마리·보스 폭식 고블린 1마리·군단(1초 3마리·칸당 3마리)·물량 2배 중 하나가 랜덤 이벤트로 나옵니다. 보스·군단이 나오는 라운드는 일반 고블린이 절반입니다. <b>무한의 탑</b>은 10층 고블린 왕(강화, 무리와 함께) → 20층 오우거 → 30층 폭식 고블린(보스 혼자) 순으로 10층마다 보스가 나오고(반복), 11층부터 군단, 41층부터 물량 2배입니다. 40층부터는 필드의 메가 수만큼 <b>공성 고블린</b>(메가를 직접 공격)이 섞여 나옵니다. <b>5층마다 필드 디버프</b>가 바뀌고(1·5·10·15…층에 알림), 속성 약화나 보급 지연이 걸릴 수 있습니다. 물 슬라임은 지급되지 않으며 <b>H₂O(H×2+O)</b>가 물 역할을 합니다. 슬라임은 <b>${CFG.DROP_EVERY}초마다 1마리</b>(지급 속도 강화 시 최대 ${dropEvery(UPGRADES.drop.max)}초) 지급되며, 처음에는 <b>필드 빈칸에 랜덤 배치</b>됩니다. 필드 25칸이 모두 차면 덱에 쌓지 않고 <b>같은 원소 슬라임에 자동으로 겹치며</b>(경로 앞쪽 우선), 겹칠 곳이 없으면 지급되지 않습니다. 아래 <b>추천 조합</b> 버튼은 지금 필드에서 만들 수 있는 화학 족보를 보여 줍니다. 필드의 슬라임은 끌어서 옮기거나, 같은 슬라임 위에 놓아 겹칠 수 있습니다(Lv+1, 최대 5).</p>
     <p><b>속성</b>: 모든 슬라임은 8속성 중 하나입니다(🔥불 💧물 ⚡전기 ❄얼음 🌪바람 ⛰대지 ☠독 ☢방사). 고블린마다 <b>약점 속성(피해 ×${CFG.WEAK_MUL}, 주황 숫자)</b>과 <b>내성 속성(×${CFG.RESIST_MUL}, 회색 숫자)</b>이 있습니다.</p>
     <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 150% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%</b> ③ 그 외 → 혼합물 70%.</p>
-    <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 원소 메가는 제한 없음. <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)는 <b>동시에 ${CFG.COMBO_MEGA_MAX}마리</b>만, 파괴되면 다시 만들 수 있습니다(혼합물 불가).</p>
+    <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 <b>최대 ${CFG.MEGA_ZONE_MAX}개</b>이고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해집니다(★2 ×1.6 · ★3 ×2.2). <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)는 <b>동시에 ${CFG.COMBO_MEGA_MAX}마리</b>만, 파괴되면 다시 만들 수 있습니다(혼합물 불가).</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
     <p><b>비밀 족보</b> (${foundJokes().size}/${JOKES.length} 발견): 말도 안 되지만 위트 있는 '화학식'. 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다. 같은 원소끼리도 됩니다.</p>
@@ -1071,12 +1076,13 @@ function bossBanner(t, ev, bt) {
   const g = ui.g, unit = g.tower ? '층' : '라운드', e = EVENT_INFO[ev], b = BOSS_INFO[bt] || BOSS_INFO.king;
   const dtxt = g.tower && g.debuffNew ? debuffText(g.debuff) : '';
   const text = { prep: `${b.icon} 경고! 이번 ${unit}에 ${b.rank} <b>${b.name}</b> 등장${dtxt ? `<br><small>필드 디버프 · ${dtxt}</small>` : ''}`, near: `${b.icon} ${b.rank}가 곧 들어옵니다!`, enter: `${b.icon} ${b.rank} <b>${b.name}</b> 입장!`, event: e ? `${e.icon} ${CFG.ROUNDS}라운드 이벤트: <b>${e.name}</b><br><small>${e.msg}</small>` : '',
-    debuff: dtxt ? `탑 ${g.round}층부터 필드 디버프<br><small>${dtxt}</small>` : '' }[t];
+    debuff: dtxt ? `탑 ${g.round}층부터 필드 디버프<br><small>${dtxt}</small>` : '',
+    rest: `🏕 <b>${g.round - 1}층 쉼터</b> · 최대 ${CFG.TOWER_REST_TICKS}초<br><small>고블린이 오지 않습니다 · 🏰 거점 회복 · 🛒 상점 이용<br>준비가 끝나면 <b>[시작]</b> 버튼으로 바로 출발!</small>` }[t];
   if (!text) return;
   let el = $('bossBanner');
   if (!el) { el = document.createElement('div'); el.id = 'bossBanner'; el.className = 'bossbanner'; el.setAttribute('role', 'alert'); $('app').appendChild(el); }
   el.innerHTML = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-  clearTimeout(ui.bossTimer); ui.bossTimer = setTimeout(() => el.classList.remove('show'), t === 'prep' || t === 'event' ? 3500 : t === 'debuff' ? 2200 : 2500);
+  clearTimeout(ui.bossTimer); ui.bossTimer = setTimeout(() => el.classList.remove('show'), t === 'rest' ? 5000 : t === 'prep' || t === 'event' ? 3500 : t === 'debuff' ? 2200 : 2500);
   if (navigator.vibrate) { try { navigator.vibrate(t === 'enter' ? [60, 40, 60] : 40); } catch { /* 미지원 */ } }
 }
 function collectFx() {
@@ -1091,6 +1097,7 @@ function collectFx() {
     if (f.k === 'round') sfx('round');
     if (f.k === 'event') { bossBanner('event', f.e); sfx('boss'); }
     if (f.k === 'debuff') bossBanner('debuff');
+    if (f.k === 'rest') { bossBanner('rest'); sfx('round'); }
     if (f.k === 'dmg') {
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
       ui.floats.push({ idx: f.idx, text: (f.who === 'g' ? '-' : '▼') + f.v + (weak ? '!' : ''), t0: now, dx: (Math.random() - 0.5) * 18,
@@ -1117,12 +1124,58 @@ function prestigeTip(record) {
     <button class="btn" id="ePre" type="button">🔮 환생 보기</button></div>`;
 }
 
+// ---------- ⚔ 보스 레이드 (v2.31.0) ----------
+// 하루 RAID_PER_DAY회 (매일 08:00 한국 시간 초기화) · 보스 체력 ×3 · 제한 RAID_TIME초 · 기록 = 처치 시간
+const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: '주변 고블린 강화 · 회복' }, giant: { img: 'goblin_giant', name: '오우거', note: '짓밟기 · 충격파' }, glutton: { img: 'goblin_glutton', name: '폭식', note: 'Lv2 이하 슬라임을 먹음' } };
+function raidState() { const day = envDay(); if (!PROF.raid || PROF.raid.day !== day) PROF.raid = { day, n: 0, best: PROF.raid?.best || {} }; PROF.raid.best ||= {}; return PROF.raid; }
+const raidLeftToday = () => Math.max(0, CFG.RAID_PER_DAY - raidState().n);
+// 보상: 클리어 💎2 + 빠를수록 💰 (남은 시간 비율 × 탑 최고 층(최소 10) × 💰10,000)
+const raidGold = sec => Math.round(Math.max(0, CFG.RAID_TIME - sec) / CFG.RAID_TIME * Math.max(10, PROF.towerBest || 0) * 10000);
+function showRaid(after = showHome) {
+  const st = raidState(), left = raidLeftToday();
+  const cards = RAID_BOSSES.map(b => { const r = RAID_INFO[b], best = st.best[b];
+    return `<div class="raidcard"><img src="assets/${r.img}.png" alt=""><div class="rinfo"><b>${BOSS_INFO[b].icon} ${r.name}</b><small>체력 ×${CFG.RAID_HP_MUL} · ${r.note}</small>
+      <small class="best">🏆 내 기록 ${best ? `${best}초` : '없음'} · <span id="rtop-${b}">전체 1위 …</span></small></div>
+      <div class="rbtns"><button class="btn ${left ? '' : 'cant'}" data-raid="${b}">⚔ 도전</button><button class="btn sm" data-rrank="${b}">순위</button></div></div>`; }).join('');
+  showModal('⚔ 보스 레이드', `<p>보스 1마리를 <b>${CFG.RAID_TIME / 60}분 안에</b> 처치하세요. 빠를수록 보상이 큽니다. 보스가 거점에 닿으면 피해를 주고 다시 입구로 돌아갑니다.</p>
+    <p class="raidleft">오늘 남은 도전 <b>${left}/${CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 초기화)</small></p>${cards}
+    <p style="color:var(--sub);font-size:12px">보상: 클리어 💎2 + 💰(남은 시간 × 탑 최고 층) · 기록은 로그인 시 보스별 랭킹에 올라갑니다.</p>`, { okText: '◀ 홈', onOk: after });
+  document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
+  document.querySelectorAll('[data-rrank]').forEach(el => { el.onclick = () => showRaidRank(el.dataset.rrank, after); });
+  for (const b of RAID_BOSSES) fetchRaidRanking(b, 1).then(r => { const e = $(`rtop-${b}`); if (e) e.textContent = r.ok && r.list.length ? `전체 1위 ${r.list[0].sec}초` : '전체 1위 없음'; }).catch(() => {});
+}
+async function showRaidRank(boss, after) {
+  showModal(`🏆 ${RAID_INFO[boss].name} 레이드 순위`, '<p>불러오는 중…</p>', { okText: '◀ 레이드', onOk: () => showRaid(after) });
+  const r = await fetchRaidRanking(boss, 20);
+  if ($('mTitle').textContent !== `🏆 ${RAID_INFO[boss].name} 레이드 순위`) return;
+  $('mBody').innerHTML = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !r.list.length ? '<p>아직 기록이 없습니다. 첫 기록에 도전해 보세요!</p>'
+    : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>시간</th></tr>${r.list.map((v, i) => `<tr${ACC && v.uid === ACC.uid ? ' class="me"' : ''}><td>${i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.sec}초</td></tr>`).join('')}</table>`;
+}
+function startRaid(boss, after) {
+  if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 08:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
+  showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftToday()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
+    onConfirm: () => { const st = raidState(); st.n += 1; saveProf(true); clearSave(); newGame(CHAPTERS.length, 1, boss); } });
+}
+function raidEnd(g) {
+  const won = g.phase === 'won', sec = g.raidTime || 0, st = raidState(), prev = st.best[g.raid], b = RAID_INFO[g.raid];
+  let body = `<p>${BOSS_INFO[g.raid].icon} <b>${b.name}</b> (체력 ×${CFG.RAID_HP_MUL})</p>`;
+  if (won) {
+    const gold = raidGold(sec), rec = !prev || sec < prev;
+    PROF.crystals += 2; PROF.gold += gold; PROF.totalGold = (PROF.totalGold || 0) + gold; if (rec) st.best[g.raid] = sec; saveProf(true);
+    body += `<p class="raidtime">⏱ <b>${sec}초</b> ${rec ? '<span class="evt">신기록!</span>' : `(내 기록 ${prev}초)`}</p><p>보상: 💎 2 · 💰 ${gold.toLocaleString()} <small>(남은 ${CFG.RAID_TIME - sec}초 × 탑 ${Math.max(10, PROF.towerBest || 0)}층)</small></p>`;
+    body += ACC ? '<p id="raidRankMsg" style="color:var(--sub)">랭킹 등록 중…</p>' : '<p style="color:var(--sub)">로그인하면 이 기록이 보스별 랭킹에 올라갑니다.</p>';
+    if (ACC) submitRaid(ACC, g.raid, sec).then(r => { if (r.account) setAcc({ ...ACC, ...r.account }); const e = $('raidRankMsg'); if (e) e.textContent = r.ok ? (r.skipped ? '🏆 랭킹에는 더 빠른 기록이 있습니다.' : r.msg) : `랭킹 등록 실패: ${r.msg || ''}`; }).catch(() => {});
+  } else body += `<p>${g.raidTimeout ? '⏱ 시간 초과' : '🏰 거점 함락'} · 남은 도전 ${raidLeftToday()}/${CFG.RAID_PER_DAY}회</p>`;
+  showModal(won ? '🏆 레이드 클리어!' : '레이드 실패', body, { okText: '⚔ 레이드 목록', onOk: () => showRaid(), altText: '🏠 홈', onAlt: showHome });
+}
+
 function checkEnd() {
   const g = ui.g; if (ui.endShown) return;
   if (g.phase === 'over' || g.phase === 'won') {
     ui.endShown = true;
     commitEarnings(0); saveProf(true); pushStats(); clearSave();
     sfx(g.phase === 'won' ? 'win' : 'lose');
+    if (g.raid) { raidEnd(g); return; }                 // v2.31.0 보스 레이드 결과
     const earned = `<p>획득: 💰 ${fmt(g.gold)} · 💎 ${g.crystals}</p>`;
     if (g.tower) {
       const prev = PROF.towerBest; PROF.towerBest = Math.max(PROF.towerBest, g.round); saveProf(true);
@@ -1161,6 +1214,7 @@ function checkEnd() {
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 // 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
 function bossSched(g) {
+  if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; return { text: `⚔ 레이드: ${b.name} (체력 ×${CFG.RAID_HP_MUL}) · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event], tb = BOSS_INFO[towerBossOf(nextBoss)];
   if (g.tower) return g.round % 10 === 0 ? { text: `${tb.icon} ${tb.rank} 층: ${tb.name}`, alert: true } : { text: `다음 ${tb.rank} ${nextBoss}층 ${tb.name}`, alert: false };
   if (g.round === MID_BOSS_ROUND) return { text: '👑 중간 보스: 고블린 왕', alert: true };
@@ -1259,7 +1313,11 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
-function newGame(chapter = ui.g?.chapter || 1, towerStart = 1) {
+function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
+  if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
+    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CHAPTERS.length, raid, mods: modsOf(PROF), deck: PROF.deck.slice() });
+    ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; return;
+  }
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
   const diff = tower ? {} : adaptiveDiff(mods, chapter, deck);           // 챕터: 플레이어 전투력에 맞춘 난이도 (탑은 고정)
