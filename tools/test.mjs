@@ -877,4 +877,29 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const hpOf = s => { s.cells.forEach(f => f.forEach(r => r.fill(null))); s.prepLeft = 1; step(s); step(s); return (s.goblins[0] || {}).maxhp; };
   t('레이드 전투력 보정: 체력 ×2 · 공격 속도 1.5', Math.abs(hpOf(strong) / hpOf(base) - 2) < 0.02 && strong.goblins[0].atkSpd === 1.5);
 }
+// v2.32.0 ☁ 클라우드 저장: 규칙 + 저장/불러오기 왕복 (fetch 가짜)
+{
+  const { readFileSync } = await import('node:fs');
+  const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  const sv = rules.users.$uid.save;
+  t('규칙: users/$uid/save 본인만 쓰기 · 크기 제한', sv && /auth\.uid === \$uid/.test(sv['.write']) && /30000/.test(sv['.validate']) && /hasChildren/.test(sv['.validate']));
+  const db = {}, realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o = {}) => {
+    const path = String(url).split('.firebasedatabase.app/')[1]?.split('.json')[0];
+    if (o.method === 'PUT') db[path] = JSON.parse(o.body);
+    return { ok: true, status: 200, json: async () => (o.method === 'PUT' ? db[path] : db[path] ?? null), text: async () => '' };
+  };
+  const acc = { uid: 'u1', nick: '테스트', idToken: 'tok', refreshToken: 'r', exp: Date.now() + 3600e3 };
+  const empty = await ON.loadCloud(acc);
+  t('클라우드: 저장 없으면 empty', empty.ok && empty.empty);
+  const payload = { v: 1, prof: { gold: 12345, towerBest: 42, upgrades: { twin: 2 } }, unlocked: '6', best: { 1: '21' }, jokes: ['FeFeFe'] };
+  const w = await ON.saveCloud(acc, payload);
+  t('클라우드: 저장 성공 · 서버 구조 {v, at, json}', w.ok && db['users/u1/save']?.v === 1 && typeof db['users/u1/save'].json === 'string' && db['users/u1/save'].at === w.at);
+  const r = await ON.loadCloud(acc);
+  t('클라우드: 불러오기 왕복 일치', r.ok && r.at === w.at && JSON.stringify(r.data) === JSON.stringify(payload));
+  const big = await ON.saveCloud(acc, { pad: 'x'.repeat(ON.CLOUD_MAX) });
+  t('클라우드: 30,000자 초과는 보내지 않음', !big.ok && db['users/u1/save'].at === w.at);
+  t('클라우드: 비로그인 거부', !(await ON.saveCloud(null, payload)).ok && !(await ON.loadCloud(null)).ok);
+  globalThis.fetch = realFetch;
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

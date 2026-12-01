@@ -189,6 +189,26 @@ export async function fetchRanking(storage, force = false) {
   return { ok: true, list: rankMem.list, cached: false, at: now };
 }
 
+// ---------- ☁ 클라우드 저장 (v2.32.0) ----------
+// 서버 구조: users/{uid}/save = { v: 1, at: 저장 시각(ms), json: 진행 데이터 JSON 문자열(최대 30,000자) } · 본인만 읽기/쓰기
+export const CLOUD_MAX = 30000;
+export async function saveCloud(acc, payload) {
+  if (!acc) return { ok: false, msg: '로그인이 필요합니다.' };
+  const body = JSON.stringify(payload); if (body.length > CLOUD_MAX) return { ok: false, msg: '저장 데이터가 너무 큽니다.' };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const at = Date.now();
+  const w = await req(dbUrl(`users/${t.account.uid}/save`, t.account.idToken), json('PUT', { v: 1, at, json: body }));
+  return { ok: w.ok, at, account: t.account, msg: w.ok ? '' : dbErr(w) };
+}
+export async function loadCloud(acc) {
+  if (!acc) return { ok: false, msg: '로그인이 필요합니다.' };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const r = await req(dbUrl(`users/${t.account.uid}/save`, t.account.idToken));
+  if (!r.ok) return { ok: false, msg: dbErr(r), account: t.account };
+  if (!r.body || typeof r.body.json !== 'string') return { ok: true, empty: true, account: t.account };
+  try { return { ok: true, at: +r.body.at || 0, data: JSON.parse(r.body.json), account: t.account }; } catch { return { ok: false, msg: '저장 데이터가 손상되었습니다.', account: t.account }; }
+}
+
 // ---------- 보스 레이드 랭킹 (v2.31.0) ----------
 // 서버 구조: raid/{king|giant|glutton}/{uid} = { nick, sec(처치 시간 1~180초, 더 빠를 때만 갱신), at }
 export const RAID_BOSSES = ['king', 'giant', 'glutton'];

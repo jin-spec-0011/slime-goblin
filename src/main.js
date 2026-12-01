@@ -6,7 +6,7 @@ import {
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud } from './online.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -49,7 +49,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.31.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.32.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -67,6 +67,7 @@ const ui = {
 // ---------- 저장 ----------
 function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 불가 환경 무시 */ } }
+function lsDel(k) { try { localStorage.removeItem(k); } catch { /* 저장 불가 환경 무시 */ } }
 
 // ---------- 캔버스 (통합 전장 1장) ----------
 const boardCv = $('boardCv');
@@ -845,7 +846,56 @@ async function syncFloor(force = false) {
 // 보유 현황(골드·다이아·현자의 돌·탑 최고) 서버 동기화: 운영자 페이지에서 조회 (로그인 플레이어만, 실패해도 게임은 계속)
 async function pushStats(force = false) {
   if (!ACC) return;
+  pushCloud(force);                                    // v2.32.0: 진행 데이터도 계정에 저장
   try { const r = await syncStats(ACC, PROF, force); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.expired) setAcc(null); } catch { /* 무시 */ }
+}
+// ---------- ☁ 클라우드 저장 (v2.32.0) ----------
+// 저장: 프로필(골드·다이아·돌·강화·연구·덱·버닝·탑·레이드) + 챕터 해금/기록 + 비밀 족보 발견. 일시정지 판·기기 설정은 제외
+// PROF.cloudAt = 이 기기가 마지막으로 서버와 맞춘 시각. 서버 저장 시각이 이보다 새로우면(다른 기기에서 플레이) 불러오기 확인 창
+const CLOUD_GAP_MS = 30000; let cloudLast = 0, cloudBusy = false, cloudChecked = false;
+function cloudPayload() {
+  const best = {}; for (const c of CHAPTERS) best[c.id] = lsGet(lsBest(c.id)) || '';
+  const { cloudAt, ...prof } = PROF; void cloudAt;
+  return { v: 1, prof, unlocked: lsGet(LS_UNLOCK) || '1', best, bestRound: lsGet(LS_BEST) || '', jokes: [...foundJokes()] };
+}
+function applyCloud(d, at) {
+  const p = loadProfile({ getItem: () => JSON.stringify({ ...d.prof, v: 1 }) });
+  for (const k of Object.keys(PROF)) delete PROF[k];
+  Object.assign(PROF, p, { cloudAt: at, lastSeen: Date.now() });
+  lsSet(LS_UNLOCK, String(d.unlocked || '1'));
+  for (const c of CHAPTERS) { const v = d.best?.[c.id]; if (v) lsSet(lsBest(c.id), String(v)); else lsDel(lsBest(c.id)); }
+  if (d.bestRound) lsSet(LS_BEST, String(d.bestRound));
+  lsSet(LS_JOKES, JSON.stringify(Array.isArray(d.jokes) ? d.jokes : []));
+  saveProf(true);
+}
+async function pushCloud(force = false) {
+  if (!ACC || cloudBusy || !cloudChecked) return;               // 처음 확인(불러오기 비교)을 마치기 전에는 올리지 않음 (덮어쓰기 사고 방지)
+  const now = Date.now(); if (!force && now - cloudLast < CLOUD_GAP_MS) return;
+  cloudBusy = true; cloudLast = now;
+  try { const r = await saveCloud(ACC, cloudPayload()); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.ok) { PROF.cloudAt = r.at; saveProf(true); } if (r.expired) setAcc(null); } catch { /* 무시 */ }
+  cloudBusy = false;
+}
+const progressText = p => `💰 ${fmt(p?.gold || 0)} · 💎 ${p?.crystals || 0} · 🔮 ${p?.stones || 0} · 🗼 ${p?.towerBest || 0}층`;
+const timeText = ms => { if (!ms) return '-'; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// 로그인 직후 · 앱 시작 시 한 번: 서버와 이 기기 비교
+async function checkCloud(after = showHome, tries = 0) {
+  if (!ACC) return;
+  if ($('modal').classList.contains('hidden') ? !!ui.g : $('mTitle').textContent !== 'Element Slime Defense') {   // 다른 팝업(만화·업데이트 노트 등)·게임 중이면 잠시 뒤 다시 (홈 화면은 기다리지 않음)
+    if (tries < 600) setTimeout(() => checkCloud(after, tries + 1), 1000); return;
+  }
+  let r; try { r = await loadCloud(ACC); } catch { return; }
+  if (r.account) setAcc({ ...ACC, ...r.account });
+  if (!r.ok) return;                                             // 규칙 게시 전·오프라인: 아무것도 안 함 (나중에 다시)
+  const ok = () => { cloudChecked = true; };
+  if (r.empty) { ok(); pushCloud(true); return; }                     // 서버에 없음 → 이 기기 진행을 올림
+  if (PROF.cloudAt && r.at <= PROF.cloudAt) { ok(); pushCloud(); return; }   // 이 기기가 마지막으로 맞춘 뒤 바뀐 것 없음
+  const localAt = PROF.lastSeen || 0, cloudNewer = r.at >= localAt;
+  showModal('☁ 계정 진행 불러오기', `<p>계정에 저장된 진행이 있습니다. 어느 쪽으로 할까요?</p>
+    <div class="cloudcmp"><div class="${cloudNewer ? 'rec' : ''}"><b>☁ 계정</b><span>${progressText(r.data?.prof)}</span><small>저장 ${timeText(r.at)}${cloudNewer ? ' · 더 최근' : ''}</small></div>
+    <div class="${cloudNewer ? '' : 'rec'}"><b>📱 이 기기</b><span>${progressText(PROF)}</span><small>마지막 ${timeText(localAt)}${cloudNewer ? '' : ' · 더 최근'}</small></div></div>
+    <p style="color:var(--sub);font-size:12px">고르지 않은 쪽의 진행은 사라집니다. 일시정지한 판은 이 기기에만 남습니다.</p>`,
+    { okText: '☁ 계정 불러오기', onOk: () => { ok(); applyCloud(r.data, r.at); ui.msg = '☁ 계정 진행을 불러왔습니다.'; after(); },
+      altText: '📱 이 기기 유지', onAlt: () => { ok(); pushCloud(true); after(); } });   // 창을 그냥 닫으면 아무 쪽도 덮어쓰지 않음 (다음 실행 때 다시 물음)
 }
 let adminCache = null;                                // { uid, ok } 세션 동안 1회만 확인
 async function checkAdmin() {
@@ -862,7 +912,7 @@ function showHome() {
   }).join('');
   const acct = ACC
     ? `<div class="acct"><span>👤 <b>${escHtml(ACC.nick)}</b></span><button class="lnk" id="hLogout">로그아웃</button></div>`
-    : `<div class="acct"><span>👤 게스트 <small>랭킹 미등록</small></span><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
+    : `<div class="acct"><span>👤 게스트 <small>☁ 로그인하면 기기를 바꿔도 이어서 할 수 있어요</small></span><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
@@ -893,7 +943,7 @@ function showHome() {
     $('hNotes').parentElement.after(a);
   });
   if ($('hLogin')) $('hLogin').onclick = () => { closeModal(); showAccount('login', showHome); };
-  if ($('hLogout')) $('hLogout').onclick = () => { closeModal(); showModal('로그아웃', `<p><b>${escHtml(ACC.nick)}</b> 계정에서 로그아웃할까요?</p><p style="color:var(--sub)">게임 진행 데이터는 이 기기에 그대로 남습니다.</p>`, { okText: '로그아웃', onOk: () => { setAcc(null); ui.msg = '로그아웃했습니다.'; showHome(); }, altText: '취소', onAlt: showHome }); };
+  if ($('hLogout')) $('hLogout').onclick = () => { closeModal(); showModal('로그아웃', `<p><b>${escHtml(ACC.nick)}</b> 계정에서 로그아웃할까요?</p><p style="color:var(--sub)">게임 진행 데이터는 이 기기와 계정(☁)에 모두 남습니다.</p>`, { okText: '로그아웃', onOk: () => { setAcc(null); PROF.cloudAt = 0; cloudChecked = false; saveProf(true); ui.msg = '로그아웃했습니다.'; showHome(); }, altText: '취소', onAlt: showHome }); };
 }
 
 // 쿠폰: 관리자가 만든 코드를 입력하면 보상 지급 (계정당 1회)
@@ -1013,7 +1063,7 @@ function showAccount(mode = 'signup', after = showHome) {
     busy = false; if ($('aSubmit')) $('aSubmit').disabled = false;
     if (!r.ok) return msg('aMsg', r.msg);
     setAcc(r.account); ui.msg = r.msg;
-    closeModal(); after();
+    closeModal(); after(); cloudChecked = false; checkCloud(after);   // v2.32.0: 계정 진행과 비교
     syncFloor();                                      // 이 기기의 탑 기록을 바로 등록
     pushStats(true);                                  // 보유 현황 동기화
   });
@@ -1374,6 +1424,7 @@ function firstScreen() {
     else showHome();
   }
   syncFloor(); pushStats(true);
+  checkCloud(showHome);                               // v2.32.0: 다른 기기에서 진행했는지 확인
 }
 if (!lsGet('esd.seenComic')) { lsSet('esd.seenComic', '1'); lsSet('esd.seenHelp', '1'); showComic(afterIntro); }
 else afterIntro();

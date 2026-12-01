@@ -365,3 +365,8 @@ canvas { display: block; width: 100%; touch-action: none; border-radius: 6px; }
 .raidleft b { color: var(--accent); }
 .raidtime b { font-size: 24px; color: var(--ok); }
 table.rank tr.me td { color: var(--accent); font-weight: 800; }
+/* v2.32.0 클라우드 저장 비교 */
+.cloudcmp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.cloudcmp > div { background: #222a3a; border: 2px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.cloudcmp > div.rec { border-color: var(--accent); }
+.cloudcmp small { color: var(--sub); }
