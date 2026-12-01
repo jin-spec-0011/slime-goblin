@@ -143,17 +143,18 @@ export function chapterBoost(ch, now = Date.now()) {
 export const SHOP = {
   cat: { icon: '🧪', name: '촉매 +1', base: 2000, desc: '조합·메가에 쓰는 촉매 1개' },
   repair: { icon: '🏰', name: '거점 수리', base: 5000, desc: '거점 체력 최대치의 20% 회복' },
-  slime: { icon: '🫧', name: '슬라임 지급', base: 1500, baseChapter: 5000, desc: '덱 슬라임 1마리 즉시 지급 (챕터: Lv5)' },
+  slime: { icon: '🫧', name: '슬라임 지급', base: 5000, baseChapter: 5000, desc: '덱 슬라임 Lv5 1마리를 빈칸에 즉시 지급 (탑: 💰5,000 × 층/10)' },
 };
 export const SHOP_GROWTH = 1.5, SHOP_REPAIR = 0.2;
-export const shopPrice = (s, k) => Math.round((!s.tower && SHOP[k].baseChapter ? SHOP[k].baseChapter : SHOP[k].base) * Math.pow(SHOP_GROWTH, (s.shop && s.shop[k]) || 0));   // 챕터 Lv5 슬라임은 💰5,000부터 (v2.24.1)
+// v2.31.2: 슬라임은 챕터 · 탑 모두 Lv5 · 탑 가격은 층에 비례 (💰5,000 × 층/10, 최소 💰5,000)
+export const shopBase = (s, k) => (k === 'slime' ? (s.tower ? Math.max(SHOP.slime.baseChapter, Math.round(SHOP.slime.baseChapter * s.round / 10)) : SHOP.slime.baseChapter) : SHOP[k].base);
+export const shopPrice = (s, k) => Math.round(shopBase(s, k) * Math.pow(SHOP_GROWTH, (s.shop && s.shop[k]) || 0));   // 챕터 Lv5 슬라임은 💰5,000부터 (v2.24.1)
 // 살 수 있는지 (골드 제외): { ok, msg }
 export function shopCheck(s, k) {
   if (!SHOP[k]) return err('없는 상품입니다.');
   if (s.phase === 'over' || s.phase === 'won') return err('게임이 끝났습니다.');
   if (k === 'repair' && s.baseHp >= s.mods.baseHp) return err('거점 체력이 가득 차 있습니다.');
-  if (k === 'slime' && !s.tower && !shopLv5Cell(s)) return err('필드에 빈칸이 없어 Lv5 슬라임을 놓을 자리가 없습니다.');
-  if (k === 'slime' && s.tower && slimeCount(s) >= CFG.CAP && !PATH.some(([x, y]) => { const c = s.cells[0][y][x]; return c && c.kind === 'element' && c.lv < CFG.MAX_LV; })) return err('필드가 가득 차 지급할 자리가 없습니다.');
+  if (k === 'slime' && !shopLv5Cell(s)) return err(`필드가 가득 차(${CFG.CAP}/${CFG.CAP}) Lv5 슬라임을 놓을 자리가 없습니다.`);   // v2.31.2: 탑도 빈칸 필수
   return { ok: true };
 }
 // 챕터 상점 Lv5 슬라임 자리: 보스가 없는 빈칸 중 경로 가장 앞쪽
@@ -168,10 +169,10 @@ export function shopApply(s, k) {
   const c = shopCheck(s, k); if (!c.ok) return c;
   if (k === 'cat') s.catalysts += 1;
   if (k === 'repair') { const add = Math.max(1, Math.ceil(s.mods.baseHp * SHOP_REPAIR)); s.baseHp = Math.min(s.mods.baseHp, s.baseHp + add); }
-  if (k === 'slime' && !s.tower) {                           // 챕터: Lv5 슬라임을 빈칸에 즉시 배치 (v2.24.0)
+  if (k === 'slime') {                                       // 챕터 · 탑(v2.31.2): Lv5 슬라임을 빈칸에 즉시 배치
     const [x, y] = shopLv5Cell(s), e = dropElement(s), sl = makeElement(s, e.sym);
     sl.lv = CFG.MAX_LV; recalc(sl); s.cells[0][y][x] = sl; s.fx.push({ k: 'drop', x, y }); computeCounts(s);
-  } else if (k === 'slime' && !addQueue(s)) return err('지급할 자리가 없습니다.');
+  }
   s.shop = { ...(s.shop || {}), [k]: ((s.shop && s.shop[k]) || 0) + 1 };
   say(s, `🛒 ${SHOP[k].name} 구매`);
   return ok(`🛒 ${SHOP[k].icon} ${SHOP[k].name}!`);
@@ -507,11 +508,12 @@ export function combine(s, list) {
 
 const COMBO_KINDS = ['compound', 'fusion', 'joke'];
 export const isComboMegaable = sl => !!sl && COMBO_KINDS.includes(sl.kind);
+export const starMul = n => 1 + CFG.MEGA_STAR_STEP * (Math.max(1, n) - 1);   // ★n 배율
 export const comboMegaCount = s => s.megas.filter(m => m.combo).length;
 // 이 슬라임으로 메가를 만들(또는 ★ 올릴) 수 있는지 (자동 모드 후보 판정)
 export function megaAllowed(s, key, combo) {
   const same = s.megas.find(m => m.key === key + 'M');
-  if (same) return (same.star || 1) < CFG.MEGA_STAR_MUL.length;
+  if (same) return true;                                     // v2.31.2: ★ 상한 없음
   return !combo || comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
 }
 
@@ -530,12 +532,11 @@ export function makeMega(s, list) {
   const same = s.megas.find(m => m.key === sl[0].key + 'M');
   if (same) {
     const star = same.star || 1;
-    if (star >= CFG.MEGA_STAR_MUL.length) return err(`${same.name}은(는) 이미 ★${star}(최대)입니다.`);
-    const r = CFG.MEGA_STAR_MUL[star] / CFG.MEGA_STAR_MUL[star - 1], mx = Math.round(same.maxhp * r);
+    const r = starMul(star + 1) / starMul(star), mx = Math.round(same.maxhp * r);
     same.atk *= r; same.hp = Math.min(mx, same.hp + (mx - same.maxhp)); same.maxhp = mx; same.star = star + 1;
     list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
     computeCounts(s); s.fx.push({ k: 'mega' });
-    say(s, `${same.name} ★${same.star}! (공격·체력 ×${CFG.MEGA_STAR_MUL[star]})`);
+    say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)})`);
     return ok(`${same.name} ★${same.star}`);
   }
   if (combo && comboMegaCount(s) >= CFG.COMBO_MEGA_MAX) return err(`조합 메가는 동시에 ${CFG.COMBO_MEGA_MAX}마리만 가능합니다. 파괴되면 다시 만들 수 있습니다.`);

@@ -573,7 +573,7 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
 // v2.14.0: 전투 중 상점 — 3가지, 가격 따로, 같은 판에서 살 때마다 x1.5
 {
   const g = createGame(301, { chapter: 2 });
-  t('상점 첫 가격: 촉매 2000 · 수리 5000 · 슬라임 5000(챕터) / 1500(탑)', ENG.shopPrice(g, 'cat') === 2000 && ENG.shopPrice(g, 'repair') === 5000 && ENG.shopPrice(g, 'slime') === 5000 && ENG.shopPrice(createGame(1, { tower: 1 }), 'slime') === 1500);
+  t('상점 첫 가격: 촉매 2000 · 수리 5000 · 슬라임 5000(챕터) / 탑 5000 · 50층 25000', ENG.shopPrice(g, 'cat') === 2000 && ENG.shopPrice(g, 'repair') === 5000 && ENG.shopPrice(g, 'slime') === 5000 && ENG.shopPrice(createGame(1, { tower: 1 }), 'slime') === 5000 && ENG.shopPrice(createGame(1, { tower: 50 }), 'slime') === 25000);
   const c0 = g.catalysts; ENG.shopApply(g, 'cat');
   t('촉매 +1 · 다음 가격 3000 (다른 상품 가격은 그대로)', g.catalysts === c0 + 1 && ENG.shopPrice(g, 'cat') === 3000 && ENG.shopPrice(g, 'repair') === 5000);
   t('거점 가득이면 수리 불가', !ENG.shopApply(g, 'repair').ok && ENG.shopPrice(g, 'repair') === 5000);
@@ -585,7 +585,9 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const full = createGame(304, { chapter: 2 }); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (!full.cells[0][y][x]) put(full, 'C', x, y, 0);
   t('챕터 상점 슬라임: 빈칸 없으면 구매 불가', !ENG.shopCheck(full, 'slime').ok);
   const tw = createGame(305, { tower: 1 }); const lv0 = tw.cells.flat(2).filter(Boolean).map(c => c.lv).join(); ENG.shopApply(tw, 'slime');
-  t('탑 상점 슬라임은 기존대로 Lv1', tw.cells.flat(2).filter(Boolean).every(c => c.lv <= 2));
+  t('v2.31.2: 탑 상점 슬라임도 Lv5', tw.cells.flat(2).filter(Boolean).some(c => c.lv === 5));
+  const twf = createGame(306, { tower: 10 }); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (!twf.cells[0][y][x]) put(twf, 'C', x, y, 0);
+  t('v2.31.2: 탑도 25/25면 구매 불가 (골드 소모 없음)', !ENG.shopCheck(twf, 'slime').ok && !ENG.shopApply(twf, 'slime').ok);
   t('새 판이면 가격 초기화', ENG.shopPrice(createGame(302, { chapter: 2 }), 'cat') === 2000);
 }
 // v2.15.0: 탑 시작층 구매 (11·21·31…층, 💰50,000부터 x4) · v2.15.1: 골드 → 💎 교환 제거
@@ -824,12 +826,12 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('메가 ★2: 공격 · 최대 체력 ×1.6, 구역은 그대로 1개', r2.ok && g.megas.length === 1 && m.star === 2 && Math.abs(m.atk - a0 * 1.6) < 1e-6 && m.maxhp === Math.round(h0 * 1.6));
   makeMega(g, three('H', 2));
   t('메가 ★3: 공격 ×2.2', m.star === 3 && Math.abs(m.atk - a0 * 2.2) < 1e-6);
-  t('메가 ★3에서 더 만들 수 없음', !makeMega(g, three('H', 3)).ok);
+  t('v2.31.2: ★ 상한 없음 · ★4 = ×2.8', makeMega(g, three('H', 3)).ok && m.star === 4 && Math.abs(m.atk - a0 * 2.8) < 1e-6);
   g.cells.forEach(f => f.forEach(r => r.fill(null)));
   makeMega(g, three('O', 0));
   t('다른 메가는 두 번째 구역', g.megas.length === 2);
   t('v2.31.1: 구역 제한 없음 · 세 번째 종류도 생성 (겹침 허용)', makeMega(g, three('N', 1)).ok && g.megas.length === 3);
-  t('자동 후보 판정: ★3이면 불가 · 나머지는 가능', ENG.megaAllowed(g, 'O', false) && ENG.megaAllowed(g, 'C', false) && !ENG.megaAllowed(g, 'H', false));
+  t('자동 후보 판정: 같은 메가는 항상 ★ 가능', ENG.megaAllowed(g, 'O', false) && ENG.megaAllowed(g, 'C', false) && ENG.megaAllowed(g, 'H', false));
 }
 // v2.31.0: 탑 20층 쉼터
 {
