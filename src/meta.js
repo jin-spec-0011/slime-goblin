@@ -22,7 +22,6 @@ export const UPGRADES = {
   start: { name: '시작 슬라임',   icon: '🫧', base: 250, growth: 2.4,  max: 5, desc: lv => `${CFG.START_SLIMES + lv * 2}마리` },
   // v2.30.0: 추가 강화 (extra: 시뮬레이션 기준 강화 레벨·난이도 기준 계산에서는 제외)
   twin:  { name: '쌍둥이 소환',   icon: '👯', base: 20000, growth: 3,  max: 5, extra: true, needs: { drop: 4 }, desc: lv => (lv ? `소환할 때 ${lv * 10}% 확률로 1마리 더` : '없음') },
-  jsense: { name: '비밀 조합 감각', icon: '🤫', base: 5000, growth: 2.5, max: 5, extra: true, desc: lv => (lv ? `자동 중 비밀 족보를 ${lv * 10}% 확률로 우선 조합` : '없음') },
 };
 // 해금 조건 (needs: { 강화키: 레벨 })
 export const upgradeLocked = (p, key) => { const n = UPGRADES[key].needs; return n ? Object.entries(n).find(([k, lv]) => (p.upgrades[k] || 0) < lv) || null : null; };
@@ -34,7 +33,7 @@ export const researchCost = lv => 1 + lv;
 
 export function newProfile() {
   return {
-    v: 1, gold: 0, crystals: 0, stones: 0, prestiges: 0,
+    v: 1, gold: 0, crystals: 0, stones: 0, prestiges: 0, recipes: null,   // recipes: 보유 비밀 레시피 키 (v2.38.0, null = 아직 이전 전)
     upgrades: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])),
     research: Object.fromEntries(Object.keys(ATTRS).map(k => [k, 0])),
     deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'],
@@ -48,6 +47,9 @@ export function loadProfile(storage) {
     if (!p || p.v !== 1) return newProfile();
     const base = newProfile();
     const out = { ...base, ...p, upgrades: { ...base.upgrades, ...p.upgrades }, research: { ...base.research, ...p.research } };
+    // v2.38.0 비밀 조합 감각(jsense) 폐지: 들인 골드를 돌려줌 (기본 5,000 · ×2.5)
+    if (out.upgrades.jsense > 0) { let g = 0; for (let l = 0; l < out.upgrades.jsense; l++) g += Math.round(5000 * Math.pow(2.5, l)); out.gold = (out.gold || 0) + g; out.jsenseRefund = g; }
+    delete out.upgrades.jsense;
     // v2.4.0: 덱에서 지급되지 않는 슬라임(물) 제거 -> 덱에 없는 슬라임으로 채움
     out.deck = (Array.isArray(out.deck) ? out.deck : base.deck).filter(sym => DECK_POOL.includes(sym));
     out.deck = [...new Set(out.deck)].slice(0, DECK_SIZE);
@@ -167,7 +169,7 @@ export function modsOf(p) {
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
-    twin: 0.1 * (u.twin || 0), jokeAuto: 0.1 * (u.jsense || 0),
+    twin: 0.1 * (u.twin || 0),   // v2.38.0 비밀 조합 감각(jsense) 폐지
     megaMul: 1 + emeraldBonus(p),                                   // v2.36.0 💚 에메랄드: 메가 공격 · 체력
   };
 }

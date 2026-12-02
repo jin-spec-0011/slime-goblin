@@ -810,12 +810,20 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const cnt = tw => { const g = createGame(5, { chapter: 1, mods: { twin: tw } }); g.goblins = []; g.spawnList = []; let n = 0;
     for (let i = 0; i < 60; i++) { const a = g.cells.flat(2).filter(Boolean).reduce((s, c) => s + c.lv, 0) + g.lost; step(g); n += g.cells.flat(2).filter(Boolean).reduce((s, c) => s + c.lv, 0) + g.lost - a; } return n; };
   t('쌍둥이 50%: 60초 지급량이 약 1.5배', cnt(0.5) > cnt(0) * 1.25);
-  t('시뮬레이션 기준 강화(modsAt)에는 추가 강화 미포함', SIM.modsAt(30, 10).twin === 0 && SIM.modsAt(30, 10).jokeAuto === 0);
+  t('시뮬레이션 기준 강화(modsAt)에는 추가 강화 미포함', SIM.modsAt(30, 10).twin === 0 && !SIM.modsAt(30, 10).jokeAuto);
   // 비밀 조합 감각 100%: 가치와 상관없이 비밀 족보 먼저
   const g = cg(920); g.cells.forEach(f => f.forEach(rw => rw.fill(null))); g.queue = []; g.catalysts = 5; g.round = 6;
-  put(g, 'Fe', 0, 0, 0); put(g, 'Fe', 1, 0, 0); put(g, 'Fe', 2, 0, 0); g.mods.jokeAuto = 1;
-  const done = autoPlay(g, 1);
-  t('비밀 조합 감각 100%: 자동이 FeFeFe를 먼저 조합', done.length === 1 && getCell(g, 0, 0, 0)?.key === 'FEFEFE');
+  // v2.38.0 비밀 레시피 보유제: 레시피가 없으면 비밀 족보가 되지 않음 (일반 규칙 → 혼합물 등)
+  put(g, 'S', 0, 0, 0); put(g, 'U', 1, 0, 0); put(g, 'N', 2, 0, 0);
+  const sel = [[0, 0], [1, 0], [2, 0]].map(([x, y]) => ({ x, y, z: 0 }));
+  g.knownJokes = []; t('레시피 없음: S+U+N은 비밀 족보 아님', ENG.recipeHint(g, sel).state !== 'joke');
+  const r0 = combine(g, sel); t('레시피 없음: 조합하면 혼합물', r0.ok && getCell(g, 0, 0, 0)?.kind === 'mixture');
+  g.cells.forEach(f => f.forEach(rw => rw.fill(null))); g.catalysts = 5;
+  put(g, 'S', 0, 0, 0); put(g, 'U', 1, 0, 0); put(g, 'N', 2, 0, 0); g.knownJokes = ['SUN'];
+  t('레시피 보유: S+U+N = 태양', ENG.recipeHint(g, sel).state === 'joke' && combine(g, sel).joke === 'SUN');
+  t('레시피 제한 없음(null): 테스트 · 시뮬레이션은 예전처럼', ENG.jokeKnown({ knownJokes: null }, 'SUN'));
+  const st = { getItem: () => JSON.stringify({ v: 1, gold: 100, upgrades: { jsense: 2 } }) }, lp = META.loadProfile(st);
+  t('비밀 조합 감각 폐지: 들인 골드 환불 (5,000 + 12,500)', lp.gold === 100 + 17500 && lp.jsenseRefund === 17500 && !('jsense' in lp.upgrades) && !META.UPGRADES.jsense);
 }
 // v2.31.0: 메가 ★ 단계 · 구역 최대 2개
 {

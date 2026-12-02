@@ -420,3 +420,7 @@ img.emi { width: 1.15em; height: auto; vertical-align: -0.2em; image-rendering: 
 .raidbar .rblabels span:last-child { transform: translateX(-100%); }
 .raidbar .rblabels span.got { color: var(--ok); font-weight: 800; }
 .raidbar .rblabels #rbT2 { transform: translateX(-75%); }
+/* v2.38.0 홈 지갑 누르기 · 환생 탭 조각 */
+.wallet span.tap { cursor: pointer; }
+.wallet span.tap:active { border-color: var(--accent); }
+.fragline { background: #222a3a; border-radius: 8px; padding: 6px 10px; font-size: 13px; }

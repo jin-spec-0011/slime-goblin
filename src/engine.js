@@ -40,6 +40,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     log: [], fx: [], counts: {}, autoField: opts.autoField ?? CFG.AUTO_FIELD, chapter, ch,
     floor: 0, floorsOpen: opts.floors ? floorsOpenFor(tower, chapter) : 1,   // 다층 전장은 기능 플래그(opts.floors)일 때만 (v2.26.10: 운영 기본 꺼짐)
     floorCd: 0, floorStore: emptyStore(), chd,
+    knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
   };
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
@@ -451,13 +452,15 @@ export function mergeToNearest(s, pos) {
   return r.ok ? { ...r, to: { x: best.x, y: best.y } } : r;
 }
 
+// v2.38.0 비밀 레시피 보유: knownJokes가 배열이면 그 레시피만 만들 수 있음 (null = 제한 없음: 테스트 · 시뮬레이션)
+export const jokeKnown = (s, key) => !Array.isArray(s.knownJokes) || s.knownJokes.includes(key);
 export function recipeHint(s, list) {
   const sl = list.map(p => getCell(s, p.x, p.y, p.z)).filter(Boolean);
   if (sl.length < 2) return { state: 'none', text: '슬라임 2개 이상을 선택하세요.' };
   if (sl.some(c => !ingKey(c))) return { state: 'bad', text: '원소·속성 슬라임(과 물 역할 H₂O)만 조합할 수 있습니다.' };
   const cnt = {}; sl.forEach(c => { const k = ingKey(c); cnt[k] = (cnt[k] || 0) + 1; });
   // 0) 비밀 족보 (말장난 화학식) - 정확히 일치하면 최우선. 이름은 만들기 전까지 숨김
-  const joke = JOKES.find(j => sameCounts(j.need, cnt));
+  const joke = JOKES.find(j => sameCounts(j.need, cnt) && jokeKnown(s, j.key));   // v2.38.0 레시피를 가진 비밀 족보만 (없으면 일반 규칙 → 혼합물 등)
   if (joke) return { state: 'joke', joke, text: '✨ 뭔가 특별한 반응이 일어날 것 같다...' };
   if (Object.keys(cnt).length < 2) return { state: 'bad', text: '같은 슬라임은 겹치기로 성장합니다.' };
   // 1) 화학 족보 정확히 일치 -> 화합물 150%
@@ -633,21 +636,13 @@ function bestAutoAction(s) {
       offer(gain, () => combine(s, list.map(({ x, y, z }) => ({ x, y, z }))), `자동 조합: ${label}`);
     };
     // 3-1) 정해진 재료가 있는 족보(비밀·화학): 원소별로 레벨 높은 순 후보에서 필요 수만큼
-    for (const r of [...JOKES, ...RECIPES]) {
+    for (const r of [...JOKES.filter(j => jokeKnown(s, j.key)), ...RECIPES]) {   // v2.38.0 보유한 비밀 레시피만
       const pick = []; let okAll = true;
       for (const [k, n] of Object.entries(r.need)) {
         const cand = els.filter(c => ingKey(c.sl) === k && !pick.includes(c)).sort((p, q) => q.sl.lv - p.sl.lv || p.idx - q.idx);
         if (cand.length < n) { okAll = false; break; } pick.push(...cand.slice(0, n));
       }
       if (!okAll) continue;
-      // v2.30.0 비밀 조합 감각: 비밀 족보가 가능해진 '그 재료 조합'마다 한 번 확률 판정 → 성공하면 가치와 상관없이 먼저 조합
-      if (s.mods.jokeAuto > 0 && JOKES.includes(r)) {
-        const sig = r.key + ':' + pick.map(c => c.sl.id).sort().join(',');
-        s.jokeTried ||= {};
-        if (!(sig in s.jokeTried)) s.jokeTried[sig] = s.rng() < s.mods.jokeAuto;
-        if (s.jokeTried[sig]) { const list = pick.slice().sort((p, q) => p.idx - q.idx);
-          return { gain: 1e9, run: () => combine(s, list.map(({ x, y, z }) => ({ x, y, z }))), msg: `🤫 비밀 조합 감각: ${r.label}` }; }
-      }
       tryList(pick);
     }
     // 3-2) 속성 합성: 서로 다른 속성 2마리의 모든 쌍

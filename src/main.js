@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.37.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.38.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -706,6 +706,7 @@ function showUpgrades(tab = 'up', after = null) {
     const gain = stoneGain(PROF);
     body = `<p>환생하면 <b>골드와 골드 강화가 초기화</b>되고, 영구적으로 강해지는 <b>🔮 현자의 돌</b>을 받습니다.</p>
       ${gain ? `<p style="color:var(--danger)">⚠ 보유 골드가 사라집니다. 먼저 쓰세요.</p>` : ''}
+      <p class="fragline">🧩 조각 <b>${PROF.frag | 0}/10</b> <span style="color:var(--sub)">· 무한의 탑 10층 단위 도달마다 적립 · 10개 = 🔮 1개 (판이 정상 종료될 때)</span></p>
       <p style="font-size:16px">🔮 보유 ${PROF.stones}개 · 지금 환생하면 <b>+${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 기록을 더 올려야 함'})</span>`}</p>
       <div class="stonebonus"><span>현재 보너스</span><b>⚔ 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}%</b><b>💰 골드 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%</b>${gain ? `<span>환생 후</span><b class="up">⚔ 공격 +${Math.round(STONE_ATK * 100 * (PROF.stones + gain))}%</b><b class="up">💰 골드 +${Math.round(STONE_GOLD * 100 * (PROF.stones + gain))}%</b>` : ''}</div>
       <button class="btn ${gain ? '' : 'cant'}" id="doPrestige" style="width:100%;min-height:48px">🔮 환생하기</button>`;
@@ -811,7 +812,7 @@ function codexList(kind) {
   return JOKES.map(j => j.key);
 }
 function showCodex(after, tab = 'element', lv = 1) {
-  const mods = modsOf(PROF), found = foundJokes();
+  const mods = modsOf(PROF), found = foundJokes(), owned = ownedJokes();   // v2.38.0 보유 레시피 = 받은 레시피 + 직접 만든 족보
   // 운영자 계정(김진세 등 admins 등록 계정)은 비밀 족보 전체 공개 + 조합법 표시 (v2.27.3). 확인 전이면 확인 후 다시 그림
   const adminAll = !!(ACC && adminCache && adminCache.uid === ACC.uid && adminCache.ok);
   if (ACC && !(adminCache && adminCache.uid === ACC.uid)) checkAdmin().then(ok => { if (ok && $('mTitle').textContent === '📚 도감') showCodex(after, tab, lv); }).catch(() => {});
@@ -821,17 +822,17 @@ function showCodex(after, tab = 'element', lv = 1) {
   const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}</button>`).join('')}
     <span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span></div>`;
   const cards = codexList(tab).map(key => {
-    const secret = tab === 'joke' && !found.has(key);
-    if (secret && !adminAll) return '<div class="cx-card locked"><div class="cx-img">❓</div><b>???</b><small>아직 발견하지 못한 비밀 족보</small></div>';
+    const secret = tab === 'joke' && !owned.has(key);
+    if (secret && !adminAll) return '<div class="cx-card locked"><div class="cx-img">❓</div><b>???</b><small>레시피 미보유 · 챕터를 클리어하면 무작위로 받아요</small></div>';
     const b = codexSlime(tab, key, {}, lv), s = codexSlime(tab, key, mods, lv); if (!b || !s) return '';
     const at = s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
     const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
     return `<div class="cx-card"><img class="cx-img" src="assets/slime_${key}.png" alt="" onerror="this.style.visibility='hidden'">
       <b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
       <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span><small>효과: ${sts}${s.pierce ? ' · 방어 관통' : ''}</small>
-      ${tab === 'joke' && adminAll ? `<small class="cx-admin">🛠 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미발견' : ''}</small>` : ''}</div>`;
+      ${tab === 'joke' && (adminAll || owned.has(key)) ? `<small class="cx-admin">${adminAll && secret ? '🛠' : '📜'} 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}</small>` : ''}</div>`;
   }).join('');
-  const jokeNote = tab === 'joke' ? `<p class="cx-note">발견 ${found.size}/${JOKES.length} · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '발견하지 못한 족보는 숨겨집니다.'}</p>` : '';
+  const jokeNote = tab === 'joke' ? `<p class="cx-note">📜 레시피 보유 ${owned.size}/${JOKES.length} · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '챕터를 클리어할 때마다 무작위로 1개 받습니다. 레시피가 없으면 같은 재료로 조합해도 혼합물이 됩니다.'}</p>` : '';
   showModal('📚 도감', head + tabs + jokeNote + `<div class="cx-grid">${cards}</div>`, { okText: '닫기', onOk: after || null });
   document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
   document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, tab, +el.dataset.cxlv); });
@@ -963,7 +964,7 @@ function showHome() {
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
-  const wallet = `<div class="wallet${PROF.emerald ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정">💎 <b>${num(PROF.crystals)}</b></span><span title="현자의 돌 ${PROF.stones}개: 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${num(PROF.stones)}</b>${PROF.frag ? `<small class="frag">+${PROF.frag}/10</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">${EM_ICON} <b>${PROF.emerald}</b></span>` : ''}</div>`;
+  const wallet = `<div class="wallet${PROF.emerald ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.frag ? `<small class="frag">+${PROF.frag}/10</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">${EM_ICON} <b>${PROF.emerald}</b></span>` : ''}</div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
@@ -973,6 +974,8 @@ function showHome() {
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
     <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
+  $('wCrys').onclick = () => { closeModal(); showUpgrades('res', showHome); };   // v2.38.0 💎 → 강화 · 연구
+  $('wStone').onclick = () => { closeModal(); showUpgrades('pre', showHome); };  // v2.38.0 🔮 → 강화 · 환생
   $('hTower').onclick = () => { closeModal(); showTower(); };
   $('hRaid').onclick = () => { closeModal(); if (towerUnlocked()) showRaid(); else showModal('⚔ 보스 레이드', `<p>챕터 ${CORE_CHAPTERS}을(를) 클리어하면 열립니다.</p>`, { okText: '◀ 홈', onOk: showHome }); };
   if ($('hResume')) $('hResume').onclick = () => { closeModal(); resumeSaved(); };
@@ -1121,6 +1124,14 @@ function showAccount(mode = 'signup', after = showHome) {
 // ---------- 비밀 족보 발견 기록 ----------
 const LS_JOKES = 'esd.jokes';
 const foundJokes = () => { try { return new Set(JSON.parse(lsGet(LS_JOKES) || '[]')); } catch { return new Set(); } };
+// v2.38.0 비밀 레시피 보유: 챕터를 클리어할 때마다 아직 없는 레시피 1개를 무작위로 받음. 레시피가 없으면 그 조합은 혼합물 등 일반 규칙으로 처리
+//  이전 버전에서 이미 만들어 본(발견한) 비밀 족보는 보유한 것으로 이어 받음
+if (!Array.isArray(PROF.recipes)) { PROF.recipes = [...foundJokes()].filter(k => JOKES.some(j => j.key === k)); saveProf(true); }
+const ownedJokes = () => new Set([...PROF.recipes, ...foundJokes()]);
+function grantRecipe() {
+  const left = JOKES.filter(j => !PROF.recipes.includes(j.key)); if (!left.length) return null;
+  const j = left[Math.floor(Math.random() * left.length)]; PROF.recipes.push(j.key); saveProf(true); return j;
+}
 function discoverJoke(key, quiet = false) {
   const found = foundJokes(), j = JOKES.find(x => x.key === key); if (!j) return;
   const isNew = !found.has(key); found.add(key); lsSet(LS_JOKES, JSON.stringify([...found]));
@@ -1146,7 +1157,7 @@ function showComic(after = null) {
 function showHelp(after = null) {
   const rec = RECIPES.map(r => `<tr><td>${r.label} ${r.name}</td><td>${Object.entries(r.need).map(([k, v]) => v > 1 ? `${k}×${v}` : k).join(' + ')}</td><td>${STATUS[r.st.name].label}</td></tr>`).join('');
   const els = ELEMENTS.map(e => `<tr><td>${e.label || e.sym} ${e.label ? '' : e.name}</td><td>${ATTRS[e.attr].icon} ${ATTRS[e.attr].label}</td><td>${STATUS[e.st.name].label}</td><td>${e.noDrop ? 'H₂O로만' : 'R' + e.unlock}</td></tr>`).join('');
-  const fj = foundJokes();
+  const fj = ownedJokes();
   const jokeRows = () => JOKES.map(j => fj.has(j.key)
     ? `<tr><td><b>${j.label}</b> ${j.name}</td><td>${needText(j.need)}</td><td>${j.st.map(s => STATUS[s.name].label).join('·')}${j.onCreate?.baseHp ? '·거점+' + j.onCreate.baseHp : ''}${j.onCreate?.catalysts ? '·촉매+' + j.onCreate.catalysts : ''}${j.healAura ? '·회복' : ''}</td></tr>`
     : `<tr><td>???</td><td>???</td><td>💡 ${j.hint}</td></tr>`).join('');
@@ -1161,7 +1172,7 @@ function showHelp(after = null) {
     <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해집니다(★마다 +0.6배, 상한 없음). <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)는 <b>동시에 ${CFG.COMBO_MEGA_MAX}마리</b>만, 파괴되면 다시 만들 수 있습니다(혼합물 불가).</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
-    <p><b>비밀 족보</b> (${foundJokes().size}/${JOKES.length} 발견): 말도 안 되지만 위트 있는 '화학식'. 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다. 같은 원소끼리도 됩니다.</p>
+    <p><b>비밀 족보</b> (레시피 ${ownedJokes().size}/${JOKES.length} 보유): 말도 안 되지만 위트 있는 '화학식'. <b>챕터를 클리어할 때마다 레시피를 1개씩 무작위로</b> 받고, 레시피가 있는 족보만 만들 수 있습니다(없으면 혼합물). 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다.</p>
     <table><tr><th>비밀 족보</th><th>재료</th><th>힌트·효과</th></tr>${jokeRows()}</table>
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
@@ -1395,12 +1406,14 @@ function checkEnd() {
     const next = won ? n + 1 : 0, last = n >= CHAPTERS.length, tw = won && n === CORE_CHAPTERS;   // v2.36.0: 챕터 5 클리어 = 탑 · 레이드 + 챕터 6 열림
     if (next && unlocked() < next) lsSet(LS_UNLOCK, String(next));
     // v2.36.0 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 (환생해도 유지 · 메가 공격 · 체력 +5%씩, 최대 +30%)
+    const rcp = won ? grantRecipe() : null;   // v2.38.0 챕터 클리어마다 비밀 레시피 1개
+    const rcpLine = rcp ? `<p class="burnbonus">📜 <b>비밀 레시피 획득!</b> ${rcp.label} ${rcp.name} = <b>${needText(rcp.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length} · 조합 모드에서 만들 수 있어요)</small></p>` : '';
     let emLine = '';
     if (won && last && !PROF.emeraldCycle) { PROF.emerald = (PROF.emerald | 0) + 1; PROF.emeraldCycle = true; saveProf(true); emLine = `<p class="burnbonus">${EM_ICON} <b>에메랄드 +1</b> (보유 ${PROF.emerald}개 · 메가 슬라임 +${Math.round(emeraldBonus(PROF) * 100)}%)</p>`; }
     else if (won && last) emLine = `<p style="color:var(--sub)">${EM_ICON} 이번 회차 에메랄드는 이미 받았습니다. 환생하면 다시 받을 수 있어요.</p>`;
     const body = `<p>챕터 ${n} <b>${g.ch.name}</b> · 도달 라운드 <b>${g.round}</b> · 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>
       <p>최고 기록: ${best > CFG.ROUNDS ? '클리어' : `라운드 ${best}`}</p>
-      ${earned}${burnLine}${bonusLine}${emLine}${tw ? '<p>🔓 <b>무한의 탑 · 보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
+      ${earned}${burnLine}${bonusLine}${rcpLine}${emLine}${tw ? '<p>🔓 <b>무한의 탑 · 보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
     if (won) showModal(`챕터 ${n} 클리어!`, body, last ? { okText: '🏠 홈', onOk: showHome } : { okText: tw ? '무한의 탑 도전' : `챕터 ${next} 시작`, onOk: () => startGame(tw ? CHAPTERS.length + 1 : next, showHome), altText: tw ? `챕터 ${next} 시작` : '🏠 홈', onAlt: tw ? () => startGame(next, showHome) : showHome });
     else showModal('거점 함락', body + '<p style="color:var(--sub)">번 골드로 강화하고 다시 도전하세요. (홈 화면 ⬆ 강화)</p>', { okText: '다시 하기', onOk: () => startGame(n, showHome), altText: '🏠 홈', onAlt: showHome });
   }
@@ -1515,13 +1528,13 @@ function frame(t) {
 function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
     const mods = modsOf(PROF), deck = PROF.deck.slice();
-    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods, deck, raidScale: raidScale(raid, mods, deck) });
+    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods, deck, raidScale: raidScale(raid, mods, deck), knownJokes: PROF.recipes });
     ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; return;
   }
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
   const diff = tower ? {} : adaptiveDiff(mods, chapter, deck);           // 챕터: 플레이어 전투력에 맞춘 난이도 (탑은 고정)
-  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON });
+  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON, knownJokes: PROF.recipes });
   if (tower) ui.g.fragFrom = ui.g.round;
   ui.commitGold = 0; ui.commitCrys = 0;
   resetUi(); ui.msg = !tower && chDebuffText(chapter) ? `⚠ 챕터 ${chapter} 디버프: ${chDebuffText(chapter)}` : '';   // v2.37.0 시작 안내 (안내창)
@@ -1563,6 +1576,7 @@ function firstScreen() {
   checkCloud(showHome);                               // v2.32.0: 다른 기기에서 진행했는지 확인
   checkGrant();                                       // v2.34.0 운영자 개별 지급
   attTick();                                          // v2.35.0 누적 접속일
+  if (PROF.jsenseRefund) { ui.msg = `🤫 비밀 조합 감각이 폐지되어 💰${PROF.jsenseRefund.toLocaleString()}을 돌려드렸습니다.`; delete PROF.jsenseRefund; saveProf(true); }   // v2.38.0
   syncRaidReset().then(ch => { if (ch && $('mTitle').textContent === 'Element Slime Defense' && !$('modal').classList.contains('hidden')) showHome(); });   // v2.33.3 레이드 횟수 초기화
 }
 if (!lsGet('esd.seenComic')) { lsSet('esd.seenComic', '1'); lsSet('esd.seenHelp', '1'); showComic(afterIntro); }
