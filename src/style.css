@@ -405,3 +405,18 @@ img.emi { width: 1.15em; height: auto; vertical-align: -0.2em; image-rendering: 
 .wallet b { flex-shrink: 0; }
 /* v2.37.0 챕터 디버프 표시 */
 .chbtn .chdbf { color: #ffb3a8; font-size: 12px; }
+/* v2.37.1 보스 레이드 체력 구간 막대 (위쪽 버튼 줄 자리) */
+.raidbar[hidden], .metabar[hidden] { display: none !important; }
+.raidbar { background: var(--panel); border: 2px solid #ff7a5a; border-radius: 12px; padding: 6px 10px 4px; display: flex; flex-direction: column; gap: 3px; }
+.raidbar .rbtop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; white-space: nowrap; overflow: hidden; }
+.raidbar .rbtop b { color: var(--accent); }
+.raidbar .rbtop span { color: var(--sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.raidbar .rbtop span b { color: var(--text); }
+.raidbar .rbtrack { position: relative; height: 14px; background: #1f2636; border-radius: 7px; overflow: hidden; }
+.raidbar .rbtrack i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #ff5a5a, #ff9a3c 55%, #ffd34d); transition: width .3s; }
+.raidbar .tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, .75); }
+.raidbar .rblabels { position: relative; height: 15px; font-size: 10px; color: var(--sub); }
+.raidbar .rblabels span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.raidbar .rblabels span:last-child { transform: translateX(-100%); }
+.raidbar .rblabels span.got { color: var(--ok); font-weight: 800; }
+.raidbar .rblabels #rbT2 { transform: translateX(-75%); }

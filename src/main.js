@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.37.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.37.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -414,11 +414,25 @@ function renderQueue() {
   for (const c of box.children) c.classList.toggle('sel', ui.sel?.t === 'q' && ui.sel.id === +c.dataset.id);
 }
 
+// v2.37.1 보스 레이드 진행 막대: 깎은 체력(보상 기준 = 가장 많이 깎았던 값) · 30 / 60 / 90% · 처치 구간 표시
+function renderRaidBar(g) {
+  const on = !!g.raid, bar = $('raidBar'), meta = document.querySelector('.metabar');
+  if (bar.hidden === on) { bar.hidden = !on; if (meta) meta.hidden = on; }
+  if (!on) return;
+  const pct = g.phase === 'won' ? 100 : Math.max(0, Math.min(100, g.raidPct || 0)), b = g.goblins.find(o => o.type === g.raid);
+  const now = b ? Math.max(0, Math.round(100 * b.hp / b.maxhp)) : g.phase === 'won' ? 0 : 100;
+  const tier = pct >= 100 ? 4 : pct >= 90 ? 3 : pct >= 60 ? 2 : pct >= 30 ? 1 : 0, next = [30, 60, 90, 100][tier];
+  $('rbName').textContent = `${BOSS_INFO[g.raid].icon} ${BOSS_INFO[g.raid].name}`;
+  $('rbInfo').innerHTML = `깎은 체력 <b>${pct}%</b> · 남은 체력 ${now}%${next ? ` · 다음 <b>${next === 100 ? '처치' : next + '%'}</b>` : ' · 🏆 처치!'}`;
+  $('rbFill').style.width = `${pct}%`;
+  for (let i = 0; i < 4; i++) $(`rbT${i}`).classList.toggle('got', tier > i);
+}
 function renderHud() {
   const g = ui.g;
   $('hRound').textContent = g.raid ? '레이드' : g.tower ? `탑${g.round}` : `${g.chapter}-${g.round}`;
   { const bl = burnLevel(PROF), el = $('mBurn'); el.hidden = true; /* v2.28.3: 버닝은 판 위 정보줄에 표시 (위쪽 버튼 줄에서는 숨김) */ el.textContent = `🔥×${BURN_MULS[bl]}`; el.title = `골드 버닝 ${bl}단계: 챕터 골드 ×${BURN_MULS[bl]} (챕터 승리 +1 · 패배 -1)`; }
   $('mGold').textContent = fmt(PROF.gold); $('mCrys').textContent = fmt(PROF.crystals); $('mStone').textContent = fmt(PROF.stones);
+  renderRaidBar(g);                                   // v2.37.1 레이드: 위쪽 버튼 줄 자리에 보스 체력 구간 막대
   $('hBase').textContent = Math.max(0, Math.ceil(g.baseHp));   // 거점 피해가 소수일 수 있어 올림 표시
   $('hBase').style.color = g.baseHp <= 5 ? 'var(--danger)' : '';
   $('hCount').textContent = `${slimeCount(g)}/${CFG.CAP}`;
