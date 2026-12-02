@@ -88,7 +88,7 @@ if (process.argv[1] && process.argv[1].endsWith('sim.mjs')) {
   const N = +process.argv[2] || 30;
   let wins = 0, stalls = 0; const reach = Array(11).fill(0); const hpLeft = [], golds = [], crys = [], floors = [];
   for (let seed = 1; seed <= N; seed++) {
-    const s = createGame(seed, { chapter: CHAPTER, mods: profileMods(), tower: TOWER, deck: process.env.DECK ? newProfile().deck : undefined, unlocked: process.env.UL !== undefined ? +process.env.UL : CHAPTER - 1 });
+    const s = createGame(seed, { chapter: CHAPTER, mods: profileMods(), tower: TOWER, deck: process.env.DECKSYMS ? process.env.DECKSYMS.split(',') : process.env.DECK ? newProfile().deck : undefined, unlocked: process.env.UL !== undefined ? +process.env.UL : CHAPTER - 1 });
     let t = 0;
     while (s.phase !== 'over' && s.phase !== 'won' && t++ < (TOWER ? 20000 : 3000)) { if (MODE === 'auto') autoPlay(s); else ai(s); step(s); }
     golds.push(s.gold); crys.push(s.crystals); floors.push(s.round);
