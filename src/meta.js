@@ -110,12 +110,15 @@ export const deckReady = deck => Array.isArray(deck) && deck.length === DECK_SIZ
 export const RECIPE_DROP_BY_CH = { 1: 0.03, 2: 0.04, 3: 0.05, 4: 0.06, 5: 0.07, 6: 0.1, 7: 0.12, 8: 0.15, 9: 0.2, 10: 0.25 };
 export const RECIPE_DROP = 0.05, RECIPE_PIECES = 4;
 export const recipeDropRate = ch => RECIPE_DROP_BY_CH[ch] ?? RECIPE_DROP;
-export function recipeDrop(p, rnd = Math.random(), allOwned = false, ch = 0) {
-  if (allOwned || rnd >= (ch ? recipeDropRate(ch) : RECIPE_DROP)) return { piece: false, complete: false };
-  p.rpiece = (p.rpiece | 0) + 1;
-  if (p.rpiece >= RECIPE_PIECES) { p.rpiece = 0; return { piece: true, complete: true }; }
-  return { piece: true, complete: false };
+// v2.40.1 레시피별 조각: 조각마다 아직 없는 레시피 중 하나(무작위)의 조각 · 같은 레시피 조각 RECIPE_PIECES개 = 그 레시피 완성
+export function recipeDrop(p, rnd = Math.random(), unowned = [], ch = 0, rnd2 = Math.random()) {
+  if (!unowned.length || rnd >= (ch ? recipeDropRate(ch) : RECIPE_DROP)) return { piece: false, complete: false };
+  const key = unowned[Math.min(unowned.length - 1, Math.floor(rnd2 * unowned.length))];
+  p.rpieces ||= {}; p.rpieces[key] = (p.rpieces[key] | 0) + 1;
+  if (p.rpieces[key] >= RECIPE_PIECES) { delete p.rpieces[key]; return { piece: true, complete: true, key, n: RECIPE_PIECES }; }
+  return { piece: true, complete: false, key, n: p.rpieces[key] };
 }
+export const piecesTotal = p => Object.values(p?.rpieces || {}).reduce((a, v) => a + (v | 0), 0);
 export const recordGain = p => (p.towerBest >= PRESTIGE_MIN_FLOOR ? Math.max(0, Math.floor(Math.pow(p.towerBest / 5, 1.5)) - (p.stonesFromBest || 0)) : 0);
 // v2.39.1 🧩 환생 기회: 탑 조각 10개 = 1회. 환생할 때 1회당 🔮 +1 (기록을 못 넘겨도 환생 가능) · 환생하면 모두 사용
 export const chanceGain = p => Math.max(0, p.preChance | 0);

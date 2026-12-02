@@ -1084,17 +1084,24 @@ for (const c of CHAPTERS) {
   { const a = mk(), b = mk(); jk(a, 'ALCH', 0, 4); for (const s of [a, b]) { s.phase = 'run'; s.spawnList = []; s.goblins = []; s.gold = 0; step(s); }
     t('연금술 실패작: 라운드 종료 시 골드 추가', a.gold > b.gold); }
 }
-// v2.39.2 레시피 조각: 챕터 승리 시 3% · 4개 = 레시피 1개
+// v2.40.1 레시피별 조각: 아직 없는 레시피 중 무작위 하나의 조각 · 같은 레시피 4개 = 완성
 {
-  const p = META.newProfile();
-  t('레시피 조각: 5% 미만이면 조각 +1', META.recipeDrop(p, 0.04).piece && p.rpiece === 1 && !META.recipeDrop(p, 0.05).piece && p.rpiece === 1);
-  META.recipeDrop(p, 0); META.recipeDrop(p, 0); const r = META.recipeDrop(p, 0);
-  t('레시피 조각: 4개 모이면 완성 → 0으로', r.complete && p.rpiece === 0);
-  t('레시피 조각: 모두 보유하면 안 나옴', !META.recipeDrop(p, 0, true).piece && p.rpiece === 0);
-  t('레시피 조각 기댓값: 승리 약 80회당 레시피 1개', Math.round(META.RECIPE_PIECES / META.RECIPE_DROP) === 80);
+  const p = META.newProfile(), U = ['a', 'b', 'c'];
+  const r1 = META.recipeDrop(p, 0.04, U, 0, 0.5);
+  t('레시피 조각: 5% 미만이면 무작위 레시피 조각 +1', r1.piece && r1.key === 'b' && p.rpieces.b === 1 && !META.recipeDrop(p, 0.05, U, 0, 0.5).piece && META.piecesTotal(p) === 1);
+  META.recipeDrop(p, 0, U, 0, 0.5); META.recipeDrop(p, 0, U, 0, 0.5); const r = META.recipeDrop(p, 0, U, 0, 0.5);
+  t('레시피 조각: 같은 레시피 4개면 그 레시피 완성 · 조각 정리', r.complete && r.key === 'b' && !('b' in p.rpieces));
+  const r2 = META.recipeDrop(p, 0, U, 0, 0.99);
+  t('레시피 조각: 다른 레시피 조각은 따로 쌓임', r2.key === 'c' && p.rpieces.c === 1 && !r2.complete);
+  t('레시피 조각: 모두 보유하면 안 나옴', !META.recipeDrop(p, 0, [], 0).piece && META.piecesTotal(p) === 1);
+  t('레시피 조각 기본 확률 5% · 4개', META.RECIPE_DROP === 0.05 && META.RECIPE_PIECES === 4);
   const rt = META.RECIPE_DROP_BY_CH;
   t('챕터별 확률: 1~10 모두 있고 어려울수록 높거나 같음', [1,2,3,4,5,6,7,8,9,10].every(c => rt[c] > 0) && [2,3,4,5,6,7,8,9,10].every(c => rt[c] >= rt[c - 1]));
   t('챕터별 확률: 1~5 평균 5%', Math.abs(([1,2,3,4,5].reduce((s, c) => s + rt[c], 0) / 5) - 0.05) < 1e-9);
-  { const q = META.newProfile(); t('챕터 1은 3% 미만에서만 · 챕터 10은 25% 미만이면', !META.recipeDrop(q, 0.04, false, 1).piece && META.recipeDrop(q, 0.24, false, 10).piece); }
+  { const q = META.newProfile(); t('챕터 1은 3% 미만에서만 · 챕터 10은 25% 미만이면', !META.recipeDrop(q, 0.04, U, 1).piece && META.recipeDrop(q, 0.24, U, 10).piece); }
+  // 시뮬: 39종 · 첫 레시피 완성까지 필요한 조각 수 평균 (약 38)
+  let sum = 0; const N = 4000;
+  for (let i = 0; i < N; i++) { const q = {}; const K = Array.from({ length: 39 }, (_, k) => 'k' + k); let n = 0; for (;;) { n++; if (META.recipeDrop(q, 0, K).complete) break; } sum += n; }
+  t(`첫 레시피 완성 평균 조각 ${(sum / N).toFixed(1)}개 (30~45)`, sum / N > 30 && sum / N < 45);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
