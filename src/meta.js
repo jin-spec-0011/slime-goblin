@@ -107,8 +107,8 @@ export const deckReady = deck => Array.isArray(deck) && deck.length === DECK_SIZ
 // 현자의 돌 = (탑 최고 층 / 5)^1.5 (예: 20층 8개, 40층 22개). 이미 받은 만큼은 빼고 지급
 // v2.39.2 📜 레시피 조각: 챕터 승리 시 RECIPE_DROP 확률로 조각 1개, RECIPE_PIECES개 모으면 아직 없는 레시피 1개 (무작위)
 // v2.39.3 챕터 난이도별 확률: 1~5챕터 3→7% (평균 5%), 고난도 6~10챕터 10→25%
-export const RECIPE_DROP_BY_CH = { 1: 0.03, 2: 0.04, 3: 0.05, 4: 0.06, 5: 0.07, 6: 0.1, 7: 0.12, 8: 0.15, 9: 0.2, 10: 0.25 };
-export const RECIPE_DROP = 0.05, RECIPE_PIECES = 4;
+export const RECIPE_DROP_BY_CH = { 1: 0.04, 2: 0.05, 3: 0.06, 4: 0.07, 5: 0.08, 6: 0.11, 7: 0.13, 8: 0.16, 9: 0.21, 10: 0.26 };   // v2.42.0 전 챕터 +1%p
+export const RECIPE_DROP = 0.06, RECIPE_PIECES = 4;
 export const recipeDropRate = ch => RECIPE_DROP_BY_CH[ch] ?? RECIPE_DROP;
 // v2.40.1 레시피별 조각: 조각마다 아직 없는 레시피 중 하나(무작위)의 조각 · 같은 레시피 조각 RECIPE_PIECES개 = 그 레시피 완성
 export function recipeDrop(p, rnd = Math.random(), unowned = [], ch = 0, rnd2 = Math.random()) {

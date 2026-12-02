@@ -1088,17 +1088,17 @@ for (const c of CHAPTERS) {
 {
   const p = META.newProfile(), U = ['a', 'b', 'c'];
   const r1 = META.recipeDrop(p, 0.04, U, 0, 0.5);
-  t('레시피 조각: 5% 미만이면 무작위 레시피 조각 +1', r1.piece && r1.key === 'b' && p.rpieces.b === 1 && !META.recipeDrop(p, 0.05, U, 0, 0.5).piece && META.piecesTotal(p) === 1);
+  t('레시피 조각: 6% 미만이면 무작위 레시피 조각 +1', r1.piece && r1.key === 'b' && p.rpieces.b === 1 && !META.recipeDrop(p, 0.06, U, 0, 0.5).piece && META.piecesTotal(p) === 1);
   META.recipeDrop(p, 0, U, 0, 0.5); META.recipeDrop(p, 0, U, 0, 0.5); const r = META.recipeDrop(p, 0, U, 0, 0.5);
   t('레시피 조각: 같은 레시피 4개면 그 레시피 완성 · 조각 정리', r.complete && r.key === 'b' && !('b' in p.rpieces));
   const r2 = META.recipeDrop(p, 0, U, 0, 0.99);
   t('레시피 조각: 다른 레시피 조각은 따로 쌓임', r2.key === 'c' && p.rpieces.c === 1 && !r2.complete);
   t('레시피 조각: 모두 보유하면 안 나옴', !META.recipeDrop(p, 0, [], 0).piece && META.piecesTotal(p) === 1);
-  t('레시피 조각 기본 확률 5% · 4개', META.RECIPE_DROP === 0.05 && META.RECIPE_PIECES === 4);
+  t('레시피 조각 기본 확률 6% · 4개', META.RECIPE_DROP === 0.06 && META.RECIPE_PIECES === 4);
   const rt = META.RECIPE_DROP_BY_CH;
   t('챕터별 확률: 1~10 모두 있고 어려울수록 높거나 같음', [1,2,3,4,5,6,7,8,9,10].every(c => rt[c] > 0) && [2,3,4,5,6,7,8,9,10].every(c => rt[c] >= rt[c - 1]));
-  t('챕터별 확률: 1~5 평균 5%', Math.abs(([1,2,3,4,5].reduce((s, c) => s + rt[c], 0) / 5) - 0.05) < 1e-9);
-  { const q = META.newProfile(); t('챕터 1은 3% 미만에서만 · 챕터 10은 25% 미만이면', !META.recipeDrop(q, 0.04, U, 1).piece && META.recipeDrop(q, 0.24, U, 10).piece); }
+  t('챕터별 확률: 1~5 평균 6%', Math.abs(([1,2,3,4,5].reduce((s, c) => s + rt[c], 0) / 5) - 0.06) < 1e-9);
+  { const q = META.newProfile(); t('챕터 1은 4% 미만에서만 · 챕터 10은 26% 미만이면', !META.recipeDrop(q, 0.04, U, 1).piece && META.recipeDrop(q, 0.25, U, 10).piece); }
   // 시뮬: 39종 · 첫 레시피 완성까지 필요한 조각 수 평균 (약 38)
   let sum = 0; const N = 4000;
   for (let i = 0; i < N; i++) { const q = {}; const K = Array.from({ length: 39 }, (_, k) => 'k' + k); let n = 0; for (;;) { n++; if (META.recipeDrop(q, 0, K).complete) break; } sum += n; }
