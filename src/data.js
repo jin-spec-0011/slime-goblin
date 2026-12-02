@@ -194,7 +194,7 @@ export const JOKES = [
   { key: 'CON',    label: 'CON',    name: '팝콘',       need: { C: 1, O: 1, N: 1 },    hint: '영화관 간식의 재료',           color: '#fff6d8', hp: 36, atk: 9,  def: 1, st: [{ name: 'explode', every: 2, mul: 1.0 }] },
   { key: 'HUSH',   label: 'HUSH',   name: '쉿',         need: { H: 2, U: 1, S: 1 },    hint: '도서관에서는 조용히',          color: '#3a4a8a', hp: 42, atk: 7,  def: 2, st: [{ name: 'stun', every: 2, dur: 1 }] },
   { key: 'COOKER', label: '전기밥솥', name: '전기밥솥', need: { FIRE: 1, WATER: 1, ELEC: 1 }, hint: '불·물·전기로 밥을 짓는 기계', color: '#e8eef8', hp: 70, atk: 4, def: 4, healAura: 0.04, st: [{ name: 'slow', every: 2, dur: 1 }] },
-  { key: 'NADIVE', label: 'Na+물',  name: '나트륨 다이빙', need: { Na: 1, WATER: 1 },   hint: '절대 물에 넣지 마시오',        color: '#4aa8ff', hp: 30, atk: 10, def: 0, st: [{ name: 'explode', every: 2, mul: 2.0 }] },
+  { key: 'NADIVE', label: 'Na+물×2',  name: '나트륨 다이빙', need: { Na: 1, WATER: 2 },   hint: '절대 물에 넣지 마시오',        color: '#4aa8ff', hp: 30, atk: 10, def: 0, st: [{ name: 'explode', every: 2, mul: 2.0 }] },
   { key: 'FEFEFE', label: 'FeFeFe', name: '철벽',       need: { Fe: 3 },               hint: '철철철',                       color: '#6a7080', hp: 110, atk: 4, def: 9, st: [{ name: 'defdown', every: 1, dur: 3, val: 2, cap: 10 }] },
   // ---- v2.28.0 신규 비밀 족보 8종 ----
   { key: 'NACHO',  label: 'NaCHO',  name: '나초',       need: { Na: 1, C: 1, H: 1, O: 1 }, hint: '바삭한 멕시코 과자',       color: '#f2c24a', hp: 40, atk: 10, def: 1, st: [{ name: 'explode', every: 2, mul: 1.2 }, { name: 'burn', every: 1, dur: 2, mul: 0.5 }] },
@@ -203,7 +203,7 @@ export const JOKES = [
   { key: 'COCO',   label: 'COCO',   name: '코코',       need: { C: 2, O: 2 },          hint: '단단한 열대 열매',             color: '#8a5a3a', hp: 90, atk: 4,  def: 7, st: [{ name: 'stun', every: 3, dur: 1 }] },
   { key: 'LION',   label: 'LiON',   name: '라이온',     need: { Li: 1, O: 1, N: 1 },   hint: '초원의 왕',                    color: '#f0a83a', hp: 50, atk: 13, def: 2, st: [{ name: 'chain', every: 1, mul: 0.6 }, { name: 'stun', every: 4, dur: 1 }] },
   { key: 'UFO',    label: 'UFO',    name: '유에프오',   need: { U: 1, F: 1, O: 1 },    hint: '하늘의 미확인 비행 물체',      color: '#a89ae8', hp: 44, atk: 11, def: 1, st: [{ name: 'float', every: 2, dur: 2 }, { name: 'radiate', every: 1, dur: 2, mul: 0.5 }] },
-  { key: 'CAN',    label: 'CAN',    name: '캔',         need: { Ca: 1, N: 1 },         hint: '따는 뚜껑이 달린 통',          color: '#e8e8e8', hp: 95, atk: 4,  def: 8, st: [{ name: 'slow', every: 1, dur: 2 }] },
+  { key: 'CAN',    label: 'CAN',    name: '캔',         need: { Ca: 1, N: 2 },         hint: '따는 뚜껑이 달린 통',          color: '#e8e8e8', hp: 95, atk: 4,  def: 8, st: [{ name: 'slow', every: 1, dur: 2 }] },
   { key: 'HIHI',   label: 'HIHI',   name: '하이',       need: { H: 2, I: 2 },          hint: '반갑게 두 번 인사',            color: '#f0f0ff', hp: 40, atk: 6,  def: 2, healAura: 0.03, st: [{ name: 'freeze', every: 2, dur: 1 }] },
   // ---------- v2.39.0 신규 비밀 족보 20종 (fx: 특수 효과 · effect: 도감 설명) ----------
   // 1) 원소 기호 영단어

@@ -170,8 +170,9 @@ t('거점 0 → 패배', s.phase === 'over');
   t('S + O + S = 구조 신호 (거점 +3)', C([2, 0], [3, 0], [4, 0]).joke === 'SOS' && s4.baseHp === hp0 + 3);
   const c0 = s4.catalysts; ['H', 'O', 'H', 'O', 'H'].forEach((k, i) => put(s4, k, i, 1, 0)); put(s4, 'O', 0, 2, 0);
   t('H×3 + O×3 = 산타 (촉매 +2, 사용 1)', C([0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2]).joke === 'HOHOHO' && s4.catalysts === c0 - 1 + 2);
-  put(s4, 'Na', 1, 2, 0); put(s4, 'WATER', 2, 2, 0);
-  t('Na + 물 = 나트륨 다이빙 (감전수보다 우선)', C([1, 2], [2, 2]).joke === 'NADIVE');
+  put(s4, 'Na', 1, 2, 0); put(s4, 'WATER', 2, 2, 0); put(s4, 'WATER', 3, 2, 0);
+  t('Na + 물 = 감전수 (먼저 있던 속성 합성 우선)', recipeHint(s4, [{ x: 1, y: 2, z: 0 }, { x: 2, y: 2, z: 0 }]).state === 'fusion');
+  t('Na + 물×2 = 나트륨 다이빙 (v2.39.0 재료 변경)', C([1, 2], [2, 2], [3, 2]).joke === 'NADIVE');
   put(s4, 'FIRE', 0, 3, 0); put(s4, 'WATER', 1, 3, 0); put(s4, 'ELEC', 2, 3, 0);
   t('불 + 물 + 전기 = 전기밥솥', C([0, 3], [1, 3], [2, 3]).joke === 'COOKER');
   put(s4, 'Fe', 1, 4, 0); const nb = getCell(s4, 1, 4, 0); nb.hp = 1;
@@ -292,7 +293,7 @@ for (const c of CHAPTERS) {
   put(w, 'FIRE', 1, 0, 0);
   w.knownJokes = []; t('H₂O + 불 = 수증기 (온천 레시피 없을 때)', recipeHint(w, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]).fusion?.key === 'STEAM'); w.knownJokes = null;
   put(w, 'Na', 2, 0, 0);
-  t('Na + H₂O = 나트륨 다이빙 (비밀 족보)', recipeHint(w, [{ x: 2, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]).joke?.key === 'NADIVE');
+  t('Na + H₂O = 감전수 (H₂O도 물 역할 · 속성 합성)', recipeHint(w, [{ x: 2, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]).state === 'fusion');
   t('다른 화합물은 여전히 조합 재료 불가', (() => { put(w, 'H', 3, 3, 0); put(w, 'Cl', 4, 3, 0); combine(w, [{ x: 3, y: 3, z: 0 }, { x: 4, y: 3, z: 0 }]); return recipeHint(w, [{ x: 3, y: 3, z: 0 }, { x: 1, y: 0, z: 0 }]).state === 'bad'; })());
   const d = createGame(72, { chapter: 2 }); let water = 0;
   for (let i = 0; i < 400; i++) { step(d); d.queue = []; }
@@ -1031,7 +1032,7 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const key = n => JSON.stringify(Object.entries(n).sort());
   t('족보끼리 재료 중복 없음', new Set(JOKES.map(j => key(j.need))).size === JOKES.length);
   const attrOf = k => ELEMENTS.find(e => e.sym === k).attr, NEWK = new Set(NEW);
-  t('신규 비밀 족보가 화학 족보 · 속성 합성(서로 다른 속성 2마리)을 가리지 않음', JOKES.filter(j => NEWK.has(j.key)).every(j => !RECIPES.some(r => key(r.need) === key(j.need)) && !(Object.keys(j.need).length === 2 && Object.values(j.need).every(v => v === 1) && attrOf(Object.keys(j.need)[0]) !== attrOf(Object.keys(j.need)[1]))));
+  t('모든 비밀 족보가 화학 족보 · 속성 합성(서로 다른 속성 2마리)을 가리지 않음 (먼저 있던 합성 우선)', JOKES.every(j => !RECIPES.some(r => key(r.need) === key(j.need)) && !(Object.keys(j.need).length === 2 && Object.values(j.need).every(v => v === 1) && attrOf(Object.keys(j.need)[0]) !== attrOf(Object.keys(j.need)[1]))));
   t('모든 재료가 원소 · 순수 속성', JOKES.every(j => Object.keys(j.need).every(k => ELEMENTS.some(e => e.sym === k))));
   // 조합: 온천(불+물) · 누전(물+전기)
   const mk = () => { const s = cg(77); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.catalysts = 9; s.round = 3; s.phase = 'run'; s.spawnList = ['normal']; s.dropAcc = -1e9; return s; };
