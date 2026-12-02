@@ -142,7 +142,7 @@ jobs:
             [ -n "${{ steps.key.outputs.fp }}" ] && echo "- 업로드 키 SHA-256: \`${{ steps.key.outputs.fp }}\`"
             echo "- 파일: $(ls out | tr '\n' ' ')"
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: android-${{ steps.ver.outputs.name }}
           path: out/
