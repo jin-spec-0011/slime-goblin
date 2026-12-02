@@ -1,0 +1,43 @@
+{
+  "packageId": "io.github.jinspec0011.slimedefense",
+  "host": "jin-spec-0011.github.io",
+  "name": "Element Slime Defense",
+  "launcherName": "슬라임디펜스",
+  "display": "standalone",
+  "themeColor": "#2B3447",
+  "themeColorDark": "#2B3447",
+  "navigationColor": "#2B3447",
+  "navigationColorDark": "#2B3447",
+  "navigationDividerColor": "#2B3447",
+  "navigationDividerColorDark": "#2B3447",
+  "backgroundColor": "#2B3447",
+  "enableNotifications": false,
+  "startUrl": "/slime-goblin/index.html",
+  "iconUrl": "https://jin-spec-0011.github.io/slime-goblin/icons/icon-512.png",
+  "maskableIconUrl": "https://jin-spec-0011.github.io/slime-goblin/icons/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./upload-keystore.jks",
+    "alias": "upload"
+  },
+  "appVersionCode": 2027000,
+  "appVersionName": "2.27.0",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://jin-spec-0011.github.io/slime-goblin/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://jin-spec-0011.github.io/slime-goblin/",
+  "minSdkVersion": 21,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": []
+}
