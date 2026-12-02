@@ -1148,4 +1148,17 @@ for (const c of CHAPTERS) {
   const m = ENG.craftable(s).find(v => v.type === 'mega'), r = makeMega(s, m.list);
   t('추천 메가 실행 → 메가 생성', r.ok && s.megas.length === 1);
 }
+// v2.42.3 겹치기 전용 자동: 조합 · 메가는 하지 않음
+{
+  const s = createGame(41, { chapter: 2 }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 3; s.catalysts = 9; s.knownJokes = [];
+  const put = (k, sym, lv) => { const [x, y] = PATH[k]; s.queue.unshift({ id: Math.random(), sym }); placeFromQueue(s, 0, x, y, 0); getCell(s, x, y, 0).lv = lv; };
+  put(0, 'H', 2); put(1, 'H', 2); put(2, 'O', 2); put(3, 'Fe', 5); put(4, 'Fe', 5); put(5, 'Fe', 5); put(6, 'C', 1); put(7, 'C', 1);
+  s.autoMergeOnly = true; s.queue = [];
+  for (let i = 0; i < 6; i++) autoPlay(s, 4);
+  const kinds = PATH.map(([x, y]) => getCell(s, x, y, 0)).filter(Boolean);
+  t('겹치기 전용: 조합 · 메가 안 함 (촉매 그대로 · 메가 0)', s.catalysts === 9 && s.megas.length === 0 && kinds.every(c => c.kind === 'element'));
+  t('겹치기 전용: 같은 슬라임은 겹침 (C Lv1+Lv1 → Lv2)', kinds.some(c => c.key === 'C' && c.lv === 2));
+  s.autoMergeOnly = false; for (let i = 0; i < 6; i++) autoPlay(s, 4);
+  t('자동(전부): 조합 · 메가를 함', s.catalysts < 9 || s.megas.length > 0);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

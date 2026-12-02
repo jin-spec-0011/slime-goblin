@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.42.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.42.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -444,13 +444,14 @@ function renderHud() {
   $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
   $('bCombo').classList.toggle('on', ui.combo);
   $('bCombo').textContent = ui.megaMode ? '취소' : ui.combo ? '조합 실행' : '조합';
-  $('bMega').classList.toggle('on', !!ui.megaMode || (ui.auto && !!g.megaFirst));
-  $('bMega').textContent = ui.auto ? (g.megaFirst ? '메가우선' : '메가') : '메가';
+  $('bMega').classList.toggle('on', !!ui.megaMode || (fullAuto() && !!g.megaFirst));
+  $('bMega').textContent = fullAuto() ? (g.megaFirst ? '메가우선' : '메가') : '메가';
   $('bMega').disabled = !g.tower && g.round < CFG.MEGA_ROUND;
   $('bSpeed').textContent = `×${ui.speed}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
-  $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
+  $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').classList.toggle('merge', ui.auto === 2); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
+  $('bAuto').textContent = ui.auto === 2 ? '겹치기' : '자동';   // v2.42.3 끔 → 자동 → 겹치기 전용 → 끔
 }
 
 function setInfo(html) {
@@ -501,7 +502,7 @@ function tapCell(cell) {
   const g = ui.g, now = performance.now(), lt = ui.lastTap;
   const dbl = lt && now - lt.t < DOUBLE_TAP_MS && lt.x === cell.x && lt.y === cell.y && lt.z === cell.z;
   ui.lastTap = dbl ? null : { ...cell, t: now };
-  if (dbl && !ui.auto && !ui.combo && getCell(g, cell.x, cell.y, cell.z)) {
+  if (dbl && !fullAuto() && !ui.combo && getCell(g, cell.x, cell.y, cell.z)) {
     const r = mergeToNearest(g, cell); flash(r); ui.sel = null;
     if (r.ok && r.to) { const i = PATH_IDX.get(`${r.to.x},${r.to.y}`); if (i !== undefined) ui.floats.push({ idx: i, text: '⬆Lv', col: '#6be08a', t0: now, dx: 0 }); }
     return;
@@ -632,14 +633,17 @@ $('bCombo').onclick = () => {
 };
 $('bMega').onclick = () => {
   // 자동 중에는 메가 버튼 = '메가 우선' 켜기/끄기 (조합보다 메가를 먼저 만듦)
-  if (ui.auto) { ui.g.megaFirst = !ui.g.megaFirst; ui.msg = ui.g.megaFirst ? '🤖 메가 우선 ON: Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다' : '🤖 메가 우선 OFF'; render(); return; }
+  if (fullAuto()) { ui.g.megaFirst = !ui.g.megaFirst; ui.msg = ui.g.megaFirst ? '🤖 메가 우선 ON: Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다' : '🤖 메가 우선 OFF'; render(); return; }
   if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; ui.msg = ''; ui.megaMode = true; render(); return; }
   if (ui.megaMode) { flash(makeMega(ui.g, ui.comboList)); ui.combo = false; ui.megaMode = false; ui.comboList = []; render(); }
 };
 $('bHelp').onclick = () => showComic();
 // ---------- 자동 조합 모드 (방치형): 끄기 전까지 매 틱 최적 행동 실행 ----------
-ui.auto = lsGet('esd.auto') === '1';
+// v2.42.3 ui.auto: 0 끔 · 1 자동(전부) · 2 겹치기 전용 (배치 · 같은 슬라임 겹치기만, 조합 · 메가는 직접)
+ui.auto = ({ '1': 1, '2': 2 })[lsGet('esd.auto')] || 0;
+const fullAuto = () => ui.auto === 1;
 function runAuto() {
+  ui.g.autoMergeOnly = ui.auto === 2;
   const done = autoPlay(ui.g);
   for (const d of done) {
     ui.msg = `🤖 ${d.msg}`;
@@ -648,11 +652,14 @@ function runAuto() {
   return done.length;
 }
 $('bAuto').onclick = () => {
-  ui.auto = !ui.auto; lsSet('esd.auto', ui.auto ? '1' : '0');
-  if (ui.auto && ui.megaMode) ui.g.megaFirst = true;               // 메가를 누른 상태에서 자동 → 메가 우선
-  if (!ui.auto) { ui.g.megaFirst = false; ui.g.autoMode = false; }
+  ui.auto = (ui.auto + 1) % 3; lsSet('esd.auto', String(ui.auto));   // 끔 → 자동 → 겹치기 전용 → 끔
+  if (fullAuto() && ui.megaMode) ui.g.megaFirst = true;            // 메가를 누른 상태에서 자동 → 메가 우선
+  if (!fullAuto()) ui.g.megaFirst = false;
+  if (!ui.auto) ui.g.autoMode = false;
+  ui.g.autoMergeOnly = ui.auto === 2;
   ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
-  ui.msg = ui.auto ? (ui.g.megaFirst ? '🤖 자동 ON · 메가 우선: 조합보다 메가를 먼저 만듭니다' : '🤖 자동 조합 ON: 끌 때까지 최적의 조합·배치를 계속합니다 (메가 버튼 = 메가 우선)') : '자동 조합 OFF';
+  ui.msg = ui.auto === 1 ? (ui.g.megaFirst ? '🤖 자동 ON · 메가 우선: 조합보다 메가를 먼저 만듭니다' : '🤖 자동 ON: 배치 · 겹치기 · 조합 · 메가를 모두 자동으로 (한 번 더 누르면 겹치기 전용)')
+    : ui.auto === 2 ? '🫧 겹치기 전용: 배치 · 같은 슬라임 겹치기만 자동, 조합 · 메가는 직접 (한 번 더 누르면 끔)' : '자동 OFF';
   if (ui.auto) runAuto();
   render();
 };
@@ -1530,7 +1537,7 @@ function renderTut() {
     b.innerHTML = mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
       : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`;
     b.onclick = () => {
-      if (ui.auto) { ui.msg = '자동 조합 중에는 추천 조합을 쓸 수 없습니다.'; render(); return; }
+      if (fullAuto()) { ui.msg = '자동 중에는 추천 조합을 쓸 수 없습니다. (겹치기 전용 모드에서는 가능)'; render(); return; }
       ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
       const r = mega ? makeMega(ui.g, c.list) : combine(ui.g, c.list); flash(r);
       if (r.ok && r.joke) discoverJoke(r.joke);

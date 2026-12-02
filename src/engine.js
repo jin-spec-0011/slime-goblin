@@ -661,9 +661,11 @@ function bestAutoAction(s) {
   for (const a of filled) for (const b of filled) {
     if (a === b || a.idx > b.idx || a.sl.key !== b.sl.key || a.sl.lv + b.sl.lv > CFG.MAX_LV) continue;
     if (!['element', 'compound', 'fusion', 'joke'].includes(a.sl.kind)) continue;
-    offer(V(levelUp(a.sl, b.sl.lv), a.idx) - V(a.sl, a.idx) - V(b.sl, b.idx) + refillValue(s) * posW(b.idx),
+    const g0 = V(levelUp(a.sl, b.sl.lv), a.idx) - V(a.sl, a.idx) - V(b.sl, b.idx) + refillValue(s) * posW(b.idx);
+    offer(s.autoMergeOnly ? Math.max(g0, 1) : g0,   // v2.42.3 겹치기 전용: 같은 슬라임은 항상 겹침
       () => moveSlime(s, b, a), `${a.sl.label} 겹치기 Lv${a.sl.lv + b.sl.lv}`);
   }
+  if (s.autoMergeOnly) return best;   // v2.42.3 겹치기 전용 자동: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
   if (s.catalysts > 0) {
     const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음

@@ -484,3 +484,6 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 /* v2.42.2 추천 조합: 비밀 족보 · 메가 강조 */
 .reco.joke { border-color: #c9a23a; background: rgba(201,162,58,.14); }
 .reco.mega { border-color: #b06cff; background: rgba(176,108,255,.14); }
+
+/* v2.42.3 겹치기 전용 자동 */
+#bAuto.merge { background: #2f6f8f; border-color: #5ab0d8; }
