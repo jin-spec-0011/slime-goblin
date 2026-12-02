@@ -2,7 +2,7 @@
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
+  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.41.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.42.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -702,6 +702,12 @@ function showUpgrades(tab = 'up', after = null) {
     }).join('');
   } else if (tab === 'res') {
     body = `<p style="color:var(--sub)">💎 ${fmt(PROF.crystals)} 보유 · 속성 연구 1레벨당 그 속성 슬라임 공격 +${Math.round(RESEARCH_PER * 100)}%. 원소 결정은 챕터 클리어, 탑 5층마다, 비밀 족보 첫 발견으로 얻습니다.</p>` +
+      (() => {   // v2.42.0 💎 메가 강화 (확률)
+        const lv = megaUpLv(PROF), rate = megaUpRate(PROF), hi = lv >= MEGA_UP.rates.length, f = PROF.megaFail | 0;
+        return `<div class="megaup"><div class="uprow"><span class="ic">🌀</span><span class="tx"><b>메가 강화 Lv${lv}</b><span>메가 공격 · 체력 +${Math.round(megaUpBonus(PROF) * 100)}%${emeraldBonus(PROF) ? ` <small>(💚 에메랄드 +${Math.round(emeraldBonus(PROF) * 100)}% 별도)</small>` : ''}</span></span>
+          <button class="btn ${PROF.crystals < MEGA_UP.cost ? 'cant' : ''}" id="megaUpBtn">💎 ${MEGA_UP.cost}</button></div>
+          <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%) · <b>성공률 ${Math.round(rate * 100)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +1%p, 최대 ${Math.round((MEGA_UP.high + MEGA_UP.pity * MEGA_UP.pityMax) * 100)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small></div>`;
+      })() +
       Object.entries(ATTRS).map(([a, at]) => {
         const lv = PROF.research[a], cost = researchCost(lv);
         return `<div class="uprow"><span class="ic">${at.icon}</span><span class="tx"><b>${at.label} 연구 Lv${lv}</b><span>공격 +${Math.round(lv * RESEARCH_PER * 100)}%</span></span>
@@ -722,6 +728,8 @@ function showUpgrades(tab = 'up', after = null) {
   const reopen = (r, t2) => { ui.msg = r.msg; if (r.ok) { saveProf(true); setMods(ui.g, modsOf(PROF)); } closeModal(); showUpgrades(t2, after); };
   for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => reopen(buyUpgrade(PROF, b.dataset.buy), 'up');
   for (const b of document.querySelectorAll('[data-res]')) b.onclick = () => reopen(buyResearch(PROF, b.dataset.res), 'res');
+  const mub = document.getElementById('megaUpBtn');
+  if (mub) mub.onclick = () => { if (mub.disabled) return; mub.disabled = true; const r = buyMegaUp(PROF); if (r.ok) sfx(r.success ? 'win' : 'lose'); reopen(r, 'res'); };
   const pb = document.getElementById('doPrestige');
   if (pb) pb.onclick = () => {
     const r = prestige(PROF); ui.msg = r.msg;
@@ -887,7 +895,7 @@ async function syncFloor(force = false) {
 // 보유 현황(골드·다이아·현자의 돌·탑 최고) 서버 동기화: 운영자 페이지에서 조회 (로그인 플레이어만, 실패해도 게임은 계속)
 // v2.40.0 운영자 페이지에 보일 진행 현황 (챕터 · 레시피 · 에메랄드 · 환생 · 조각 · 접속일 · 강화 합계 · 버닝 · ☁ 저장 시각)
 function statsExtra() {
-  return { ...PROF, rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
+  return { ...PROF, megaUp: megaUpLv(PROF), rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
     upSum: Object.values(PROF.upgrades || {}).reduce((a, v) => a + (v | 0), 0), burn: burnLevel(PROF) };
 }
 async function pushStats(force = false) {

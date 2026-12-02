@@ -477,7 +477,7 @@ export const statsOf = p => ({
   gold: nn(p?.gold), crystals: nn(p?.crystals), stones: nn(p?.stones), towerBest: nn(p?.towerBest),
   // v2.40.0 운영자 페이지용 진행 현황 (main.js statsExtra에서 채움)
   chCleared: nn(p?.chCleared), chOpen: nn(p?.chOpen), recipes: nn(Array.isArray(p?.recipes) ? p.recipes.length : p?.recipes), rpiece: nn(p?.rpiece),
-  emerald: nn(p?.emerald), prestiges: nn(p?.prestiges), preChance: nn(p?.preChance), frag: nn(p?.frag), att: nn(p?.att),
+  emerald: nn(p?.emerald), megaUp: nn(p?.megaUp), prestiges: nn(p?.prestiges), preChance: nn(p?.preChance), frag: nn(p?.frag), att: nn(p?.att),
   upSum: nn(p?.upSum), burn: nn(p?.burn), cloudAt: nn(p?.cloudAt),
 });
 export async function syncStats(acc, profile, force = false) {

@@ -150,6 +150,24 @@ export function addFrags(p, n) {
 // v2.36.0 💚 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 · 1개당 메가 +5%, 최대 +30% · 환생해도 유지
 export const EMERALD_STEP = 0.05, EMERALD_MAX = 0.3;
 export const emeraldBonus = p => Math.min(EMERALD_MAX, EMERALD_STEP * Math.max(0, (p?.emerald | 0)));
+// v2.42.0 💎 메가 강화: 시도 1회 💎20 · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
+//   성공률: Lv0→1 100% · 1→2 80% · 2→3 60% · 3→4 40% · 4→5 20% · Lv5 이후 5% (실패마다 +1%p, 최대 10%, 성공하면 초기화)
+export const MEGA_UP = { cost: 20, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5 };
+export const megaUpLv = p => Math.max(0, p?.megaUp | 0);
+export const megaUpBonus = p => MEGA_UP.step * megaUpLv(p);
+export function megaUpRate(p) {
+  const lv = megaUpLv(p);
+  if (lv < MEGA_UP.rates.length) return MEGA_UP.rates[lv];
+  return MEGA_UP.high + MEGA_UP.pity * Math.min(MEGA_UP.pityMax, Math.max(0, p?.megaFail | 0));
+}
+export function buyMegaUp(p, rnd = Math.random()) {
+  if ((p.crystals | 0) < MEGA_UP.cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${MEGA_UP.cost} 필요)` };
+  const lv = megaUpLv(p), rate = megaUpRate(p);
+  p.crystals -= MEGA_UP.cost;
+  if (rnd < rate) { p.megaUp = lv + 1; p.megaFail = 0; return { ok: true, success: true, rate, msg: `✨ 메가 강화 성공! Lv${lv + 1} (메가 +${Math.round(megaUpBonus(p) * 100)}%)` }; }
+  if (lv >= MEGA_UP.rates.length) p.megaFail = Math.min(MEGA_UP.pityMax, (p.megaFail | 0) + 1);
+  return { ok: true, success: false, rate, msg: `💥 메가 강화 실패 (Lv${lv} 유지 · 다음 성공률 ${Math.round(megaUpRate(p) * 100)}%)` };
+}
 // 게임 엔진에 넘길 보정값
 // 챕터 골드 버닝 (v2.18.0): 챕터를 이기면 +1단계, 지면 -1단계 (0~5) · 챕터 골드에만 적용
 export const BURN_MULS = [1, 1.3, 1.6, 2, 2.5, 3];
@@ -188,7 +206,7 @@ export function modsOf(p) {
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
     twin: 0.1 * (u.twin || 0),   // v2.38.0 비밀 조합 감각(jsense) 폐지
-    megaMul: 1 + emeraldBonus(p),                                   // v2.36.0 💚 에메랄드: 메가 공격 · 체력
+    megaMul: 1 + emeraldBonus(p) + megaUpBonus(p),                  // v2.36.0 💚 에메랄드 + v2.42.0 💎 메가 강화: 메가 공격 · 체력
   };
 }
 

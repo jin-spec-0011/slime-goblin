@@ -24,7 +24,7 @@ function profileMods() {
   const p = newProfile();
   for (const k of Object.keys(p.upgrades)) if (!UPGRADES[k].extra) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, UP) : UP;
   for (const k of Object.keys(p.research)) p.research[k] = RES;
-  p.stones = opt('stones', 0);
+  p.stones = opt('stones', 0); p.megaUp = opt('mega', 0);
   return modsOf(p);
 }
 if (process.env.ATK_EXP) CFG.TOWER_ATK_EXP = +process.env.ATK_EXP;

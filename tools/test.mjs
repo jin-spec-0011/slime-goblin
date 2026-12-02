@@ -1104,4 +1104,18 @@ for (const c of CHAPTERS) {
   for (let i = 0; i < N; i++) { const q = {}; const K = Array.from({ length: 39 }, (_, k) => 'k' + k); let n = 0; for (;;) { n++; if (META.recipeDrop(q, 0, K).complete) break; } sum += n; }
   t(`첫 레시피 완성 평균 조각 ${(sum / N).toFixed(1)}개 (30~45)`, sum / N > 30 && sum / N < 45);
 }
+// v2.42.0 💎 메가 강화
+{
+  const M = META, p = M.newProfile(); p.crystals = 1000;
+  t('메가 강화: Lv0→1 100% · 💎20', M.megaUpRate(p) === 1 && M.buyMegaUp(p, 0.999).success && p.megaUp === 1 && p.crystals === 980);
+  t('메가 강화: Lv1→2 80% (0.8 이상이면 실패 · 레벨 유지 · 누적 없음)', M.megaUpRate(p) === 0.8 && !M.buyMegaUp(p, 0.8).success && p.megaUp === 1 && (p.megaFail | 0) === 0);
+  p.megaUp = 5;
+  t('메가 강화: Lv5 이후 5%', Math.abs(M.megaUpRate(p) - 0.05) < 1e-9);
+  for (let i = 0; i < 7; i++) M.buyMegaUp(p, 0.99);
+  t('메가 강화: 실패마다 +1%p, 최대 10%', p.megaFail === 5 && Math.abs(M.megaUpRate(p) - 0.10) < 1e-9 && p.megaUp === 5);
+  t('메가 강화: 성공하면 실패 누적 초기화', M.buyMegaUp(p, 0.05).success && p.megaUp === 6 && p.megaFail === 0);
+  t('메가 강화: 레벨당 메가 +5% (에메랄드와 합산)', (() => { const q = M.newProfile(); q.megaUp = 4; q.emerald = 2; return Math.abs(M.modsOf(q).megaMul - 1.3) < 1e-9; })());
+  t('메가 강화: 다이아 부족이면 실패 · 차감 없음', (() => { const q = M.newProfile(); q.crystals = 19; const r = M.buyMegaUp(q, 0); return !r.ok && q.crystals === 19 && !q.megaUp; })());
+  t('메가 강화: 환생해도 유지', (() => { const q = M.newProfile(); q.megaUp = 3; q.towerBest = 60; M.prestige(q); return q.megaUp === 3; })());
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

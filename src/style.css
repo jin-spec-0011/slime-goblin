@@ -475,3 +475,8 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 /* v2.41.1 클리어 화면 다시 시도 · 홈 버튼 줄 */
 .endbtns { margin-top: 14px; }
 .endbtns .btn { min-height: 48px; font-size: 15px; }
+
+/* v2.42.0 메가 강화 */
+.megaup { border: 1px solid #c9a23a; background: rgba(201,162,58,.10); border-radius: 12px; padding: 6px 8px 8px; margin: 8px 0 12px; }
+.megaup .uprow { border: 0; padding-left: 0; padding-right: 0; }
+.megaup > small { display: block; font-size: 12px; color: var(--sub); line-height: 1.5; }
