@@ -471,3 +471,7 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 .rw-tile > small { display: block; font-size: 11px; color: var(--sub); overflow-wrap: anywhere; }
 .rw-tile.gold { border-color: #c9a23a; background: rgba(201,162,58,.12); }
 .rw-tile.none { opacity: .45; }
+
+/* v2.41.1 클리어 화면 다시 시도 · 홈 버튼 줄 */
+.endbtns { margin-top: 14px; }
+.endbtns .btn { min-height: 48px; font-size: 15px; }

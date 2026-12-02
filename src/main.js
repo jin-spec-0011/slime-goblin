@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.41.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.41.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1471,8 +1471,13 @@ function checkEnd() {
     const body = `<p>챕터 ${n} <b>${g.ch.name}</b> · 도달 라운드 <b>${g.round}</b> · 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>
       <p>최고 기록: ${best > CFG.ROUNDS ? '클리어' : `라운드 ${best}`}</p>
       ${rewardCard(g, bonus, rd, rj, emGot)}${burnLine}${bonusLine}${rcpLine}${emLine}${tw ? '<p>🔓 <b>무한의 탑 · 보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
-    if (won) showModal(`챕터 ${n} 클리어!`, body, last ? { okText: '🏠 홈', onOk: showHome } : { okText: tw ? '무한의 탑 도전' : `챕터 ${next} 시작`, onOk: () => startGame(tw ? CHAPTERS.length + 1 : next, showHome), altText: tw ? `챕터 ${next} 시작` : '🏠 홈', onAlt: tw ? () => startGame(next, showHome) : showHome });
-    else showModal('거점 함락', body + '<p style="color:var(--sub)">번 골드로 강화하고 다시 도전하세요. (홈 화면 ⬆ 강화)</p>', { okText: '다시 하기', onOk: () => startGame(n, showHome), altText: '🏠 홈', onAlt: showHome });
+    // v2.41.1 클리어 화면: 본문 아래 🔁 다시 시도 · 🏠 홈 버튼 줄 (하단은 다음 진행 버튼)
+    const endRow = `<div class="mbtns endbtns"><button class="btn" id="eRetry">🔁 다시 시도</button><button class="btn" id="eHome">🏠 홈</button></div>`;
+    if (won) {
+      showModal(`챕터 ${n} 클리어!`, body + endRow, last ? { okText: '🏠 홈', onOk: showHome } : { okText: tw ? '무한의 탑 도전' : `챕터 ${next} 시작`, onOk: () => startGame(tw ? CHAPTERS.length + 1 : next, showHome), ...(tw ? { altText: `챕터 ${next} 시작`, onAlt: () => startGame(next, showHome) } : {}) });
+      $('eRetry').onclick = () => { closeModal(); startGame(n, showHome); };
+      $('eHome').onclick = () => { closeModal(); showHome(); };
+    } else showModal('거점 함락', body + '<p style="color:var(--sub)">번 골드로 강화하고 다시 도전하세요. (홈 화면 ⬆ 강화)</p>', { okText: '🔁 다시 시도', onOk: () => startGame(n, showHome), altText: '🏠 홈', onAlt: showHome });
   }
 }
 
