@@ -435,7 +435,10 @@ img.emi { width: 1.15em; height: auto; vertical-align: -0.2em; image-rendering: 
 .rc-list li b { color: var(--accent); } .rc-list li span { color: var(--sub); font-size: 12px; }
 .rc-list li em { grid-column: 2; font-style: normal; font-weight: 800; color: var(--text); }
 .rc-list li small { grid-column: 3; grid-row: 1 / span 2; color: var(--sub); font-size: 11px; white-space: nowrap; }
-.rc-list li.rc-lock { opacity: .55; }
+.rc-list li.rc-lock { opacity: .8; }
+.rc-list li.rc-part { border-color: #8a7a3a; }
+img.sil { filter: brightness(0) drop-shadow(0 0 1px rgba(170, 190, 230, .9)); }   /* v2.40.3 미보유 히든 슬라임 실루엣 */
+img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 .rc-list li.rc-own { border-color: #5a6f9a; }
 .rc-list li .rc-eff { font-weight: 400; color: var(--sub); font-size: 11px; }
 /* v2.39.0 레시피 목록: 좁은 화면에서 잘리지 않게 (상태는 아래 줄, 효과는 줄바꿈) */
