@@ -1430,7 +1430,7 @@ function checkEnd() {
     const next = won ? n + 1 : 0, last = n >= CHAPTERS.length, tw = won && n === CORE_CHAPTERS;   // v2.36.0: 챕터 5 클리어 = 탑 · 레이드 + 챕터 6 열림
     if (next && unlocked() < next) lsSet(LS_UNLOCK, String(next));
     // v2.36.0 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 (환생해도 유지 · 메가 공격 · 체력 +5%씩, 최대 +30%)
-    // v2.39.2 챕터 승리 시 3% 확률로 📜 레시피 조각 1개 · 4개 모이면 레시피 1개
+    // v2.39.2 챕터 승리 시 RECIPE_DROP(5%) 확률로 📜 레시피 조각 1개 · 4개 모이면 레시피 1개
     const rd = won ? recipeDrop(PROF, Math.random(), ensureRecipes().length >= JOKES.length) : { piece: false };
     const rcp = rd.complete ? grantRecipe() : null; if (rd.piece) saveProf(true);
     const rcpLine = rcp ? `<p class="burnbonus">📜 <b>레시피 조각 ${RECIPE_PIECES}/${RECIPE_PIECES} 완성! 비밀 레시피 획득</b> ${rcp.label} ${rcp.name} = <b>${needText(rcp.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length})</small></p>`
