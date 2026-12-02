@@ -397,3 +397,9 @@ table.tiers th { color: var(--sub); font-weight: 700; }
 .raidpct .bar { flex: 1; height: 14px; background: #1f2636; border-radius: 7px; overflow: hidden; }
 .raidpct .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff5a5a, #ffd34d); }
 .raidpct b { font-size: 20px; min-width: 56px; text-align: right; }
+/* v2.36.1 에메랄드 아이콘 (도트) */
+img.emi { width: 1.15em; height: auto; vertical-align: -0.2em; image-rendering: pixelated; }
+/* v2.36.1 지갑: 에메랄드가 있으면 4칸 한 줄 · 조각은 숫자 아래 작게 */
+.wallet.w4 { grid-template-columns: 1.6fr 1fr 1.1fr 0.8fr; }
+.wallet small.frag { font-size: 10px; color: var(--sub); margin-left: -2px; }
+.wallet b { flex-shrink: 0; }
