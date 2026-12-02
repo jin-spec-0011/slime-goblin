@@ -1184,4 +1184,11 @@ for (const c of CHAPTERS) {
   t('규칙: 운영자 삭제 허용 (users · saves · nicknames · activity · deleted)', [rules.users.$uid['.write'], rules.saves.$uid['.write'], rules.nicknames.$nick['.write'], rules.activity.$day.$uid['.write'], rules.deleted.$uid['.write']].every(w => w.includes("admins")));
   t('규칙: 운영자 계정 · 본인은 삭제 대상 아님', rules.users.$uid['.write'].includes('$uid !== auth.uid') && rules.users.$uid['.write'].includes("root.child('admins').child($uid)"));
 }
+// v2.45.1 히든 슬라임 대체 그림
+{
+  const miss = JOKES.filter(j => !existsSync(new URL(`../assets/hint/slime_${j.key}.png`, import.meta.url))).map(j => j.key);
+  t('대체 그림: 히든 슬라임 39종 모두 있음', miss.length === 0, miss.join(','));
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  t('대체 그림: 오프라인 캐시 목록에 포함', JOKES.every(j => sw.includes(`./assets/hint/slime_${j.key}.png`)));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
