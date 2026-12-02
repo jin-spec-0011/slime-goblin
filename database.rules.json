@@ -5,7 +5,7 @@
     "nicknames": {
       "$nick": {
         ".read": true,
-        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()) || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && data.val() !== auth.uid && root.child('admins').child(data.val()).val() !== true))",
         ".validate": "newData.isString() && $nick.length >= 2 && $nick.length <= 12"
       }
     },
@@ -13,7 +13,7 @@
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists())",
+        ".write": "auth != null && ((auth.uid === $uid && (!data.exists() || !newData.exists())) || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && $uid !== auth.uid && root.child('admins').child($uid).val() !== true))",
         ".validate": "newData.hasChildren(['nick', 'joined']) && newData.child('nick').isString() && newData.child('nick').val().length >= 2 && newData.child('nick').val().length <= 12 && newData.parent().parent().child('nicknames').child(newData.child('nick').val().toLowerCase()).val() === $uid",
         "save": {
           ".write": "auth != null && auth.uid === $uid",
@@ -113,7 +113,7 @@
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && $uid !== auth.uid && root.child('admins').child($uid).val() !== true))",
         ".validate": "newData.hasChildren(['v', 'at', 'json']) && newData.child('v').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 600000 && newData.child('json').isString() && newData.child('json').val().length <= 30000"
       }
     },
@@ -122,7 +122,7 @@
       "$day": {
         ".validate": "$day.length <= 6",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && $uid !== auth.uid && root.child('admins').child($uid).val() !== true))",
           ".validate": "newData.hasChildren(['sec', 'raid', 'at']) && newData.child('sec').isNumber() && newData.child('sec').val() >= 0 && newData.child('sec').val() <= 86400 && newData.child('raid').isNumber() && newData.child('raid').val() >= 0 && newData.child('raid').val() <= 100 && newData.child('at').isNumber() && newData.child('at').val() <= now"
         }
       }
@@ -141,6 +141,13 @@
             ".validate": "newData.hasChildren(['nick', 'score', 'n', 'days', 'best', 'att', 'at']) && newData.child('nick').val() === root.child('users').child($uid).child('nick').val() && newData.child('n').isNumber() && newData.child('n').val() === (data.exists() ? data.child('n').val() + 1 : 1) && newData.child('n').val() <= 60 && newData.child('score').isNumber() && newData.child('score').val() >= (data.exists() ? data.child('score').val() : 0) && newData.child('score').val() <= (data.exists() ? data.child('score').val() : 0) + 160 && newData.child('days').isNumber() && newData.child('days').val() >= 0 && newData.child('days').val() <= 127 && newData.child('best').isNumber() && newData.child('best').val() >= 0 && newData.child('best').val() <= 180 && newData.child('att').isNumber() && newData.child('att').val() >= 0 && newData.child('att').val() <= 100000 && newData.child('at').isNumber() && newData.child('at').val() <= now"
           }
         }
+      }
+    },
+    "deleted": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && $uid !== auth.uid && root.child('admins').child($uid).val() !== true",
+        ".validate": "newData.hasChildren(['at', 'nick']) && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.child('nick').isString() && newData.child('nick').val().length <= 12"
       }
     },
     "seasonResult": {

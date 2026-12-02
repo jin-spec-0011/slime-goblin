@@ -128,6 +128,7 @@ export async function signIn(rawNick, pw) {
   const uid = a.body.localId, acc = session(uid, n, a.body);
   const u = await req(dbUrl(`users/${uid}`, acc.idToken));             // 가입 때 입력한 표기(대소문자) 그대로
   if (u.ok && u.body?.nick) acc.nick = u.body.nick;
+  if (await isDeleted(acc)) return { ok: false, msg: DELETED_NOTICE };      // v2.45.0 운영자가 삭제한 계정
   const rk = await req(dbUrl(`ranking/${uid}`));                         // 다른 기기에서 올린 기록
   if (rk.ok && typeof rk.body?.floor === 'number') acc.submitted = rk.body.floor;
   return { ok: true, account: acc, msg: `${acc.nick}님, 환영합니다!` };
@@ -216,6 +217,7 @@ export async function loadCloud(acc) {
 // ---------- 보스 레이드 랭킹 (v2.31.0) ----------
 // 서버 구조: raid/{king|giant|glutton}/{uid} = { nick, sec(처치 시간 1~180초, 더 빠를 때만 갱신), at }
 export const RAID_BOSSES = ['king', 'giant', 'glutton'];
+export const DELETED_NOTICE = '운영자에 의해 삭제된 계정입니다.';
 export async function submitRaid(acc, boss, sec) {
   if (!acc || !RAID_BOSSES.includes(boss) || !(sec >= 1 && sec <= 180)) return { ok: false, msg: '등록할 기록이 없습니다.' };
   const t = await freshToken(acc); if (!t.ok) return t;
@@ -499,6 +501,28 @@ export async function listPlayers(acc) {
   if (!r.ok) return { ok: false, msg: dbErr(r), account: t.account };
   const list = Object.entries(r.body || {}).map(([uid, u]) => ({ uid, nick: u?.nick || '?', joined: u?.joined || 0, stats: u?.stats || null, grant: u?.grant || null }));
   return { ok: true, list, account: t.account };
+}
+// v2.45.0 플레이어 삭제 (운영자): 계정 정보 · ☁ 저장 · 닉네임 · 랭킹 · 레이드 · 시즌 기록 · 접속 기록을 한 번에 지우고 삭제 표시(deleted)를 남김
+//   ※ Firebase 로그인 계정(Authentication) 자체는 브라우저에서 지울 수 없어서, 삭제 표시로 로그인을 막는다.
+export function deletePathsOf(uid, nick, sids = [], days = []) {
+  const m = { [`users/${uid}`]: null, [`saves/${uid}`]: null, [`nicknames/${nickKey(nick)}`]: null, [`ranking/${uid}`]: null };
+  for (const b of RAID_BOSSES) { m[`raid/${b}/${uid}`] = null; for (const sid of sids) m[`season/${sid}/${b}/${uid}`] = null; }
+  for (const d of days) m[`activity/${d}/${uid}`] = null;
+  m[`deleted/${uid}`] = { at: { '.sv': 'timestamp' }, nick: String(nick).slice(0, 12) };
+  return m;
+}
+export async function adminDeletePlayer(acc, uid, nick, sids = []) {
+  if (!uid || uid === acc.uid) return { ok: false, msg: '내 계정은 삭제할 수 없습니다.' };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const days = Object.entries((await fetchActivity(t.account, 0)).days || {}).filter(([, v]) => v && v[uid]).map(([d]) => d);   // 접속 기록이 있는 날만
+  const w = await req(dbUrl('', t.account.idToken), json('PATCH', deletePathsOf(uid, nick, sids, days)));
+  rankMem = null;
+  return { ok: w.ok, account: t.account, msg: w.ok ? '' : (w.status === 401 || w.status === 403 ? '권한 오류: Firebase 규칙(삭제 허용)을 먼저 게시하세요.' : dbErr(w)) };
+}
+// 이 계정이 삭제 표시되었는지 (로그인 · 앱 시작 시 확인)
+export async function isDeleted(acc) {
+  const r = await req(dbUrl(`deleted/${acc.uid}`, acc.idToken));
+  return r.ok && !!r.body;
 }
 // 운영자 계정: 랭킹에서 내 기록 내리기 (운영자 기록은 다른 플레이어에게 보이지 않음)
 export async function hideFromRanking(acc) {

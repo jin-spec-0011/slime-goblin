@@ -54,6 +54,13 @@
   .msg.ok { color: var(--ok); }
   code { background: #171d2b; padding: 2px 6px; border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
   .hidden { display: none !important; }
+  .dlgback { position: fixed; inset: 0; z-index: 50; background: rgba(8, 11, 20, .72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .dlg { width: min(420px, 100%); max-height: 90vh; overflow: auto; background: var(--panel); border: 2px solid var(--danger); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .dlg h3 { margin: 0; color: var(--danger); font-size: 17px; }
+  .dlg .who2 { background: var(--dangerbg); border-radius: 10px; padding: 10px; font-size: 14px; overflow-wrap: anywhere; }
+  .dlg .who2 b { font-size: 18px; color: #fff; user-select: all; }
+  .dlg ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--sub); }
+  button.danger { background: #8f2a35; border-color: var(--danger); color: #fff; }
   .empty { color: var(--sub); text-align: center; padding: 18px; }
   .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; white-space: nowrap; font-weight: 700; }
   .pill.on { background: var(--okbg); color: var(--ok); } .pill.off { background: var(--dangerbg); color: #ffb3b3; } .pill.exp { background: var(--warnbg); color: #ffe08a; } .pill.adm { background: #23395a; color: var(--info); }
@@ -298,7 +305,7 @@
 <script type="module">
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
-  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveMergePass, clearMergePass } from './src/online.js';
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveMergePass, clearMergePass, adminDeletePlayer } from './src/online.js';
 import { seasonId, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './src/season.js';
 import { envDay } from './src/engine.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass } from './src/meta.js';
@@ -459,7 +466,7 @@ function renderPlayers() {
       <div class="pc-more">${progressRows(p)}</div>
       <div class="pc-time">🆕 가입 ${p.joined ? fmtDate(p.joined) : '-'} · 🕒 최종 접속 ${s?.at ? since(s.at) : '-'}</div>
       ${p.flags.length ? `<div class="reasons">${p.flags.map(esc).join('<br>')}</div>` : ''}
-      <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button></div>
+      <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button><button class="sm warn" data-act="del" type="button">🗑 삭제</button></div>
       <div class="gpanel hidden">
         <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label></div>
         <label class="chk"><input data-f="raid" type="checkbox"> ⚔ 오늘 레이드 도전 3회 다시 채우기</label>
@@ -470,10 +477,42 @@ function renderPlayers() {
     </div>`;
   }).join('') : '<p class="empty">조건에 맞는 플레이어가 없습니다.</p>';
 }
+// v2.45.0 플레이어 삭제: 팝업에서 아이디(닉네임)를 똑같이 입력해야 삭제 버튼이 켜진다
+function openDelete(p) {
+  if (!p) return;
+  if (p.uid === acc.uid) { msg('pMsg', '내 계정은 삭제할 수 없습니다.'); return; }
+  const s = p.stats, el = document.createElement('div'); el.className = 'dlgback';
+  el.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+    <h3 id="dTitle">🗑 플레이어 삭제</h3>
+    <div class="who2">삭제할 아이디<br><b>${esc(p.nick)}</b><br><small>${s ? `💰 ${num(s.gold)} · 💎 ${num(s.crystals)} · 🔮 ${num(s.stones)} · 🗼 ${s.towerBest}F` : '진행 정보 없음'} · 가입 ${p.joined ? fmtDate(p.joined) : '-'}</small></div>
+    <ul><li>계정 정보 · ☁ 저장 · 랭킹 · 레이드 · 시즌 기록 · 접속 기록이 <b>모두 삭제되며 되돌릴 수 없습니다.</b></li><li>닉네임 사용이 풀리고, 이 계정으로는 더 이상 로그인할 수 없습니다.</li></ul>
+    <label>확인을 위해 아이디를 똑같이 입력하세요<input id="dNick" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(p.nick)}"></label>
+    <p class="msg" id="dMsg2"></p>
+    <div class="row"><button class="danger" id="dGo" type="button" disabled>삭제하기</button><button id="dNo" type="button">취소</button></div></div>`;
+  document.body.appendChild(el);
+  const inp = el.querySelector('#dNick'), go = el.querySelector('#dGo'), out = el.querySelector('#dMsg2');
+  const same = () => inp.value.normalize('NFC').trim() === String(p.nick).normalize('NFC').trim();
+  const close = () => el.remove();
+  inp.addEventListener('input', () => { go.disabled = !same(); out.textContent = ''; });
+  el.querySelector('#dNo').onclick = close;
+  el.addEventListener('click', ev => { if (ev.target === el) close(); });
+  el.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); if (ev.key === 'Enter' && same()) go.click(); });
+  go.onclick = async () => {
+    if (!same()) return;
+    go.disabled = true; go.textContent = '삭제 중…';
+    const cur = seasonId(), sids = [...Array(14).keys()].map(i => cur - i).filter(v => v > 0);
+    const r = await adminDeletePlayer(acc, p.uid, p.nick, sids); if (r.account) keep(r.account);
+    if (!r.ok) { out.textContent = `삭제 실패: ${r.msg}`; go.disabled = false; go.textContent = '삭제하기'; return; }
+    close(); players = players.filter(v => v.uid !== p.uid); renderPlayers();
+    msg('pMsg', `🗑 ${p.nick} 계정 데이터를 삭제했습니다.`, true);
+  };
+  inp.focus();
+}
 $('pList').addEventListener('click', async e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const card = b.closest('.pcard'), panel = card.querySelector('.gpanel'), out = card.querySelector('[data-msg]');
   if (b.dataset.act === 'grant') { panel.classList.toggle('hidden'); return; }
+  if (b.dataset.act === 'del') { openDelete(players.find(p => p.uid === card.dataset.uid)); return; }
   if (b.dataset.act === 'close') { panel.classList.add('hidden'); return; }
   const f = k => card.querySelector(`[data-f="${k}"]`);
   const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, raid: f('raid').checked, memo: f('memo').value };

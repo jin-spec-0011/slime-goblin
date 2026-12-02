@@ -1173,4 +1173,15 @@ for (const c of CHAPTERS) {
   t('이용권: 잘못된 설정은 기본값', M.setMergePassConfig({ price: -1, minutes: 0 }).price === 9000);
   M.setMergePassConfig(null);
 }
+// v2.45.0 플레이어 삭제 (운영자)
+{
+  const ON = await import('../src/online.js');
+  const m = ON.deletePathsOf('UID1', 'Kim잔', [5, 6], ['20400']);
+  t('삭제 경로: 계정 · 저장 · 닉네임(소문자) · 랭킹', m['users/UID1'] === null && m['saves/UID1'] === null && m['nicknames/kim잔'] === null && m['ranking/UID1'] === null);
+  t('삭제 경로: 레이드 3보스 · 시즌 기록 · 접속 기록', ['king', 'giant', 'glutton'].every(b => m[`raid/${b}/UID1`] === null && m[`season/5/${b}/UID1`] === null && m[`season/6/${b}/UID1`] === null) && m['activity/20400/UID1'] === null);
+  t('삭제 경로: 삭제 표시(deleted) 남김', m['deleted/UID1'].nick === 'Kim잔' && m['deleted/UID1'].at['.sv'] === 'timestamp');
+  const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  t('규칙: 운영자 삭제 허용 (users · saves · nicknames · activity · deleted)', [rules.users.$uid['.write'], rules.saves.$uid['.write'], rules.nicknames.$nick['.write'], rules.activity.$day.$uid['.write'], rules.deleted.$uid['.write']].every(w => w.includes("admins")));
+  t('규칙: 운영자 계정 · 본인은 삭제 대상 아님', rules.users.$uid['.write'].includes('$uid !== auth.uid') && rules.users.$uid['.write'].includes("root.child('admins').child($uid)"));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

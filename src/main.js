@@ -6,7 +6,7 @@ import {
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, isDeleted, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.43.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.45.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -958,6 +958,8 @@ async function checkCloud(after = showHome, tries = 0) {
   }
   let r; try { r = await loadCloud(ACC); } catch { return; }
   if (r.account) setAcc({ ...ACC, ...r.account });
+  // v2.45.0 운영자가 삭제한 계정: 로그아웃하고 안내 (삭제된 계정이 ☁ 저장을 다시 만드는 것도 막음)
+  try { if (await isDeleted(ACC)) { setAcc(null); PROF.cloudAt = 0; cloudChecked = false; saveProf(true); showModal('삭제된 계정', `<p>${DELETED_NOTICE}</p><p style="color:var(--sub)">이 기기의 게임 진행은 그대로 남아 있습니다. 새 닉네임으로 가입할 수 있습니다.</p>`, { okText: '확인', onOk: showHome }); return; } } catch { /* 확인 실패: 그대로 진행 */ }
   if (!r.ok) return;                                             // 규칙 게시 전·오프라인: 아무것도 안 함 (나중에 다시)
   const ok = () => { cloudChecked = true; };
   if (r.empty) { ok(); pushCloud(true); return; }                     // 서버에 없음 → 이 기기 진행을 올림
