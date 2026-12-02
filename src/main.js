@@ -2,7 +2,7 @@
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
+  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.42.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.43.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -640,9 +640,13 @@ $('bMega').onclick = () => {
 $('bHelp').onclick = () => showComic();
 // ---------- 자동 조합 모드 (방치형): 끄기 전까지 매 틱 최적 행동 실행 ----------
 // v2.42.3 ui.auto: 0 끔 · 1 자동(전부) · 2 겹치기 전용 (배치 · 같은 슬라임 겹치기만, 조합 · 메가는 직접)
+// v2.43.0 겹치기 전용은 🫧 겹치기 이용권(💎, 상점)이 남아 있을 때만
 ui.auto = ({ '1': 1, '2': 2 })[lsGet('esd.auto')] || 0;
 const fullAuto = () => ui.auto === 1;
+const passOn = () => mergePassLeft(PROF) > 0;
+const leftText = ms => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
 function runAuto() {
+  if (ui.auto === 2 && !passOn()) { ui.auto = 0; lsSet('esd.auto', '0'); ui.g.autoMergeOnly = false; ui.g.autoMode = false; ui.msg = '🫧 겹치기 이용권 시간이 끝났습니다. (🛒 상점에서 연장)'; return 0; }
   ui.g.autoMergeOnly = ui.auto === 2;
   const done = autoPlay(ui.g);
   for (const d of done) {
@@ -652,14 +656,14 @@ function runAuto() {
   return done.length;
 }
 $('bAuto').onclick = () => {
-  ui.auto = (ui.auto + 1) % 3; lsSet('esd.auto', String(ui.auto));   // 끔 → 자동 → 겹치기 전용 → 끔
+  ui.auto = (ui.auto + 1) % 3; if (ui.auto === 2 && !passOn()) ui.auto = 0; lsSet('esd.auto', String(ui.auto));   // 끔 → 자동 → 겹치기 전용(이용권) → 끔
   if (fullAuto() && ui.megaMode) ui.g.megaFirst = true;            // 메가를 누른 상태에서 자동 → 메가 우선
   if (!fullAuto()) ui.g.megaFirst = false;
   if (!ui.auto) ui.g.autoMode = false;
   ui.g.autoMergeOnly = ui.auto === 2;
   ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
   ui.msg = ui.auto === 1 ? (ui.g.megaFirst ? '🤖 자동 ON · 메가 우선: 조합보다 메가를 먼저 만듭니다' : '🤖 자동 ON: 배치 · 겹치기 · 조합 · 메가를 모두 자동으로 (한 번 더 누르면 겹치기 전용)')
-    : ui.auto === 2 ? '🫧 겹치기 전용: 배치 · 같은 슬라임 겹치기만 자동, 조합 · 메가는 직접 (한 번 더 누르면 끔)' : '자동 OFF';
+    : ui.auto === 2 ? `🫧 겹치기 전용 (이용권 ${leftText(mergePassLeft(PROF))} 남음): 배치 · 겹치기만 자동, 조합 · 메가는 직접` : `자동 OFF${passOn() ? '' : ' · 🫧 겹치기 전용은 🛒 상점 이용권 필요'}`;
   if (ui.auto) runAuto();
   render();
 };
@@ -810,7 +814,12 @@ function showShop(note = '') {
     return `<div class="uprow"><span class="ic">${it.icon}</span><span class="tx"><b>${it.name}</b><span>${it.desc} · ${state[k]}${bought ? ` · 이번 판 ${bought}회 구매` : ''}</span>${why ? `<span class="why">${why}</span>` : ''}</span>
       <button class="btn ${can ? '' : 'cant'}" data-shop="${k}" ${can ? '' : 'disabled'}>💰 ${price.toLocaleString()}</button></div>`;
   }).join('');
-  showModal('🛒 상점', `${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화) · 상점이 열려 있는 동안 시간이 멈춥니다.</p>${rows}`, { okText: '닫기' });
+  const mp = mergePassConfig(), left = mergePassLeft(PROF), canMp = PROF.crystals >= mp.price;   // v2.43.0 🫧 겹치기 이용권 (💎)
+  const passRow = `<div class="uprow passrow"><span class="ic">🫧</span><span class="tx"><b>겹치기 이용권 ${mp.minutes >= 60 && mp.minutes % 60 === 0 ? `${mp.minutes / 60}시간` : `${mp.minutes}분`}</b><span>자동 버튼 <b>겹치기</b> 모드: 배치 · 같은 슬라임 겹치기만 자동, 조합 · 메가는 직접${left ? ` · <b>남은 시간 ${leftText(left)}</b> (사면 이어서 연장)` : ''}</span>${canMp ? '' : `<span class="why">💎 부족 (보유 ${PROF.crystals.toLocaleString()})</span>`}</span>
+      <button class="btn ${canMp ? '' : 'cant'}" id="buyPass" ${canMp ? '' : 'disabled'}>💎 ${mp.price.toLocaleString()}</button></div>`;
+  showModal('🛒 상점', `${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화) · 상점이 열려 있는 동안 시간이 멈춥니다.</p>${rows}${passRow}`, { okText: '닫기' });
+  const bp = document.getElementById('buyPass');
+  if (bp) bp.onclick = () => { bp.disabled = true; const r = buyMergePass(PROF); if (r.ok) { saveProf(true); sfx('buy'); ui.auto = 2; lsSet('esd.auto', '2'); ui.g.megaFirst = false; ui.g.autoMergeOnly = true; } render(); showShop(r.ok ? `${r.msg} · 겹치기 모드를 켰습니다` : r.msg); };
   for (const b of document.querySelectorAll('[data-shop]')) b.onclick = () => {
     const k = b.dataset.shop, price = shopPrice(ui.g, k);
     if (PROF.gold < price) { showShop('골드가 부족합니다.'); return; }
@@ -1315,6 +1324,7 @@ let CONF = null;
 function applyConfig(c) {
   CONF = c && typeof c === 'object' ? c : null;
   setBurnConfig(CONF?.burn || null);
+  setMergePassConfig(CONF?.mergePass || null);   // v2.43.0 🫧 겹치기 이용권 가격 · 시간
   const rr = +CONF?.raidReset || 0; if (rr > RAID_RESET) { RAID_RESET = rr; if (PROF.raid) raidState(); }
 }
 try { applyConfig(JSON.parse(lsGet(LS_CONF) || 'null')); } catch { /* 손상 무시 */ }

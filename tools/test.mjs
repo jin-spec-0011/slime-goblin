@@ -1161,4 +1161,16 @@ for (const c of CHAPTERS) {
   s.autoMergeOnly = false; for (let i = 0; i < 6; i++) autoPlay(s, 4);
   t('자동(전부): 조합 · 메가를 함', s.catalysts < 9 || s.megas.length > 0);
 }
+// v2.43.0 🫧 겹치기 이용권
+{
+  const M = META, p = M.newProfile(), now = 1e12;
+  M.setMergePassConfig(null);
+  t('이용권 기본값 💎9000 · 60분', M.mergePassConfig().price === 9000 && M.mergePassConfig().minutes === 60);
+  p.crystals = 8999; t('이용권: 💎 부족이면 실패 · 차감 없음', !M.buyMergePass(p, now).ok && p.crystals === 8999 && !M.mergePassLeft(p, now));
+  p.crystals = 20000; t('이용권: 구매 시 60분', M.buyMergePass(p, now).ok && p.crystals === 11000 && M.mergePassLeft(p, now) === 3600000);
+  t('이용권: 남은 시간에 이어서 연장', M.buyMergePass(p, now + 600000).ok && M.mergePassLeft(p, now) === 7200000);
+  t('이용권: 운영자 설정 적용 (💎100 · 30분)', M.setMergePassConfig({ price: 100, minutes: 30 }).price === 100 && (() => { const q = M.newProfile(); q.crystals = 100; M.buyMergePass(q, now); return q.crystals === 0 && M.mergePassLeft(q, now) === 1800000; })());
+  t('이용권: 잘못된 설정은 기본값', M.setMergePassConfig({ price: -1, minutes: 0 }).price === 9000);
+  M.setMergePassConfig(null);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

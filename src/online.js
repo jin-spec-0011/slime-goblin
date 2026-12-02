@@ -369,6 +369,9 @@ export async function fetchSeasonAll(sid) {
 export const deleteSeasonEntry = (acc, sid, boss, uid) => adminPut(acc, `season/${sid}/${boss}/${uid}`, null, 'DELETE');
 export const saveRaidGold = (acc, c) => adminPut(acc, 'config/raidGold', { unit: Math.floor(+c.unit), div: Math.floor(+c.div), max: +(+c.max).toFixed(2) });
 export const clearRaidGold = acc => adminPut(acc, 'config/raidGold', null, 'DELETE');
+// v2.43.0 🫧 겹치기 이용권 가격 · 시간
+export const saveMergePass = (acc, c) => adminPut(acc, 'config/mergePass', { price: Math.floor(+c.price), minutes: Math.floor(+c.minutes) });
+export const clearMergePass = acc => adminPut(acc, 'config/mergePass', null, 'DELETE');
 
 // v2.33.2 운영자: 보스별 레이드 랭킹 초기화 (raid/{boss} 통째로 삭제 · 규칙상 운영자만 · 삭제만 가능)
 export async function resetRaid(acc, boss) {

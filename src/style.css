@@ -487,3 +487,6 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 
 /* v2.42.3 겹치기 전용 자동 */
 #bAuto.merge { background: #2f6f8f; border-color: #5ab0d8; }
+
+/* v2.43.0 겹치기 이용권 */
+.passrow { border: 1px solid #5ab0d8; border-radius: 10px; background: rgba(90,176,216,.10); padding-left: 6px; padding-right: 6px; margin-top: 6px; }

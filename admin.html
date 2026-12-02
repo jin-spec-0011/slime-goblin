@@ -253,6 +253,17 @@
       <div class="row" style="margin-top:12px"><button class="go" id="bSave" type="button">버닝 설정 저장</button><button class="sm" id="bReset" type="button">기본값으로 (서버 설정 삭제)</button></div>
       <p class="msg" id="bMsg"></p>
     </section>
+    <section class="card">
+      <div class="ch"><h2>🫧 겹치기 이용권</h2><span id="mpState" class="pill adm">기본값</span></div>
+      <p class="hint">게임 중 🛒 상점에서 💎로 판매. 사면 설정 시간 동안 자동 버튼 <b>겹치기</b> 모드(배치 · 같은 슬라임 겹치기만 자동) 사용. 남은 시간이 있으면 이어서 연장됩니다.</p>
+      <div class="grid">
+        <label>가격 💎<input id="mpPrice" type="number" min="0" max="1000000" step="1" inputmode="numeric"></label>
+        <label>시간 (분) <small>1 ~ 10080 (7일)</small><input id="mpMin" type="number" min="1" max="10080" step="1" inputmode="numeric"></label>
+      </div>
+      <p class="hint" id="mpPrev"></p>
+      <div class="row" style="margin-top:12px"><button class="go" id="mpSave" type="button">이용권 설정 저장</button><button class="sm" id="mpReset" type="button">기본값으로 (💎9,000 · 60분)</button></div>
+      <p class="msg" id="mpMsg"></p>
+    </section>
   </div>
 
   <!-- 🎁 쿠폰 -->
@@ -287,10 +298,10 @@
 <script type="module">
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
-  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold } from './src/online.js';
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveMergePass, clearMergePass } from './src/online.js';
 import { seasonId, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './src/season.js';
 import { envDay } from './src/engine.js';
-import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT } from './src/meta.js';
+import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass } from './src/meta.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -323,7 +334,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); }, ops: () => loadOps(), coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); }, ops: () => { loadOps(); loadMergePass(); }, coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -561,6 +572,29 @@ $('rCount').onclick = async () => {
   msg('rMsg', r.ok ? '모든 플레이어의 오늘 레이드 도전 횟수를 초기화했습니다.' : `횟수 초기화 실패: ${r.msg}`, r.ok); loadRaidCount();
 };
 $('rReload').onclick = () => { loadRaid(); loadRaidCount(); };
+
+// ---------- 🫧 겹치기 이용권 (v2.43.0) ----------
+function mpPreview() {
+  const c = { price: +$('mpPrice').value, minutes: +$('mpMin').value }, ok = validMergePass(c) && Number.isInteger(c.price) && Number.isInteger(c.minutes);
+  $('mpPrev').textContent = ok ? `플레이어 화면: “겹치기 이용권 ${c.minutes % 60 === 0 ? `${c.minutes / 60}시간` : `${c.minutes}분`} · 💎${c.price.toLocaleString()}”` : '⚠ 가격 0~1,000,000 · 시간 1~10080분 정수로 입력하세요.';
+  $('mpSave').disabled = !ok;
+}
+async function loadMergePass() {
+  const c = (await fetchConfig())?.mergePass, v = validMergePass(c) ? c : MERGE_PASS_DEFAULT;
+  $('mpPrice').value = v.price; $('mpMin').value = v.minutes; mpPreview();
+  $('mpState').textContent = validMergePass(c) ? '서버 설정' : '기본값'; $('mpState').className = `pill ${validMergePass(c) ? 'on' : 'adm'}`;
+}
+['mpPrice', 'mpMin'].forEach(id => $(id).addEventListener('input', mpPreview));
+$('mpSave').onclick = async () => {
+  const b = $('mpSave'); if (!confirmTwice(b, '모든 플레이어에게 적용할까요?')) return;
+  b.disabled = true; const r = await saveMergePass(acc, { price: $('mpPrice').value, minutes: $('mpMin').value }); restore(b); if (r.account) keep(r.account);
+  msg('mpMsg', r.ok ? '저장했습니다. 플레이어가 앱을 새로 열거나 설정을 다시 받을 때 적용됩니다.' : r.msg, r.ok); if (r.ok) loadMergePass();
+};
+$('mpReset').onclick = async () => {
+  const b = $('mpReset'); if (!confirmTwice(b, '기본값으로 되돌릴까요?')) return;
+  b.disabled = true; const r = await clearMergePass(acc); restore(b); if (r.account) keep(r.account);
+  msg('mpMsg', r.ok ? '기본값(💎9,000 · 60분)으로 되돌렸습니다.' : r.msg, r.ok); if (r.ok) loadMergePass();
+};
 
 // ---------- 📢 운영 (공지 · 버닝) ----------
 function previewNotice() {

@@ -168,6 +168,21 @@ export function buyMegaUp(p, rnd = Math.random()) {
   if (lv >= MEGA_UP.rates.length) p.megaFail = Math.min(MEGA_UP.pityMax, (p.megaFail | 0) + 1);
   return { ok: true, success: false, rate, msg: `💥 메가 강화 실패 (Lv${lv} 유지 · 다음 성공률 ${Math.round(megaUpRate(p) * 100)}%)` };
 }
+// v2.43.0 🫧 겹치기 이용권: 💎price로 minutes분 동안 '겹치기 전용 자동' 사용 (남은 시간에 이어서 연장)
+//   운영자 페이지 config/mergePass = { price, minutes } 로 변경 (없거나 잘못되면 기본값)
+export const MERGE_PASS_DEFAULT = { price: 9000, minutes: 60 };
+export const validMergePass = c => !!c && Number.isFinite(+c.price) && +c.price >= 0 && +c.price <= 1000000 && Number.isFinite(+c.minutes) && +c.minutes >= 1 && +c.minutes <= 10080;
+let MERGE_PASS = { ...MERGE_PASS_DEFAULT };
+export function setMergePassConfig(c) { MERGE_PASS = validMergePass(c) ? { price: Math.floor(+c.price), minutes: Math.floor(+c.minutes) } : { ...MERGE_PASS_DEFAULT }; return MERGE_PASS; }
+export const mergePassConfig = () => ({ ...MERGE_PASS });
+export const mergePassLeft = (p, now = Date.now()) => Math.max(0, (+p?.mergeUntil || 0) - now);
+export function buyMergePass(p, now = Date.now()) {
+  const c = MERGE_PASS;
+  if ((p.crystals | 0) < c.price) return { ok: false, msg: `원소 결정이 부족합니다 (💎${c.price.toLocaleString()} 필요)` };
+  p.crystals -= c.price;
+  p.mergeUntil = Math.max(now, +p.mergeUntil || 0) + c.minutes * 60000;
+  return { ok: true, msg: `🫧 겹치기 이용권 +${c.minutes}분 (💎${c.price.toLocaleString()})` };
+}
 // 게임 엔진에 넘길 보정값
 // 챕터 골드 버닝 (v2.18.0): 챕터를 이기면 +1단계, 지면 -1단계 (0~5) · 챕터 골드에만 적용
 export const BURN_MULS = [1, 1.3, 1.6, 2, 2.5, 3];
