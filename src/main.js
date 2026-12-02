@@ -4,7 +4,7 @@ import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
-  DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, RECIPE_DROP, RECIPE_PIECES, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
+  DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg } from './season.js';
@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.39.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.39.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -831,7 +831,7 @@ function showCodex(after, tab = 'element', lv = 1) {
     const rows = [...JOKES].sort((a, b) => owned.has(b.key) - owned.has(a.key)).map(j => owned.has(j.key)   // 보유 레시피 먼저
       ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}${j.effect ? `<br><small class="rc-eff">${escHtml(j.effect)}</small>` : ''}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
       : `<li class="rc-lock"><span class="q">❓</span><b>???</b><span>레시피 미보유</span><em>조각 4개로 무작위 획득</em><small></small></li>`).join('');
-    const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${PROF.rpiece | 0}/${RECIPE_PIECES}</b><div class="bar"><i style="width:${(PROF.rpiece | 0) / RECIPE_PIECES * 100}%"></i></div><small>챕터 승리 시 ${Math.round(RECIPE_DROP * 100)}% 확률로 조각 1개 · ${RECIPE_PIECES}개 모으면 아직 없는 레시피 1개 (무작위)</small></div>`;
+    const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${PROF.rpiece | 0}/${RECIPE_PIECES}</b><div class="bar"><i style="width:${(PROF.rpiece | 0) / RECIPE_PIECES * 100}%"></i></div><small>챕터 승리 시 조각 1개 확률 (어려운 챕터일수록 높음) · ${RECIPE_PIECES}개 모으면 아직 없는 레시피 1개 (무작위)</small><div class="rc-rates">${CHAPTERS.map(c => `<span>${c.id}<b>${Math.round(recipeDropRate(c.id) * 100)}%</b></span>`).join('')}</div></div>`;
     showModal('📚 도감', head + tabs + pieces + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
     document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, 'joke', +el.dataset.cxlv); });
@@ -848,7 +848,7 @@ function showCodex(after, tab = 'element', lv = 1) {
       <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span><small>효과: ${tab === 'joke' && JOKES.find(j => j.key === key)?.effect ? escHtml(JOKES.find(j => j.key === key).effect) : `${sts}${s.pierce ? ' · 방어 관통' : ''}`}</small>
       ${tab === 'joke' && (adminAll || owned.has(key)) ? `<small class="cx-admin">${adminAll && secret ? '🛠' : '📜'} 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}</small>` : ''}</div>`;
   }).join('');
-  const jokeNote = tab === 'joke' ? `<p class="cx-note">📜 레시피 보유 ${owned.size}/${JOKES.length} · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '챕터 승리 시 5% 확률로 레시피 조각을 받고, 조각 4개로 레시피 1개가 완성됩니다. 레시피가 없으면 같은 재료로 조합해도 혼합물이 됩니다.'}</p>` : '';
+  const jokeNote = tab === 'joke' ? `<p class="cx-note">📜 레시피 보유 ${owned.size}/${JOKES.length} · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '챕터 승리 시 챕터별 확률(3~25%, 어려울수록 높음)로 레시피 조각을 받고, 조각 4개로 레시피 1개가 완성됩니다. 레시피가 없으면 같은 재료로 조합해도 혼합물이 됩니다.'}</p>` : '';
   showModal('📚 도감', head + tabs + jokeNote + `<div class="cx-grid">${cards}</div>`, { okText: '닫기', onOk: after || null });
   document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
   document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, tab, +el.dataset.cxlv); });
@@ -1059,7 +1059,7 @@ function showChapterSelect() {
     const best = +(lsGet(lsBest(c.id)) || 0), locked = c.id > open;
     const rec = best > CFG.ROUNDS ? '✅ 클리어' : best ? `최고 ${best}라운드` : '기록 없음';
     return `<button class="chbtn" data-ch="${c.id}" ${locked ? 'disabled' : ''} style="border-color:${c.color}">
-      <b>${locked ? '🔒' : c.id}. ${c.name}</b><span>${c.pathLabel} · 환경 ${atl(chapterBoost(c))}</span>${chDebuffText(c.id) ? `<span class="chdbf">⚠ ${chDebuffText(c.id)}</span>` : ''}<span>${locked ? `챕터 ${c.id - 1} 클리어 시 열림` : rec}</span></button>`;
+      <b>${locked ? '🔒' : c.id}. ${c.name}</b><span>${c.pathLabel} · 환경 ${atl(chapterBoost(c))}</span>${chDebuffText(c.id) ? `<span class="chdbf">⚠ ${chDebuffText(c.id)}</span>` : ''}<span class="chrcp">📜 레시피 조각 ${Math.round(recipeDropRate(c.id) * 100)}%</span><span>${locked ? `챕터 ${c.id - 1} 클리어 시 열림` : rec}</span></button>`;
   }).join('');
   const left = Math.max(0, nextEnvChange() - Date.now()), lh = Math.floor(left / 3600000), lm = Math.floor((left % 3600000) / 60000);
   showModal('⚔ 챕터 선택', `<p class="envnote">🔄 2~5챕터 환경은 <b>매일 08:00</b>에 바뀝니다 · 다음 변경까지 ${lh}시간 ${lm}분</p><div class="chlist">${rows}</div>`, { noOk: true, altText: '◀ 홈', onAlt: showHome });
@@ -1196,7 +1196,7 @@ function showHelp(after = null) {
     <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해집니다(★마다 +0.6배, 상한 없음). <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)는 <b>동시에 ${CFG.COMBO_MEGA_MAX}마리</b>만, 파괴되면 다시 만들 수 있습니다(혼합물 불가).</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
-    <p><b>비밀 족보</b> (레시피 ${ownedJokes().size}/${JOKES.length} 보유): 말도 안 되지만 위트 있는 '화학식'. <b>챕터 승리 시 5% 확률로 레시피 조각</b>을 받아 4개를 모으면 레시피 1개를 무작위로 받고, 레시피가 있는 족보만 만들 수 있습니다(없으면 혼합물). 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다.</p>
+    <p><b>비밀 족보</b> (레시피 ${ownedJokes().size}/${JOKES.length} 보유): 말도 안 되지만 위트 있는 '화학식'. <b>챕터 승리 시 챕터별 확률(3~25%)로 레시피 조각</b>을 받아 4개를 모으면 레시피 1개를 무작위로 받고, 레시피가 있는 족보만 만들 수 있습니다(없으면 혼합물). 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다.</p>
     <table><tr><th>비밀 족보</th><th>재료</th><th>힌트·효과</th></tr>${jokeRows()}</table>
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
@@ -1431,7 +1431,7 @@ function checkEnd() {
     if (next && unlocked() < next) lsSet(LS_UNLOCK, String(next));
     // v2.36.0 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 (환생해도 유지 · 메가 공격 · 체력 +5%씩, 최대 +30%)
     // v2.39.2 챕터 승리 시 RECIPE_DROP(5%) 확률로 📜 레시피 조각 1개 · 4개 모이면 레시피 1개
-    const rd = won ? recipeDrop(PROF, Math.random(), ensureRecipes().length >= JOKES.length) : { piece: false };
+    const rd = won ? recipeDrop(PROF, Math.random(), ensureRecipes().length >= JOKES.length, n) : { piece: false };   // v2.39.3 챕터별 확률
     const rcp = rd.complete ? grantRecipe() : null; if (rd.piece) saveProf(true);
     const rcpLine = rcp ? `<p class="burnbonus">📜 <b>레시피 조각 ${RECIPE_PIECES}/${RECIPE_PIECES} 완성! 비밀 레시피 획득</b> ${rcp.label} ${rcp.name} = <b>${needText(rcp.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length})</small></p>`
       : rd.piece ? `<p class="burnbonus">📜 <b>레시피 조각 +1</b> (${PROF.rpiece | 0}/${RECIPE_PIECES}) <small>· ${RECIPE_PIECES}개 모으면 비밀 레시피 1개</small></p>` : '';

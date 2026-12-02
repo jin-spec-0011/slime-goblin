@@ -106,9 +106,12 @@ export const deckReady = deck => Array.isArray(deck) && deck.length === DECK_SIZ
 // 환생: 골드·골드 강화 초기화, 현자의 돌 획득(영구 배율). 연구·덱·결정·탑 최고 기록은 유지
 // 현자의 돌 = (탑 최고 층 / 5)^1.5 (예: 20층 8개, 40층 22개). 이미 받은 만큼은 빼고 지급
 // v2.39.2 📜 레시피 조각: 챕터 승리 시 RECIPE_DROP 확률로 조각 1개, RECIPE_PIECES개 모으면 아직 없는 레시피 1개 (무작위)
+// v2.39.3 챕터 난이도별 확률: 1~5챕터 3→7% (평균 5%), 고난도 6~10챕터 10→25%
+export const RECIPE_DROP_BY_CH = { 1: 0.03, 2: 0.04, 3: 0.05, 4: 0.06, 5: 0.07, 6: 0.1, 7: 0.12, 8: 0.15, 9: 0.2, 10: 0.25 };
 export const RECIPE_DROP = 0.05, RECIPE_PIECES = 4;
-export function recipeDrop(p, rnd = Math.random(), allOwned = false) {
-  if (allOwned || rnd >= RECIPE_DROP) return { piece: false, complete: false };
+export const recipeDropRate = ch => RECIPE_DROP_BY_CH[ch] ?? RECIPE_DROP;
+export function recipeDrop(p, rnd = Math.random(), allOwned = false, ch = 0) {
+  if (allOwned || rnd >= (ch ? recipeDropRate(ch) : RECIPE_DROP)) return { piece: false, complete: false };
   p.rpiece = (p.rpiece | 0) + 1;
   if (p.rpiece >= RECIPE_PIECES) { p.rpiece = 0; return { piece: true, complete: true }; }
   return { piece: true, complete: false };

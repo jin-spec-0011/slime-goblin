@@ -452,3 +452,8 @@ img.emi { width: 1.15em; height: auto; vertical-align: -0.2em; image-rendering: 
 .rc-piece .bar { height: 10px; background: #1a2030; border-radius: 5px; overflow: hidden; margin: 5px 0; }
 .rc-piece .bar i { display: block; height: 100%; background: linear-gradient(90deg, #c9a24a, #ffd34d); }
 .rc-piece small { color: var(--sub); }
+/* v2.39.3 챕터별 레시피 조각 확률 */
+.rc-rates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 6px; }
+.rc-rates span { background: #1a2030; border-radius: 6px; padding: 2px 0; text-align: center; font-size: 11px; color: var(--sub); }
+.rc-rates b { display: block; color: var(--accent); font-size: 12px; }
+.chbtn .chrcp { color: #ffd98a; font-size: 12px; }

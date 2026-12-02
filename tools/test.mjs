@@ -1091,5 +1091,9 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('레시피 조각: 4개 모이면 완성 → 0으로', r.complete && p.rpiece === 0);
   t('레시피 조각: 모두 보유하면 안 나옴', !META.recipeDrop(p, 0, true).piece && p.rpiece === 0);
   t('레시피 조각 기댓값: 승리 약 80회당 레시피 1개', Math.round(META.RECIPE_PIECES / META.RECIPE_DROP) === 80);
+  const rt = META.RECIPE_DROP_BY_CH;
+  t('챕터별 확률: 1~10 모두 있고 어려울수록 높거나 같음', [1,2,3,4,5,6,7,8,9,10].every(c => rt[c] > 0) && [2,3,4,5,6,7,8,9,10].every(c => rt[c] >= rt[c - 1]));
+  t('챕터별 확률: 1~5 평균 5%', Math.abs(([1,2,3,4,5].reduce((s, c) => s + rt[c], 0) / 5) - 0.05) < 1e-9);
+  { const q = META.newProfile(); t('챕터 1은 3% 미만에서만 · 챕터 10은 25% 미만이면', !META.recipeDrop(q, 0.04, false, 1).piece && META.recipeDrop(q, 0.24, false, 10).piece); }
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
