@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.44.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.43.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1175,7 +1175,7 @@ const foundJokes = () => { try { return new Set(JSON.parse(lsGet(LS_JOKES) || '[
 // v2.38.0 비밀 레시피 보유: 챕터를 클리어할 때마다 아직 없는 레시피 1개를 무작위로 받음. 레시피가 없으면 그 조합은 혼합물 등 일반 규칙으로 처리
 //  이전 버전에서 이미 만들어 본(발견한) 비밀 족보는 보유한 것으로 이어 받음
 // 기존에 발견한 족보는 언제든(기기 변경 · 예전 ☁ 저장 불러오기 포함) 레시피로 합쳐 계속 사용
-// v2.44.0 운영자 계정은 비밀 레시피 전체 사용 (저장 데이터는 바꾸지 않음 · 랭킹 제외 계정)
+// v2.43.1 운영자 계정은 비밀 레시피 전체 사용 (저장 데이터는 바꾸지 않음 · 랭킹 제외 계정)
 const playRecipes = () => (adminCache?.ok && ACC && adminCache.uid === ACC.uid ? JOKES.map(j => j.key) : ensureRecipes());
 function ensureRecipes() {
   const before = Array.isArray(PROF.recipes) ? PROF.recipes.length : -1;

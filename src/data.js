@@ -152,7 +152,6 @@ export const ELEMENTS = [
   { sym: 'Cl', attr: 'poison', name: '염소',   color: '#8fd14f', hp: 30, atk: 4, def: 1, unlock: 5, st: { name: 'poison', every: 1, dur: 4, mul: 0.5 } },
   { sym: 'S',  attr: 'fire', name: '황',     color: '#f2d21b', hp: 35, atk: 4, def: 2, unlock: 5, st: { name: 'corrode', every: 1, dur: 3, mul: 0.5 } },
   { sym: 'U',  attr: 'rad', name: '우라늄', color: '#a64dff', hp: 40, atk: 8, def: 2, unlock: 7, st: { name: 'radiate', every: 1, dur: 3, mul: 0.5, aoe: 0.3 } },
-  { sym: 'Ra', attr: 'rad', name: '라듐',   color: '#3fd7b0', hp: 34, atk: 7, def: 1, unlock: 7, st: { name: 'radiate', every: 1, dur: 3, mul: 0.7 } },   // v2.44.0 방사 두 번째 원소: 우라늄보다 약하지만 방사 피해(지속) 강함 · 범위 없음
   // ---- v2.28.0 신규 원소 4종 (덱에 넣어야 지급됨) ----
   { sym: 'Li', attr: 'elec', name: '리튬',     color: '#d8d6f0', hp: 22, atk: 6, def: 0, unlock: 5, st: { name: 'chain', every: 1, mul: 0.7 } },
   { sym: 'F',  attr: 'poison', name: '플루오린', color: '#8ad44a', hp: 26, atk: 6, def: 0, unlock: 5, st: { name: 'corrode', every: 1, dur: 3, mul: 0.8 } },
