@@ -35,9 +35,9 @@ t('혼합물 (족보 아닌 3마리)', combine(s, L2).ok && getCell(s, 3, 0, 0).
 s.catalysts = 0; put(s, 'C', 0, 1, 0); put(s, 'O', 1, 1, 0);
 t('촉매 없으면 거부', !combine(s, [{ x: 0, y: 1, z: 0 }, { x: 1, y: 1, z: 0 }]).ok);
 // 속성 합성: 물 + 불 = 수증기, H(불 속성) + 물 = 수증기, 전기 + 불 = 플라즈마
-s = cg(8); s.catalysts = 5;
+s = cg(8); s.catalysts = 5; s.knownJokes = [];   // v2.39.0 온천(불+물) 레시피가 없을 때만 수증기
 put(s, 'WATER', 0, 0, 0); put(s, 'FIRE', 1, 0, 0);
-t('물+불 = 수증기', combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]).ok && getCell(s, 0, 0, 0).key === 'STEAM' && getCell(s, 0, 0, 0).kind === 'fusion');
+t('물+불 = 수증기 (온천 레시피 없을 때)', combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]).ok && getCell(s, 0, 0, 0).key === 'STEAM' && getCell(s, 0, 0, 0).kind === 'fusion');
 put(s, 'H', 2, 0, 0); put(s, 'WATER', 3, 0, 0);
 t('H(불 속성)+물 = 수증기', combine(s, [{ x: 2, y: 0, z: 0 }, { x: 3, y: 0, z: 0 }]).ok && getCell(s, 2, 0, 0).key === 'STEAM');
 put(s, 'ELEC', 0, 1, 0); put(s, 'FIRE', 1, 1, 0);
@@ -290,7 +290,7 @@ for (const c of CHAPTERS) {
   const h2o = getCell(w, 0, 0, 0);
   t('H₂O 생성, 물 속성', r1.ok && h2o.key === 'H2O' && h2o.attrs[0] === 'water');
   put(w, 'FIRE', 1, 0, 0);
-  t('H₂O + 불 = 수증기 (속성 합성)', recipeHint(w, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]).fusion?.key === 'STEAM');
+  w.knownJokes = []; t('H₂O + 불 = 수증기 (온천 레시피 없을 때)', recipeHint(w, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]).fusion?.key === 'STEAM'); w.knownJokes = null;
   put(w, 'Na', 2, 0, 0);
   t('Na + H₂O = 나트륨 다이빙 (비밀 족보)', recipeHint(w, [{ x: 2, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]).joke?.key === 'NADIVE');
   t('다른 화합물은 여전히 조합 재료 불가', (() => { put(w, 'H', 3, 3, 0); put(w, 'Cl', 4, 3, 0); combine(w, [{ x: 3, y: 3, z: 0 }, { x: 4, y: 3, z: 0 }]); return recipeHint(w, [{ x: 3, y: 3, z: 0 }, { x: 1, y: 0, z: 0 }]).state === 'bad'; })());
@@ -1023,5 +1023,57 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('챕터 디버프: 탑 · 레이드에는 없음', !tw.chd && !rd.chd && tw.mods.dropEvery === CFG.DROP_EVERY && rd.mods.atk === 1);
   setMods(g, { atk: 2, hp: 1, baseHp: CFG.BASE_HP, dropEvery: CFG.DROP_EVERY });
   t('챕터 디버프: 게임 중 강화해도 유지', g.mods.atk === 1.5 && g.mods.hp === 0.75);
+}
+// v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
+{
+  const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
+  t('신규 족보 20종 · 총 39종 · 그림 파일 있음', JOKES.length === 39 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  const key = n => JSON.stringify(Object.entries(n).sort());
+  t('족보끼리 재료 중복 없음', new Set(JOKES.map(j => key(j.need))).size === JOKES.length);
+  t('모든 재료가 원소 · 순수 속성', JOKES.every(j => Object.keys(j.need).every(k => ELEMENTS.some(e => e.sym === k))));
+  // 조합: 온천(불+물) · 누전(물+전기)
+  const mk = () => { const s = cg(77); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.catalysts = 9; s.round = 3; s.phase = 'run'; s.spawnList = ['normal']; s.dropAcc = -1e9; return s; };
+  const at = (s, x, y) => getCell(s, x, y, 0);
+  let s = mk(); put(s, 'FIRE', 0, 0, 0); put(s, 'WATER', 1, 0, 0); combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]);
+  t('불 + 물 = 온천 (레시피 보유)', at(s, 0, 0)?.key === 'ONSEN' && at(s, 0, 0).healAura > 0);
+  s = mk(); put(s, 'WATER', 0, 0, 0); put(s, 'ELEC', 1, 0, 0); combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]);
+  t('물 + 전기 = 누전', at(s, 0, 0)?.key === 'LEAK' && at(s, 0, 0).decay);
+  // 오라 · 유니온 · 오호: bonus 배율 (fight 피해로 비교)
+  const jk = (s, k, x, y) => { s.cells[0][y][x] = ENG.codexSlime('joke', k, s.mods, 3); s.cells[0][y][x].id = s.nextId++; };
+  const dmgOf = (setup) => { const s = mk(); setup(s); ENG.computeCounts?.(s); const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1e7; const [x, y] = PATH[2]; g.idx = 2; g.pit = true; s.goblins = [g];
+    if (!at(s, x, y)) jk(s, 'FIN', x, y); const before = g.hp; step(s); return { d: before - g.hp, s, g }; };
+  const [px, py] = PATH[2];
+  const base = dmgOf(() => {}).d;
+  const nbCell = () => { for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const x = px + dx, y = py + dy; if (x >= 0 && y >= 0 && x < CFG.W && y < CFG.H) return [x, y]; } };
+  const [nx, ny] = nbCell();
+  t('카페: 옆 슬라임 공격 +25%', dmgOf(s => jk(s, 'CAFE', nx, ny)).d > base * 1.15);
+  t('오호: 옆이 비밀 족보면 공격 +40%', dmgOf(s => jk(s, 'OHOH', nx, ny)).d > base * 1.3);
+  // 엔딩: 체력 20% 이하 일반 고블린 처형 · 보스 제외
+  { const s = mk(); jk(s, 'FIN', px, py); const g = ENG.__makeGoblinForTest(s, 'fighter'); g.maxhp = 1000; g.hp = 210; g.idx = 2; g.pit = true; s.goblins = [g]; step(s);
+    t('엔딩: 20% 이하 일반 고블린 즉시 처형', g.dead);
+    const s2 = mk(); jk(s2, 'FIN', px, py); const k = ENG.__makeGoblinForTest(s2, 'king'); k.maxhp = 1000; k.hp = 150; k.idx = 2; k.pit = true; s2.goblins = [k]; step(s2);
+    t('엔딩: 보스는 처형 안 함', !k.dead); }
+  // 소닉: 2회 공격
+  { const one = dmgOf(s => jk(s, 'FIN', px, py)).d, two = dmgOf(s => { jk(s, 'SONIC', px, py); }); t('소닉: 1초에 2번 공격', two.s.fx.filter(f => f.k === 'dmg' && f.who === 'g').length >= 2); void one; }
+  // 초점: 같은 대상 연속 공격 시 피해 증가
+  { const s = mk(); jk(s, 'FOCUS', px, py); const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1e7; g.idx = 2; g.pit = true; s.goblins = [g];
+    const ds = []; for (let i = 0; i < 4; i++) { const h = g.hp; step(s); ds.push(h - g.hp); } t('초점: 연속 공격마다 피해 증가', ds[3] > ds[0] * 1.3); }
+  // 코인: 처치 시 추가 골드
+  { const s = mk(); jk(s, 'COIN', px, py); const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1; g.idx = 2; g.pit = true; s.goblins = [g];
+    const s2 = mk(); jk(s2, 'FIN', px, py); const g2 = ENG.__makeGoblinForTest(s2, 'normal'); g2.maxhp = g2.hp = 1; g2.idx = 2; g2.pit = true; s2.goblins = [g2];
+    step(s); step(s2); t('코인: 처치 시 골드 더 많이', g.dead && g2.dead && s.gold > s2.gold); }
+  // 어허: 빠른 고블린 정지
+  { const s = mk(); jk(s, 'UHUH', px, py); const g = ENG.__makeGoblinForTest(s, 'rider'); g.maxhp = g.hp = 1e7; g.idx = 2; g.pit = true; s.goblins = [g]; step(s);
+    t('어허: 기마 고블린 기절', (g.st.stun?.t || 0) > 0); }
+  // 찰칵: 6초마다 주변 기절
+  { const s = mk(); jk(s, 'CLCL', px, py); jk(s, 'HEHE', PATH[3][0], PATH[3][1]); const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1e7; g.idx = 3; g.pit = true; s.goblins = [g];
+    let stunned = false; for (let i = 0; i < 6; i++) { step(s); if ((g.st.stun?.t || 0) > 0) stunned = true; } t('찰칵: 플래시로 주변 고블린 기절', stunned); }
+  // 스스슥: 무시 효과 꿰뚫음
+  { const ss = ENG.codexSlime('joke', 'SS', {}, 1), glut = { lv5Only: false, eatLv: 2 }; t('스스슥: 폭식의 Lv2 이하 무시를 꿰뚫음', !ENG.ignores(glut, ss) && ENG.ignores(glut, ENG.codexSlime('joke', 'FIN', {}, 1))); }
+  // 셰프 · 온천 · 치약: 봉인 해제
+  { const s = mk(); jk(s, 'CHEF', px, py); jk(s, 'FIN', nx, ny); at(s, nx, ny).sealed = 5; step(s); t('셰프: 옆 슬라임 봉인 해제', !(at(s, nx, ny).sealed > 0)); }
+  // 연금술 실패작: 라운드를 넘기면 골드
+  { const a = mk(), b = mk(); jk(a, 'ALCH', 0, 4); for (const s of [a, b]) { s.phase = 'run'; s.spawnList = []; s.goblins = []; s.gold = 0; step(s); }
+    t('연금술 실패작: 라운드 종료 시 골드 추가', a.gold > b.gold); }
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

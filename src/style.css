@@ -437,3 +437,10 @@ img.emi { width: 1.15em; height: auto; vertical-align: -0.2em; image-rendering: 
 .rc-list li small { grid-column: 3; grid-row: 1 / span 2; color: var(--sub); font-size: 11px; white-space: nowrap; }
 .rc-list li.rc-lock { opacity: .55; }
 .rc-list li.rc-own { border-color: #5a6f9a; }
+.rc-list li .rc-eff { font-weight: 400; color: var(--sub); font-size: 11px; }
+/* v2.39.0 레시피 목록: 좁은 화면에서 잘리지 않게 (상태는 아래 줄, 효과는 줄바꿈) */
+.rc-list li { grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: none; }
+.rc-list li img, .rc-list li .q { grid-row: span 4; align-self: start; }
+.rc-list li > b, .rc-list li > span, .rc-list li > em, .rc-list li > small { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.rc-list li > small { grid-row: auto; white-space: normal; }
+.rc-list li .rc-eff { white-space: normal; display: inline; grid-column: auto; }

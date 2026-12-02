@@ -271,6 +271,7 @@ function makeJoke(s, j, lv) {
     attrs: [...new Set(syms.map(k => EL[k].attr))], lv,
     base: { hp: j.hp, atk: j.atk * CFG.JOKE_ATK_BUFF, def: j.def * CFG.JOKE_DEF_BUFF }, status: j.st, kindMul: CFG.JOKE_MUL,
     healAura: j.healAura || 0, color: j.color, color2: null, cd: 0, sealed: 0,
+    ...(j.fx ? { fx: j.fx } : {}), ...(j.pierce ? { pierce: true } : {}), ...(j.decay ? { decay: true } : {}),   // v2.39.0 신규 비밀 족보 특수 효과
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
 }
@@ -383,8 +384,21 @@ function computeCounts(s) {
 }
 const sameAttr = (a, b) => a.attrs.some(x => b.attrs.includes(x));
 
-function bonus(s, sl, col) {
+// v2.39.0 상하좌우 칸(모든 층)의 슬라임 목록
+const NB4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function neighborSlimes(s, x, y) { const out = []; if (x == null) return out; for (const [dx, dy] of NB4) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < CFG.W && ny < CFG.H) out.push(...columnSlimes(s, nx, ny)); } return out; }
+function distinctKeys(s) { if (s._dkTick !== s.tick) { s._dkTick = s.tick; s._dk = new Set(allSlimes(s).map(c => c.key)).size; } return s._dk; }
+function bonus(s, sl, col, x, y) {
   let atk = 1, take = 1;
+  // v2.39.0 비밀 족보 오라: 카페 · 셰프(공격) · 치약(받는 피해) · 오호(비밀 족보끼리) · 유니온(종류 수)
+  const nb = neighborSlimes(s, x, y);
+  for (const o of nb) {
+    if (o.fx?.auraAtk) atk *= 1 + o.fx.auraAtk;
+    if (o.fx?.auraDef) take *= 1 - o.fx.auraDef;
+    if (o.fx?.auraJoke && sl.kind === 'joke') atk *= 1 + o.fx.auraJoke;
+  }
+  if (sl.fx?.auraJoke && nb.some(o => o.kind === 'joke')) atk *= 1 + sl.fx.auraJoke;
+  if (sl.fx?.union) atk *= 1 + sl.fx.union * distinctKeys(s);
   const env = s.envBoost || s.ch.boost || {};
   for (const a of sl.attrs) atk *= env[a] || 1; // 챕터 환경 효과 (2~5챕터는 매일 08:00 랜덤)
   if (dbf(s, 'attrDown') && sl.attrs.includes(s.debuff.attr)) atk *= CFG.DEBUFF_ATTR;   // 탑 디버프: 속성 약화
@@ -592,7 +606,7 @@ function roundFoes(s) {                                                     // �
 function slimeValue(s, sl, foes) {
   let aff = 1;
   if (foes.length) { let w = 0, sum = 0; for (const f of foes) { sum += affinity(sl, f) * f.n; w += f.n; } aff = sum / w; }
-  const fx = 1 + 0.15 * sl.status.length + (sl.pierce ? 0.3 : 0) + (sl.healAura ? 0.4 : 0) - (sl.decay ? 0.15 : 0)
+  const fx = 1 + 0.15 * sl.status.length + (sl.pierce ? 0.3 : 0) + (sl.healAura ? 0.4 : 0) - (sl.decay ? 0.15 : 0) + (sl.fx ? 0.35 : 0)
     + sl.status.reduce((a, st) => a + (st.aoe ? 0.2 : 0) + (STATUS[st.name].kind === 'explode' ? 0.25 : 0), 0);
   return sl.atk * aff * fx + sl.maxhp * 0.06 + sl.def * 0.6;
 }
@@ -846,7 +860,7 @@ function startRound(s) {
 
 // 오우거(lv5Only): Lv1~4 슬라임에게서는 어떤 피해·효과도 받지 않는다 (메가는 예외)
 // 폭식(eatLv): Lv(eatLv) 이하 슬라임에게서는 어떤 피해·효과도 받지 않는다
-export const ignores = (g, sl) => !!(sl && sl.kind !== 'mega' && ((g.lv5Only && (sl.lv || 0) < CFG.MAX_LV) || (g.eatLv && (sl.lv || 0) <= g.eatLv)));
+export const ignores = (g, sl) => !!(sl && sl.kind !== 'mega' && !sl.fx?.seeAll && ((g.lv5Only && (sl.lv || 0) < CFG.MAX_LV) || (g.eatLv && (sl.lv || 0) <= g.eatLv)));
 // ↑ 폭식 고블린(eatLv): 먹을 수 있는 레벨(Lv2 이하) 슬라임의 피해·효과도 전부 무시
 const stResOf = (g, name) => (g.stRes && g.stRes[name] !== undefined ? g.stRes[name] : 1); // 상태 피해 내성 (오우거 피폭 50%)
 
@@ -874,6 +888,7 @@ function effDef(s, g) {
   return Math.max(0, g.def + a.def - (hasSt(g, 'defdown') ? g.st.defdown.v : 0));
 }
 
+const isBossGob = (s, g) => !!(g.boss || g.type === 'giant' || g.type === 'glutton' || g.type === 'king' || (s.raid && g.type === s.raid));
 function hurt(s, g, dmg, aff = 1) {
   if (g.dead) return;
   g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff });
@@ -896,10 +911,13 @@ function hurt(s, g, dmg, aff = 1) {
 function slimeStatus(s, sl, g, x, y, aff = 1) {
   sl.cd = (sl.cd || 0) + 1;
   const m = lvMult(Math.min(sl.lv, CFG.MAX_LV));
-  for (const st of sl.status) {
+  for (let st of sl.status) {
     if (sl.cd % (st.every || 1) !== 0) continue;
     const kind = STATUS[st.name].kind;
     if (kind === 'explode') {
+      const crowd = sl.fx?.crowd, near = crowd ? s.goblins.filter(o => !o.dead && Math.abs(PATH[o.idx][0] - x) + Math.abs(PATH[o.idx][1] - y) <= 1).length : 0;
+      const cm = crowd && near >= crowd.min ? crowd.mul : 1;   // v2.39.0 화약통: 주변에 고블린이 몰리면 폭발 피해 ×2
+      st = cm > 1 ? { ...st, mul: (st.mul || 1) * cm } : st;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const ni = PATH.findIndex(p => p[0] === x + dx && p[1] === y + dy);
         if (ni < 0) continue;
@@ -977,7 +995,7 @@ function moveGoblin(s, g) {
     g.idx = ni;
     const [x, y] = PATH[ni];
     if (trapAt(s, x, y) && !pitOcc(s, ni, g) && !g.broke?.[ni]) {
-      if (g.evade > 0) { g.evade--; continue; }
+      if (g.evade > 0 && !columnSlimes(s, x, y).some(c => c.fx?.seeAll)) { g.evade--; continue; }   // 스스슥: 회피 무시
       if (g.eatLv) { const top = columnSlimes(s, x, y)[0]; if (top && (top.lv || 0) <= g.eatLv) { eatSlime(s, g, top); if (!trapAt(s, x, y)) continue; } }
       if (g.lv5Only && !megaAt(s, x, y) && (columnSlimes(s, x, y)[0]?.lv || 0) < CFG.MAX_LV) { stompBy(s, g, x, y); if (g.dead) return; continue; }
       g.pit = true; s.fx.push({ k: 'fall', idx: ni }); break;
@@ -1025,10 +1043,19 @@ function fight(s, g, x, y) {
   const top = col[0] || null;
   // 슬라임(함정)이 먼저 공격
   if (top && !(top.sealed > 0) && !ignores(g, top)) {
-    const b = bonus(s, top, row), aff = affinity(top, g);
-    const dmg = Math.max(1, Math.round(top.atk * b.atk * aff - (top.pierce ? 0 : effDef(s, g))));
-    hurt(s, g, dmg, aff);
-    if (!g.dead) slimeStatus(s, top, g, x, y, aff);
+    const b = bonus(s, top, row, x, y), aff = affinity(top, g), fx = top.fx || {};
+    for (let h = 0; h < (fx.hits || 1) && !g.dead; h++) {
+      let mul = 1;
+      if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];   // 코인: 떡상 · 떡락
+      if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
+      const dmg = Math.max(1, Math.round(top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))));
+      hurt(s, g, dmg, aff);
+      if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) { hurt(s, g, g.hp + 1); say(s, `🎬 ${top.name}: ${g.name} 강제 종료!`); }
+      if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);   // 코인: 처치 시 추가 골드
+      if (!g.dead) slimeStatus(s, top, g, x, y, aff);
+      if (!g.dead && fx.stopFast && (g.spd > 1 || g.type === 'rider')) applyStatus(g, { name: 'stun', dur: fx.stopFast }, { lv: top.lv, atk: top.atk });
+      if (!g.dead && fx.knock && top.cd % fx.knock === 0 && !isBossGob(s, g)) { g.pit = false; g.trapT = 0; g.idx = Math.max(0, g.idx - 1); s.fx.push({ k: 'knock', idx: g.idx }); }
+    }
     if (top.key === 'U' || top.decay) top.hp -= Math.ceil(top.maxhp * 0.05);
   }
   // 고블린 반격 (일반 고블린은 공격 불가) · 레이드 보스는 공격 속도(atkSpd)만큼 여러 번 (소수점은 확률)
@@ -1053,7 +1080,7 @@ function fight(s, g, x, y) {
         }
       }
     } else if (col.length) {
-      const b = bonus(s, col[0], row);
+      const b = bonus(s, col[0], row, x, y);
       for (const t of col.slice(0, g.multi)) {
         const d = Math.max(1, Math.round(gatk * b.take - t.def));
         t.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' });
@@ -1156,6 +1183,16 @@ export function step(s) {
   // 상태 정리
   for (const g of s.goblins) for (const e of Object.values(g.st)) { if (e.fresh) e.fresh = false; else if (e.t > 0) e.t--; }
   for (const sl of s.cells.flat(2)) if (sl && sl.sealed > 0) sl.sealed--;
+  // v2.39.0 정화(셰프 · 온천 · 치약): 자신과 상하좌우 봉인 해제 · 플래시(찰칵): 주기마다 주변 고블린 기절
+  for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) for (const src of columnSlimes(s, x, y)) {
+    if (src.fx?.cleanse) for (const o of [src, ...neighborSlimes(s, x, y)]) if (o.sealed > 0) o.sealed = 0;
+    const fl = src.fx?.flash;
+    if (fl && s.phase === 'run' && (src.flashT = (src.flashT || 0) + 1) % fl.every === 0) {
+      let n = 0;
+      for (const g of s.goblins) if (!g.dead && Math.abs(PATH[g.idx][0] - x) + Math.abs(PATH[g.idx][1] - y) <= fl.range) { applyStatus(g, { name: 'stun', dur: fl.dur }, { lv: src.lv, atk: src.atk }); n++; }
+      if (n) s.fx.push({ k: 'flash', x, y });
+    }
+  }
   // 회복 오라(전기밥솥): 상하좌우 슬라임과 자신을 최대 체력 비율만큼 회복
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
     const src = s.cells[0][y][x]; if (!src || !src.healAura) continue;
@@ -1183,6 +1220,7 @@ export function step(s) {
     const boss = !s.tower && s.round >= CFG.ROUNDS, manual = boss && !s.autoRounds.has(s.round);
     const g0 = Math.round(goldFor(s, 6 * s.round) * (manual ? 1.5 : 1));
     s.gold += g0;
+    { const rg = allSlimes(s).reduce((a, c) => a + (c.fx?.roundGold || 0), 0); if (rg) { const v = goldFor(s, rg); s.gold += v; say(s, `🧪 연금술 실패작: 의문의 황금 💰${v}`); } }   // v2.39.0
     if (s.tower) {
       if (s.round % 5 === 0) { s.crystals += 1; say(s, `탑 ${s.round}층 돌파! 원소 결정 +1`); }
     } else if (boss) {

@@ -1,5 +1,5 @@
 // 앱 셸 캐시. 파일 변경 시 VERSION을 올리면 구버전 캐시가 삭제된다.
-const VERSION = 'esd-v2.38.1';
+const VERSION = 'esd-v2.39.0';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './src/style.css', './src/main.js', './src/engine.js', './src/data.js', './src/meta.js', './src/sprites.js', './src/online.js', './src/season.js', './src/notes.js', './src/story.js', './src/sound.js',
@@ -99,6 +99,26 @@ const ASSETS = [
   './assets/slime_STEAM.png',
   './assets/slime_STORM.png',
   './assets/slime_SUN.png',
+  './assets/slime_CAFE.png',
+  './assets/slime_COIN.png',
+  './assets/slime_FISH.png',
+  './assets/slime_CHEF.png',
+  './assets/slime_ONION.png',
+  './assets/slime_SUSHI.png',
+  './assets/slime_SONIC.png',
+  './assets/slime_FOCUS.png',
+  './assets/slime_FIN.png',
+  './assets/slime_UNION.png',
+  './assets/slime_UHUH.png',
+  './assets/slime_OHOH.png',
+  './assets/slime_LILI.png',
+  './assets/slime_CLCL.png',
+  './assets/slime_SS.png',
+  './assets/slime_ONSEN.png',
+  './assets/slime_LEAK.png',
+  './assets/slime_ALCH.png',
+  './assets/slime_POWDER.png',
+  './assets/slime_PASTE.png',
   './assets/slime_SWAMP.png',
   './assets/slime_THUNDER.png',
   './assets/slime_TOXICICE.png',
