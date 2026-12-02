@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.38.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.38.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -804,7 +804,7 @@ $('bCodex').onclick = () => showCodex();
 
 // ---------- 📚 도감 (v2.27.0): 슬라임별 기본 능력치 + 내 강화 버프 적용 수치 ----------
 // 원소 · 속성 합성 · 화학 족보 · 비밀 족보(발견한 것만). Lv1/Lv5 전환. 강화 출처: 💰골드 · 💎다이아 연구 · 🔮환생
-const CODEX_TABS = [['element', '원소'], ['fusion', '속성 합성'], ['compound', '화학 족보'], ['joke', '비밀 족보']];
+const CODEX_TABS = [['element', '원소'], ['fusion', '속성 합성'], ['compound', '화학 족보'], ['joke', '비밀 족보'], ['recipe', '📜 레시피']];
 function codexList(kind) {
   if (kind === 'element') return ELEMENTS.filter(e => !e.noDrop).map(e => e.sym);   // 물은 H₂O(화학 족보)로 대체
   if (kind === 'fusion') return FUSIONS.map(f => f.key);
@@ -820,7 +820,17 @@ function showCodex(after, tab = 'element', lv = 1) {
   const res = Object.entries(mods.attrAtk || {}).filter(([, m]) => m > 1).map(([a, m]) => `${attrTxt(a)} ${pct(m)}`).join(' · ');
   const head = `<div class="cx-buff"><b>내 강화 버프</b> 💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)} · 🔮환생 공격 ${pct(stone)}<br>💎다이아 연구 ${res || '없음'}</div>`;
   const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}</button>`).join('')}
-    <span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span></div>`;
+    ${tab === 'recipe' ? '' : `<span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span>`}</div>`;
+  if (tab === 'recipe') {   // v2.38.1 📜 레시피 · 🧩 조각 한눈에 보기
+    const rows = [...JOKES].sort((a, b) => owned.has(b.key) - owned.has(a.key)).map(j => owned.has(j.key)   // 보유 레시피 먼저
+      ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
+      : `<li class="rc-lock"><span class="q">❓</span><b>???</b><span>레시피 미보유</span><em>챕터 클리어 시 무작위</em><small></small></li>`).join('');
+    const frag = `<div class="rc-frag"><div><b>🧩 탑 조각 ${PROF.frag | 0}/10</b><div class="bar"><i style="width:${(PROF.frag | 0) * 10}%"></i></div><small>무한의 탑 10층 단위 도달마다 적립 · 10개 = 🔮 현자의 돌 1개 (보유 🔮 ${fmt(PROF.stones)})</small></div></div>`;
+    showModal('📚 도감', head + tabs + frag + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유 · 챕터를 클리어할 때마다 아직 없는 레시피를 무작위로 1개 받습니다.</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
+    document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
+    document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, 'joke', +el.dataset.cxlv); });
+    return;
+  }
   const cards = codexList(tab).map(key => {
     const secret = tab === 'joke' && !owned.has(key);
     if (secret && !adminAll) return '<div class="cx-card locked"><div class="cx-img">❓</div><b>???</b><small>레시피 미보유 · 챕터를 클리어하면 무작위로 받아요</small></div>';
