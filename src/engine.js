@@ -291,7 +291,7 @@ function applySlimeMods(s, sl) {
 }
 // 게임 중 강화를 사면 즉시 반영 (필드 슬라임 재계산·회복, 거점 체력 증가분 추가)
 // 메가 공격 배율 = 강화 공격(골드×환생) × 속성 연구(메가 속성 평균) · 체력 배율 = 강화 체력
-export const megaAtkMul = (mods, attrs) => (mods.atk || 1) * (attrs.length ? attrs.reduce((a, k) => a + ((mods.attrAtk || {})[k] || 1), 0) / attrs.length : 1);
+export const megaAtkMul = (mods, attrs) => (mods.atk || 1) * (mods.megaMul || 1) * (attrs.length ? attrs.reduce((a, k) => a + ((mods.attrAtk || {})[k] || 1), 0) / attrs.length : 1);   // v2.36.0 에메랄드 포함
 export function allMegas(s) {
   const out = [...s.megas];
   for (const st of s.floorStore || []) if (st) out.push(...st.megas);
@@ -306,7 +306,7 @@ export function setMods(s, mods) {
   // v2.26.9: 이미 만든 메가(쉬는 층 포함)에도 강화 반영. 이전 배율로 나눠 기본값을 구한 뒤 새 배율을 곱함
   // 체력은 받은 피해를 유지한 채 최대 체력 증가분만큼 더함 (줄어들면 현재 체력은 최대치로 제한)
   for (const m of allMegas(s)) {
-    const oa = megaAtkMul(oldMods, m.attrs), na = megaAtkMul(s.mods, m.attrs), oh = oldMods.hp || 1, nh = s.mods.hp || 1;
+    const oa = megaAtkMul(oldMods, m.attrs), na = megaAtkMul(s.mods, m.attrs), oh = (oldMods.hp || 1) * (oldMods.megaMul || 1), nh = (s.mods.hp || 1) * (s.mods.megaMul || 1);
     if (oa !== na) m.atk = m.atk / oa * na;
     if (oh !== nh) { const mx = Math.max(1, Math.round(m.maxhp / oh * nh)); m.hp = Math.max(1, Math.min(mx, m.hp + (mx - m.maxhp))); m.maxhp = mx; }
   }
@@ -547,7 +547,7 @@ export function makeMega(s, list) {
     const e = EL[src.key];
     mega = {
       id: s.nextId++, kind: 'mega', key: src.key + 'M', label: e.label || src.key, name: `메가 ${e.name}`, els: [src.key], attrs: [e.attr], lv: 6,
-      maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp), atk: e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1),
+      maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp * (s.mods.megaMul || 1)), atk: e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1) * (s.mods.megaMul || 1),
       def: e.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: [e.st], color: e.color, zx, zy, cd: 0, sealed: 0,
     };
   } else {
@@ -555,7 +555,7 @@ export function makeMega(s, list) {
     const research = src.attrs.reduce((a, at) => a + (s.mods.attrAtk[at] || 1), 0) / src.attrs.length;
     mega = {
       id: s.nextId++, kind: 'mega', combo: true, artKey: src.key, key: src.key + 'M', label: src.label, name: `메가 ${src.name}`, els: src.els, attrs: src.attrs, lv: 6,
-      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research,
+      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1),
       def: b.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: src.status, pierce: !!src.pierce, color: src.color, zx, zy, cd: 0, sealed: 0,
     };
   }
@@ -781,7 +781,7 @@ function makeGoblin(s, type) {
   let hpMul = (1 + (s.ch.hpMul - 1) * ramp) * towerMul, atkMul = (1 + (s.ch.atkMul - 1) * ramp) * Math.sqrt(towerMul);
   // 오우거(chAnchor): 챕터 1 배율을 기준점으로 나눈다 -> 챕터 1에서는 항상 기본 능력치(Lv5 약 5마리로 막힘),
   // 챕터 2~5는 챕터 1 대비 배율만큼만 강해진다. 챕터 밸런스를 다시 맞춰도 오우거 세기가 흔들리지 않음
-  if (d.chAnchor && !s.tower) { hpMul = 1; atkMul = 1; }   // v2.9.2: 오우거는 챕터 배율 없이 고정 능력치 (라운드 성장·적응형만)
+  if (d.chAnchor && !s.tower && !s.ch.floorEq) { hpMul = 1; atkMul = 1; }   // 챕터 6~10(floorEq)에서는 오우거도 챕터 배율 적용   // v2.9.2: 오우거는 챕터 배율 없이 고정 능력치 (라운드 성장·적응형만)
   if (!s.tower) { hpMul *= s.mods.diffHp || 1; atkMul *= s.mods.diffAtk || 1; } // 적응형 난이도 (플레이어 전투력 비례)
   if (s.tower && type === 'king') { hpMul *= CFG.TOWER_KING_HP; atkMul *= CFG.TOWER_KING_ATK; }   // 탑 중간 보스 강화
   if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];

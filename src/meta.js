@@ -108,10 +108,28 @@ export function prestige(p) {
   const g = stoneGain(p);
   if (g <= 0) return { ok: false, msg: p.towerBest < PRESTIGE_MIN_FLOOR ? `무한의 탑 ${PRESTIGE_MIN_FLOOR}층 이상 도달해야 합니다.` : '탑 최고 기록을 더 올려야 현자의 돌을 더 받을 수 있습니다.' };
   p.stones += g; p.prestiges++; p.gold = 0; p.stonesFromBest = (p.stonesFromBest || 0) + g;
+  p.emeraldCycle = false;   // v2.36.0 새 회차: 챕터 10을 다시 깨면 에메랄드 1개 더
   for (const k of Object.keys(p.upgrades)) p.upgrades[k] = 0;
   return { ok: true, msg: `환생! 현자의 돌 +${g}`, gain: g };
 }
 
+// v2.36.0 🔮 탑 판마다 조각 적립: 이번 판에 10층 단위(10·20·30…)에 도달할 때마다 그 구간 기록 보상의 1/10을 조각으로 (조각 10개 = 현자의 돌 1개)
+//  예: 1층부터 50층 도달 = 기록 보상 31개의 1/10 → 조각 31개(돌 3개 + 조각 1). 시작 층을 사서 31층부터면 40·50층 구간만
+//  판이 정상 종료될 때만 지급 (앱을 강제로 끄면 그 판 조각은 사라짐)
+export const stonesAt = f => (f >= 10 ? Math.floor(Math.pow(f / 5, 1.5)) : 0);
+export function fragsOf(from, reached) {
+  let n = 0;
+  for (let m = Math.max(10, Math.ceil(Math.max(1, from) / 10) * 10); m <= reached; m += 10) n += stonesAt(m) - stonesAt(m - 10);
+  return n;
+}
+export function addFrags(p, n) {
+  p.frag = (p.frag | 0) + Math.max(0, n | 0);
+  const s = Math.floor(p.frag / 10); p.frag -= s * 10; p.stones += s;
+  return s;
+}
+// v2.36.0 💚 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 · 1개당 메가 +5%, 최대 +30% · 환생해도 유지
+export const EMERALD_STEP = 0.05, EMERALD_MAX = 0.3;
+export const emeraldBonus = p => Math.min(EMERALD_MAX, EMERALD_STEP * Math.max(0, (p?.emerald | 0)));
 // 게임 엔진에 넘길 보정값
 // 챕터 골드 버닝 (v2.18.0): 챕터를 이기면 +1단계, 지면 -1단계 (0~5) · 챕터 골드에만 적용
 export const BURN_MULS = [1, 1.3, 1.6, 2, 2.5, 3];
@@ -150,6 +168,7 @@ export function modsOf(p) {
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
     twin: 0.1 * (u.twin || 0), jokeAuto: 0.1 * (u.jsense || 0),
+    megaMul: 1 + emeraldBonus(p),                                   // v2.36.0 💚 에메랄드: 메가 공격 · 체력
   };
 }
 

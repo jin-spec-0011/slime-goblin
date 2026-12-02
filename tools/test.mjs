@@ -983,4 +983,25 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   const sw = R2.season.$sid.$boss.$uid;
   t('규칙: 시즌 기록 판마다 +1 · 점수 증가 160 이하 · 운영자 등록 불가', /data.child\('n'\).val\(\) \+ 1/.test(sw['.validate']) && /\+ 160/.test(sw['.validate']) && /!== true/.test(sw['.write']) && R2.season.$sid.$boss['.indexOn'].includes('score'));
 }
+// v2.36.0 탑 조각 · 챕터 6~10 · 에메랄드
+{
+  t('조각: 1층→50층 = 기록 보상 31의 1/10 = 조각 31', META.fragsOf(1, 50) === 31 && META.fragsOf(1, 9) === 0 && META.fragsOf(1, 10) === 2);
+  t('조각: 31층부터 시작하면 40·50층 구간만', META.fragsOf(31, 50) === (META.stonesAt(50) - META.stonesAt(30)) && META.fragsOf(31, 39) === 0);
+  const p = META.newProfile(); p.stones = 3; const got = META.addFrags(p, 23);
+  t('조각: 10개마다 현자의 돌 1개 (나머지 보관)', got === 2 && p.stones === 5 && p.frag === 3 && META.addFrags(p, 7) === 1 && p.frag === 0);
+  t('챕터: 10개 · 6~10은 적응형 난이도 없음 · 고난도', CHAPTERS.length === 10 && CHAPTERS.slice(5).every(c => c.floorEq && c.hpMul > CHAPTERS[4].hpMul) && META.adaptiveDiff(SIM.modsAt(30, 10), 7, null).diffHp === 1);
+  t('챕터 6~10: 뒤로 갈수록 강해짐', CHAPTERS.slice(5).every((c, i, a) => !i || (c.hpMul > a[i - 1].hpMul && c.atkMul > a[i - 1].atkMul)));
+  const e = META.newProfile();
+  t('에메랄드: 없으면 메가 ×1', META.modsOf(e).megaMul === 1);
+  e.emerald = 3; t('에메랄드: 1개당 +5%', Math.abs(META.modsOf(e).megaMul - 1.15) < 1e-9);
+  e.emerald = 9; t('에메랄드: 최대 +30%', Math.abs(META.modsOf(e).megaMul - 1.3) < 1e-9);
+  e.emeraldCycle = true; e.towerBest = 20; META.prestige(e);
+  t('에메랄드: 환생하면 회차 지급 표시만 초기화 (보유 유지)', e.emeraldCycle === false && e.emerald === 9);
+  const g = createGame(5, { chapter: 1, mods: { ...META.modsOf(e) } }); g.cells.forEach(f => f.forEach(r => r.fill(null)));
+  const cells = [[0, 0], [1, 0], [2, 0]]; for (const [x, y] of cells) { const c = ENG.codexSlime('element', 'H', g.mods, 5); c.id = g.nextId++; g.cells[0][y][x] = c; }
+  const e0 = { ...e, emerald: 0 }; const g2 = createGame(5, { chapter: 1, mods: { ...META.modsOf(e0) } }); g2.cells.forEach(f => f.forEach(r => r.fill(null)));
+  for (const [x, y] of cells) { const c = ENG.codexSlime('element', 'H', g2.mods, 5); c.id = g2.nextId++; g2.cells[0][y][x] = c; }
+  makeMega(g, cells.map(([x, y]) => ({ x, y, z: 0 }))); makeMega(g2, cells.map(([x, y]) => ({ x, y, z: 0 })));
+  t('에메랄드: 메가 공격 · 체력 ×1.3 반영', g.megas[0] && g2.megas[0] && Math.abs(g.megas[0].atk / g2.megas[0].atk - 1.3) < 0.01 && Math.abs(g.megas[0].maxhp / g2.megas[0].maxhp - 1.3) < 0.02);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

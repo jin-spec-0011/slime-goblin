@@ -1,9 +1,9 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
-import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES } from './data.js';
+import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
-  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes,
+  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
@@ -30,7 +30,8 @@ const EL = Object.fromEntries(ELEMENTS.map(e => [e.sym, e]));
 const LS_BEST = 'esd.bestRound';
 const LS_UNLOCK = 'esd.unlockedChapter'; // 열린 최고 챕터 번호
 const lsBest = n => `esd.best.${n}`;     // 챕터별 최고 기록 (라운드 수, 11 = 클리어)
-const unlocked = () => Math.min(CHAPTERS.length + 1, Math.max(1, +(lsGet(LS_UNLOCK) || 1))); // 6 = 무한의 탑 열림
+const unlocked = () => Math.min(CHAPTERS.length + 1, Math.max(1, +(lsGet(LS_UNLOCK) || 1))); // 열린 다음 챕터 번호. CORE_CHAPTERS(5) 클리어(6 이상) = 무한의 탑 · 레이드 열림 (v2.36.0 챕터 6~10)
+const towerUnlocked = () => unlocked() > CORE_CHAPTERS;
 const TOWER_ID = CHAPTERS.length + 1;
 // ---------- 성장 프로필 (골드·결정·현자의 돌·강화·연구·덱) ----------
 const STORE = { getItem: k => lsGet(k), setItem: (k, v) => lsSet(k, v) };
@@ -50,7 +51,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.35.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.36.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -930,7 +931,7 @@ async function checkAdmin() {
   adminCache = { uid: ACC.uid, ok: !!(r.ok && r.admin) }; return adminCache.ok;
 }
 function showHome() {
-  const open = unlocked(), towerOpen = open > CHAPTERS.length, cleared = chaptersCleared();
+  const open = unlocked(), towerOpen = towerUnlocked(), cleared = chaptersCleared();
   const chips = CHAPTERS.map(c => {
     const best = +(lsGet(lsBest(c.id)) || 0);
     return `<i class="${best > CFG.ROUNDS ? 'ok' : c.id > open ? 'lock' : ''}">${c.id > open ? '🔒' : c.id}${best > CFG.ROUNDS ? '✓' : ''}</i>`;
@@ -941,10 +942,10 @@ function showHome() {
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
-  const wallet = `<div class="wallet"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정">💎 <b>${num(PROF.crystals)}</b></span><span title="현자의 돌 ${PROF.stones}개: 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${num(PROF.stones)}</b></span></div>`;
+  const wallet = `<div class="wallet"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정">💎 <b>${num(PROF.crystals)}</b></span><span title="현자의 돌 ${PROF.stones}개: 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${num(PROF.stones)}</b>${PROF.frag ? `<small>+${PROF.frag}/10</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">💚 <b>${PROF.emerald}</b></span>` : ''}</div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}
-    <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 왕성까지 ${CHAPTERS.length}개 챕터</span><span class="chips">${chips}</span></button>
+    <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? (raidOpen() ? `${raidLeftToday()}/${CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `${raidOpen() ? '주간 시즌 진행 중 · 토 17:00 마감 · 깎은 체력만큼 보상' : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
     <div class="sndrow"><button class="btn sm" id="hSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="hVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
@@ -952,7 +953,7 @@ function showHome() {
     <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   $('hTower').onclick = () => { closeModal(); showTower(); };
-  $('hRaid').onclick = () => { closeModal(); if (unlocked() > CHAPTERS.length) showRaid(); else showModal('⚔ 보스 레이드', `<p>챕터 ${CHAPTERS.length}을(를) 클리어하면 열립니다.</p>`, { okText: '◀ 홈', onOk: showHome }); };
+  $('hRaid').onclick = () => { closeModal(); if (towerUnlocked()) showRaid(); else showModal('⚔ 보스 레이드', `<p>챕터 ${CORE_CHAPTERS}을(를) 클리어하면 열립니다.</p>`, { okText: '◀ 홈', onOk: showHome }); };
   if ($('hResume')) $('hResume').onclick = () => { closeModal(); resumeSaved(); };
   $('hUpg').onclick = () => { closeModal(); showUpgrades('up', showHome); };
   $('hSnd').onclick = () => { setSound(!soundOn()); $('hSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('hVol').disabled = !soundOn(); sfx('click'); };
@@ -1026,12 +1027,12 @@ function showChapterSelect() {
 
 let towerView = 0;                                   // 비동기 응답이 다른 화면을 덮지 않도록 화면 번호로 확인
 function showTower(force = false) {
-  const view = ++towerView, open = unlocked() > CHAPTERS.length;
+  const view = ++towerView, open = towerUnlocked();
   const mine = ACC
     ? `<div class="mine"><span class="cup">🏆</span><div><b>${escHtml(ACC.nick)}</b><span id="tMyRank">순위 확인 중…</span></div><span class="fl">${PROF.towerBest}F</span></div>`
     : `<div class="mine guest"><span class="cup">🏆</span><div><b>내 최고 ${PROF.towerBest}층</b><span>로그인하면 랭킹에 등록됩니다</span></div><button class="lnk" id="tLogin">로그인 · 가입</button></div>`;
   showModal('♾ 무한의 탑', `${mine}
-    ${open ? '' : `<p class="tnote">🔒 챕터 ${CHAPTERS.length}을 클리어하면 도전할 수 있습니다. 랭킹은 지금도 볼 수 있어요.</p>`}
+    ${open ? '' : `<p class="tnote">🔒 챕터 ${CORE_CHAPTERS}을 클리어하면 도전할 수 있습니다. 랭킹은 지금도 볼 수 있어요.</p>`}
     <div class="rhead"><b>전체 랭킹 TOP 100</b><button class="lnk" id="tRefresh">↻ 새로고침</button></div>
     <ol class="rank" id="tRank"><li class="empty">불러오는 중…</li></ol>
     <p class="tnote" id="tInfo">같은 층이면 먼저 도달한 사람이 위 · 60초마다 갱신</p>
@@ -1251,7 +1252,7 @@ const leftTime = ms => { const m = Math.max(0, Math.round(ms / 60000)), d = Math
 // v2.31.1: 고블린 왕 · 오우거는 플레이어 전투력(챕터 5 기준 대비)에 따라 체력 · 공격 속도 증가. 폭식은 고정
 function raidScale(boss, mods, deck) {
   const e = CFG.RAID_SCALE_HP[boss] || 0; if (!e) return { hp: 1, spd: 1 };
-  const r = Math.max(1, powerOf(mods, deck) / powerOf(planMods(PLAN_LV[CHAPTERS.length]), null));
+  const r = Math.max(1, powerOf(mods, deck) / powerOf(planMods(PLAN_LV[CORE_CHAPTERS]), null));
   return { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
 }
 function showRaid(after = showHome) {
@@ -1311,7 +1312,7 @@ function startRaid(boss, after) {
   if (!raidOpen()) { showModal('⚔ 보스 레이드', `<p>🌙 지금은 레이드 휴식 시간입니다 (토 17:00 ~ 월 05:00). 다음 시즌은 <b>월요일 05:00</b>에 시작합니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 08:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftToday()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
-    onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); newGame(CHAPTERS.length, 1, boss); } });
+    onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); newGame(CORE_CHAPTERS, 1, boss); } });
 }
 // v2.35.0 레이드 결과: 깎은 체력 % → 단계 보상 · 주간 점수 (처치는 최단 기록도 등록)
 function raidEnd(g) {
@@ -1347,11 +1348,13 @@ function checkEnd() {
     if (g.raid) { raidEnd(g); return; }                 // v2.31.0 보스 레이드 결과
     const earned = `<p>획득: 💰 ${fmt(g.gold)} · 💎 ${g.crystals}</p>`;
     if (g.tower) {
-      const prev = PROF.towerBest; PROF.towerBest = Math.max(PROF.towerBest, g.round); saveProf(true);
+      const prev = PROF.towerBest; PROF.towerBest = Math.max(PROF.towerBest, g.round);
+      const fr = fragsOf(g.fragFrom ?? g.round + 1, g.round), gotStone = addFrags(PROF, fr); saveProf(true);   // v2.36.0 판 조각 (정상 종료 시에만)
+      const fragLine = fr ? `<p class="burnbonus">🔮 조각 <b>+${fr}</b>${gotStone ? ` → <b>현자의 돌 +${gotStone}</b>` : ''} <small>(조각 ${PROF.frag}/10 · 보유 돌 ${PROF.stones})</small></p>` : `<p style="color:var(--sub)">🔮 10층 단위(10·20·30…)에 도달하면 조각이 쌓입니다. 조각 10개 = 현자의 돌 1개</p>`;
       if (g.round > prev) syncFloor();                 // 신기록이면 랭킹 등록 (로그인 시)
       const rankLine = ACC ? `<p>🏆 ${g.round > prev ? '랭킹에 새 기록을 등록합니다.' : '랭킹 기록은 최고 층 기준입니다.'} <button class="lnk" id="eRank">랭킹 보기</button></p>`
         : `<p style="color:var(--sub)">🏆 로그인하면 이 기록이 전체 랭킹에 올라갑니다. <button class="lnk" id="eRank">로그인 · 랭킹</button></p>`;
-      showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${earned}${rankLine}
+      showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${earned}${fragLine}${rankLine}
         ${prestigeTip(g.round > prev)}`,
         { okText: '다시 도전', onOk: () => startGame(TOWER_ID, showHome), altText: '🏠 홈', onAlt: showHome });
       $('eRank').onclick = () => { closeModal(); if (ACC) showTower(true); else showAccount('signup', () => showTower(true)); };
@@ -1368,12 +1371,16 @@ function checkEnd() {
       : `<p class="burnline ${bn.to > bn.from ? 'up' : 'down'}">🔥 골드 버닝 ${bn.from} → <b>${bn.to}단계</b> (챕터 골드 ×${BURN_MULS[bn.to]})${bn.to === BURN_MAX ? ' MAX' : ''}</p>`;
     const best = Math.max(+(lsGet(lsBest(n)) || 0), won ? CFG.ROUNDS + 1 : g.round);
     lsSet(lsBest(n), String(best));
-    const next = won ? n + 1 : 0; // 챕터 5 다음은 무한의 탑
+    const next = won ? n + 1 : 0, last = n >= CHAPTERS.length, tw = won && n === CORE_CHAPTERS;   // v2.36.0: 챕터 5 클리어 = 탑 · 레이드 + 챕터 6 열림
     if (next && unlocked() < next) lsSet(LS_UNLOCK, String(next));
+    // v2.36.0 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 (환생해도 유지 · 메가 공격 · 체력 +5%씩, 최대 +30%)
+    let emLine = '';
+    if (won && last && !PROF.emeraldCycle) { PROF.emerald = (PROF.emerald | 0) + 1; PROF.emeraldCycle = true; saveProf(true); emLine = `<p class="burnbonus">💚 <b>에메랄드 +1</b> (보유 ${PROF.emerald}개 · 메가 슬라임 +${Math.round(emeraldBonus(PROF) * 100)}%)</p>`; }
+    else if (won && last) emLine = '<p style="color:var(--sub)">💚 이번 회차 에메랄드는 이미 받았습니다. 환생하면 다시 받을 수 있어요.</p>';
     const body = `<p>챕터 ${n} <b>${g.ch.name}</b> · 도달 라운드 <b>${g.round}</b> · 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>
       <p>최고 기록: ${best > CFG.ROUNDS ? '클리어' : `라운드 ${best}`}</p>
-      ${earned}${burnLine}${bonusLine}${next > CHAPTERS.length ? '<p>🔓 <b>무한의 탑</b>이 열렸습니다!</p>' : next ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!</p>` : ''}`;
-    if (won) showModal(`챕터 ${n} 클리어!`, body, { okText: next > CHAPTERS.length ? '무한의 탑 도전' : `챕터 ${next} 시작`, onOk: () => startGame(next, showHome), altText: '🏠 홈', onAlt: showHome });
+      ${earned}${burnLine}${bonusLine}${emLine}${tw ? '<p>🔓 <b>무한의 탑 · 보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
+    if (won) showModal(`챕터 ${n} 클리어!`, body, last ? { okText: '🏠 홈', onOk: showHome } : { okText: tw ? '무한의 탑 도전' : `챕터 ${next} 시작`, onOk: () => startGame(tw ? CHAPTERS.length + 1 : next, showHome), altText: tw ? `챕터 ${next} 시작` : '🏠 홈', onAlt: tw ? () => startGame(next, showHome) : showHome });
     else showModal('거점 함락', body + '<p style="color:var(--sub)">번 골드로 강화하고 다시 도전하세요. (홈 화면 ⬆ 강화)</p>', { okText: '다시 하기', onOk: () => startGame(n, showHome), altText: '🏠 홈', onAlt: showHome });
   }
 }
@@ -1385,7 +1392,8 @@ const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 function bossSched(g) {
   if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; const rage = g.goblins.find(o => o.type === g.raid)?.rage || 0; return { text: `⚔ 레이드: ${b.name}${rage ? ` 😡${'!'.repeat(rage)} 분노 ${rage}단계` : ` · 깎은 체력 ${g.raidPct || 0}%`} · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event], tb = BOSS_INFO[towerBossOf(nextBoss)];
-  if (g.tower) return g.round % 10 === 0 ? { text: `${tb.icon} ${tb.rank} 층: ${tb.name}`, alert: true } : { text: `다음 ${tb.rank} ${nextBoss}층 ${tb.name}`, alert: false };
+  if (g.tower) { const fr = fragsOf(g.fragFrom ?? g.round + 1, g.round), ft = fr ? ` · 🔮조각 +${fr}` : '';   // v2.36.0 이번 판 적립 예정 조각
+    return g.round % 10 === 0 ? { text: `${tb.icon} ${tb.rank} 층: ${tb.name}${ft}`, alert: true } : { text: `다음 ${tb.rank} ${nextBoss}층 ${tb.name}${ft}`, alert: false }; }
   if (g.round === MID_BOSS_ROUND) return { text: '👑 중간 보스: 고블린 왕', alert: true };
   if (g.round === CFG.ROUNDS && ev) return { text: `${ev.icon} 이벤트: ${ev.name}`, alert: true };
   return { text: g.round < MID_BOSS_ROUND ? `${MID_BOSS_ROUND}R 중간 보스 · ${CFG.ROUNDS}R 랜덤 이벤트` : `${CFG.ROUNDS}R 랜덤 이벤트`, alert: false };
@@ -1486,13 +1494,14 @@ function frame(t) {
 function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
     const mods = modsOf(PROF), deck = PROF.deck.slice();
-    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CHAPTERS.length, raid, mods, deck, raidScale: raidScale(raid, mods, deck) });
+    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods, deck, raidScale: raidScale(raid, mods, deck) });
     ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; return;
   }
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
   const diff = tower ? {} : adaptiveDiff(mods, chapter, deck);           // 챕터: 플레이어 전투력에 맞춘 난이도 (탑은 고정)
   ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON });
+  if (tower) ui.g.fragFrom = ui.g.round;              // v2.36.0 이번 판 조각 계산 시작 층 (일시정지 저장에 함께 남음)
   ui.commitGold = 0; ui.commitCrys = 0;
   resetUi(); ui.msg = '';
 }

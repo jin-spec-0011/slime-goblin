@@ -301,12 +301,33 @@ function genRounds({ focus = [], chapter, unlockShift = 0 }) {
   });
 }
 
+// v2.36.0 챕터 6~10 (고난도 · 적응형 난이도 없음): 무한의 탑 floorEq층을 오를 수 있는 전투력에 맞춘 고정 난이도
+//  체력 배율 = EXT_BASE.hp × 탑 층당 성장^(floorEq − EXT_BASE.floor), 공격 배율은 그 제곱근 비율 (탑과 같은 성장 규칙)
+//  EXT_BASE = 자동 플레이 기준 '탑 floor층 도달 전투력'으로 챕터 승률 약 50%가 되는 배율 (tools 시뮬레이션으로 보정)
+export const EXT_BASE = { floor: 41, hp: 580, atk: 11 };   // 시뮬레이션: 강화48 + 현자의 돌 60 (탑 약 41층) → 체력 ×580에서 승률 약 50%
+export const EXT_FLOOR = { 6: 60, 7: 70, 8: 80, 9: 90, 10: 100 };
+function EXT_CHAPTERS() {
+  const mk = (id, name, path, pathLabel, boost, goldMul, color, focus) => {
+    const k = Math.pow(1.14, EXT_FLOOR[id] - EXT_BASE.floor);
+    return { id, name, path, pathLabel, hpMul: +(EXT_BASE.hp * k).toFixed(1), atkMul: +(EXT_BASE.atk * Math.sqrt(k)).toFixed(2), boost, goldMul, unlockAll: true, color, floorEq: EXT_FLOOR[id], rounds: genRounds({ focus, chapter: id, unlockShift: 4 }) };
+  };
+  return [
+    mk(6, '사막 유적', 'rows', 'ㄹ자 (가로)', { fire: 1.25, water: 0.8 }, 6, '#4f4128', ['armored', 'archer', 'rider']),
+    mk(7, '번개 고원', 'cols', 'ㄹ자 (세로)', { elec: 1.25, earth: 0.8 }, 7.5, '#2c3a55', ['rider', 'smart', 'captain']),
+    mk(8, '심해 신전', 'spiral', '나선 (바깥→가운데)', { water: 1.25, fire: 0.75 }, 9, '#1f3a4a', ['gasmask', 'shaman', 'armored']),
+    mk(9, '방사능 폐허', 'rowsRev', 'ㄹ자 (아래→위)', { rad: 1.25, poison: 0.8 }, 11, '#33402a', ['mage', 'smart', 'shaman', 'captain']),
+    mk(10, '고블린 황제의 탑', 'colsRev', 'ㄹ자 (오른쪽→왼쪽)', {}, 13, '#45263a', ['captain', 'armored', 'mage', 'rider', 'shaman']),
+  ];
+}
+export const CORE_CHAPTERS = 5;   // 무한의 탑 · 보스 레이드는 챕터 5 클리어로 열림 (챕터 수와 분리)
+
 export const CHAPTERS = [
   { id: 1, name: '고블린 숲',   path: 'rows',    pathLabel: 'ㄹ자 (가로)',          hpMul: 3.4, atkMul: 1.62, boost: {},                         goldMul: 1.0, unlockAll: false, color: '#2f3a50', rounds: ROUND_TABLE },
   { id: 2, name: '화산 동굴',   path: 'cols',    pathLabel: 'ㄹ자 (세로)',          hpMul: 5.2, atkMul: 1.83, boost: { fire: 1.25, ice: 0.75 },    goldMul: 1.5, unlockAll: true,  color: '#4a2f2c', rounds: genRounds({ focus: ['armored', 'fighter', 'cook'], chapter: 2, unlockShift: 1 }) },
   { id: 3, name: '얼음 설원',   path: 'spiral',  pathLabel: '나선 (바깥→가운데)',   hpMul: 15.37, atkMul: 2.38, boost: { ice: 1.25, fire: 0.75 },     goldMul: 2.2, unlockAll: true,  color: '#2b4157', rounds: genRounds({ focus: ['rider', 'archer', 'smart'], chapter: 3, unlockShift: 2 }) },
   { id: 4, name: '독 늪',       path: 'rowsRev', pathLabel: 'ㄹ자 (아래→위)',       hpMul: 31.82, atkMul: 2.75, boost: { poison: 1.25, water: 0.85 }, goldMul: 3.2, unlockAll: true,  color: '#2d4030', rounds: genRounds({ focus: ['gasmask', 'shaman', 'mage'], chapter: 4, unlockShift: 3 }) },
   { id: 5, name: '고블린 왕성', path: 'colsRev', pathLabel: 'ㄹ자 (오른쪽→왼쪽)',   hpMul: 39, atkMul: 2.85, boost: { elec: 1.15, rad: 1.15 },     goldMul: 4.5, unlockAll: true,  color: '#3d2f4c', rounds: genRounds({ focus: ['captain', 'smart', 'armored', 'shaman'], chapter: 5, unlockShift: 4 }) },
+  ...EXT_CHAPTERS(),
 ];
 
 // 무한의 탑: 챕터 5 클리어 후 열림. 층마다 고블린이 강해지고 끝이 없다 (편성은 engine.towerRound)
