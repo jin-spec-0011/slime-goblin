@@ -403,3 +403,5 @@ img.emi { width: 1.15em; height: auto; vertical-align: -0.2em; image-rendering: 
 .wallet.w4 { grid-template-columns: 1.6fr 1fr 1.1fr 0.8fr; }
 .wallet small.frag { font-size: 10px; color: var(--sub); margin-left: -2px; }
 .wallet b { flex-shrink: 0; }
+/* v2.37.0 챕터 디버프 표시 */
+.chbtn .chdbf { color: #ffb3a8; font-size: 12px; }

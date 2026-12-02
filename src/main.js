@@ -1,5 +1,5 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
-import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS } from './data.js';
+import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
@@ -32,6 +32,12 @@ const LS_UNLOCK = 'esd.unlockedChapter'; // 열린 최고 챕터 번호
 const lsBest = n => `esd.best.${n}`;     // 챕터별 최고 기록 (라운드 수, 11 = 클리어)
 const unlocked = () => Math.min(CHAPTERS.length + 1, Math.max(1, +(lsGet(LS_UNLOCK) || 1))); // 열린 다음 챕터 번호. CORE_CHAPTERS(5) 클리어(6 이상) = 무한의 탑 · 레이드 열림 (v2.36.0 챕터 6~10)
 const towerUnlocked = () => unlocked() > CORE_CHAPTERS;
+// v2.37.0 챕터 디버프 문구 (플레이어 쪽 약화만 · 고블린 보정은 표시 안 함)
+const pctTxt = (m, up) => `${up ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
+function chDebuffText(id) {
+  const d = CHAPTER_DEBUFF[id]; if (!d) return '';
+  return [d.drop > 1 && `⏳ 지급 ${pctTxt(d.drop, true)} 느림`, d.slimeHp < 1 && `💔 슬라임 체력 ${pctTxt(d.slimeHp)}`, d.baseHp < 1 && `🏰 거점 ${pctTxt(d.baseHp)}`, d.atk < 1 && `🗡 슬라임 공격 ${pctTxt(d.atk)}`].filter(Boolean).join(' · ');
+}
 const EM_ICON = '<img class="emi" src="assets/emerald.png" alt="에메랄드">';   // v2.36.1 에메랄드 아이콘 (에메랄드 컷 도트)
 const TOWER_ID = CHAPTERS.length + 1;
 // ---------- 성장 프로필 (골드·결정·현자의 돌·강화·연구·덱) ----------
@@ -52,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.36.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.37.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1019,7 +1025,7 @@ function showChapterSelect() {
     const best = +(lsGet(lsBest(c.id)) || 0), locked = c.id > open;
     const rec = best > CFG.ROUNDS ? '✅ 클리어' : best ? `최고 ${best}라운드` : '기록 없음';
     return `<button class="chbtn" data-ch="${c.id}" ${locked ? 'disabled' : ''} style="border-color:${c.color}">
-      <b>${locked ? '🔒' : c.id}. ${c.name}</b><span>${c.pathLabel} · 환경 ${atl(chapterBoost(c))}</span><span>${locked ? `챕터 ${c.id - 1} 클리어 시 열림` : rec}</span></button>`;
+      <b>${locked ? '🔒' : c.id}. ${c.name}</b><span>${c.pathLabel} · 환경 ${atl(chapterBoost(c))}</span>${chDebuffText(c.id) ? `<span class="chdbf">⚠ ${chDebuffText(c.id)}</span>` : ''}<span>${locked ? `챕터 ${c.id - 1} 클리어 시 열림` : rec}</span></button>`;
   }).join('');
   const left = Math.max(0, nextEnvChange() - Date.now()), lh = Math.floor(left / 3600000), lm = Math.floor((left % 3600000) / 60000);
   showModal('⚔ 챕터 선택', `<p class="envnote">🔄 2~5챕터 환경은 <b>매일 08:00</b>에 바뀝니다 · 다음 변경까지 ${lh}시간 ${lm}분</p><div class="chlist">${rows}</div>`, { noOk: true, altText: '◀ 홈', onAlt: showHome });
@@ -1502,9 +1508,9 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   const mods = modsOf(PROF), deck = PROF.deck.slice();
   const diff = tower ? {} : adaptiveDiff(mods, chapter, deck);           // 챕터: 플레이어 전투력에 맞춘 난이도 (탑은 고정)
   ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON });
-  if (tower) ui.g.fragFrom = ui.g.round;              // v2.36.0 이번 판 조각 계산 시작 층 (일시정지 저장에 함께 남음)
+  if (tower) ui.g.fragFrom = ui.g.round;
   ui.commitGold = 0; ui.commitCrys = 0;
-  resetUi(); ui.msg = '';
+  resetUi(); ui.msg = !tower && chDebuffText(chapter) ? `⚠ 챕터 ${chapter} 디버프: ${chDebuffText(chapter)}` : '';   // v2.37.0 시작 안내 (안내창)
 }
 function resetUi() {
   rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = [];

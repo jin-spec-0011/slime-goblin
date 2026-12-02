@@ -1,5 +1,5 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
-import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath } from './data.js';
+import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF } from './data.js';
 
 // 경로는 챕터마다 바뀐다. 다른 모듈이 같은 배열을 참조하므로 내용만 교체한다
 export const PATH = buildPath('rows');
@@ -18,12 +18,19 @@ export function makeRng(s) {
   };
 }
 
+// v2.37.0 챕터 디버프를 보정값에 반영 (탑 · 레이드 제외). 게임 중 강화(setMods)에도 다시 적용
+export const chapterDebuffOf = (chapter, opts = {}) => (opts.tower || opts.raid || opts.noDebuff ? null : CHAPTER_DEBUFF[chapter] || null);
+function applyDebuff(mods, d) {
+  if (!d) return mods;
+  return { ...mods, dropEvery: mods.dropEvery * (d.drop || 1), hp: (mods.hp || 1) * (d.slimeHp || 1), baseHp: Math.max(1, Math.round(mods.baseHp * (d.baseHp || 1))), atk: (mods.atk || 1) * (d.atk || 1) };
+}
 export function createGame(seed = Date.now(), opts = {}) {
   const tower = opts.tower ? Math.max(1, opts.tower) : 0;   // 무한의 탑 시작 층 (0 = 일반 챕터)
   const chapter = tower ? CHAPTERS.length + 1 : Math.min(CHAPTERS.length, Math.max(1, opts.chapter || 1));
   const ch = tower ? TOWER : CHAPTERS[chapter - 1];
   setPath(ch.path);
-  const mods = { ...DEFAULT_MODS, ...(opts.mods || {}) };
+  const chd = chapterDebuffOf(chapter, opts);
+  const mods = applyDebuff({ ...DEFAULT_MODS, ...(opts.mods || {}) }, chd);
   const s = {
     seed, rs: seed | 0, tick: 0, round: tower || 1, phase: 'prep', prepLeft: CFG.FIRST_PREP,
     envBoost: tower ? { ...(ch.boost || {}) } : chapterBoost(ch, opts.now ?? Date.now()), event: null, shop: { cat: 0, repair: 0, slime: 0 }, baseHp: mods.baseHp, catalysts: CFG.CATALYST_START, mods, deck: opts.deck || null, tower: !!tower,
@@ -32,7 +39,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     queue: [], goblins: [], spawnList: [], megas: [], nextId: 1, kills: 0, lost: 0,
     log: [], fx: [], counts: {}, autoField: opts.autoField ?? CFG.AUTO_FIELD, chapter, ch,
     floor: 0, floorsOpen: opts.floors ? floorsOpenFor(tower, chapter) : 1,   // 다층 전장은 기능 플래그(opts.floors)일 때만 (v2.26.10: 운영 기본 꺼짐)
-    floorCd: 0, floorStore: emptyStore(),
+    floorCd: 0, floorStore: emptyStore(), chd,
   };
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
@@ -302,6 +309,7 @@ export function setMods(s, mods) {
   const prevBase = s.mods.baseHp, keep = { diffHp: s.mods.diffHp, diffAtk: s.mods.diffAtk, diffGold: s.mods.diffGold, diffBase: s.mods.diffBase };
   s.mods = { ...DEFAULT_MODS, ...keep, ...mods };   // 적응형 난이도는 게임 시작 시 고정 (게임 중 강화로 바뀌지 않음)
   for (const k of Object.keys(keep)) if (mods[k] === undefined) s.mods[k] = keep[k];
+  s.mods = applyDebuff(s.mods, s.chd);               // v2.37.0 챕터 디버프 유지
   for (const sl of allSlimes(s)) { applySlimeMods(s, sl); recalc(sl); }
   // v2.26.9: 이미 만든 메가(쉬는 층 포함)에도 강화 반영. 이전 배율로 나눠 기본값을 구한 뒤 새 배율을 곱함
   // 체력은 받은 피해를 유지한 채 최대 체력 증가분만큼 더함 (줄어들면 현재 체력은 최대치로 제한)
@@ -786,6 +794,7 @@ function makeGoblin(s, type) {
   if (s.tower && type === 'king') { hpMul *= CFG.TOWER_KING_HP; atkMul *= CFG.TOWER_KING_ATK; }   // 탑 중간 보스 강화
   if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];
   if (s.raid && type === s.raid) hpMul *= (CFG.RAID_HP_MUL[type] || 3) * (s.raidHp || 1);   // 레이드 보스 체력 ×3 × 전투력 보정   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
+  if (s.chd?.comp && !s.tower && !s.raid && !(d.chAnchor && !s.ch.floorEq)) hpMul *= s.chd.comp;   // 오우거 고정 능력치 규칙은 유지   // v2.37.0 챕터 디버프 보정 (고블린 체력, 표시 안 함): 1~5챕터 승률 유지용
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   const hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
   return {

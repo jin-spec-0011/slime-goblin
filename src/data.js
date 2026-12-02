@@ -319,6 +319,21 @@ function EXT_CHAPTERS() {
     mk(10, '고블린 황제의 탑', 'colsRev', 'ㄹ자 (오른쪽→왼쪽)', {}, 13, '#45263a', ['captain', 'armored', 'mage', 'rider', 'shaman']),
   ];
 }
+// v2.37.0 챕터 디버프: 챕터 1 → 10으로 갈수록 점점 강해지는 고정 약화 (플레이어 쪽만 · 챕터 화면과 판 위에 표시)
+//  drop: 슬라임 지급 간격 배수 · slimeHp: 슬라임(메가 포함) 체력 배수 · baseHp: 거점 체력 배수 · atk: 슬라임(메가 포함) 공격 배수
+//  comp: 1~5챕터 고블린 체력 보정 (표시 안 함) — 디버프를 넣어도 스펙별 승률 45~50% 유지 (시뮬레이션 보정값)
+export const CHAPTER_DEBUFF = {
+  1: { drop: 1.05, comp: 0.8 },
+  2: { drop: 1.1, comp: 0.8 },
+  3: { drop: 1.1, slimeHp: 0.95, comp: 0.69 },
+  4: { drop: 1.15, slimeHp: 0.9, comp: 0.6 },
+  5: { drop: 1.15, slimeHp: 0.9, baseHp: 0.9, comp: 0.74 },
+  6: { drop: 1.2, slimeHp: 0.85, baseHp: 0.9 },
+  7: { drop: 1.2, slimeHp: 0.85, baseHp: 0.85, atk: 0.9 },
+  8: { drop: 1.25, slimeHp: 0.8, baseHp: 0.85, atk: 0.85 },
+  9: { drop: 1.25, slimeHp: 0.8, baseHp: 0.8, atk: 0.8 },
+  10: { drop: 1.3, slimeHp: 0.75, baseHp: 0.8, atk: 0.75 },
+};
 export const CORE_CHAPTERS = 5;   // 무한의 탑 · 보스 레이드는 챕터 5 클리어로 열림 (챕터 수와 분리)
 
 export const CHAPTERS = [

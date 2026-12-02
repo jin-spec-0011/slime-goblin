@@ -369,7 +369,8 @@ for (const c of CHAPTERS) {
   t('적응형: 기준보다 강하면 고블린 체력·공격·보상 증가', strong.diffHp > 1.5 && strong.diffAtk > 1 && strong.diffGold > 1);
   t('적응형: 강할수록 챕터 거점 배율 감소 (기준이면 1)', strong.diffBase < 1 && d0.diffBase === 1);
   { const gb = createGame(96, { tower: 0, chapter: 5, autoField: false, unlocked: 5, mods: { diffBase: 0.5 } }), ga = createGame(96, { chapter: 5, autoField: false, unlocked: 5 }), g0 = createGame(96, { chapter: 1, autoField: false, mods: { diffBase: 0.5 } }), g0b = createGame(96, { chapter: 1, autoField: false });
-    t('거점 범핑 없음: 적응형·챕터와 무관하게 강화 거점 그대로', gb.baseHp === CFG.BASE_HP && ga.baseHp === CFG.BASE_HP && g0.baseHp === CFG.BASE_HP); }
+    const bx = c => Math.round(CFG.BASE_HP * (ENG.chapterDebuffOf(c)?.baseHp || 1));
+    t('거점 범핑 없음: 적응형과 무관하게 강화 거점 × 챕터 디버프만', gb.baseHp === bx(5) && ga.baseHp === bx(5) && g0.baseHp === bx(1)); }
   t('적응형: 무한의 탑은 적용 안 함', META.adaptiveDiff(META.planMods(30), 6, null).diffHp === 1);
   const g1 = createGame(95, { chapter: 4, autoField: false }), g2 = createGame(95, { chapter: 4, autoField: false, mods: { diffHp: 2, diffAtk: 1.4, diffGold: 1.4 } });
   for (const g of [g1, g2]) { g.round = 6; g.prepLeft = 1; step(g); g.goblins = []; g.spawnList = ['fighter']; step(g); }
@@ -1003,5 +1004,16 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   for (const [x, y] of cells) { const c = ENG.codexSlime('element', 'H', g2.mods, 5); c.id = g2.nextId++; g2.cells[0][y][x] = c; }
   makeMega(g, cells.map(([x, y]) => ({ x, y, z: 0 }))); makeMega(g2, cells.map(([x, y]) => ({ x, y, z: 0 })));
   t('에메랄드: 메가 공격 · 체력 ×1.3 반영', g.megas[0] && g2.megas[0] && Math.abs(g.megas[0].atk / g2.megas[0].atk - 1.3) < 0.01 && Math.abs(g.megas[0].maxhp / g2.megas[0].maxhp - 1.3) < 0.02);
+}
+// v2.37.0 챕터 디버프: 1 → 10 점진 · 탑 · 레이드 제외 · 게임 중 강화 후에도 유지
+{
+  const { CHAPTER_DEBUFF } = await import('../src/data.js');
+  const sev = d => (d.drop || 1) / ((d.slimeHp || 1) * (d.baseHp || 1) * (d.atk || 1));
+  t('챕터 디버프: 10개 모두 있고 뒤로 갈수록 강하거나 같음', Object.keys(CHAPTER_DEBUFF).length === 10 && [2, 3, 4, 5, 6, 7, 8, 9, 10].every(c => sev(CHAPTER_DEBUFF[c]) >= sev(CHAPTER_DEBUFF[c - 1])) && sev(CHAPTER_DEBUFF[10]) > sev(CHAPTER_DEBUFF[1]) * 2);
+  const g = createGame(3, { chapter: 10 }), tw = createGame(3, { tower: 5 }), rd = createGame(3, { chapter: 5, raid: 'king' });
+  t('챕터 디버프: 챕터 10 지급 ×1.3 · 체력 ×0.75 · 거점 ×0.8 · 공격 ×0.75', Math.abs(g.mods.dropEvery / CFG.DROP_EVERY - 1.3) < 1e-9 && g.mods.hp === 0.75 && g.baseHp === Math.round(CFG.BASE_HP * 0.8) && g.mods.atk === 0.75);
+  t('챕터 디버프: 탑 · 레이드에는 없음', !tw.chd && !rd.chd && tw.mods.dropEvery === CFG.DROP_EVERY && rd.mods.atk === 1);
+  setMods(g, { atk: 2, hp: 1, baseHp: CFG.BASE_HP, dropEvery: CFG.DROP_EVERY });
+  t('챕터 디버프: 게임 중 강화해도 유지', g.mods.atk === 1.5 && g.mods.hp === 0.75);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
