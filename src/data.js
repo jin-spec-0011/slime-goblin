@@ -71,7 +71,8 @@ export const CFG = {
   GIANT_TAP: 0.3,               // 오우거가 Lv1~4 슬라임을 밟고 지나갈 때 주는 피해 (공격력 배율)
   COMBO_MEGA_ATK: 1.0,          // 조합 메가(화학·비밀 족보·속성 합성 Lv5 x3) 공격 배율 · 동시에 1마리만
   COMBO_MEGA_HP: 0.15,          // 조합 메가 체력 배율 (원소 메가 공식 대비)
-  COMBO_MEGA_MAX: 1,
+  COMBO_MEGA_MAX: 99,           // v2.42.1 조합 메가 동시 개수 제한 해제 (기존 1)
+  DROP_UNIFORM: true,           // v2.42.1 챕터 1도 처음부터 덱 8종 균등 지급 (원소 해금 라운드 폐지)
   MEGA_STAR_STEP: 0.6,          // v2.31.2: ★ 단계마다 +0.6 (★2 ×1.6 · ★3 ×2.2 · ★4 ×2.8 …), 상한 없음
   MEGA_MAX_TARGETS: 5,
   GROUP2_TAKEN: 0.9,            // 동일 원소 2개 이상: 받는 피해 -10%

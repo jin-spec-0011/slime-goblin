@@ -328,10 +328,11 @@ export function setMods(s, mods) {
 // 같은 원소 슬라임(Lv5 미만, 경로 앞쪽 우선)에 자동으로 겹치고, 겹칠 곳도 없으면 지급되지 않는다
 // 지급할 원소 1종 (덱 편성 반영)
 function dropElement(s) {
-  let pool = ELEMENTS.filter(e => !e.noDrop && (s.ch.unlockAll || e.unlock <= s.round));
+  let pool = ELEMENTS.filter(e => !e.noDrop && (s.ch.unlockAll || CFG.DROP_UNIFORM || e.unlock <= s.round));   // v2.42.1 DROP_UNIFORM: 챕터 1도 처음부터 덱 8종 균등
   if (s.deck && s.deck.length) { const d = pool.filter(e => s.deck.includes(e.sym)); if (d.length) pool = d; } // 덱 편성
   return pool[Math.floor(s.rng() * pool.length)];
 }
+export const __dropForTest = s => dropElement(s);   // 테스트용
 function addQueue(s) {
   const e = dropElement(s);
   if (s.autoField) {

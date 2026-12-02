@@ -28,6 +28,8 @@ function profileMods() {
   return modsOf(p);
 }
 if (process.env.ATK_EXP) CFG.TOWER_ATK_EXP = +process.env.ATK_EXP;
+if (process.env.UNI) CFG.DROP_UNIFORM = true;
+if (process.env.CMM) CFG.COMBO_MEGA_MAX = +process.env.CMM;
 // 틱(게임 1초)당 행동 가능 횟수 = (APM/60) x 틱의 실제 시간(1초/배속)
 const PER_TICK = APM > 0 ? (APM / 60) * (CFG.TICK_MS / 1000) / SPEED : Infinity;
 const BANK_MAX = 3; // 쌓아둘 수 있는 행동 수 (사람은 행동을 무한히 모아두지 못함)
@@ -86,7 +88,7 @@ if (process.argv[1] && process.argv[1].endsWith('sim.mjs')) {
   const N = +process.argv[2] || 30;
   let wins = 0, stalls = 0; const reach = Array(11).fill(0); const hpLeft = [], golds = [], crys = [], floors = [];
   for (let seed = 1; seed <= N; seed++) {
-    const s = createGame(seed, { chapter: CHAPTER, mods: profileMods(), tower: TOWER, unlocked: process.env.UL !== undefined ? +process.env.UL : CHAPTER - 1 });
+    const s = createGame(seed, { chapter: CHAPTER, mods: profileMods(), tower: TOWER, deck: process.env.DECK ? newProfile().deck : undefined, unlocked: process.env.UL !== undefined ? +process.env.UL : CHAPTER - 1 });
     let t = 0;
     while (s.phase !== 'over' && s.phase !== 'won' && t++ < (TOWER ? 20000 : 3000)) { if (MODE === 'auto') autoPlay(s); else ai(s); step(s); }
     golds.push(s.gold); crys.push(s.crystals); floors.push(s.round);

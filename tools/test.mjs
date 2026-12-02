@@ -1118,4 +1118,16 @@ for (const c of CHAPTERS) {
   t('메가 강화: 다이아 부족이면 실패 · 차감 없음', (() => { const q = M.newProfile(); q.crystals = 19; const r = M.buyMegaUp(q, 0); return !r.ok && q.crystals === 19 && !q.megaUp; })());
   t('메가 강화: 환생해도 유지', (() => { const q = M.newProfile(); q.megaUp = 3; q.towerBest = 60; M.prestige(q); return q.megaUp === 3; })());
 }
+// v2.42.1 조합 메가 제한 해제 · 균등 지급
+{
+  const s = createGame(21, { chapter: 1 }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 6; s.catalysts = 99;
+  const mk = (x, y, sym) => { for (let l = 0; l < 5; l++) { s.queue.unshift({ id: Math.random(), sym }); placeFromQueue(s, 0, x, y, 0); } };
+  const build = (a, b, rows) => { const out = []; for (const y of rows) for (const x0 of [0, 2]) { mk(x0, y, a); mk(x0 + 1, y, b); combine(s, [{ x: x0, y, z: 0 }, { x: x0 + 1, y, z: 0 }]); out.push({ x: x0, y, z: 0 }); } return out; };
+  const A = build('ELEC', 'O', [0, 1]), B = build('FIRE', 'C', [2, 3]);
+  const r1 = makeMega(s, A.slice(0, 3)), r2 = makeMega(s, B.slice(0, 3));
+  t('조합 메가 제한 해제: 서로 다른 조합 메가 2마리', r1.ok && r2.ok && s.megas.filter(m => m.combo).length === 2);
+  const g = createGame(5, { chapter: 1, deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'U'] }); const seen = new Set();
+  for (let i = 0; i < 400; i++) seen.add(ENG.__dropForTest(g).sym);
+  t('균등 지급: 챕터 1 · 1라운드에도 덱의 U(예전 7R 해금)가 나옴', g.round === 1 && seen.has('U') && seen.size === 8);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
