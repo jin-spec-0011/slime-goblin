@@ -998,11 +998,11 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('조각: 1층→50층 = 기록 보상 31의 1/10 = 조각 31', META.fragsOf(1, 50) === 31 && META.fragsOf(1, 9) === 0 && META.fragsOf(1, 10) === 2);
   t('조각: 31층부터 시작하면 40·50층 구간만', META.fragsOf(31, 50) === (META.stonesAt(50) - META.stonesAt(30)) && META.fragsOf(31, 39) === 0);
   const p = META.newProfile(); p.stones = 3; const got = META.addFrags(p, 23);
-  t('조각: 판이 끝나면 10개마다 환생 기회 1회 · 잔량 없음', got === 2 && p.preChance === 2 && p.stones === 3 && p.frag === undefined && META.addFrags(p, 7) === 0 && p.preChance === 2);
+  t('조각: 10개마다 환생 기회 1회 · 잔량은 이어짐', got === 2 && p.preChance === 2 && p.stones === 3 && p.frag === 3 && META.addFrags(p, 7) === 1 && p.preChance === 3 && p.frag === 0);
   { const q = META.newProfile(); q.towerBest = 20; q.stonesFromBest = 8; q.preChance = 3; q.stones = 8;
     t('환생 기회: 기록을 못 넘겨도 환생 가능 · 1회당 🔮 +1 · 사용 후 0', META.recordGain(q) === 0 && META.stoneGain(q) === 3 && META.prestige(q).gain === 3 && q.stones === 11 && q.preChance === 0 && q.stonesFromBest === 8); }
   { const q = META.newProfile(); t('환생 기회 없고 기록도 없으면 환생 불가', !META.prestige(q).ok); }
-  { const st = { getItem: () => JSON.stringify({ v: 1, frag: 7 }) }; t('예전 조각 잔량은 정리', META.loadProfile(st).frag === undefined); }
+  { const st = { getItem: () => JSON.stringify({ v: 1, frag: 7 }) }; t('예전 조각 잔량 유지', META.loadProfile(st).frag === 7); }
   t('챕터: 10개 · 6~10은 적응형 난이도 없음 · 고난도', CHAPTERS.length === 10 && CHAPTERS.slice(5).every(c => c.floorEq && c.hpMul > CHAPTERS[4].hpMul) && META.adaptiveDiff(SIM.modsAt(30, 10), 7, null).diffHp === 1);
   t('챕터 6~10: 뒤로 갈수록 강해짐', CHAPTERS.slice(5).every((c, i, a) => !i || (c.hpMul > a[i - 1].hpMul && c.atkMul > a[i - 1].atkMul)));
   const e = META.newProfile();

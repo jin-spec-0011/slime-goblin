@@ -595,7 +595,7 @@ function pauseGame() {
   try { localStorage.setItem(LS_SAVE, serializeGame(g)); } catch { ui.msg = '저장 공간이 부족해 일시정지 상태를 저장하지 못했습니다.'; }
   if (g.tower) g.fragFrom = keepFrom;
   render();
-  const fragWarn = g.tower ? `<p class="fragline">🧩 이번 판 조각 <b>${pend}</b>개 = 환생 기회 <b>${Math.floor(pend / 10)}회</b> 예정 · 판이 끝나면(패배) 바로 지급됩니다.<br><b style="color:var(--danger)">🏠 홈으로 나가거나 앱을 끄면 이 조각은 사라집니다.</b></p>` : '';
+  const fragWarn = g.tower ? `<p class="fragline">🧩 이번 판 조각 <b>+${pend}</b>개 적립 예정 (보관 ${PROF.frag | 0}/10) · 판이 끝나면(패배) 바로 지급됩니다.<br><b style="color:var(--danger)">🏠 홈으로 나가거나 앱을 끄면 이 조각은 사라집니다.</b></p>` : '';
   showModal('⏸ 일시정지', `<p><b>${saveLabel(g)}</b> · 거점 ${Math.max(0, Math.ceil(g.baseHp))} · 슬라임 ${slimeCount(g)}마리</p>${fragWarn}
     <p>지금 상태를 저장했습니다. <b>▶ 재개</b>는 무료이고, 홈으로 가면 나중에 <b>▶ 이어하기</b>로 이 상태부터 계속할 수 있습니다.</p>
     <p style="color:var(--sub)">이어하기 비용 💰${PAUSE_COST.toLocaleString()} · 보유 💰${fmt(PROF.gold)}</p>`,
@@ -711,7 +711,7 @@ function showUpgrades(tab = 'up', after = null) {
     const gain = stoneGain(PROF);
     body = `<p>환생하면 <b>골드와 골드 강화가 초기화</b>되고, 영구적으로 강해지는 <b>🔮 현자의 돌</b>을 받습니다.</p>
       ${gain ? `<p style="color:var(--danger)">⚠ 보유 골드가 사라집니다. 먼저 쓰세요.</p>` : ''}
-      <div class="chancebox"><b>🧩 탑 조각 환생 기회 ${chanceGain(PROF)}회</b><span>환생하면 기회 1회당 🔮 +1 · 탑 기록을 못 넘겨도 환생 가능</span><small>탑 10층 단위 도달마다 조각 적립 → 판이 끝날 때 조각 10개 = 기회 1회 (남은 조각은 사라짐)</small></div>
+      <div class="chancebox"><b>🧩 탑 조각 환생 기회 ${chanceGain(PROF)}회</b><span>환생하면 기회 1회당 🔮 +1 · 탑 기록을 못 넘겨도 환생 가능</span><small>🧩 조각 <b>${PROF.frag | 0}/10</b> · 탑 10층 단위 도달마다 적립 → 조각 10개 = 기회 1회 (남은 조각은 다음 판으로 이어짐)</small></div>
       ${stoneGain(PROF) ? `<p style="font-size:13px;color:var(--sub)">받을 🔮: 탑 기록 <b>+${recordGain(PROF)}</b> · 환생 기회 <b>+${chanceGain(PROF)}</b></p>` : ''}
       <p style="font-size:16px">🔮 보유 ${PROF.stones}개 · 지금 환생하면 <b>+${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 기록을 더 올려야 함'})</span>`}</p>
       <div class="stonebonus"><span>현재 보너스</span><b>⚔ 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}%</b><b>💰 골드 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%</b>${gain ? `<span>환생 후</span><b class="up">⚔ 공격 +${Math.round(STONE_ATK * 100 * (PROF.stones + gain))}%</b><b class="up">💰 골드 +${Math.round(STONE_GOLD * 100 * (PROF.stones + gain))}%</b>` : ''}</div>
@@ -1405,7 +1405,7 @@ function checkEnd() {
     if (g.tower) {
       const prev = PROF.towerBest; PROF.towerBest = Math.max(PROF.towerBest, g.round);
       const fr = fragsOf(g.fragFrom ?? g.round + 1, g.round), gotStone = addFrags(PROF, fr); saveProf(true);   // v2.36.0 판 조각 (정상 종료 시에만)
-      const fragLine = fr ? `<p class="burnbonus">🧩 조각 <b>${fr}</b>개 → <b>환생 기회 +${gotStone}</b>${fr % 10 ? ` <small>(남은 조각 ${fr % 10}개는 사라짐)</small>` : ''} <small>· 보유 환생 기회 ${PROF.preChance | 0}회</small></p>` : `<p style="color:var(--sub)">🧩 10층 단위(10·20·30…)에 도달하면 조각이 쌓이고, 판이 끝날 때 조각 10개 = 환생 기회 1회가 됩니다.</p>`;
+      const fragLine = fr ? `<p class="burnbonus">🧩 조각 <b>+${fr}</b>${gotStone ? ` → <b>환생 기회 +${gotStone}</b>` : ''} <small>(조각 ${PROF.frag | 0}/10 보관 · 보유 환생 기회 ${PROF.preChance | 0}회)</small></p>` : `<p style="color:var(--sub)">🧩 10층 단위(10·20·30…)에 도달하면 조각이 쌓입니다. 조각 10개 = 환생 기회 1회</p>`;
       if (g.round > prev) syncFloor();                 // 신기록이면 랭킹 등록 (로그인 시)
       const rankLine = ACC ? `<p>🏆 ${g.round > prev ? '랭킹에 새 기록을 등록합니다.' : '랭킹 기록은 최고 층 기준입니다.'} <button class="lnk" id="eRank">랭킹 보기</button></p>`
         : `<p style="color:var(--sub)">🏆 로그인하면 이 기록이 전체 랭킹에 올라갑니다. <button class="lnk" id="eRank">로그인 · 랭킹</button></p>`;

@@ -50,7 +50,6 @@ export function loadProfile(storage) {
     // v2.38.0 비밀 조합 감각(jsense) 폐지: 들인 골드를 돌려줌 (기본 5,000 · ×2.5)
     if (out.upgrades.jsense > 0) { let g = 0; for (let l = 0; l < out.upgrades.jsense; l++) g += Math.round(5000 * Math.pow(2.5, l)); out.gold = (out.gold || 0) + g; out.jsenseRefund = g; }
     delete out.upgrades.jsense;
-    delete out.frag;   // v2.39.1 탑 조각 잔량 없음 (예전 잔량은 정리)
     // v2.4.0: 덱에서 지급되지 않는 슬라임(물) 제거 -> 덱에 없는 슬라임으로 채움
     out.deck = (Array.isArray(out.deck) ? out.deck : base.deck).filter(sym => DECK_POOL.includes(sym));
     out.deck = [...new Set(out.deck)].slice(0, DECK_SIZE);
@@ -128,10 +127,11 @@ export function fragsOf(from, reached) {
   for (let m = Math.max(10, Math.ceil(Math.max(1, from) / 10) * 10); m <= reached; m += 10) n += stonesAt(m) - stonesAt(m - 10);
   return n;
 }
-// v2.39.1: 판이 끝나면 조각 10개마다 🧩 환생 기회 1회 (남은 조각은 사라짐 · 잔량 없음)
+// v2.39.1: 판이 끝나면 조각을 모으고 10개마다 🧩 환생 기회 1회 (남은 조각은 다음 판으로 이어짐)
 export function addFrags(p, n) {
-  const c = Math.floor(Math.max(0, n | 0) / 10);
-  p.preChance = (p.preChance | 0) + c; delete p.frag;
+  p.frag = (p.frag | 0) + Math.max(0, n | 0);
+  const c = Math.floor(p.frag / 10); p.frag -= c * 10;
+  p.preChance = (p.preChance | 0) + c;
   return c;
 }
 // v2.36.0 💚 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 · 1개당 메가 +5%, 최대 +30% · 환생해도 유지
