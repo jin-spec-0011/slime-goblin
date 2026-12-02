@@ -497,19 +497,46 @@ export function recipeHint(s, list) {
   return { state: 'mix', text: '혼합물(70%) 생성 · 속성 합성은 서로 다른 속성 2마리' };
 }
 
-// 튜토리얼 추천: 필드에서 지금 바로 만들 수 있는 화학 족보 (비밀 족보와 겹치는 조합은 숨김)
-// list[0]은 경로 가장 앞쪽 재료 = 결과가 놓이는 자리
+// 추천 조합 (v2.42.2): 지금 필드에서 바로 할 수 있는 행동
+//   type: 'joke'(보유 레시피 비밀 족보) · 'mega'(Lv5 같은 슬라임 ×3) · 'compound'(화학 족보)
+//   순서: 비밀 족보(강한 순) → 메가 · 화학 족보(강한 순). 재료는 레벨 높은 것부터 골라 결과 레벨을 최대로
+//   list[0]은 경로 가장 앞쪽 재료 = 결과가 놓이는 자리 (메가는 3x3 구역 기준)
 export function craftable(s) {
-  const pool = {};
-  for (const [i, [x, y]] of PATH.entries()) { const c = getCell(s, x, y, 0), k = ingKey(c); if (k) (pool[k] ||= []).push({ x, y, z: 0, idx: i }); }
-  const out = [];
-  for (const r of RECIPES) {
-    if (!Object.entries(r.need).every(([k, n]) => (pool[k]?.length || 0) >= n)) continue;
-    if (JOKES.some(j => sameCounts(j.need, r.need))) continue;
-    const list = Object.entries(r.need).flatMap(([k, n]) => pool[k].slice(0, n)).sort((a, b) => a.idx - b.idx);
-    out.push({ recipe: r, list: list.map(({ x, y, z }) => ({ x, y, z })) });
+  const pool = {}, lv5 = {};
+  for (const [i, [x, y]] of PATH.entries()) {
+    const c = getCell(s, x, y, 0); if (!c) continue;
+    const k = ingKey(c); if (k) (pool[k] ||= []).push({ x, y, z: 0, idx: i, lv: c.lv });
+    if (c.lv === CFG.MAX_LV && (c.kind === 'element' || isComboMegaable(c))) (lv5[c.key] ||= []).push({ x, y, z: 0, idx: i, sl: c });
   }
-  return out;
+  for (const k in pool) pool[k].sort((a, b) => b.lv - a.lv || a.idx - b.idx);   // 레벨 높은 재료 우선
+  const pick = need => {
+    if (!Object.entries(need).every(([k, n]) => (pool[k]?.length || 0) >= n)) return null;
+    const list = Object.entries(need).flatMap(([k, n]) => pool[k].slice(0, n));
+    const lv = Math.min(CFG.MAX_LV, Math.ceil(list.reduce((a, c) => a + c.lv, 0) / list.length));
+    return { lv, list: list.sort((a, b) => a.idx - b.idx).map(({ x, y, z }) => ({ x, y, z })) };
+  };
+  const out = [];
+  for (const j of JOKES) {
+    if (!jokeKnown(s, j.key)) continue;
+    const p = pick(j.need); if (!p) continue;
+    out.push({ type: 'joke', recipe: j, list: p.list, lv: p.lv, power: j.atk * CFG.JOKE_ATK_BUFF * CFG.JOKE_MUL * lvMult(p.lv) });
+  }
+  for (const r of RECIPES) {
+    if (JOKES.some(j => sameCounts(j.need, r.need) && jokeKnown(s, j.key))) continue;   // 보유한 비밀 족보가 우선 (같은 재료면 비밀 족보가 됨)
+    const p = pick(r.need); if (!p) continue;
+    out.push({ type: 'compound', recipe: r, list: p.list, lv: p.lv, power: r.atk * CFG.COMPOUND_MUL * lvMult(p.lv) });
+  }
+  for (const [k, arr] of Object.entries(lv5)) {
+    if (arr.length < 3) continue;
+    const sl = arr[0].sl, combo = sl.kind !== 'element';
+    if (!megaAllowed(s, k, combo)) continue;
+    const same = s.megas.find(m => m.key === k + 'M');
+    const list = arr.slice(0, 3).sort((a, b) => a.idx - b.idx).map(({ x, y, z }) => ({ x, y, z }));
+    out.push({ type: 'mega', recipe: { key: k + 'M', label: sl.label, name: sl.name }, star: same ? (same.star || 1) + 1 : 1, combo, list,
+      power: sl.atk * (combo ? CFG.COMBO_MEGA_ATK : CFG.MEGA_ATK) * 3 * (same ? 1.5 : 1) });
+  }
+  const rank = v => (v.type === 'joke' ? 0 : 1);
+  return out.sort((a, b) => rank(a) - rank(b) || b.power - a.power);
 }
 export function combine(s, list) {
   if (s.catalysts < 1) return err('촉매가 없습니다.');

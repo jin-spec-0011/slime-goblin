@@ -1130,4 +1130,22 @@ for (const c of CHAPTERS) {
   for (let i = 0; i < 400; i++) seen.add(ENG.__dropForTest(g).sym);
   t('균등 지급: 챕터 1 · 1라운드에도 덱의 U(예전 7R 해금)가 나옴', g.round === 1 && seen.has('U') && seen.size === 8);
 }
+// v2.42.2 추천 조합: 비밀 족보 먼저 · 메가 포함 · 강한 순
+{
+  const s = createGame(31, { chapter: 2 }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 3;
+  const put = (k, sym, lv) => { const [x, y] = PATH[k]; s.queue.unshift({ id: Math.random(), sym }); placeFromQueue(s, 0, x, y, 0); getCell(s, x, y, 0).lv = lv; };
+  const j = JOKES.find(v => Object.keys(v.need).every(k => ELEMENTS.some(e => e.sym === k && !e.noDrop)));
+  let k = 0; for (const [sym, n] of Object.entries(j.need)) for (let q = 0; q < n; q++) put(k++, sym, 2);
+  put(k++, 'Fe', 5); put(k++, 'Fe', 5); put(k++, 'Fe', 5);
+  s.knownJokes = [j.key];
+  const cr = ENG.craftable(s);
+  t('추천: 보유 레시피 비밀 족보가 맨 앞', cr[0]?.type === 'joke' && cr[0].recipe.key === j.key);
+  t('추천: Lv5 같은 슬라임 3개면 메가 추천', cr.some(v => v.type === 'mega' && v.recipe.key === 'FeM' && v.list.length === 3));
+  const rest = cr.filter(v => v.type !== 'joke');
+  t('추천: 비밀 족보 다음은 강한 순', rest.every((v, i) => !i || rest[i - 1].power >= v.power));
+  s.knownJokes = [];
+  t('추천: 레시피 없는 비밀 족보는 추천 안 함', !ENG.craftable(s).some(v => v.type === 'joke'));
+  const m = ENG.craftable(s).find(v => v.type === 'mega'), r = makeMega(s, m.list);
+  t('추천 메가 실행 → 메가 생성', r.ok && s.megas.length === 1);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

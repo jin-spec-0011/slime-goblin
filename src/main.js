@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.42.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.42.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1518,19 +1518,23 @@ function renderTut() {
   const g = ui.g, html = `<div class="aff">${fieldLine(g)}</div>`;
   if (ui.tutSig !== html) { $('tut').innerHTML = html; ui.tutSig = html; }   // (v2.26.12: 화면에서는 숨김, 판 위에 약화만 표시)
   const list = craftable(g), noCat = g.catalysts < 1, over = g.phase === 'over' || g.phase === 'won';
-  const sig = list.map(c => c.recipe.key + c.list.map(p => `${p.x},${p.y}`).join(';')).join('|') + `#${noCat}${over}`;
+  const sig = list.map(c => c.type + c.recipe.key + c.list.map(p => `${p.x},${p.y}`).join(';')).join('|') + `#${noCat}${over}`;
   if (sig === ui.recoSig) return;
   ui.recoSig = sig;
   const box = $('recos'); box.innerHTML = '';
-  if (!list.length) { box.innerHTML = '<span class="none">💡 필드에 화학 족보 재료가 모이면 여기에 추천 조합이 나타납니다.</span>'; return; }
-  for (const c of list) {
-    const b = document.createElement('button');
-    b.className = 'reco'; b.disabled = noCat || over; b.title = `${c.recipe.name} 만들기 (촉매 1개)`;
-    b.innerHTML = `<b>${c.recipe.label}</b><small>${needTxt(c.recipe)}</small><span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`;
+  if (!list.length) { box.innerHTML = '<span class="none">💡 필드에 재료가 모이면 여기에 추천 조합(비밀 족보 · 메가 · 화학 족보)이 강한 순으로 나타납니다.</span>'; return; }
+  for (const c of list) {   // v2.42.2 비밀 족보 → 메가 · 화학 족보 (강한 순)
+    const b = document.createElement('button'), mega = c.type === 'mega', joke = c.type === 'joke';
+    b.className = `reco ${c.type}`; b.disabled = over || (!mega && noCat);
+    b.title = mega ? `${c.recipe.name} 메가 만들기 (Lv5 ×3)` : `${c.recipe.name} 만들기 (촉매 1개)`;
+    b.innerHTML = mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
+      : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`;
     b.onclick = () => {
       if (ui.auto) { ui.msg = '자동 조합 중에는 추천 조합을 쓸 수 없습니다.'; render(); return; }
       ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
-      const r = combine(ui.g, c.list); flash(r); ui.recoSig = ''; render();
+      const r = mega ? makeMega(ui.g, c.list) : combine(ui.g, c.list); flash(r);
+      if (r.ok && r.joke) discoverJoke(r.joke);
+      ui.recoSig = ''; render();
     };
     box.appendChild(b);
   }
