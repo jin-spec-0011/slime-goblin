@@ -831,7 +831,7 @@ function showCodex(after, tab = 'element', lv = 1) {
     const pc = k => (owned.has(k) ? 100 : ((PROF.rpieces || {})[k] | 0));
     const rows = [...JOKES].sort((a, b) => pc(b.key) - pc(a.key)).map(j => owned.has(j.key)   // 보유 → 조각 많은 순
       ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}${j.effect ? `<br><small class="rc-eff">${escHtml(j.effect)}</small>` : ''}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
-      : `<li class="rc-lock${(PROF.rpieces || {})[j.key] ? ' rc-part' : ''}"><img class="sil" src="assets/slime_${j.key}.png" alt="" onerror="this.style.visibility='hidden'"><b>???</b><span>레시피 미보유 · 실루엣만 공개</span><em>🧩 조각 ${(PROF.rpieces || {})[j.key] | 0}/${RECIPE_PIECES}</em><small>완성하면 이름 · 재료 · 효과 공개</small></li>`).join('');   // v2.40.3 미보유 = 실루엣만
+      : `<li class="rc-lock${(PROF.rpieces || {})[j.key] ? ' rc-part' : ''}"><img src="assets/slime_${j.key}.png" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(j.label)}</b><span>${escHtml(j.name)} · 레시피 미보유</span><em>🧩 조각 ${(PROF.rpieces || {})[j.key] | 0}/${RECIPE_PIECES}</em><small>완성하면 재료 · 효과 공개</small></li>`).join('');   // v2.41.0 미보유 = 이름 · 그림 공개 (재료 숨김)
     const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각은 아직 없는 레시피 중 무작위 하나의 조각 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성</small><div class="rc-rates">${CHAPTERS.map(c => `<span>${c.id}<b>${Math.round(recipeDropRate(c.id) * 100)}%</b></span>`).join('')}</div></div>`;
     showModal('📚 도감', head + tabs + pieces + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
@@ -840,7 +840,7 @@ function showCodex(after, tab = 'element', lv = 1) {
   }
   const cards = codexList(tab).map(key => {
     const secret = tab === 'joke' && !owned.has(key);
-    if (secret && !adminAll) return `<div class="cx-card locked"><img class="cx-img sil" src="assets/slime_${key}.png" alt="" onerror="this.style.visibility='hidden'"><b>???</b><small>레시피 미보유 · 🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES}</small></div>`;
+    if (secret && !adminAll) return `<div class="cx-card locked"><img class="cx-img" src="assets/slime_${key}.png" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(JOKES.find(j => j.key === key)?.label || '???')}</b><small>레시피 미보유 · 🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES}</small></div>`;
     const b = codexSlime(tab, key, {}, lv), s = codexSlime(tab, key, mods, lv); if (!b || !s) return '';
     const at = s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
     const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
@@ -1417,7 +1417,7 @@ function rewardCard(g, bonus, rd, rj, emGot) {
     tile('💰', fmt((g.gold | 0) + (bonus | 0)), bonus ? `판 ${fmt(g.gold | 0)} + 🔥 ${fmt(bonus)}` : '골드'),
     tile('💎', g.crystals | 0, '다이아', g.crystals ? '' : 'none'),
     rd?.complete ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `${escHtml(rj.label)}`, `📜 완성!`, 'gold')
-      : rd?.piece ? tile(`<img class="sil" src="assets/slime_${rj.key}.png" alt="">`, `+1 <small>(${rd.n}/${RECIPE_PIECES})</small>`, '📜 ??? 조각', 'gold')
+      : rd?.piece ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `+1 <small>(${rd.n}/${RECIPE_PIECES})</small>`, `📜 ${escHtml(rj.label)} 조각`, 'gold')
       : tile('📜', '-', '레시피 조각', 'none'),
   ];
   if (emGot) tiles.push(tile(EM_ICON, '+1', '에메랄드', 'gold'));
@@ -1464,7 +1464,7 @@ function checkEnd() {
     const rj = rd.key ? JOKES.find(j => j.key === rd.key) : null;
     if (rd.complete) { PROF.recipes.push(rd.key); } if (rd.piece) saveProf(true);
     const rcpLine = rd.complete ? `<p class="burnbonus">📜 <b>${rj.label} ${rj.name} 레시피 완성!</b> (조각 ${RECIPE_PIECES}/${RECIPE_PIECES}) = <b>${needText(rj.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length})</small></p>`
-      : rd.piece ? `<p class="burnbonus"><img class="sil rc-mini" src="assets/slime_${rj.key}.png" alt=""> 📜 <b>비밀 레시피 조각 +1</b> (<b>${rd.n}/${RECIPE_PIECES}</b>) <small>· 같은 레시피 ${RECIPE_PIECES}개면 완성 · 도감에서 실루엣 확인</small></p>` : '';
+      : rd.piece ? `<p class="burnbonus"><img class="rc-mini" src="assets/slime_${rj.key}.png" alt=""> 📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)}</b> 레시피 조각 +1 (<b>${rd.n}/${RECIPE_PIECES}</b>) <small>· 같은 레시피 ${RECIPE_PIECES}개면 완성</small></p>` : '';
     let emLine = '', emGot = false;
     if (won && last && !PROF.emeraldCycle) { emGot = true; PROF.emerald = (PROF.emerald | 0) + 1; PROF.emeraldCycle = true; saveProf(true); emLine = `<p class="burnbonus">${EM_ICON} <b>에메랄드 +1</b> (보유 ${PROF.emerald}개 · 메가 슬라임 +${Math.round(emeraldBonus(PROF) * 100)}%)</p>`; }
     else if (won && last) emLine = `<p style="color:var(--sub)">${EM_ICON} 이번 회차 에메랄드는 이미 받았습니다. 환생하면 다시 받을 수 있어요.</p>`;
