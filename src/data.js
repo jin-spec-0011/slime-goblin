@@ -29,7 +29,8 @@ export const CFG = {
   TRAP_FATIGUE_AFTER: 30,       // 포획 피로 시작(갇힌 초): 교착 해소용이므로 늦게
   TRAP_FATIGUE_STEP: 0.005,     // 포획 피로: 매초 최대 체력의 0.5%씩 누적 증가
   MEGA_ROUND: 1,                // 메가 가능 라운드 (v2.20.0: 5 → 1, 챕터 1라운드부터)
-  TOWER_GROWTH: 1.14,           // 무한의 탑: 층마다 고블린 체력 x1.14 (공격은 제곱근)
+  TOWER_GROWTH: 1.14,           // 무한의 탑: 층마다 고블린 체력 x1.14
+  TOWER_ATK_EXP: 0.42,          // v2.42.0 탑 고블린 공격 성장 = 체력 성장^0.42 (기존 0.5 → 50층 이상 슬라임이 한 대에 녹던 문제 완화)
   TOWER_GOLD_GROWTH: 1.1,       // 무한의 탑: 층마다 골드 x1.1
   TOWER_PREP: 6,
   TOWER_REST_EVERY: 20,         // v2.31.0: 무한의 탑 20층마다 쉼터 (고블린 없음)
