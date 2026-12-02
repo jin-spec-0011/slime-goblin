@@ -1086,10 +1086,10 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
 // v2.39.2 레시피 조각: 챕터 승리 시 3% · 4개 = 레시피 1개
 {
   const p = META.newProfile();
-  t('레시피 조각: 3% 미만이면 조각 +1', META.recipeDrop(p, 0.02).piece && p.rpiece === 1 && !META.recipeDrop(p, 0.03).piece && p.rpiece === 1);
+  t('레시피 조각: 5% 미만이면 조각 +1', META.recipeDrop(p, 0.04).piece && p.rpiece === 1 && !META.recipeDrop(p, 0.05).piece && p.rpiece === 1);
   META.recipeDrop(p, 0); META.recipeDrop(p, 0); const r = META.recipeDrop(p, 0);
   t('레시피 조각: 4개 모이면 완성 → 0으로', r.complete && p.rpiece === 0);
   t('레시피 조각: 모두 보유하면 안 나옴', !META.recipeDrop(p, 0, true).piece && p.rpiece === 0);
-  t('레시피 조각 기댓값: 승리 약 133회당 레시피 1개', Math.round(META.RECIPE_PIECES / META.RECIPE_DROP) === 133);
+  t('레시피 조각 기댓값: 승리 약 80회당 레시피 1개', Math.round(META.RECIPE_PIECES / META.RECIPE_DROP) === 80);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
