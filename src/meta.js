@@ -118,13 +118,12 @@ export function prestige(p) {
   return { ok: true, msg: `환생! 현자의 돌 +${g}`, gain: g };
 }
 
-// v2.36.0 🔮 탑 판마다 조각 적립: 이번 판에 10층 단위(10·20·30…)에 도달할 때마다 그 구간 기록 보상의 1/10을 조각으로 (조각 10개 = 현자의 돌 1개)
-//  예: 1층부터 50층 도달 = 기록 보상 31개의 1/10 → 조각 31개(돌 3개 + 조각 1). 시작 층을 사서 31층부터면 40·50층 구간만
-//  판이 정상 종료될 때만 지급 (앱을 강제로 끄면 그 판 조각은 사라짐)
+// 🧩 탑 조각 (v2.39.1): 이번 판에 10층마다(10·20·30…) 조각 1개. 시작 층을 사서 31층부터면 40 · 50층…만
+//  판이 정상 종료될 때 지급, 조각 10개 = 환생 기회 1회(환생할 때 🔮 1개) · 남은 조각은 이어짐 · 정지 후 나가거나 앱을 끄면 그 판 조각은 사라짐
 export const stonesAt = f => (f >= 10 ? Math.floor(Math.pow(f / 5, 1.5)) : 0);
 export function fragsOf(from, reached) {
   let n = 0;
-  for (let m = Math.max(10, Math.ceil(Math.max(1, from) / 10) * 10); m <= reached; m += 10) n += stonesAt(m) - stonesAt(m - 10);
+  for (let m = Math.max(10, Math.ceil(Math.max(1, from) / 10) * 10); m <= reached; m += 10) n += 1;   // v2.39.1 10층마다 조각 1개
   return n;
 }
 // v2.39.1: 판이 끝나면 조각을 모으고 10개마다 🧩 환생 기회 1회 (남은 조각은 다음 판으로 이어짐)

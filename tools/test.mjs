@@ -995,8 +995,8 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
 }
 // v2.36.0 탑 조각 · 챕터 6~10 · 에메랄드
 {
-  t('조각: 1층→50층 = 기록 보상 31의 1/10 = 조각 31', META.fragsOf(1, 50) === 31 && META.fragsOf(1, 9) === 0 && META.fragsOf(1, 10) === 2);
-  t('조각: 31층부터 시작하면 40·50층 구간만', META.fragsOf(31, 50) === (META.stonesAt(50) - META.stonesAt(30)) && META.fragsOf(31, 39) === 0);
+  t('조각: 10층마다 1개 (1층→40층 = 4개)', META.fragsOf(1, 40) === 4 && META.fragsOf(1, 9) === 0 && META.fragsOf(1, 10) === 1 && META.fragsOf(1, 59) === 5);
+  t('조각: 31층부터 시작하면 40 · 50층만 (2개)', META.fragsOf(31, 50) === 2 && META.fragsOf(31, 39) === 0);
   const p = META.newProfile(); p.stones = 3; const got = META.addFrags(p, 23);
   t('조각: 10개마다 환생 기회 1회 · 잔량은 이어짐', got === 2 && p.preChance === 2 && p.stones === 3 && p.frag === 3 && META.addFrags(p, 7) === 1 && p.preChance === 3 && p.frag === 0);
   { const q = META.newProfile(); q.towerBest = 20; q.stonesFromBest = 8; q.preChance = 3; q.stones = 8;
