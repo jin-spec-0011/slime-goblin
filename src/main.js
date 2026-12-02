@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.40.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.40.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -915,6 +915,7 @@ function applyCloud(d, at) {
   if (d.bestRound) lsSet(LS_BEST, String(d.bestRound));
   lsSet(LS_JOKES, JSON.stringify(Array.isArray(d.jokes) ? d.jokes : []));
   ensureRecipes();                                   // v2.38.0 예전 ☁ 저장도 발견한 족보 = 레시피
+  migratePieces();                                   // v2.40.2 예전 ☁ 저장의 공용 조각도 레시피별로
   saveProf(true);
 }
 async function pushCloud(force = false) {
@@ -1159,11 +1160,13 @@ function ensureRecipes() {
 }
 ensureRecipes();
 // v2.40.1 예전 공용 조각(rpiece)은 아직 없는 레시피 하나의 조각으로 옮김 · 보유 레시피 조각은 정리
-{ const un = JOKES.map(j => j.key).filter(k => !PROF.recipes.includes(k)); let ch = false;
+function migratePieces() { const un = JOKES.map(j => j.key).filter(k => !PROF.recipes.includes(k)); let ch = false;
   if ((PROF.rpiece | 0) > 0 && un.length) { const k = un[Math.floor(Math.random() * un.length)]; PROF.rpieces = { ...(PROF.rpieces || {}), [k]: Math.min(RECIPE_PIECES - 1, ((PROF.rpieces || {})[k] | 0) + (PROF.rpiece | 0)) }; ch = true; }
   if ('rpiece' in PROF) { delete PROF.rpiece; ch = true; }
   for (const k of Object.keys(PROF.rpieces || {})) if (PROF.recipes.includes(k)) { delete PROF.rpieces[k]; ch = true; }
+  for (const k of Object.keys(PROF.rpieces || {})) PROF.rpieces[k] = Math.min(RECIPE_PIECES - 1, Math.max(0, PROF.rpieces[k] | 0)) || delete PROF.rpieces[k];
   if (ch) saveProf(true); }
+migratePieces();
 const ownedJokes = () => new Set(ensureRecipes());
 function grantRecipe() {
   const left = JOKES.filter(j => !ensureRecipes().includes(j.key)); if (!left.length) return null;
