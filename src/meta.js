@@ -105,6 +105,14 @@ export const deckReady = deck => Array.isArray(deck) && deck.length === DECK_SIZ
 
 // 환생: 골드·골드 강화 초기화, 현자의 돌 획득(영구 배율). 연구·덱·결정·탑 최고 기록은 유지
 // 현자의 돌 = (탑 최고 층 / 5)^1.5 (예: 20층 8개, 40층 22개). 이미 받은 만큼은 빼고 지급
+// v2.39.2 📜 레시피 조각: 챕터 승리 시 RECIPE_DROP 확률로 조각 1개, RECIPE_PIECES개 모으면 아직 없는 레시피 1개 (무작위)
+export const RECIPE_DROP = 0.03, RECIPE_PIECES = 4;
+export function recipeDrop(p, rnd = Math.random(), allOwned = false) {
+  if (allOwned || rnd >= RECIPE_DROP) return { piece: false, complete: false };
+  p.rpiece = (p.rpiece | 0) + 1;
+  if (p.rpiece >= RECIPE_PIECES) { p.rpiece = 0; return { piece: true, complete: true }; }
+  return { piece: true, complete: false };
+}
 export const recordGain = p => (p.towerBest >= PRESTIGE_MIN_FLOOR ? Math.max(0, Math.floor(Math.pow(p.towerBest / 5, 1.5)) - (p.stonesFromBest || 0)) : 0);
 // v2.39.1 🧩 환생 기회: 탑 조각 10개 = 1회. 환생할 때 1회당 🔮 +1 (기록을 못 넘겨도 환생 가능) · 환생하면 모두 사용
 export const chanceGain = p => Math.max(0, p.preChance | 0);

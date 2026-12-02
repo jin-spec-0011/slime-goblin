@@ -1083,4 +1083,13 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   { const a = mk(), b = mk(); jk(a, 'ALCH', 0, 4); for (const s of [a, b]) { s.phase = 'run'; s.spawnList = []; s.goblins = []; s.gold = 0; step(s); }
     t('연금술 실패작: 라운드 종료 시 골드 추가', a.gold > b.gold); }
 }
+// v2.39.2 레시피 조각: 챕터 승리 시 3% · 4개 = 레시피 1개
+{
+  const p = META.newProfile();
+  t('레시피 조각: 3% 미만이면 조각 +1', META.recipeDrop(p, 0.02).piece && p.rpiece === 1 && !META.recipeDrop(p, 0.03).piece && p.rpiece === 1);
+  META.recipeDrop(p, 0); META.recipeDrop(p, 0); const r = META.recipeDrop(p, 0);
+  t('레시피 조각: 4개 모이면 완성 → 0으로', r.complete && p.rpiece === 0);
+  t('레시피 조각: 모두 보유하면 안 나옴', !META.recipeDrop(p, 0, true).piece && p.rpiece === 0);
+  t('레시피 조각 기댓값: 승리 약 133회당 레시피 1개', Math.round(META.RECIPE_PIECES / META.RECIPE_DROP) === 133);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
