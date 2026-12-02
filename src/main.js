@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.43.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.44.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1175,6 +1175,8 @@ const foundJokes = () => { try { return new Set(JSON.parse(lsGet(LS_JOKES) || '[
 // v2.38.0 비밀 레시피 보유: 챕터를 클리어할 때마다 아직 없는 레시피 1개를 무작위로 받음. 레시피가 없으면 그 조합은 혼합물 등 일반 규칙으로 처리
 //  이전 버전에서 이미 만들어 본(발견한) 비밀 족보는 보유한 것으로 이어 받음
 // 기존에 발견한 족보는 언제든(기기 변경 · 예전 ☁ 저장 불러오기 포함) 레시피로 합쳐 계속 사용
+// v2.44.0 운영자 계정은 비밀 레시피 전체 사용 (저장 데이터는 바꾸지 않음 · 랭킹 제외 계정)
+const playRecipes = () => (adminCache?.ok && ACC && adminCache.uid === ACC.uid ? JOKES.map(j => j.key) : ensureRecipes());
 function ensureRecipes() {
   const before = Array.isArray(PROF.recipes) ? PROF.recipes.length : -1;
   PROF.recipes = [...new Set([...(Array.isArray(PROF.recipes) ? PROF.recipes : []), ...foundJokes()])].filter(k => JOKES.some(j => j.key === k));
@@ -1619,13 +1621,13 @@ function frame(t) {
 function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
     const mods = modsOf(PROF), deck = PROF.deck.slice();
-    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods, deck, raidScale: raidScale(raid, mods, deck), knownJokes: ensureRecipes() });
+    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods, deck, raidScale: raidScale(raid, mods, deck), knownJokes: playRecipes() });
     ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; return;
   }
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
   const diff = tower ? {} : adaptiveDiff(mods, chapter, deck);           // 챕터: 플레이어 전투력에 맞춘 난이도 (탑은 고정)
-  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON, knownJokes: ensureRecipes() });
+  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON, knownJokes: playRecipes() });
   if (tower) ui.g.fragFrom = ui.g.round;
   ui.commitGold = 0; ui.commitCrys = 0;
   resetUi(); ui.msg = !tower && chDebuffText(chapter) ? `⚠ 챕터 ${chapter} 디버프: ${chDebuffText(chapter)}` : '';   // v2.37.0 시작 안내 (안내창)

@@ -1173,4 +1173,13 @@ for (const c of CHAPTERS) {
   t('이용권: 잘못된 설정은 기본값', M.setMergePassConfig({ price: -1, minutes: 0 }).price === 9000);
   M.setMergePassConfig(null);
 }
+// v2.44.0 라듐(Ra)
+{
+  const ra = ELEMENTS.find(e => e.sym === 'Ra');
+  t('라듐: 방사 속성 · 방사 지속 피해 · 덱 후보에 포함', !!ra && ra.attr === 'rad' && ra.st.name === 'radiate' && META.DECK_POOL.includes('Ra'));
+  t('라듐: 그림 파일 있음', existsSync(new URL('../assets/slime_Ra.png', import.meta.url)));
+  const g = createGame(5, { chapter: 2, deck: ['Ra', 'H', 'O', 'C', 'N', 'Fe', 'S', 'U'] }); const seen = new Set();
+  for (let i = 0; i < 300; i++) seen.add(ENG.__dropForTest(g).sym);
+  t('라듐: 덱에 넣으면 지급됨', seen.has('Ra'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
