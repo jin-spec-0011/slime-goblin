@@ -4,7 +4,7 @@ import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER,
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
-  DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
+  DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg } from './season.js';
@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.39.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.39.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -595,7 +595,7 @@ function pauseGame() {
   try { localStorage.setItem(LS_SAVE, serializeGame(g)); } catch { ui.msg = '저장 공간이 부족해 일시정지 상태를 저장하지 못했습니다.'; }
   if (g.tower) g.fragFrom = keepFrom;
   render();
-  const fragWarn = g.tower ? `<p class="fragline">🧩 이번 판 조각 <b>+${pend}</b> 적립 예정 · 판이 끝나면(패배) 바로 지급됩니다.<br><b style="color:var(--danger)">🏠 홈으로 나가거나 앱을 끄면 이 조각은 사라집니다.</b></p>` : '';
+  const fragWarn = g.tower ? `<p class="fragline">🧩 이번 판 조각 <b>${pend}</b>개 = 환생 기회 <b>${Math.floor(pend / 10)}회</b> 예정 · 판이 끝나면(패배) 바로 지급됩니다.<br><b style="color:var(--danger)">🏠 홈으로 나가거나 앱을 끄면 이 조각은 사라집니다.</b></p>` : '';
   showModal('⏸ 일시정지', `<p><b>${saveLabel(g)}</b> · 거점 ${Math.max(0, Math.ceil(g.baseHp))} · 슬라임 ${slimeCount(g)}마리</p>${fragWarn}
     <p>지금 상태를 저장했습니다. <b>▶ 재개</b>는 무료이고, 홈으로 가면 나중에 <b>▶ 이어하기</b>로 이 상태부터 계속할 수 있습니다.</p>
     <p style="color:var(--sub)">이어하기 비용 💰${PAUSE_COST.toLocaleString()} · 보유 💰${fmt(PROF.gold)}</p>`,
@@ -711,7 +711,8 @@ function showUpgrades(tab = 'up', after = null) {
     const gain = stoneGain(PROF);
     body = `<p>환생하면 <b>골드와 골드 강화가 초기화</b>되고, 영구적으로 강해지는 <b>🔮 현자의 돌</b>을 받습니다.</p>
       ${gain ? `<p style="color:var(--danger)">⚠ 보유 골드가 사라집니다. 먼저 쓰세요.</p>` : ''}
-      <p class="fragline">🧩 조각 <b>${PROF.frag | 0}/10</b> <span style="color:var(--sub)">· 무한의 탑 10층 단위 도달마다 적립 · 10개 = 🔮 1개 (판이 정상 종료될 때)</span></p>
+      <div class="chancebox"><b>🧩 탑 조각 환생 기회 ${chanceGain(PROF)}회</b><span>환생하면 기회 1회당 🔮 +1 · 탑 기록을 못 넘겨도 환생 가능</span><small>탑 10층 단위 도달마다 조각 적립 → 판이 끝날 때 조각 10개 = 기회 1회 (남은 조각은 사라짐)</small></div>
+      ${stoneGain(PROF) ? `<p style="font-size:13px;color:var(--sub)">받을 🔮: 탑 기록 <b>+${recordGain(PROF)}</b> · 환생 기회 <b>+${chanceGain(PROF)}</b></p>` : ''}
       <p style="font-size:16px">🔮 보유 ${PROF.stones}개 · 지금 환생하면 <b>+${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 기록을 더 올려야 함'})</span>`}</p>
       <div class="stonebonus"><span>현재 보너스</span><b>⚔ 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}%</b><b>💰 골드 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%</b>${gain ? `<span>환생 후</span><b class="up">⚔ 공격 +${Math.round(STONE_ATK * 100 * (PROF.stones + gain))}%</b><b class="up">💰 골드 +${Math.round(STONE_GOLD * 100 * (PROF.stones + gain))}%</b>` : ''}</div>
       <button class="btn ${gain ? '' : 'cant'}" id="doPrestige" style="width:100%;min-height:48px">🔮 환생하기</button>`;
@@ -830,8 +831,7 @@ function showCodex(after, tab = 'element', lv = 1) {
     const rows = [...JOKES].sort((a, b) => owned.has(b.key) - owned.has(a.key)).map(j => owned.has(j.key)   // 보유 레시피 먼저
       ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}${j.effect ? `<br><small class="rc-eff">${escHtml(j.effect)}</small>` : ''}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
       : `<li class="rc-lock"><span class="q">❓</span><b>???</b><span>레시피 미보유</span><em>챕터 클리어 시 무작위</em><small></small></li>`).join('');
-    const frag = `<div class="rc-frag"><div><b>🧩 탑 조각 ${PROF.frag | 0}/10</b><div class="bar"><i style="width:${(PROF.frag | 0) * 10}%"></i></div><small>무한의 탑 10층 단위 도달마다 적립 · 10개 = 🔮 현자의 돌 1개 (보유 🔮 ${fmt(PROF.stones)})</small></div></div>`;
-    showModal('📚 도감', head + tabs + frag + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유 · 챕터를 클리어할 때마다 아직 없는 레시피를 무작위로 1개 받습니다.</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
+    showModal('📚 도감', head + tabs + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유 · 챕터를 클리어할 때마다 아직 없는 레시피를 무작위로 1개 받습니다.</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
     document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, 'joke', +el.dataset.cxlv); });
     return;
@@ -980,7 +980,7 @@ function showHome() {
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
-  const wallet = `<div class="wallet${PROF.emerald ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.frag ? `<small class="frag">+${PROF.frag}/10</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">${EM_ICON} <b>${PROF.emerald}</b></span>` : ''}</div>`;
+  const wallet = `<div class="wallet${PROF.emerald ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">${EM_ICON} <b>${PROF.emerald}</b></span>` : ''}</div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
@@ -1405,7 +1405,7 @@ function checkEnd() {
     if (g.tower) {
       const prev = PROF.towerBest; PROF.towerBest = Math.max(PROF.towerBest, g.round);
       const fr = fragsOf(g.fragFrom ?? g.round + 1, g.round), gotStone = addFrags(PROF, fr); saveProf(true);   // v2.36.0 판 조각 (정상 종료 시에만)
-      const fragLine = fr ? `<p class="burnbonus">🔮 조각 <b>+${fr}</b>${gotStone ? ` → <b>현자의 돌 +${gotStone}</b>` : ''} <small>(조각 ${PROF.frag}/10 · 보유 돌 ${PROF.stones})</small></p>` : `<p style="color:var(--sub)">🔮 10층 단위(10·20·30…)에 도달하면 조각이 쌓입니다. 조각 10개 = 현자의 돌 1개</p>`;
+      const fragLine = fr ? `<p class="burnbonus">🧩 조각 <b>${fr}</b>개 → <b>환생 기회 +${gotStone}</b>${fr % 10 ? ` <small>(남은 조각 ${fr % 10}개는 사라짐)</small>` : ''} <small>· 보유 환생 기회 ${PROF.preChance | 0}회</small></p>` : `<p style="color:var(--sub)">🧩 10층 단위(10·20·30…)에 도달하면 조각이 쌓이고, 판이 끝날 때 조각 10개 = 환생 기회 1회가 됩니다.</p>`;
       if (g.round > prev) syncFloor();                 // 신기록이면 랭킹 등록 (로그인 시)
       const rankLine = ACC ? `<p>🏆 ${g.round > prev ? '랭킹에 새 기록을 등록합니다.' : '랭킹 기록은 최고 층 기준입니다.'} <button class="lnk" id="eRank">랭킹 보기</button></p>`
         : `<p style="color:var(--sub)">🏆 로그인하면 이 기록이 전체 랭킹에 올라갑니다. <button class="lnk" id="eRank">로그인 · 랭킹</button></p>`;

@@ -50,6 +50,7 @@ export function loadProfile(storage) {
     // v2.38.0 비밀 조합 감각(jsense) 폐지: 들인 골드를 돌려줌 (기본 5,000 · ×2.5)
     if (out.upgrades.jsense > 0) { let g = 0; for (let l = 0; l < out.upgrades.jsense; l++) g += Math.round(5000 * Math.pow(2.5, l)); out.gold = (out.gold || 0) + g; out.jsenseRefund = g; }
     delete out.upgrades.jsense;
+    delete out.frag;   // v2.39.1 탑 조각 잔량 없음 (예전 잔량은 정리)
     // v2.4.0: 덱에서 지급되지 않는 슬라임(물) 제거 -> 덱에 없는 슬라임으로 채움
     out.deck = (Array.isArray(out.deck) ? out.deck : base.deck).filter(sym => DECK_POOL.includes(sym));
     out.deck = [...new Set(out.deck)].slice(0, DECK_SIZE);
@@ -105,11 +106,14 @@ export const deckReady = deck => Array.isArray(deck) && deck.length === DECK_SIZ
 
 // 환생: 골드·골드 강화 초기화, 현자의 돌 획득(영구 배율). 연구·덱·결정·탑 최고 기록은 유지
 // 현자의 돌 = (탑 최고 층 / 5)^1.5 (예: 20층 8개, 40층 22개). 이미 받은 만큼은 빼고 지급
-export const stoneGain = p => (p.towerBest >= PRESTIGE_MIN_FLOOR ? Math.max(0, Math.floor(Math.pow(p.towerBest / 5, 1.5)) - (p.stonesFromBest || 0)) : 0);
+export const recordGain = p => (p.towerBest >= PRESTIGE_MIN_FLOOR ? Math.max(0, Math.floor(Math.pow(p.towerBest / 5, 1.5)) - (p.stonesFromBest || 0)) : 0);
+// v2.39.1 🧩 환생 기회: 탑 조각 10개 = 1회. 환생할 때 1회당 🔮 +1 (기록을 못 넘겨도 환생 가능) · 환생하면 모두 사용
+export const chanceGain = p => Math.max(0, p.preChance | 0);
+export const stoneGain = p => recordGain(p) + chanceGain(p);
 export function prestige(p) {
-  const g = stoneGain(p);
-  if (g <= 0) return { ok: false, msg: p.towerBest < PRESTIGE_MIN_FLOOR ? `무한의 탑 ${PRESTIGE_MIN_FLOOR}층 이상 도달해야 합니다.` : '탑 최고 기록을 더 올려야 현자의 돌을 더 받을 수 있습니다.' };
-  p.stones += g; p.prestiges++; p.gold = 0; p.stonesFromBest = (p.stonesFromBest || 0) + g;
+  const rec = recordGain(p), ch = chanceGain(p), g = rec + ch;
+  if (g <= 0) return { ok: false, msg: p.towerBest < PRESTIGE_MIN_FLOOR ? `무한의 탑 ${PRESTIGE_MIN_FLOOR}층 이상 도달하거나 🧩 환생 기회가 있어야 합니다.` : '탑 최고 기록을 더 올리거나 🧩 환생 기회(탑 조각 10개)를 모으세요.' };
+  p.stones += g; p.prestiges++; p.gold = 0; p.stonesFromBest = (p.stonesFromBest || 0) + rec; p.preChance = 0;
   p.emeraldCycle = false;   // v2.36.0 새 회차: 챕터 10을 다시 깨면 에메랄드 1개 더
   for (const k of Object.keys(p.upgrades)) p.upgrades[k] = 0;
   return { ok: true, msg: `환생! 현자의 돌 +${g}`, gain: g };
@@ -124,10 +128,11 @@ export function fragsOf(from, reached) {
   for (let m = Math.max(10, Math.ceil(Math.max(1, from) / 10) * 10); m <= reached; m += 10) n += stonesAt(m) - stonesAt(m - 10);
   return n;
 }
+// v2.39.1: 판이 끝나면 조각 10개마다 🧩 환생 기회 1회 (남은 조각은 사라짐 · 잔량 없음)
 export function addFrags(p, n) {
-  p.frag = (p.frag | 0) + Math.max(0, n | 0);
-  const s = Math.floor(p.frag / 10); p.frag -= s * 10; p.stones += s;
-  return s;
+  const c = Math.floor(Math.max(0, n | 0) / 10);
+  p.preChance = (p.preChance | 0) + c; delete p.frag;
+  return c;
 }
 // v2.36.0 💚 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 · 1개당 메가 +5%, 최대 +30% · 환생해도 유지
 export const EMERALD_STEP = 0.05, EMERALD_MAX = 0.3;
