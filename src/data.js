@@ -219,16 +219,16 @@ export const JOKES = [
   { key: 'UNION',  label: 'UNION',  name: '유니온',     need: { U: 1, N: 2, I: 1, O: 1 },       hint: '뭉치면 강해지는 원소 연합',           color: '#4a8cff', hp: 46, atk: 8,  def: 1, st: [], fx: { union: 0.04 }, effect: '단결의 힘: 필드의 서로 다른 슬라임 종류마다 공격 +4%' },
   // 2) 의성어 · 밈
   { key: 'UHUH',   label: 'UHUH',   name: '어허',       need: { U: 2, H: 2 },                   hint: '선 넘지 말라고 엄격하게 경고하는 소리', color: '#e0b070', hp: 50, atk: 9,  def: 2, st: [], fx: { stopFast: 3 }, effect: '단속 경고: 빠른 고블린(기마 등)을 3초 정지' },
-  { key: 'OHOH',   label: 'OHOH',   name: '오호',       need: { O: 2, H: 2 },                   hint: '신기한 걸 발견했을 때 나오는 감탄사',   color: '#ffd23a', hp: 44, atk: 9,  def: 1, st: [], fx: { auraJoke: 0.4 }, effect: '감탄 버프: 상하좌우에 비밀 족보가 있으면 서로 공격 +40%' },
+  { key: 'OHOH',   label: 'OHOH',   name: '오호',       need: { O: 2, H: 3 },                   hint: '신기한 걸 발견했을 때 나오는 감탄사',   color: '#ffd23a', hp: 44, atk: 9,  def: 1, st: [], fx: { auraJoke: 0.4 }, effect: '감탄 버프: 상하좌우에 비밀 족보가 있으면 서로 공격 +40%' },
   { key: 'LILI',   label: 'LiLi',   name: '릴리',       need: { Li: 2 },                        hint: '두 번 겹쳐 피어난 하얀 꽃',           color: '#f4f2ff', hp: 40, atk: 8,  def: 1, st: [{ name: 'suffocate', every: 1, dur: 3 }, { name: 'stun', every: 5, dur: 2 }], effect: '백합 향기: 고블린 공격 −50% · 5번마다 매혹(2초 정지)' },
   { key: 'CLCL',   label: 'ClCl',   name: '찰칵',       need: { Cl: 2 },                        hint: '기념사진을 찍을 때 나는 카메라 소리',   color: '#7ac84a', hp: 40, atk: 8,  def: 1, st: [], fx: { flash: { every: 6, range: 2, dur: 1 } }, effect: '플래시: 6초마다 주변 2칸 고블린 기절' },
   { key: 'SS',     label: 'SS',     name: '스스슥',     need: { S: 2 },                         hint: '풀숲에서 뱀이 기어가는 소리',         color: '#5ab84a', hp: 40, atk: 10, def: 1, st: [{ name: 'poison', every: 1, dur: 4, mul: 0.6 }], fx: { seeAll: true }, effect: '뱀의 독기: 회피 · 무시 효과를 꿰뚫고 지속 독' },
   // 3) 속성 · 과학 개그
-  { key: 'ONSEN',  label: '온천',   name: '온천 슬라임', need: { FIRE: 1, WATER: 1 },            hint: '뜨겁고 차가운 물이 만나 피어오른 김',   color: '#ffb0b8', hp: 56, atk: 6,  def: 2, st: [], healAura: 0.05, fx: { cleanse: true }, effect: '피로 회복: 주변 아군 회복 + 봉인 해제' },
-  { key: 'LEAK',   label: '누전',   name: '누전 슬라임', need: { WATER: 1, ELEC: 1 },             hint: '젖은 손으로 콘센트를 만지면 큰일 나요', color: '#4aa8ff', hp: 40, atk: 12, def: 0, st: [{ name: 'chain', every: 1, mul: 0.8 }], decay: true, effect: '감전 주의: 강력한 연쇄 감전 · 공격할 때마다 자신도 체력 −5%' },
+  { key: 'ONSEN',  label: '온천',   name: '온천 슬라임', need: { FIRE: 1, WATER: 1, S: 1 },      hint: '뜨겁고 차가운 물이 만나 피어오른 유황 김',   color: '#ffb0b8', hp: 56, atk: 6,  def: 2, st: [], healAura: 0.05, fx: { cleanse: true }, effect: '피로 회복: 주변 아군 회복 + 봉인 해제' },
+  { key: 'LEAK',   label: '누전',   name: '누전 슬라임', need: { WATER: 1, ELEC: 1, Li: 1 },      hint: '젖은 손으로 배터리를 만지면 큰일 나요', color: '#4aa8ff', hp: 40, atk: 12, def: 0, st: [{ name: 'chain', every: 1, mul: 0.8 }], decay: true, effect: '감전 주의: 강력한 연쇄 감전 · 공격할 때마다 자신도 체력 −5%' },
   { key: 'ALCH',   label: '연금',   name: '연금술 실패작', need: { U: 1, Fe: 1, C: 1 },           hint: '철로 금을 만들려다 탄생한 수상한 덩어리', color: '#d8b040', hp: 50, atk: 5,  def: 3, st: [], fx: { roundGold: 4 }, effect: '의문의 황금: 공격은 약하지만 라운드(층)를 넘길 때마다 골드' },
   { key: 'POWDER', label: '화약',   name: '화약통',     need: { C: 1, S: 1, N: 1, O: 1 },       hint: '불꽃만 튀면 걷잡을 수 없는 검은 가루',   color: '#d04a3a', hp: 40, atk: 10, def: 1, st: [{ name: 'explode', every: 3, mul: 1.6 }], fx: { crowd: { min: 3, mul: 2 } }, effect: '대폭발: 3번마다 폭발 · 주변에 고블린 3마리 이상이면 폭발 피해 ×2' },
-  { key: 'PASTE',  label: '치약',   name: '치약 슬라임', need: { F: 1, Ca: 1 },                  hint: '식후 3분 이내에 꼭 필요한 하얀 거품',   color: '#cfe8ff', hp: 50, atk: 6,  def: 3, st: [], fx: { auraDef: 0.2, cleanse: true }, effect: '상쾌한 코팅: 상하좌우 슬라임 받는 피해 −20% · 봉인 해제' },
+  { key: 'PASTE',  label: '치약',   name: '치약 슬라임', need: { F: 1, Ca: 1, O: 1 },            hint: '식후 3분 이내에 꼭 필요한 하얀 거품',   color: '#cfe8ff', hp: 50, atk: 6,  def: 3, st: [], fx: { auraDef: 0.2, cleanse: true }, effect: '상쾌한 코팅: 상하좌우 슬라임 받는 피해 −20% · 봉인 해제' },
 ];
 
 // 속성 합성 (촉매 1개 + 서로 다른 속성 슬라임 2마리). pair 순서 무관

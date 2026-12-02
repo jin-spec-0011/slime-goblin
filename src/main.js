@@ -589,12 +589,17 @@ function pauseGame() {
   if (g.phase === 'over' || g.phase === 'won') return;
   commitEarnings(0); saveProf(true);
   ui.paused = true; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
+  // v2.39.1 탑 조각: 저장본에는 이번 판 적립분을 넣지 않음 → ▶ 재개하면 그대로, 🏠 홈으로 나가거나 앱이 꺼지면 소멸
+  const pend = g.tower ? fragsOf(g.fragFrom ?? g.round + 1, g.round) : 0, keepFrom = g.fragFrom;
+  if (g.tower) g.fragFrom = g.round + 1;
   try { localStorage.setItem(LS_SAVE, serializeGame(g)); } catch { ui.msg = '저장 공간이 부족해 일시정지 상태를 저장하지 못했습니다.'; }
+  if (g.tower) g.fragFrom = keepFrom;
   render();
-  showModal('⏸ 일시정지', `<p><b>${saveLabel(g)}</b> · 거점 ${Math.max(0, Math.ceil(g.baseHp))} · 슬라임 ${slimeCount(g)}마리</p>
+  const fragWarn = g.tower ? `<p class="fragline">🧩 이번 판 조각 <b>+${pend}</b> 적립 예정 · 판이 끝나면(패배) 바로 지급됩니다.<br><b style="color:var(--danger)">🏠 홈으로 나가거나 앱을 끄면 이 조각은 사라집니다.</b></p>` : '';
+  showModal('⏸ 일시정지', `<p><b>${saveLabel(g)}</b> · 거점 ${Math.max(0, Math.ceil(g.baseHp))} · 슬라임 ${slimeCount(g)}마리</p>${fragWarn}
     <p>지금 상태를 저장했습니다. <b>▶ 재개</b>는 무료이고, 홈으로 가면 나중에 <b>▶ 이어하기</b>로 이 상태부터 계속할 수 있습니다.</p>
     <p style="color:var(--sub)">이어하기 비용 💰${PAUSE_COST.toLocaleString()} · 보유 💰${fmt(PROF.gold)}</p>`,
-    { okText: '▶ 재개', onOk: () => { clearSave(); ui.paused = false; ui.acc = 0; render(); }, altText: '🏠 홈', onAlt: showHome });
+    { okText: '▶ 재개', onOk: () => { clearSave(); ui.paused = false; ui.acc = 0; render(); }, altText: g.tower && pend ? `🏠 홈 (조각 ${pend}개 소멸)` : '🏠 홈', onAlt: () => { if (g.tower) g.fragFrom = g.round + 1; showHome(); } });
 }
 // v2.26.6 이전에 저장한 판은 mods에 출처별 배율(atkUp·stoneAtk)이 없어 슬라임 정보에 골드 공격 +0%로 보이던 문제 (v2.26.11)
 // 저장된 공격 배율(atk = 골드 × 환생)과 현재 현자의 돌 수로 나눠 채운다. 슬라임 능력치 자체는 바꾸지 않음

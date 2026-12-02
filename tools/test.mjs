@@ -1030,14 +1030,16 @@ t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ go
   t('신규 족보 20종 · 총 39종 · 그림 파일 있음', JOKES.length === 39 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
   const key = n => JSON.stringify(Object.entries(n).sort());
   t('족보끼리 재료 중복 없음', new Set(JOKES.map(j => key(j.need))).size === JOKES.length);
+  const attrOf = k => ELEMENTS.find(e => e.sym === k).attr, NEWK = new Set(NEW);
+  t('신규 비밀 족보가 화학 족보 · 속성 합성(서로 다른 속성 2마리)을 가리지 않음', JOKES.filter(j => NEWK.has(j.key)).every(j => !RECIPES.some(r => key(r.need) === key(j.need)) && !(Object.keys(j.need).length === 2 && Object.values(j.need).every(v => v === 1) && attrOf(Object.keys(j.need)[0]) !== attrOf(Object.keys(j.need)[1]))));
   t('모든 재료가 원소 · 순수 속성', JOKES.every(j => Object.keys(j.need).every(k => ELEMENTS.some(e => e.sym === k))));
   // 조합: 온천(불+물) · 누전(물+전기)
   const mk = () => { const s = cg(77); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.catalysts = 9; s.round = 3; s.phase = 'run'; s.spawnList = ['normal']; s.dropAcc = -1e9; return s; };
   const at = (s, x, y) => getCell(s, x, y, 0);
-  let s = mk(); put(s, 'FIRE', 0, 0, 0); put(s, 'WATER', 1, 0, 0); combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]);
-  t('불 + 물 = 온천 (레시피 보유)', at(s, 0, 0)?.key === 'ONSEN' && at(s, 0, 0).healAura > 0);
-  s = mk(); put(s, 'WATER', 0, 0, 0); put(s, 'ELEC', 1, 0, 0); combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]);
-  t('물 + 전기 = 누전', at(s, 0, 0)?.key === 'LEAK' && at(s, 0, 0).decay);
+  let s = mk(); put(s, 'FIRE', 0, 0, 0); put(s, 'WATER', 1, 0, 0); put(s, 'S', 2, 0, 0); combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }]);
+  t('불 + 물 + S = 온천 (레시피 보유)', at(s, 0, 0)?.key === 'ONSEN' && at(s, 0, 0).healAura > 0);
+  s = mk(); put(s, 'WATER', 0, 0, 0); put(s, 'ELEC', 1, 0, 0); put(s, 'Li', 2, 0, 0); combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }]);
+  t('물 + 전기 + Li = 누전', at(s, 0, 0)?.key === 'LEAK' && at(s, 0, 0).decay);
   // 오라 · 유니온 · 오호: bonus 배율 (fight 피해로 비교)
   const jk = (s, k, x, y) => { s.cells[0][y][x] = ENG.codexSlime('joke', k, s.mods, 3); s.cells[0][y][x].id = s.nextId++; };
   const dmgOf = (setup) => { const s = mk(); setup(s); ENG.computeCounts?.(s); const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1e7; const [x, y] = PATH[2]; g.idx = 2; g.pit = true; s.goblins = [g];
