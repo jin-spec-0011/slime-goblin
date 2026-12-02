@@ -472,9 +472,13 @@ export function randomCode(len = 10) {
 // users/{uid}/stats = { gold, crystals, stones, towerBest, at } · 본인만 쓰기, 운영자(admins)만 전체 읽기
 export const STATS_MIN_MS = 60 * 1000;          // 같은 내용이면 보내지 않고, 최소 1분 간격 (무료 한도 절약)
 let lastStats = { key: '', at: 0 };
+const nn = v => Math.max(0, Math.floor(+v || 0));
 export const statsOf = p => ({
-  gold: Math.max(0, Math.floor(+p?.gold || 0)), crystals: Math.max(0, Math.floor(+p?.crystals || 0)),
-  stones: Math.max(0, Math.floor(+p?.stones || 0)), towerBest: Math.max(0, Math.floor(+p?.towerBest || 0)),
+  gold: nn(p?.gold), crystals: nn(p?.crystals), stones: nn(p?.stones), towerBest: nn(p?.towerBest),
+  // v2.40.0 운영자 페이지용 진행 현황 (main.js statsExtra에서 채움)
+  chCleared: nn(p?.chCleared), chOpen: nn(p?.chOpen), recipes: nn(Array.isArray(p?.recipes) ? p.recipes.length : p?.recipes), rpiece: nn(p?.rpiece),
+  emerald: nn(p?.emerald), prestiges: nn(p?.prestiges), preChance: nn(p?.preChance), frag: nn(p?.frag), att: nn(p?.att),
+  upSum: nn(p?.upSum), burn: nn(p?.burn), cloudAt: nn(p?.cloudAt),
 });
 export async function syncStats(acc, profile, force = false) {
   if (!acc) return { ok: false, msg: '로그인이 필요합니다.' };
@@ -490,7 +494,7 @@ export async function listPlayers(acc) {
   const t = await freshToken(acc); if (!t.ok) return t;
   const r = await req(dbUrl('users', t.account.idToken));
   if (!r.ok) return { ok: false, msg: dbErr(r), account: t.account };
-  const list = Object.entries(r.body || {}).map(([uid, u]) => ({ uid, nick: u?.nick || '?', joined: u?.joined || 0, stats: u?.stats || null }));
+  const list = Object.entries(r.body || {}).map(([uid, u]) => ({ uid, nick: u?.nick || '?', joined: u?.joined || 0, stats: u?.stats || null, grant: u?.grant || null }));
   return { ok: true, list, account: t.account };
 }
 // 운영자 계정: 랭킹에서 내 기록 내리기 (운영자 기록은 다른 플레이어에게 보이지 않음)

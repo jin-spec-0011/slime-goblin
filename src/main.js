@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.39.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.40.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -884,11 +884,16 @@ async function syncFloor(force = false) {
 }
 
 // 보유 현황(골드·다이아·현자의 돌·탑 최고) 서버 동기화: 운영자 페이지에서 조회 (로그인 플레이어만, 실패해도 게임은 계속)
+// v2.40.0 운영자 페이지에 보일 진행 현황 (챕터 · 레시피 · 에메랄드 · 환생 · 조각 · 접속일 · 강화 합계 · 버닝 · ☁ 저장 시각)
+function statsExtra() {
+  return { ...PROF, chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
+    upSum: Object.values(PROF.upgrades || {}).reduce((a, v) => a + (v | 0), 0), burn: burnLevel(PROF) };
+}
 async function pushStats(force = false) {
   if (!ACC) return;
   pushCloud(force);                                    // v2.32.0: 진행 데이터도 계정에 저장
   syncActivity(ACC, actState(), force).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.34.0 이용 지표
-  try { const r = await syncStats(ACC, PROF, force); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.expired) setAcc(null); } catch { /* 무시 */ }
+  try { const r = await syncStats(ACC, statsExtra(), force); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.expired) setAcc(null); } catch { /* 무시 */ }
 }
 // ---------- ☁ 클라우드 저장 (v2.32.0) ----------
 // 저장: 프로필(골드·다이아·돌·강화·연구·덱·버닝·탑·레이드) + 챕터 해금/기록 + 비밀 족보 발견. 일시정지 판·기기 설정은 제외

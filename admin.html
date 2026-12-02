@@ -88,6 +88,8 @@
   .pc-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; }
   .pc-stats span { color: var(--sub); } .pc-stats b { color: var(--text); font-variant-numeric: tabular-nums; }
   .pc-time { color: var(--sub); font-size: 12px; }
+  .pc-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; font-size: 12px; padding-top: 4px; border-top: 1px dashed var(--line); }
+  .pc-more span { color: var(--sub); } .pc-more b { color: var(--text); } .pc-more small { color: var(--sub); font-size: 11px; } .pc-more .full { grid-column: 1 / -1; }
   .reasons { background: var(--dangerbg); color: #ffc4c4; border-radius: 8px; padding: 6px 8px; font-size: 12px; line-height: 1.5; }
   .gpanel { border-top: 1px dashed var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
   .gpanel .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -169,7 +171,7 @@
       <div class="ch"><h2>플레이어 <small id="pCount" style="color:var(--sub);font-weight:400"></small></h2><button class="sm" id="pReload" type="button">↻ 새로고침</button></div>
       <div class="tools">
         <label>닉네임 검색<input id="pSearch" placeholder="닉네임 일부" autocomplete="off"></label>
-        <label>정렬<select id="pSort"><option value="at">🕒 최근 접속 순</option><option value="gold">💰 골드 많은 순</option><option value="crystals">💎 다이아 많은 순</option><option value="stones">🔮 현자의 돌 많은 순</option><option value="towerBest">🗼 탑 최고층 순</option><option value="joined">🆕 최근 가입 순</option></select></label>
+        <label>정렬<select id="pSort"><option value="at">🕒 최근 접속 순</option><option value="gold">💰 골드 많은 순</option><option value="crystals">💎 다이아 많은 순</option><option value="stones">🔮 현자의 돌 많은 순</option><option value="towerBest">🗼 탑 최고층 순</option><option value="chCleared">🗺 챕터 진행 순</option><option value="recipes">📜 레시피 많은 순</option><option value="prestiges">🔁 환생 많은 순</option><option value="att">📅 접속일 많은 순</option><option value="play7">⏱ 7일 플레이 순</option><option value="joined">🆕 최근 가입 순</option></select></label>
         <label class="chk" style="flex:0 0 auto;padding-bottom:8px"><input type="checkbox" id="pFlagOnly"> ⚠ 이상치만</label>
       </div>
       <p class="hint">⚠ 이상치: 가입 후 하루 평균 보유량이 전체 중앙값의 <b>10배</b>를 넘고 기준량(💰1,000만 · 💎500 · 🔮50 · 🗼100층) 이상인 계정. 조작 의심 신호일 뿐 확정이 아닙니다.</p>
@@ -411,15 +413,31 @@ async function loadDash() {
 $('dReload').onclick = loadDash;
 
 // ---------- 👥 플레이어 ----------
+let act7 = {};   // v2.40.0 최근 7일 플레이 초 · 레이드 수 (uid별)
+async function loadAct7() {
+  const today = envDay(), r = await fetchActivity(acc, today - 6); if (r.account) keep(r.account); act7 = {};
+  if (r.ok) for (const day of Object.values(r.days || {})) for (const [uid, v] of Object.entries(day || {})) { const a = act7[uid] ||= { sec: 0, raid: 0, days: 0 }; a.sec += +v?.sec || 0; a.raid += +v?.raid || 0; a.days++; }
+}
 async function loadPlayers(force = true) {
   msg('pMsg', ''); $('pList').innerHTML = '<p class="empty">불러오는 중…</p>';
-  const r = await getPlayers(force);
+  const [r] = await Promise.all([getPlayers(force), loadAct7()]);
   if (!r.ok) { $('pList').innerHTML = `<p class="empty">불러오지 못했습니다. ${esc(r.msg)}</p>`; return; }
   renderPlayers();
 }
+// v2.40.0 진행 현황 줄 (v2.40.0 이전 버전 플레이어는 '-')
+function progressRows(p) {
+  const s = p.stats || {}, has = s.recipes !== undefined || s.chCleared !== undefined, d = v => (has ? num(v || 0) : '-');
+  const a = act7[p.uid], g = p.grant;
+  const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
+  return `<span>🗺 챕터 <b>${d(s.chCleared)}/10</b>${s.chOpen ? ` <small>(열림 ${s.chOpen})</small>` : ''}</span><span>📜 레시피 <b>${d(s.recipes)}/39</b> <small>조각 ${d(s.rpiece)}/4</small></span>
+    <span>💚 <b>${d(s.emerald)}</b> · 🔁 환생 <b>${d(s.prestiges)}</b></span><span>🧩 기회 <b>${d(s.preChance)}</b> <small>조각 ${d(s.frag)}/10</small></span>
+    <span>📅 접속 <b>${d(s.att)}일</b></span><span>⬆ 강화 <b>${d(s.upSum)}</b> · 🔥 <b>${d(s.burn)}</b></span>
+    <span>⏱ 7일 <b>${a ? mins(a.sec) : '-'}</b> · ⚔ <b>${a ? a.raid : 0}회</b></span><span>☁ 저장 <b>${s.cloudAt ? fmtTime(s.cloudAt) : '-'}</b></span>
+    <span class="full">${gtxt}</span>`;
+}
 function renderPlayers() {
   const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value, flagOnly = $('pFlagOnly').checked;
-  const val = p => (key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : p.stats?.[key]) || 0;
+  const val = p => (key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : key === 'play7' ? act7[p.uid]?.sec : p.stats?.[key]) || 0;
   const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q)) && (!flagOnly || p.flags.length)).sort((a, b) => val(b) - val(a));
   $('pCount').textContent = `· ${list.length} / ${players.length}명`;
   $('pList').innerHTML = list.length ? list.map(p => {
@@ -427,6 +445,7 @@ function renderPlayers() {
     return `<div class="pcard${p.flags.length ? ' flag' : ''}" data-uid="${esc(p.uid)}">
       <div class="pc-id"><b>${esc(p.nick)}</b>${p.flags.length ? '<span class="pill off">⚠ 이상치</span>' : ''}${s ? '' : '<span class="pill exp">미동기화</span>'}</div>
       <div class="pc-stats"><span>💰 골드 <b>${num(s?.gold)}</b></span><span>🗼 탑 <b>${s ? `${s.towerBest}F` : '-'}</b></span><span>💎 다이아 <b>${num(s?.crystals)}</b></span><span>🔮 돌 <b>${num(s?.stones)}</b></span></div>
+      <div class="pc-more">${progressRows(p)}</div>
       <div class="pc-time">🆕 가입 ${p.joined ? fmtDate(p.joined) : '-'} · 🕒 최종 접속 ${s?.at ? since(s.at) : '-'}</div>
       ${p.flags.length ? `<div class="reasons">${p.flags.map(esc).join('<br>')}</div>` : ''}
       <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button></div>

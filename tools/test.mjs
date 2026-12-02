@@ -558,7 +558,8 @@ for (const c of CHAPTERS) {
   t('보스 경고: 보스 층이 아니면 경고 없음', t9.bossRound === 0 && !t9.fx.some(f => f.k === 'boss'));
 }
 // v2.11.0: 보유 현황 동기화 데이터 정리 (음수·소수 방지)
-t('보유 현황: 정수·0 이상으로 정리', JSON.stringify(ON.statsOf({ gold: 1234.9, crystals: -3, stones: '2', towerBest: 21 })) === JSON.stringify({ gold: 1234, crystals: 0, stones: 2, towerBest: 21 }));
+{ const st = ON.statsOf({ gold: 1234.9, crystals: -3, stones: '2', towerBest: 21, recipes: ['A', 'B'], emerald: 2, chCleared: 5 });
+  t('보유 현황: 정수·0 이상으로 정리 + 진행 현황 (v2.40.0)', st.gold === 1234 && st.crystals === 0 && st.stones === 2 && st.towerBest === 21 && st.recipes === 2 && st.emerald === 2 && st.chCleared === 5 && st.preChance === 0); }
 // v2.13.0: 일시정지 저장·복원 — 복원한 게임은 원본과 똑같이 이어진다
 {
   for (const opts of [{ chapter: 3 }, { tower: 1 }]) {
