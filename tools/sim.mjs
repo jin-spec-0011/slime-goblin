@@ -24,8 +24,10 @@ function profileMods() {
   const p = newProfile();
   for (const k of Object.keys(p.upgrades)) if (!UPGRADES[k].extra) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, UP) : UP;
   for (const k of Object.keys(p.research)) p.research[k] = RES;
+  p.stones = opt('stones', 0);
   return modsOf(p);
 }
+if (process.env.ATK_EXP) CFG.TOWER_ATK_EXP = +process.env.ATK_EXP;
 // 틱(게임 1초)당 행동 가능 횟수 = (APM/60) x 틱의 실제 시간(1초/배속)
 const PER_TICK = APM > 0 ? (APM / 60) * (CFG.TICK_MS / 1000) / SPEED : Infinity;
 const BANK_MAX = 3; // 쌓아둘 수 있는 행동 수 (사람은 행동을 무한히 모아두지 못함)
