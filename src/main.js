@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.40.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.41.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1410,6 +1410,19 @@ function raidEnd(g) {
   showModal(killed ? '🏆 레이드 처치!' : '⚔ 레이드 종료', body, { okText: '⚔ 레이드 목록', onOk: () => showRaid(), altText: '🏠 홈', onAlt: showHome });
 }
 
+// v2.41.0 챕터 종료 보상 카드: 💰 골드(버닝 보너스 포함) · 💎 다이아 · 📜 레시피 조각(실루엣 · n/4) · 에메랄드
+function rewardCard(g, bonus, rd, rj, emGot) {
+  const tile = (icon, val, sub, cls = '') => `<div class="rw-tile ${cls}"><div class="rw-ic">${icon}</div><b>${val}</b><small>${sub}</small></div>`;
+  const tiles = [
+    tile('💰', fmt((g.gold | 0) + (bonus | 0)), bonus ? `판 ${fmt(g.gold | 0)} + 🔥 ${fmt(bonus)}` : '골드'),
+    tile('💎', g.crystals | 0, '다이아', g.crystals ? '' : 'none'),
+    rd?.complete ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `${escHtml(rj.label)}`, `📜 완성!`, 'gold')
+      : rd?.piece ? tile(`<img class="sil" src="assets/slime_${rj.key}.png" alt="">`, `+1 <small>(${rd.n}/${RECIPE_PIECES})</small>`, '📜 ??? 조각', 'gold')
+      : tile('📜', '-', '레시피 조각', 'none'),
+  ];
+  if (emGot) tiles.push(tile(EM_ICON, '+1', '에메랄드', 'gold'));
+  return `<div class="rw-card">${tiles.join('')}</div>`;
+}
 function checkEnd() {
   const g = ui.g; if (ui.endShown) return;
   if (g.phase === 'over' || g.phase === 'won') {
@@ -1452,12 +1465,12 @@ function checkEnd() {
     if (rd.complete) { PROF.recipes.push(rd.key); } if (rd.piece) saveProf(true);
     const rcpLine = rd.complete ? `<p class="burnbonus">📜 <b>${rj.label} ${rj.name} 레시피 완성!</b> (조각 ${RECIPE_PIECES}/${RECIPE_PIECES}) = <b>${needText(rj.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length})</small></p>`
       : rd.piece ? `<p class="burnbonus"><img class="sil rc-mini" src="assets/slime_${rj.key}.png" alt=""> 📜 <b>비밀 레시피 조각 +1</b> (<b>${rd.n}/${RECIPE_PIECES}</b>) <small>· 같은 레시피 ${RECIPE_PIECES}개면 완성 · 도감에서 실루엣 확인</small></p>` : '';
-    let emLine = '';
-    if (won && last && !PROF.emeraldCycle) { PROF.emerald = (PROF.emerald | 0) + 1; PROF.emeraldCycle = true; saveProf(true); emLine = `<p class="burnbonus">${EM_ICON} <b>에메랄드 +1</b> (보유 ${PROF.emerald}개 · 메가 슬라임 +${Math.round(emeraldBonus(PROF) * 100)}%)</p>`; }
+    let emLine = '', emGot = false;
+    if (won && last && !PROF.emeraldCycle) { emGot = true; PROF.emerald = (PROF.emerald | 0) + 1; PROF.emeraldCycle = true; saveProf(true); emLine = `<p class="burnbonus">${EM_ICON} <b>에메랄드 +1</b> (보유 ${PROF.emerald}개 · 메가 슬라임 +${Math.round(emeraldBonus(PROF) * 100)}%)</p>`; }
     else if (won && last) emLine = `<p style="color:var(--sub)">${EM_ICON} 이번 회차 에메랄드는 이미 받았습니다. 환생하면 다시 받을 수 있어요.</p>`;
     const body = `<p>챕터 ${n} <b>${g.ch.name}</b> · 도달 라운드 <b>${g.round}</b> · 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>
       <p>최고 기록: ${best > CFG.ROUNDS ? '클리어' : `라운드 ${best}`}</p>
-      ${earned}${burnLine}${bonusLine}${rcpLine}${emLine}${tw ? '<p>🔓 <b>무한의 탑 · 보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
+      ${rewardCard(g, bonus, rd, rj, emGot)}${burnLine}${bonusLine}${rcpLine}${emLine}${tw ? '<p>🔓 <b>무한의 탑 · 보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
     if (won) showModal(`챕터 ${n} 클리어!`, body, last ? { okText: '🏠 홈', onOk: showHome } : { okText: tw ? '무한의 탑 도전' : `챕터 ${next} 시작`, onOk: () => startGame(tw ? CHAPTERS.length + 1 : next, showHome), altText: tw ? `챕터 ${next} 시작` : '🏠 홈', onAlt: tw ? () => startGame(next, showHome) : showHome });
     else showModal('거점 함락', body + '<p style="color:var(--sub)">번 골드로 강화하고 다시 도전하세요. (홈 화면 ⬆ 강화)</p>', { okText: '다시 하기', onOk: () => startGame(n, showHome), altText: '🏠 홈', onAlt: showHome });
   }

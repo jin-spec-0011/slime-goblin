@@ -460,3 +460,14 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 .rc-rates span { background: #1a2030; border-radius: 6px; padding: 2px 0; text-align: center; font-size: 11px; color: var(--sub); }
 .rc-rates b { display: block; color: var(--accent); font-size: 12px; }
 .chbtn .chrcp { color: #ffd98a; font-size: 12px; }
+
+/* v2.41.0 챕터 종료 보상 카드 */
+.rw-card { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; margin: 10px 0; }
+.rw-tile { background: rgba(255,255,255,.06); border: 1px solid #3a4a6a; border-radius: 12px; padding: 8px 4px; text-align: center; min-width: 0; }
+.rw-tile .rw-ic { font-size: 26px; height: 34px; display: flex; align-items: center; justify-content: center; }
+.rw-tile .rw-ic img { width: 34px; height: 34px; object-fit: contain; }
+.rw-tile b { display: block; font-size: 17px; margin-top: 2px; overflow-wrap: anywhere; }
+.rw-tile b small { font-size: 12px; color: var(--sub); }
+.rw-tile > small { display: block; font-size: 11px; color: var(--sub); overflow-wrap: anywhere; }
+.rw-tile.gold { border-color: #c9a23a; background: rgba(201,162,58,.12); }
+.rw-tile.none { opacity: .45; }
