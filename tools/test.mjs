@@ -1191,4 +1191,16 @@ for (const c of CHAPTERS) {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   t('대체 그림: 오프라인 캐시 목록에 포함', JOKES.every(j => sw.includes(`./assets/hint/slime_${j.key}.png`)));
 }
+// v2.46.0 조합 버튼 하나로 메가: Lv5 Fe ×3은 FEFEFE 레시피가 있으면 두 가지 가능
+{
+  const s = createGame(51, { chapter: 2 }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 3; s.catalysts = 5;
+  const put = k => { const [x, y] = PATH[k]; s.queue.unshift({ id: Math.random(), sym: 'Fe' }); placeFromQueue(s, 0, x, y, 0); getCell(s, x, y, 0).lv = 5; return { x, y, z: 0 }; };
+  const list = [put(0), put(1), put(2)];
+  s.knownJokes = [];
+  t('Fe ×3 (레시피 없음): 조합 불가 → 메가만', recipeHint(s, list).state === 'bad' && ENG.makeMega(createGame(1, {}), []).ok === false);
+  s.knownJokes = ['FEFEFE'];
+  t('Fe ×3 (FEFEFE 레시피 보유): 조합도 가능', recipeHint(s, list).state === 'joke' && recipeHint(s, list).joke.key === 'FEFEFE');
+  const r = makeMega(s, list);
+  t('같은 선택으로 메가도 만들어짐', r.ok && s.megas.length === 1);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

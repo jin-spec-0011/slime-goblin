@@ -12,7 +12,7 @@ import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import {
-  autoPlay, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, comboMegaCount, recipeHint, skipPrep,
+  autoPlay, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
 } from './engine.js';
 
@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.45.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.46.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -442,11 +442,9 @@ function renderHud() {
   { const de = g.mods?.dropEvery || CFG.DROP_EVERY; $('hTick').style.width = `${Math.min(100, (((g.dropAcc || 0) + ui.acc / CFG.TICK_MS) / de) * 100)}%`; }
   $('bStart').disabled = g.phase !== 'prep';
   $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
-  $('bCombo').classList.toggle('on', ui.combo);
-  $('bCombo').textContent = ui.megaMode ? '취소' : ui.combo ? '조합 실행' : '조합';
-  $('bMega').classList.toggle('on', !!ui.megaMode || (fullAuto() && !!g.megaFirst));
-  $('bMega').textContent = fullAuto() ? (g.megaFirst ? '메가우선' : '메가') : '메가';
-  $('bMega').disabled = !g.tower && g.round < CFG.MEGA_ROUND;
+  // v2.46.0 조합 버튼 하나로 조합 · 메가 (메가는 Lv5 같은 슬라임 3개 선택 시 자동 판별) · 자동(전부) 중에는 '메가우선' 켜기/끄기
+  $('bCombo').textContent = fullAuto() ? '메가우선' : ui.combo ? '조합 실행' : '조합';
+  $('bCombo').classList.toggle('on', fullAuto() ? !!g.megaFirst : ui.combo);
   $('bSpeed').textContent = `×${ui.speed}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
@@ -464,10 +462,10 @@ const pct = m => `+${Math.round((m - 1) * 100)}%`;
 
 function refreshInfo() {
   const g = ui.g;
-  if (ui.megaMode) { setInfo(`<b>메가 모드</b> · Lv5 같은 슬라임 3개 선택 (${ui.comboList.length}/3) 후 메가 버튼 · 조합 메가 ${comboMegaCount(ui.g)}마리`); return; }
   if (ui.combo) {
-    const h = recipeHint(g, ui.comboList);
-    setInfo(`<b>조합 모드</b> (촉매 ${g.catalysts}) · 선택 ${ui.comboList.length}개 · ${h.text}`);
+    const h = recipeHint(g, ui.comboList), mk = megaOfList(g, ui.comboList);
+    if (mk) setInfo(`<b>조합 모드</b> · 🌀 <b>메가 ${escHtml(mk.name)}</b> 가능 (Lv5 ×3)${h.state === 'joke' ? ` · <b>${escHtml(h.joke.label)}</b> 조합도 가능 → 실행하면 선택` : ' · 실행하면 메가 생성 (촉매 불필요)'} · 조합 메가 ${comboMegaCount(g)}마리`);
+    else setInfo(`<b>조합 모드</b> (촉매 ${g.catalysts}) · 선택 ${ui.comboList.length}개 · ${h.text}${ui.comboList.length === 3 ? ' · Lv5 같은 슬라임 3개면 메가' : ''}`);
     return;
   }
   // v2.27.0: 슬라임·메가 정보는 판 아래에 표시하지 않음 → 📚 도감에서 확인
@@ -625,19 +623,32 @@ function resumeSaved() {
   resetUi(); ui.msg = `▶ ${saveLabel(g)}부터 이어서 진행합니다. (💰${PAUSE_COST.toLocaleString()} 차감)`; render();
 }
 $('bPause').onclick = () => { if (!ui.paused) pauseGame(); else { clearSave(); ui.paused = false; render(); } };
+// 선택한 슬라임이 'Lv5 같은 슬라임 3개'(메가 가능)인지: { key, name } 또는 null
+function megaOfList(g, list) {
+  if (list.length !== 3) return null;
+  const sl = list.map(p => getCell(g, p.x, p.y, p.z));
+  if (sl.some(c => !c || c.lv < CFG.MAX_LV || (c.kind !== 'element' && !isComboMegaable(c)))) return null;
+  if (!(sl[0].key === sl[1].key && sl[1].key === sl[2].key)) return null;
+  return { key: sl[0].key, name: sl[0].name, label: sl[0].label };
+}
 $('bCombo').onclick = () => {
-  if (ui.megaMode) { ui.megaMode = false; ui.combo = false; ui.comboList = []; render(); return; }
-  if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; render(); return; }
-  if (ui.comboList.length) { const r = combine(ui.g, ui.comboList); flash(r); if (r.joke) discoverJoke(r.joke); }
-  ui.combo = false; ui.comboList = []; render();
-};
-$('bMega').onclick = () => {
-  // 자동 중에는 메가 버튼 = '메가 우선' 켜기/끄기 (조합보다 메가를 먼저 만듦)
+  // 자동(전부) 중에는 '메가 우선' 켜기/끄기 (조합보다 메가를 먼저 만듦)
   if (fullAuto()) { ui.g.megaFirst = !ui.g.megaFirst; ui.msg = ui.g.megaFirst ? '🤖 메가 우선 ON: Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다' : '🤖 메가 우선 OFF'; render(); return; }
-  if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; ui.msg = ''; ui.megaMode = true; render(); return; }
-  if (ui.megaMode) { flash(makeMega(ui.g, ui.comboList)); ui.combo = false; ui.megaMode = false; ui.comboList = []; render(); }
+  if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; ui.msg = ''; render(); return; }
+  const list = ui.comboList.slice(), finish = () => { ui.combo = false; ui.comboList = []; ui.megaMode = false; render(); };
+  if (!list.length) { finish(); return; }
+  const mk = megaOfList(ui.g, list), h = recipeHint(ui.g, list);
+  const doMega = () => { flash(makeMega(ui.g, list)); finish(); };
+  const doCombine = () => { const r = combine(ui.g, list); flash(r); if (r.joke) discoverJoke(r.joke); finish(); };
+  if (mk && h.state === 'joke') {   // 예: Lv5 Fe ×3 = 메가 Fe 또는 FEFEFE (레시피 보유 시) → 선택
+    showModal('무엇을 만들까요?', `<p>선택한 슬라임으로 두 가지를 만들 수 있습니다.</p>
+      <div class="rw-card" style="grid-template-columns:1fr 1fr"><div class="rw-tile gold"><div class="rw-ic">🌀</div><b>메가 ${escHtml(mk.label)}</b><small>3×3 구역을 공격 · 촉매 불필요</small></div>
+      <div class="rw-tile"><div class="rw-ic"><img src="assets/slime_${h.joke.key}.png" alt=""></div><b>${escHtml(h.joke.label)}</b><small>${escHtml(h.joke.name)} · 촉매 1개</small></div></div>`,
+      { okText: `🌀 메가 ${mk.label}`, onOk: doMega, altText: `${h.joke.label} 조합`, onAlt: doCombine });
+    return;
+  }
+  if (mk) doMega(); else doCombine();
 };
-$('bHelp').onclick = () => showComic();
 // ---------- 자동 조합 모드 (방치형): 끄기 전까지 매 틱 최적 행동 실행 ----------
 // v2.42.3 ui.auto: 0 끔 · 1 자동(전부) · 2 겹치기 전용 (배치 · 같은 슬라임 겹치기만, 조합 · 메가는 직접)
 // v2.43.0 겹치기 전용은 🫧 겹치기 이용권(💎, 상점)이 남아 있을 때만
@@ -657,7 +668,6 @@ function runAuto() {
 }
 $('bAuto').onclick = () => {
   ui.auto = (ui.auto + 1) % 3; if (ui.auto === 2 && !passOn()) ui.auto = 0; lsSet('esd.auto', String(ui.auto));   // 끔 → 자동 → 겹치기 전용(이용권) → 끔
-  if (fullAuto() && ui.megaMode) ui.g.megaFirst = true;            // 메가를 누른 상태에서 자동 → 메가 우선
   if (!fullAuto()) ui.g.megaFirst = false;
   if (!ui.auto) ui.g.autoMode = false;
   ui.g.autoMergeOnly = ui.auto === 2;
@@ -834,7 +844,7 @@ $('bCodex').onclick = () => showCodex();
 
 // ---------- 📚 도감 (v2.27.0): 슬라임별 기본 능력치 + 내 강화 버프 적용 수치 ----------
 // 원소 · 속성 합성 · 화학 족보 · 비밀 족보(발견한 것만). Lv1/Lv5 전환. 강화 출처: 💰골드 · 💎다이아 연구 · 🔮환생
-const CODEX_TABS = [['element', '원소'], ['fusion', '속성 합성'], ['compound', '화학 족보'], ['joke', '비밀 족보'], ['recipe', '📜 레시피']];
+const CODEX_TABS = [['element', '원소'], ['fusion', '속성 합성'], ['compound', '화학 족보'], ['joke', '비밀 족보'], ['recipe', '📜 레시피'], ['help', '❓ 도움말']];
 function codexList(kind) {
   if (kind === 'element') return ELEMENTS.filter(e => !e.noDrop).map(e => e.sym);   // 물은 H₂O(화학 족보)로 대체
   if (kind === 'fusion') return FUSIONS.map(f => f.key);
@@ -850,7 +860,20 @@ function showCodex(after, tab = 'element', lv = 1) {
   const res = Object.entries(mods.attrAtk || {}).filter(([, m]) => m > 1).map(([a, m]) => `${attrTxt(a)} ${pct(m)}`).join(' · ');
   const head = `<div class="cx-buff"><b>내 강화 버프</b> 💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)} · 🔮환생 공격 ${pct(stone)}<br>💎다이아 연구 ${res || '없음'}</div>`;
   const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}</button>`).join('')}
-    ${tab === 'recipe' ? '' : `<span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span>`}</div>`;
+    ${tab === 'recipe' || tab === 'help' ? '' : `<span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span>`}</div>`;
+  if (tab === 'help') {   // v2.46.0 ❓ 도움말 (필드의 ? 버튼을 옮김)
+    const back = () => showCodex(after, 'help', lv);
+    showModal('📚 도감', head + tabs + `<p style="margin:10px 0 6px"><b>기본 규칙</b></p>
+      <ul class="helpul"><li>같은 슬라임을 겹치면 레벨이 오릅니다 (최대 Lv5). 슬라임을 두 번 탭하면 가장 가까운 같은 슬라임에 겹칩니다.</li>
+      <li><b>조합</b> 버튼: 서로 다른 슬라임을 골라 조합하고(촉매 1개), <b>Lv5 같은 슬라임 3개</b>를 고르면 <b>메가</b>를 만듭니다. 추천 조합 버튼으로 바로 만들 수도 있습니다.</li>
+      <li><b>자동</b> 버튼: 끔 → 자동(전부) → 겹치기(조합 · 메가는 직접) → 끔. 자동 중에는 조합 버튼이 <b>메가우선</b> 켜기/끄기입니다.</li>
+      <li>상점에서 💎로 <b>겹치기 이용권</b>을 사면 겹치기 모드를 쓸 수 있습니다.</li></ul>
+      <div class="hrow" style="margin-top:10px"><button class="btn" id="hpComic">📖 6컷 만화로 보기</button><button class="btn" id="hpGuide">📋 자세한 설명 · 표</button></div>`, { okText: '닫기', onOk: after || null });
+    document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
+    $('hpComic').onclick = () => showComic(back, '◀ 도감');
+    $('hpGuide').onclick = () => { closeModal(); showHelp(back, '◀ 도감'); };
+    return;
+  }
   if (tab === 'recipe') {   // v2.38.1 📜 레시피 · 🧩 조각 한눈에 보기
     const pc = k => (owned.has(k) ? 100 : ((PROF.rpieces || {})[k] | 0));
     const rows = [...JOKES].sort((a, b) => pc(b.key) - pc(a.key)).map(j => owned.has(j.key)   // 보유 → 조각 많은 순
@@ -1004,6 +1027,15 @@ async function checkAdmin() {
   const r = await isAdmin(ACC); if (r.account) setAcc({ ...ACC, ...r.account });
   adminCache = { uid: ACC.uid, ok: !!(r.ok && r.admin) }; return adminCache.ok;
 }
+// v2.46.0 ⚙ 설정: 소리 켜기/끄기 · 음량 (홈의 소리 줄을 옮김)
+function showSettings(after = showHome) {
+  showModal('⚙ 설정', `<h4 style="margin:0 0 8px">🔊 소리</h4>
+    <div class="sndrow"><button class="btn sm" id="sSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="sVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
+    <p style="color:var(--sub);font-size:12px;margin:4px 0 0">음량 슬라이더를 움직이면 바로 적용됩니다.</p>`, { okText: '◀ 홈', onOk: after });
+  $('sSnd').onclick = () => { setSound(!soundOn()); $('sSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('sVol').disabled = !soundOn(); sfx('click'); };
+  $('sVol').oninput = () => setSound(true, +$('sVol').value / 100);
+  $('sVol').onchange = () => sfx('merge');
+}
 function showHome() {
   const open = unlocked(), towerOpen = towerUnlocked(), cleared = chaptersCleared();
   const chips = CHAPTERS.map(c => {
@@ -1022,9 +1054,8 @@ function showHome() {
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? (raidOpen() ? `${raidLeftToday()}/${CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `${raidOpen() ? '주간 시즌 진행 중 · 토 17:00 마감 · 깎은 체력만큼 보상' : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
-    <div class="sndrow"><button class="btn sm" id="hSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="hVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
-    <div class="hrow"><button class="btn up" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
+    <div class="hrow"><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   $('wCrys').onclick = () => { closeModal(); showUpgrades('res', showHome); };   // v2.38.0 💎 → 강화 · 연구
   $('wStone').onclick = () => { closeModal(); showUpgrades('pre', showHome); };  // v2.38.0 🔮 → 강화 · 환생
@@ -1032,9 +1063,7 @@ function showHome() {
   $('hRaid').onclick = () => { closeModal(); if (towerUnlocked()) showRaid(); else showModal('⚔ 보스 레이드', `<p>챕터 ${CORE_CHAPTERS}을(를) 클리어하면 열립니다.</p>`, { okText: '◀ 홈', onOk: showHome }); };
   if ($('hResume')) $('hResume').onclick = () => { closeModal(); resumeSaved(); };
   $('hUpg').onclick = () => { closeModal(); showUpgrades('up', showHome); };
-  $('hSnd').onclick = () => { setSound(!soundOn()); $('hSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('hVol').disabled = !soundOn(); sfx('click'); };
-  $('hVol').oninput = () => setSound(true, +$('hVol').value / 100);
-  $('hVol').onchange = () => sfx('merge');
+  $('hSet').onclick = () => { closeModal(); showSettings(showHome); };   // v2.46.0 ⚙ 설정 (소리)
   $('hStory').onclick = () => { closeModal(); showStory(showHome); };
   $('hCodex').onclick = () => { closeModal(); showCodex(showHome); };
   $('hCoupon').onclick = () => { closeModal(); showCoupon(); };
@@ -1216,14 +1245,14 @@ function discoverJoke(key, quiet = false) {
 const symLabel = k => ELEMENTS.find(e => e.sym === k)?.label || k;
 const needText = need => Object.entries(need).map(([k, v]) => (v > 1 ? `${symLabel(k)}×${v}` : symLabel(k))).join(' + ');
 
-// 게임 시작 전 6컷 만화 (처음 실행 시 1번, ? 버튼에서 다시 보기)
+// 게임 시작 전 6컷 만화 (처음 실행 시 1번, 도감 ❓ 도움말 탭에서 다시 보기)
 const COMIC_CAPTIONS = ['고블린이 경로를 따라 몰려와요', '슬라임 2마리 + 촉매 = 조합!', '보스 오우거를 막아라', '같은 슬라임 Lv5 ×3 = 메가 슬라임', '중간 보스 고블린 왕과 대결', '무한의 탑에 도전!'];
-function showComic(after = null) {
+function showComic(after = null, backLabel = null) {
   showModal('슬라임 디펜스 한눈에 보기', `<img class="comic" src="assets/intro_comic.jpg" alt="6컷 만화: ${COMIC_CAPTIONS.map((c, i) => `${i + 1}. ${c}`).join(' ')}">
     <ol class="comiccap">${COMIC_CAPTIONS.map(c => `<li>${c}</li>`).join('')}</ol>`,
-    { okText: after ? '시작하기' : '닫기', onOk: after || null, altText: '📖 자세한 설명', onAlt: () => showHelp(after) });
+    { okText: backLabel || (after ? '시작하기' : '닫기'), onOk: after || null, altText: '📖 자세한 설명', onAlt: () => showHelp(after, backLabel) });
 }
-function showHelp(after = null) {
+function showHelp(after = null, backLabel = null) {
   const rec = RECIPES.map(r => `<tr><td>${r.label} ${r.name}</td><td>${Object.entries(r.need).map(([k, v]) => v > 1 ? `${k}×${v}` : k).join(' + ')}</td><td>${STATUS[r.st.name].label}</td></tr>`).join('');
   const els = ELEMENTS.map(e => `<tr><td>${e.label || e.sym} ${e.label ? '' : e.name}</td><td>${ATTRS[e.attr].icon} ${ATTRS[e.attr].label}</td><td>${STATUS[e.st.name].label}</td><td>${e.noDrop ? 'H₂O로만' : '덱'}</td></tr>`).join('');
   const fj = ownedJokes();
@@ -1238,7 +1267,7 @@ function showHelp(after = null) {
     <p>고블린은 <b>1초에 1칸</b> 이동하고 1초마다 1마리씩 출발합니다(초대형은 2초에 1칸). <b>챕터</b>: 5라운드에 중간 보스 고블린 왕 1마리, 10라운드에 보스 오우거 1마리·보스 폭식 고블린 1마리·군단(1초 3마리·칸당 3마리)·물량 2배 중 하나가 랜덤 이벤트로 나옵니다. 보스·군단이 나오는 라운드는 일반 고블린이 절반입니다. <b>무한의 탑</b>은 10층 고블린 왕(강화, 무리와 함께) → 20층 오우거 → 30층 폭식 고블린(보스 혼자) 순으로 10층마다 보스가 나오고(반복), 11층부터 군단, 41층부터 물량 2배입니다. 40층부터는 필드의 메가 수만큼 <b>공성 고블린</b>(메가를 직접 공격)이 섞여 나옵니다. <b>5층마다 필드 디버프</b>가 바뀌고(1·5·10·15…층에 알림), 속성 약화나 보급 지연이 걸릴 수 있습니다. 물 슬라임은 지급되지 않으며 <b>H₂O(H×2+O)</b>가 물 역할을 합니다. 슬라임은 <b>${CFG.DROP_EVERY}초마다 1마리</b>(지급 속도 강화 시 최대 ${dropEvery(UPGRADES.drop.max)}초) 지급되며, 처음에는 <b>필드 빈칸에 랜덤 배치</b>됩니다. 필드 25칸이 모두 차면 덱에 쌓지 않고 <b>같은 원소 슬라임에 자동으로 겹치며</b>(경로 앞쪽 우선), 겹칠 곳이 없으면 지급되지 않습니다. 아래 <b>추천 조합</b> 버튼은 지금 필드에서 만들 수 있는 화학 족보를 보여 줍니다. 필드의 슬라임은 끌어서 옮기거나, 같은 슬라임 위에 놓아 겹칠 수 있습니다(Lv+1, 최대 5).</p>
     <p><b>속성</b>: 모든 슬라임은 8속성 중 하나입니다(🔥불 💧물 ⚡전기 ❄얼음 🌪바람 ⛰대지 ☠독 ☢방사). 고블린마다 <b>약점 속성(피해 ×${CFG.WEAK_MUL}, 주황 숫자)</b>과 <b>내성 속성(×${CFG.RESIST_MUL}, 회색 숫자)</b>이 있습니다.</p>
     <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 150% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%</b> ③ 그 외 → 혼합물 70%.</p>
-    <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. Lv5 같은 슬라임 3개 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해집니다(★마다 +0.6배, 상한 없음). <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)도 <b>개수 제한 없이</b> 만들 수 있습니다(혼합물 불가).</p>
+    <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. <b>조합 버튼</b>에서 Lv5 같은 슬라임 3개를 고르면 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해집니다(★마다 +0.6배, 상한 없음). <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)도 <b>개수 제한 없이</b> 만들 수 있습니다(혼합물 불가).</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
     <p><b>비밀 족보</b> (레시피 ${ownedJokes().size}/${JOKES.length} 보유): 말도 안 되지만 위트 있는 '화학식'. <b>챕터 승리 시 챕터별 확률(4~26%)로 무작위 레시피의 조각</b>을 받아 같은 레시피 4개를 모으면 완성하고, 레시피가 있는 족보만 만들 수 있습니다(없으면 혼합물). 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다.</p>
@@ -1253,7 +1282,7 @@ function showHelp(after = null) {
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(탑 💰1,500 Lv1 · 챕터 💰5,000 Lv5)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간, 상한은 탑 최고 층 × 💰1만 · 최소 5만 · 최대 ${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
     <p><b>챕터</b>: 5개 챕터 × 10라운드. 챕터마다 경로 모양, 환경 효과(속성 약화, 2~5챕터는 매일 08:00 변경), 주력 고블린이 다릅니다. 챕터를 클리어하면 다음 챕터가 열립니다. 상단의 <b>챕터-라운드</b>를 누르면 챕터를 고를 수 있습니다.</p>
-    <table><tr><th>고블린</th><th>약점</th><th>내성</th><th>거점</th></tr>${gbs}</table>`, { onOk: after });
+    <table><tr><th>고블린</th><th>약점</th><th>내성</th><th>거점</th></tr>${gbs}</table>`, { onOk: after, ...(backLabel ? { okText: backLabel } : {}) });
 }
 
 // ---------- 루프 ----------
