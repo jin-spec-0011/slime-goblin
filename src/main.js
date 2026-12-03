@@ -7,7 +7,7 @@ import {
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg, raidBossOfSeason, seasonNo, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
@@ -64,7 +64,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.52.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.53.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -940,7 +940,17 @@ function showCodex(after, tab = 'element', lv = 1) {
 const hintArt = k => `assets/hint/slime_${k}.png`;
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let ACC = loadAccount(STORE);                       // 로그인 정보 (없으면 게스트)
-const setAcc = a => { ACC = a; if (a) saveAccount(STORE, a); else clearAccount(STORE); };
+const setAcc = a => { ACC = a; if (a) { saveAccount(STORE, a); setTimeout(presenceBeat, 800); } else clearAccount(STORE); };
+// v2.52.0 접속 신호: 로그인 상태에서 화면이 보이는 동안 1분마다 서버에 접속 시각만 기록 (운영자 페이지의 🟢 접속 중 표시용)
+let presenceAt = 0;
+async function presenceBeat() {
+  if (!ACC || document.hidden) return;
+  const now = Date.now(); if (now - presenceAt < PRESENCE_MS - 3000) return;
+  presenceAt = now;
+  try { const r = await sendPresence(ACC); if (r?.account) setAcc({ ...ACC, ...r.account }); } catch { /* 오프라인: 다음 신호 때 */ }
+}
+setInterval(presenceBeat, PRESENCE_MS); setTimeout(presenceBeat, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) presenceBeat(); });
 // 진행 단계 해금: 10라운드에 도달한(= X-9 클리어) 가장 높은 챕터
 const unlockedStage = () => CHAPTERS.reduce((m, c) => (+(lsGet(lsBest(c.id)) || 0) >= CFG.ROUNDS ? c.id : m), 0);
 const chaptersCleared = () => CHAPTERS.filter(c => +(lsGet(lsBest(c.id)) || 0) > CFG.ROUNDS).length;

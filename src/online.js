@@ -494,6 +494,22 @@ export async function syncStats(acc, profile, force = false) {
   if (w.ok) lastStats = { key, at: now };
   return { ok: w.ok, account: t.account, msg: w.ok ? '' : dbErr(w) };
 }
+// v2.52.0 접속 신호(presence): 앱이 열려 있고 화면이 보이는 동안 1분마다 서버 시각만 기록 → 운영자 페이지에서 🟢 접속 중 표시
+export const PRESENCE_MS = 60 * 1000;
+export const PRESENCE_ON_MS = 2 * 60 * 1000, PRESENCE_RECENT_MS = 10 * 60 * 1000;   // 🟢 2분 이내 · 🟡 10분 이내
+export async function sendPresence(acc) {
+  if (!acc) return { ok: false };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl(`presence/${t.account.uid}`, t.account.idToken), json('PUT', { '.sv': 'timestamp' }));
+  return { ok: w.ok, account: t.account };
+}
+export async function fetchPresence(acc) {   // 운영자: { uid: 마지막 신호 시각(ms) }
+  const t = await freshToken(acc); if (!t.ok) return { ok: false, map: {}, account: acc };
+  const r = await req(dbUrl('presence', t.account.idToken));
+  const map = {}; if (r.ok && r.body && typeof r.body === 'object') for (const [uid, v] of Object.entries(r.body)) if (typeof v === 'number') map[uid] = v;
+  return { ok: r.ok, map, account: t.account };
+}
+export const presenceState = (at, now = Date.now()) => (!at ? 'off' : now - at <= PRESENCE_ON_MS ? 'on' : now - at <= PRESENCE_RECENT_MS ? 'recent' : 'off');
 // 운영자: 전체 플레이어 목록 (닉네임·가입일·보유 현황)
 export async function listPlayers(acc) {
   const t = await freshToken(acc); if (!t.ok) return t;
@@ -505,7 +521,7 @@ export async function listPlayers(acc) {
 // v2.45.0 플레이어 삭제 (운영자): 계정 정보 · ☁ 저장 · 닉네임 · 랭킹 · 레이드 · 시즌 기록 · 접속 기록을 한 번에 지우고 삭제 표시(deleted)를 남김
 //   ※ Firebase 로그인 계정(Authentication) 자체는 브라우저에서 지울 수 없어서, 삭제 표시로 로그인을 막는다.
 export function deletePathsOf(uid, nick, sids = [], days = []) {
-  const m = { [`users/${uid}`]: null, [`saves/${uid}`]: null, [`nicknames/${nickKey(nick)}`]: null, [`ranking/${uid}`]: null };
+  const m = { [`users/${uid}`]: null, [`presence/${uid}`]: null, [`saves/${uid}`]: null, [`nicknames/${nickKey(nick)}`]: null, [`ranking/${uid}`]: null };
   for (const b of RAID_BOSSES) { m[`raid/${b}/${uid}`] = null; for (const sid of sids) m[`season/${sid}/${b}/${uid}`] = null; }
   for (const d of days) m[`activity/${d}/${uid}`] = null;
   m[`deleted/${uid}`] = { at: { '.sv': 'timestamp' }, nick: String(nick).slice(0, 12) };

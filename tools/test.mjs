@@ -1295,4 +1295,12 @@ for (const c of CHAPTERS) {
   M.questProgress(p, D + 9, 'raid');
   t('퀘스트: 새 하루가 되면 진행 · 완료만 초기화', p.quest.raid === 1 && p.quest.chap === 0 && !p.quest.done && p.quest.boxes === 1);
 }
+// v2.52.0 접속 신호(presence)
+{
+  const ON = await import('../src/online.js'), now = 1e12;
+  t('접속 상태: 2분 이내 🟢 · 10분 이내 🟡 · 그 외/없음 ⚪', ON.presenceState(now - 30e3, now) === 'on' && ON.presenceState(now - 119e3, now) === 'on' && ON.presenceState(now - 5 * 60e3, now) === 'recent' && ON.presenceState(now - 11 * 60e3, now) === 'off' && ON.presenceState(0, now) === 'off');
+  const R = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  t('규칙: presence 본인만 쓰기 · 운영자만 읽기 · 숫자 시각만', /admins/.test(R.presence['.read']) && /auth.uid === \$uid/.test(R.presence.$uid['.write']) && /isNumber/.test(R.presence.$uid['.validate']));
+  t('플레이어 삭제 시 접속 신호도 삭제', ON.deletePathsOf('U', 'N')['presence/U'] === null);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
