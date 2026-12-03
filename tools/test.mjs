@@ -1222,4 +1222,14 @@ for (const c of CHAPTERS) {
   t('레이드: 시작 전 상점 → 닫으면 준비 5초', main.includes('ui.raidPre = true; showShop(') && main.includes('ui.g.prepLeft = Math.min(ui.g.prepLeft, 5)'));
   t('운영자: 챕터 10까지 · 레이드 횟수 무제한 · 탑 500층', main.includes('isAdminNow() ? CHAPTERS.length') && main.includes('isAdminNow() ? 999') && main.includes('ADMIN_TOWER_MAX = 500'));
 }
+// v2.50.0 주간 레이드 보스
+{
+  const S = await import('../src/season.js');
+  t('주간 보스: 이번 주(시즌 2969) = 오우거', S.raidBossOfSeason(2969) === 'giant' && S.raidBossOfSeason(2900) === 'giant');
+  const seq = Array.from({ length: 300 }, (_, i) => S.raidBossOfSeason(2970 + i));
+  t('주간 보스: 같은 시즌은 항상 같은 보스 (결정적)', S.raidBossOfSeason(2975) === S.raidBossOfSeason(2975) && seq[5] === S.raidBossOfSeason(2975));
+  t('주간 보스: 전주와 같은 보스가 연속으로 나오지 않음', seq.every((b, i) => b !== (i ? seq[i - 1] : 'giant')));
+  const cnt = {}; seq.forEach(b => { cnt[b] = (cnt[b] || 0) + 1; });
+  t('주간 보스: 3보스가 모두 나오고 한쪽으로 쏠리지 않음', ['king', 'giant', 'glutton'].every(b => cnt[b] > 70), JSON.stringify(cnt));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

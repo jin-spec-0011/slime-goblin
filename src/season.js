@@ -21,6 +21,17 @@ export const settleTarget = (now = Date.now()) => (raidOpen(now) ? seasonId(now)
 export const seasonDayBit = (now = Date.now()) => 1 << Math.min(6, Math.floor((now - seasonStart(seasonId(now))) / DAY));
 export const bitCount = n => { let c = 0; for (let v = n >>> 0; v; v >>>= 1) c += v & 1; return c; };
 
+// v2.50.0 주간 보스: 시즌(월 05:00 시작)마다 보스 1마리만 도전 가능. 첫 주(시즌 2969) = 오우거, 이후는 전주와 다른 보스를 시즌 번호로 무작위 선택
+//   (시즌 번호만으로 정해지는 값이라 모든 기기 · 정산 스크립트가 같은 보스를 본다)
+export const WEEKLY_BOSS_FIRST_SID = 2969, WEEKLY_BOSS_FIRST = 'giant', RAID_BOSS_LIST = ['king', 'giant', 'glutton'];
+const hashSid = s => { let h = Math.imul(s ^ 0x9e3779b9, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; };
+export function raidBossOfSeason(sid) {
+  if (!(sid > WEEKLY_BOSS_FIRST_SID)) return WEEKLY_BOSS_FIRST;
+  let prev = WEEKLY_BOSS_FIRST;
+  for (let s = WEEKLY_BOSS_FIRST_SID + 1; s <= sid; s++) { const others = RAID_BOSS_LIST.filter(b => b !== prev); prev = others[hashSid(s) % others.length]; }
+  return prev;
+}
+
 export const TIERS = [30, 60, 90];                          // 단계 경계 (처치 = 4단계)
 export const SCORE_MAX = 160, KILL_BONUS_MAX = 60, RAID_SEC = 180;
 export const DIA_PER_DAY = 4;
