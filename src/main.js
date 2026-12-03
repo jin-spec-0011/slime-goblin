@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.47.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.47.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -500,7 +500,7 @@ function tapCell(cell) {
   const g = ui.g, now = performance.now(), lt = ui.lastTap;
   const dbl = lt && now - lt.t < DOUBLE_TAP_MS && lt.x === cell.x && lt.y === cell.y && lt.z === cell.z;
   ui.lastTap = dbl ? null : { ...cell, t: now };
-  if (dbl && !fullAuto() && !ui.combo && getCell(g, cell.x, cell.y, cell.z)) {
+  if (dbl && !ui.combo && getCell(g, cell.x, cell.y, cell.z)) {   // v2.47.1 자동 모드에서도 더블탭 합치기
     const r = mergeToNearest(g, cell); flash(r); ui.sel = null;
     if (r.ok && r.to) { const i = PATH_IDX.get(`${r.to.x},${r.to.y}`); if (i !== undefined) ui.floats.push({ idx: i, text: '⬆Lv', col: '#6be08a', t0: now, dx: 0 }); }
     return;
@@ -654,11 +654,13 @@ $('bCombo').onclick = () => {
 // v2.43.0 겹치기 전용은 🫧 겹치기 이용권(💎, 상점)이 남아 있을 때만
 ui.auto = ({ '1': 1, '2': 2 })[lsGet('esd.auto')] || 0;
 const fullAuto = () => ui.auto === 1;
-const passOn = () => mergePassLeft(PROF) > 0;
+const isAdminNow = () => !!(ACC && adminCache && adminCache.uid === ACC.uid && adminCache.ok);   // v2.47.1 겹치기 이용권은 운영자 계정에만 보임
+const passOn = () => isAdminNow() && mergePassLeft(PROF) > 0;
 // v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 자동 / 겹치기) — 새 판을 시작하거나 이어할 때 적용
 const SPEED_CHOICES = [1, 2, 3], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '자동'], ['2', '겹치기']];
+const autoChoices = () => AUTO_CHOICES.filter(([k]) => k !== '2' || isAdminNow());
 const defSpeed = () => { const v = +lsGet('esd.defSpeed'); return SPEED_CHOICES.includes(v) ? v : 1; };
-const defAuto = () => { const v = lsGet('esd.defAuto'); return AUTO_CHOICES.some(([k]) => k === v) ? v : 'keep'; };
+const defAuto = () => { const v = lsGet('esd.defAuto'); return autoChoices().some(([k]) => k === v) ? v : 'keep'; };
 function applyPlayDefaults() {
   ui.speed = defSpeed();
   const da = defAuto(); if (da === 'keep') return;                    // 유지: 마지막으로 쓴 자동 상태 그대로
@@ -836,8 +838,9 @@ function showShop(note = '') {
     return `<div class="uprow"><span class="ic">${it.icon}</span><span class="tx"><b>${it.name}</b><span>${it.desc} · ${state[k]}${bought ? ` · 이번 판 ${bought}회 구매` : ''}</span>${why ? `<span class="why">${why}</span>` : ''}</span>
       <button class="btn ${can ? '' : 'cant'}" data-shop="${k}" ${can ? '' : 'disabled'}>💰 ${price.toLocaleString()}</button></div>`;
   }).join('');
-  const mp = mergePassConfig(), left = mergePassLeft(PROF), canMp = PROF.crystals >= mp.price;   // v2.43.0 🫧 겹치기 이용권 (💎)
-  const passRow = `<div class="uprow passrow"><span class="ic">🫧</span><span class="tx"><b>겹치기 이용권 ${mp.minutes >= 60 && mp.minutes % 60 === 0 ? `${mp.minutes / 60}시간` : `${mp.minutes}분`}</b><span>자동 버튼 <b>겹치기</b> 모드: 배치 · 같은 슬라임 겹치기만 자동, 조합 · 메가는 직접${left ? ` · <b>남은 시간 ${leftText(left)}</b> (사면 이어서 연장)` : ''}</span>${canMp ? '' : `<span class="why">💎 부족 (보유 ${PROF.crystals.toLocaleString()})</span>`}</span>
+  const mp = mergePassConfig(), left = mergePassLeft(PROF), canMp = PROF.crystals >= mp.price;   // v2.43.0 🫧 겹치기 이용권 (💎) · v2.47.1 운영자 계정에만 표시
+  if (ACC && !(adminCache && adminCache.uid === ACC.uid)) checkAdmin().then(ok => { if (ok && $('mTitle').textContent === '🛒 상점') showShop(note); }).catch(() => {});
+  const passRow = !isAdminNow() ? '' : `<div class="uprow passrow"><span class="ic">🫧</span><span class="tx"><b>겹치기 이용권 ${mp.minutes >= 60 && mp.minutes % 60 === 0 ? `${mp.minutes / 60}시간` : `${mp.minutes}분`}</b><span>자동 버튼 <b>겹치기</b> 모드: 배치 · 같은 슬라임 겹치기만 자동, 조합 · 메가는 직접${left ? ` · <b>남은 시간 ${leftText(left)}</b> (사면 이어서 연장)` : ''}</span>${canMp ? '' : `<span class="why">💎 부족 (보유 ${PROF.crystals.toLocaleString()})</span>`}</span>
       <button class="btn ${canMp ? '' : 'cant'}" id="buyPass" ${canMp ? '' : 'disabled'}>💎 ${mp.price.toLocaleString()}</button></div>`;
   showModal('🛒 상점', `${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화) · 상점이 열려 있는 동안 시간이 멈춥니다.</p>${rows}${passRow}`, { okText: '닫기' });
   const bp = document.getElementById('buyPass');
@@ -878,8 +881,7 @@ function showCodex(after, tab = 'element', lv = 1) {
     showModal('📚 도감', head + tabs + `<p style="margin:10px 0 6px"><b>기본 규칙</b></p>
       <ul class="helpul"><li>같은 슬라임을 겹치면 레벨이 오릅니다 (최대 Lv5). 슬라임을 두 번 탭하면 가장 가까운 같은 슬라임에 겹칩니다.</li>
       <li><b>조합</b> 버튼: 서로 다른 슬라임을 골라 조합하고(촉매 1개), <b>Lv5 같은 슬라임 3개</b>를 고르면 <b>메가</b>를 만듭니다. 추천 조합 버튼으로 바로 만들 수도 있습니다.</li>
-      <li><b>자동</b> 버튼: 끔 → 자동(전부) → 겹치기(조합 · 메가는 직접) → 끔. 자동 중에는 조합 버튼이 <b>메가우선</b> 켜기/끄기입니다.</li>
-      <li>상점에서 💎로 <b>겹치기 이용권</b>을 사면 겹치기 모드를 쓸 수 있습니다.</li></ul>
+      <li><b>자동</b> 버튼: 끔 ↔ 자동(전부). 자동 중에는 조합 버튼이 <b>메가우선</b> 켜기/끄기입니다. 자동 중에도 슬라임을 두 번 탭하면 같은 슬라임에 겹칩니다.</li></ul>
       <div class="hrow" style="margin-top:10px"><button class="btn" id="hpComic">📖 6컷 만화로 보기</button><button class="btn" id="hpGuide">📋 자세한 설명 · 표</button></div>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
     $('hpComic').onclick = () => showComic(back, '◀ 도감');
@@ -1047,8 +1049,8 @@ function showSettings(after = showHome) {
     <h4 style="margin:16px 0 8px">⏩ 기본 배속</h4>
     <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
-    <div class="setchips" id="sAuto">${AUTO_CHOICES.map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
-    <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다. <b>겹치기</b>는 🛒 상점의 겹치기 이용권이 있을 때만 켜지고, 없으면 끔으로 시작합니다.${passOn() ? ` (이용권 ${leftText(mergePassLeft(PROF))} 남음)` : ''}</p>`, { okText: '◀ 홈', onOk: after });
+    <div class="setchips" id="sAuto">${autoChoices().map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
+    <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.${isAdminNow() ? ` <b>겹치기</b>는 🛒 상점의 겹치기 이용권이 있을 때만 켜지고, 없으면 끔으로 시작합니다.${passOn() ? ` (이용권 ${leftText(mergePassLeft(PROF))} 남음)` : ''}` : ''}</p>`, { okText: '◀ 홈', onOk: after });
   const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
   chips('sSpeed', 'esd.defSpeed');
   chips('sAuto', 'esd.defAuto');
