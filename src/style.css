@@ -577,3 +577,13 @@ table.rank tr.r1 td:last-child { border-right: 2px solid #fff3b0; }
 .rank li.r1 .n { color: #2b1a00; font-size: 18px; animation: crownbob 1.6s ease-in-out infinite; }
 .rank li.r1 .nm small, .rank li.r1 .f { color: #5a3a00; }
 @media (prefers-reduced-motion: reduce) { .hero1, table.rank tr.r1 td, .rank li.r1, .hero1 .crown, .rank li.r1 .n { animation: none; } }
+
+/* v2.51.3 박스 확률표: 열 정렬 */
+table.odds { display: table; width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; table-layout: fixed; }
+table.odds thead th { color: var(--sub); font-size: 12px; font-weight: 700; text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+table.odds th.p, table.odds td.p { width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; }
+table.odds td.p { font-weight: 800; color: #ffd34d; }
+table.odds tbody th { width: 7.6em; text-align: left; vertical-align: middle; padding: 6px; font-weight: 800; background: rgba(255,255,255,.04); white-space: nowrap; }
+table.odds tbody th small { display: block; color: var(--sub); font-weight: 600; font-size: 11px; margin-top: 2px; }
+table.odds td { padding: 6px; border-bottom: 1px solid rgba(255,255,255,.08); word-break: keep-all; }
+table.odds tr.g1 th, table.odds tr.g1 td { border-top: 1px solid var(--line); }

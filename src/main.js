@@ -64,7 +64,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.51.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.51.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1113,13 +1113,22 @@ function openQuestBox() {
   showModal('📦 박스 열기', `<div style="text-align:center"><p style="font-size:34px;margin:6px 0">📦✨</p><p style="font-size:18px;margin:0 0 8px"><b>${escHtml(box.label)}</b></p></div><p class="grantlist"><b>${lines.join('<br>')}</b></p>${more ? `<p style="color:var(--sub)">남은 박스 ${more}개</p>` : ''}`,
     more ? { okText: `📦 하나 더 열기 (${more})`, onOk: openQuestBox, altText: '◀ 홈', onAlt: showHome } : { okText: '확인', onOk: showHome });
 }
+// 박스 확률표: 종류(묶음) · 내용 · 확률 — 열을 맞춘 표
+function boxOddsHtml() {
+  const KIND = { gold: ['💰', '골드'], frag: ['🧩', '탑 조각'], rpiece: ['📜', '레시피 조각'], crystals: ['💎', '다이아'] };
+  const detail = r => (r.kind === 'gold' ? `${r.mul === 5 ? '소' : r.mul === 10 ? '중' : '대박'} · 기본 ×${r.mul}` : `+${r.n}${r.kind === 'frag' && r.n >= 10 ? ' (환생 기회 1회)' : ''}`);
+  const groups = [...new Set(BOX_TABLE.map(r => r.kind))];
+  const rows = groups.map(k => { const rs = BOX_TABLE.filter(r => r.kind === k), sum = rs.reduce((a, r) => a + r.w, 0);
+    return rs.map((r, i) => `<tr${i === 0 ? ' class="g1"' : ''}>${i === 0 ? `<th rowspan="${rs.length}" scope="rowgroup"><span>${KIND[k][0]}</span> ${KIND[k][1]}<small>합계 ${sum}%</small></th>` : ''}<td>${detail(r)}</td><td class="p">${r.w}%</td></tr>`).join(''); }).join('');
+  return `<table class="odds"><thead><tr><th>종류</th><th>내용</th><th class="p">확률</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
 function questCardHtml() {
   const q = questState(PROF, envDay());
   const stamps = Array.from({ length: QUEST.stamps }, (_, i) => `<i class="${i < q.stamps ? 'on' : ''}">${i < q.stamps ? '★' : '☆'}</i>`).join('');
   return `<div class="questcard"><div class="qhead"><b>🎯 오늘의 퀘스트</b><span class="${q.done ? 'ok' : ''}">${q.done ? '✅ 오늘 완료' : '진행 중'}</span></div>
     <div class="qrow"><span class="${q.raid >= QUEST.raid ? 'ok' : ''}">⚔ 레이드 도전 <b>${q.raid}/${QUEST.raid}</b></span><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
     <div class="qstamps">${stamps}<small>출석 도장 ${q.stamps}/${QUEST.stamps} → 📦 박스</small>${q.boxes ? `<button class="btn sm" id="hBox">📦 열기 (${q.boxes})</button>` : ''}</div>
-    <details><summary>📊 박스 확률 · 규칙</summary><table class="rank">${BOX_TABLE.map(r => `<tr><td>${r.label}${r.kind === 'gold' ? ` <small>(💰 기본 ×${r.mul})</small>` : ''}</td><td>${r.w}%</td></tr>`).join('')}</table>
+    <details><summary>📊 박스 확률 · 규칙</summary>${boxOddsHtml()}
     <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 하루 도장 1개, 도장 5개마다 박스 1개. 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 · 하루가 지나도 도장은 유지됩니다.</p></details></div>`;
 }
 function showHome() {
