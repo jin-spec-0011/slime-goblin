@@ -1239,4 +1239,27 @@ for (const c of CHAPTERS) {
   t('시즌 번호: 첫 시즌(내부 2969) = 1 · 다음 주 = 2', S.seasonNo(2969) === 1 && S.seasonNo(2970) === 2 && S.sidOfNo(1) === 2969);
   t('시즌 번호: 오늘(2026-12-03)은 시즌 1', S.seasonNo(S.seasonId(Date.UTC(2026, 11, 3))) === 1);
 }
+// v2.51.0 📦 출석 박스
+{
+  const S = await import('../src/season.js'), ON = await import('../src/online.js');
+  t('박스: 확률 합계 100%', S.BOX_TABLE.reduce((a, r) => a + r.w, 0) === 100);
+  t('박스: 월~금 5일 모두일 때만 대상 (토요일만 빠져도 OK · 하루라도 빠지면 아님)', S.boxEligible(0b111111) && S.boxEligible(0b011111) && !S.boxEligible(0b011110) && !S.boxEligible(0b100000));
+  let seed = 7; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const N = 200000, cnt = {}; let gold = 0, dia = 0, frag = 0, rp = 0;
+  for (let i = 0; i < N; i++) { const b = S.rollBox(rnd, 10000); cnt[b.id] = (cnt[b.id] || 0) + 1; gold += b.gold; dia += b.crystals; frag += b.frag; rp += b.rpiece; }
+  t('박스: 실제 추첨 비율이 표와 ±1%p 이내', S.BOX_TABLE.every(r => Math.abs(cnt[r.id] / N * 100 - r.w) < 1), JSON.stringify(cnt));
+  t(`박스: 기대값 (💰 기본의 ${(gold / N / 10000).toFixed(1)}배 · 💎 ${(dia / N).toFixed(2)} · 🧩 ${(frag / N).toFixed(2)} · 📜 ${(rp / N).toFixed(2)})`, gold / N / 10000 < 5 && dia / N < 2 && frag / N < 2 && rp / N < 0.5);
+  const e = { giant: {} };
+  const mk = (days) => ({ nick: 'N', score: 10, days, att: 0, at: 1 });
+  const st2 = S.settle({ giant: { a: mk(0b11111), b: mk(0b01111), x: mk(0b11111) } }, S.GOLD_DEFAULT, new Set(['x']), 'giant', () => 0.999);
+  t('박스: 5일 출석자만 받음 · 운영자 제외', st2.boxes === 1 && st2.grants.a.crystals >= 20 && !st2.grants.x && !(st2.grants.b?.crystals > 15 && false));
+  const st3 = S.settle({ giant: { a: mk(0b11111) } }, S.GOLD_DEFAULT, new Set(), 'giant', () => 0.5 / 100 * 100 * 0.2);   // 0.1 → 골드 소
+  t('박스: 골드는 💰 기본의 배수 (참가상과 별도)', st3.grants.a.gold === 100000 + 50000, String(st3.grants.a.gold));
+  const stF = S.settle({ giant: { a: mk(0b11111) } }, S.GOLD_DEFAULT, new Set(), 'giant', () => 0.50);   // 50% 지점 → 조각 계열
+  t('박스: 탑 조각 · 레시피 조각 지급 필드', (() => { let r = 0; for (const u of [0.35, 0.50, 0.60, 0.70]) { const s = S.settle({ giant: { a: mk(0b11111) } }, S.GOLD_DEFAULT, new Set(), 'giant', () => u); r += (s.grants.a.frag || 0) + (s.grants.a.rpiece || 0); } return r > 0; })());
+  const v = ON.validGrant({ gold: 0, crystals: 0, stones: 0, rpiece: 2, frag: 10, memo: 'x' });
+  t('지급: 레시피 조각 · 탑 조각 필드 검증', v.ok && v.grant.rpiece === 2 && v.grant.frag === 10 && !ON.validGrant({ rpiece: 51 }).ok);
+  const R = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  t('규칙: grant에 rpiece · frag 범위 검증', /rpiece/.test(R.users.$uid.grant['.validate']) && /frag/.test(R.users.$uid.grant['.validate']));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

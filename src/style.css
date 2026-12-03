@@ -510,3 +510,17 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 .rtopbox small { color: var(--sub); }
 .rtopbox table.rank { width: 100%; margin-top: 6px; font-size: 13px; }
 .rtopbox .empty, .rtopbox .mine { color: var(--sub); font-size: 12px; margin: 6px 0 0; }
+
+/* v2.51.0 출석 박스 */
+.boxbox { background: rgba(201,162,58,.10); border: 1px solid #c9a23a; border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
+.boxbox small { color: var(--sub); }
+.boxbox .bdots { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.boxbox .bd { font-style: normal; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #2c3550; border: 2px solid #3f4c70; color: var(--sub); font-size: 13px; font-weight: 700; }
+.boxbox .bd.on { background: #c9a23a; border-color: #ffd34d; color: #231a00; }
+.boxbox .bd.today { box-shadow: 0 0 0 2px #fff6; }
+.boxbox .bdots span { margin-left: auto; font-weight: 800; }
+.boxbox details { margin-top: 4px; font-size: 13px; }
+.boxbox summary { cursor: pointer; color: var(--accent); }
+.boxbox table.rank { width: 100%; margin-top: 6px; }
+.boxbox .boxnote { color: var(--sub); font-size: 12px; margin: 6px 0 0; }
+.boxbox table.rank td:last-child { text-align: right; font-weight: 700; }

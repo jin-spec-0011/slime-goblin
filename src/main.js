@@ -7,7 +7,7 @@ import {
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, isDeleted, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
-import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg, raidBossOfSeason, seasonNo } from './season.js';
+import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg, raidBossOfSeason, seasonNo, seasonStart, BOX_TABLE, BOX_DAYS_MASK, bitCount, DAY as DAY_MS } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -63,7 +63,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.50.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.51.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1040,11 +1040,17 @@ async function checkGrant(tries = 0) {
     const r = await fetchGrant(ACC); if (r.account) setAcc({ ...ACC, ...r.account });
     const g = r.ok ? r.grant : null;
     if (g && +g.at > (PROF.grantAt || 0)) {
-      const gold = Math.max(0, +g.gold || 0), crys = Math.max(0, +g.crystals || 0), stones = Math.max(0, +g.stones || 0);
+      const gold = Math.max(0, +g.gold || 0), crys = Math.max(0, +g.crystals || 0), stones = Math.max(0, +g.stones || 0), rpN = Math.min(50, Math.max(0, +g.rpiece || 0)), frN = Math.min(1000, Math.max(0, +g.frag || 0));
       PROF.gold += gold; PROF.crystals = (PROF.crystals || 0) + crys; PROF.stones = (PROF.stones || 0) + stones;
+      // v2.51.0 📦 레시피 조각(아직 없는 레시피 중 무작위) · 🧩 탑 조각
+      const extra = [];
+      if (rpN) { let got = 0; const done = [];
+        for (let i = 0; i < rpN; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(v => v.key === rd.key); done.push(`${j.label} ${j.name}`); } }
+        extra.push(`📜 레시피 조각 ×${got}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}`); }
+      if (frN) { const ch = addFrags(PROF, frN); extra.push(`🧩 탑 조각 ×${frN}${ch ? ` → 환생 기회 +${ch}` : ''}`); }
       if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
       PROF.grantAt = +g.at; saveProf(true);
-      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움'].filter(Boolean);
+      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, ...extra, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움'].filter(Boolean);
       showModal('🎁 운영자 지급', `<p>운영자가 보낸 선물이 도착했습니다.</p><p class="grantlist"><b>${items.join('<br>')}</b></p>${g.memo ? `<p style="color:var(--sub)">${escHtml(g.memo)}</p>` : ''}`, { okText: '받기', onOk: showHome });
       pushCloud(true); pushStats(true);
     }
@@ -1456,8 +1462,13 @@ function showRaid(after = showHome) {
     <tr><td>처치</td><td>${(base * 4).toLocaleString()} + 속도 보너스</td><td>1</td></tr></table>
     <p class="tiernote">💎 하루 최대 ${DIA_PER_DAY}개 (오늘 ${st.dia}/${DIA_PER_DAY}) · 💰 기본 = 누적 접속 ${PROF.att | 0}일 기준<br>🏆 이번 주 보스 점수 1·2·3위 💎${RANK_DIA.join('·')} · ${PART_DAYS}일 이상 도전 시 참가상 💰${(base * PART_MUL).toLocaleString()} (토 17:00 자동 지급)</p>`;
   // v2.50.2 순서: 시즌 안내 → 이번 주 순위 → 점수 방법 안내 → 도전
+  const dayBits = ss.days | 0, dayName = ['월', '화', '수', '목', '금'], todayIdx = raidOpen() ? Math.floor((Date.now() - seasonStart(ss.sid)) / DAY_MS) : -1;
+  const boxInfo = `<div class="boxbox"><b>📦 출석 박스</b> <small>월~금 5일 모두 레이드에 도전하면 토 17:00 정산 때 박스 1개를 받아요</small>
+    <div class="bdots">${dayName.map((n, i) => `<i class="bd${(dayBits >> i) & 1 ? ' on' : ''}${i === todayIdx ? ' today' : ''}">${n}</i>`).join('')}<span>${bitCount(dayBits & BOX_DAYS_MASK)}/5일</span></div>
+    <details><summary>📊 박스 확률 보기</summary><table class="rank">${BOX_TABLE.map(r => `<tr><td>${r.label}${r.kind === 'gold' ? ` <small>(💰 기본 ×${r.mul})</small>` : ''}</td><td>${r.w}%</td></tr>`).join('')}</table>
+    <p class="boxnote">한 번 뽑아 하나만 받습니다. 💰 기본 = 누적 접속일 기준 · 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위</p></details></div>`;
   const rankBox = `<div class="rtopbox"><b>🏆 이번 주 ${BOSS_INFO[wb].icon} ${RAID_INFO[wb].name} 순위</b> <small>토 17:00 정산 · ${RANK_DIA.map((d, i) => `${i + 1}위 💎${d}`).join(' · ')}</small><div id="raidTop"><p class="empty">순위 불러오는 중…</p></div></div>`;
-  showModal('⚔ 보스 레이드', `${head}${rankBox}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 이번 주 보스의 점수가 한 주 동안 쌓입니다.</p>
+  showModal('⚔ 보스 레이드', `${head}${rankBox}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 이번 주 보스의 점수가 한 주 동안 쌓입니다.</p>${boxInfo}
     <p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
