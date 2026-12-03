@@ -36,7 +36,7 @@ export const CFG = {
   TOWER_REST_EVERY: 20,         // v2.31.0: 무한의 탑 20층마다 쉼터 (고블린 없음)
   TOWER_REST_TICKS: 60,         // 쉼터 시간(게임 초) · [시작]으로 바로 출발
   TOWER_REST_HEAL: 0.3,
-  RAID_HP_MUL: { king: 0.5, giant: 5, glutton: 0.1 },   // 보스 레이드 체력 배율 (v2.35.0 돌파 방식에 맞춰 재조정: 포획 피로 없이 화력으로 깎음)
+  RAID_HP_MUL: { king: 0.65, giant: 5, glutton: 0.13 },   // 보스 레이드 체력 배율 (v2.35.0 돌파 방식에 맞춰 재조정: 포획 피로 없이 화력으로 깎음)
   RAID_TIME: 180,               // 제한 시간(게임 초)
   RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)
   RAID_SCALE_HP: { king: 0.6, giant: 0.75, glutton: 0.6 },   // v2.33.0 보스별: 플레이어 전투력 비율^지수 만큼 체력 증가 (v2.31.1 왕 · 오우거 0.6)
@@ -269,19 +269,19 @@ export const FUSIONS = [
 export const GOBLINS = {
   normal:  { name: '일반', desc: '슬라임을 공격하지 않음',   ch: '일', hp: 20,  atk: 0,  def: 0, spd: 1, leak: 1,  color: '#6cbf4b', weak: [], resist: [] },
   fighter: { name: '전투', desc: '높은 체력·방어',   ch: '전', hp: 45,  atk: 5,  def: 2, spd: 1, leak: 2,  color: '#c96a3a', weak: ['elec'], resist: ['earth'] },
-  mage:    { name: '마법', desc: '3번에 1번 슬라임 봉인',   ch: '마', hp: 25,  atk: 3,  def: 0, spd: 1, leak: 2,  color: '#8f6bd6', weak: ['earth'], resist: ['fire'] },
+  mage:    { name: '마법', desc: '3번에 1번 슬라임 봉인',   ch: '마', hp: 25,  atk: 3,  def: 0, spd: 1, leak: 2,  color: '#8f6bd6', weak: ['earth', 'ice'], resist: ['fire'] },
   rider:   { name: '기마', desc: '2칸씩 이동',   ch: '기', hp: 22,  atk: 4,  def: 1, spd: 2, leak: 2,  color: '#d6b13c', weak: ['water', 'ice'], resist: ['wind'] },
   archer:  { name: '궁수', desc: '앞 2칸 슬라임 저격',   ch: '궁', hp: 18,  atk: 4,  def: 0, spd: 1, leak: 2,  range: 2, color: '#4fb39a', weak: ['wind'], resist: ['water'] },
-  captain: { name: '대장', desc: '주변 고블린 공격·방어 강화',   ch: '대', hp: 40,  atk: 5,  def: 2, spd: 1, leak: 3,  aura: true, color: '#d64a4a', weak: ['poison'], resist: ['elec'] },
+  captain: { name: '대장', desc: '주변 고블린 공격·방어 강화',   ch: '대', hp: 40,  atk: 5,  def: 2, spd: 1, leak: 3,  aura: true, color: '#d64a4a', weak: ['fire'], resist: ['elec'] },
   giant:   { name: '초대형', desc: '보스 · 챕터 X-10 이벤트 · 탑 20·50…층 · 1.5칸 크기, 모든 슬라임과 싸우고 모든 슬라임에게 피해를 받음, 메가 구역에서는 메가를 2배 피해로 짓밟고 + 모양 5칸 슬라임에 충격파, 속성 상성 없음, 빙결·기절 면역, 피폭 내성 50%, 느림', ch: '초', hp: 1200, atk: 20, def: 1, spd: 0.5, leak: 10, multi: 1, size: 1.5, fatigue: 0.2, megaStomp: true, chAnchor: true, stRes: { radiate: 0.5 }, immune: ['freeze', 'stun'], color: '#7a5a3a', weak: [], resist: [] }, // 속성 상성 없음 (v2.4.3) · 2틱에 1칸, 2칸 크기
   smart:   { name: '지능형', desc: '함정 1회 회피, 상태이상 정화', ch: '지', hp: 30,  atk: 4,  def: 1, spd: 1, leak: 3,  evade: 1, cleanse: true, color: '#3ab0d6', weak: ['water'], resist: ['poison'] },
   // ---- 개편 추가 4종 ----
-  glutton: { name: '폭식', desc: '보스 · 챕터 X-10 이벤트 · 탑 30·60…층 · 1.5칸 크기, Lv2 이하 슬라임을 먹어 치우며 지나감 (한 입마다 최대 체력 +10%·최대 +50%, 체력 30% 회복, Lv2 이하의 피해 무시), Lv3 이상에서는 갇힘', ch: '폭', hp: 500, atk: 4, def: 4, spd: 1, leak: 3, eatLv: 2, size: 1.5, fatigue: 0.2, color: '#6d8a3a', weak: ['poison'], resist: ['water'] }, // v2.6.0
-  gasmask: { name: '방독', desc: '독·질식 면역', ch: '독', hp: 34,  atk: 4,  def: 1, spd: 1, leak: 2,  immune: ['poison', 'suffocate'], color: '#5f7a4a', weak: ['fire'], resist: ['poison', 'wind'] }, // 독·질식 면역
-  armored: { name: '중갑', desc: '방어 6 (관통 슬라임에 약함)', ch: '갑', hp: 70,  atk: 4,  def: 6, spd: 1, leak: 3,  color: '#8e96a3', weak: ['elec', 'water'], resist: ['earth', 'fire'] }, // 방어 6 (관통 슬라임에 약함)
+  glutton: { name: '폭식', desc: '보스 · 챕터 X-10 이벤트 · 탑 30·60…층 · 1.5칸 크기, Lv2 이하 슬라임을 먹어 치우며 지나감 (한 입마다 최대 체력 +10%·최대 +50%, 체력 30% 회복, Lv2 이하의 피해 무시), Lv3 이상에서는 갇힘', ch: '폭', hp: 500, atk: 4, def: 4, spd: 1, leak: 3, eatLv: 2, size: 1.5, fatigue: 0.2, color: '#6d8a3a', weak: [], resist: ['water', 'rad'] }, // v2.6.0
+  gasmask: { name: '방독', desc: '독·질식 면역', ch: '독', hp: 34,  atk: 4,  def: 1, spd: 1, leak: 2,  immune: ['poison', 'suffocate'], color: '#5f7a4a', weak: ['fire', 'elec'], resist: ['poison', 'wind'] }, // 독·질식 면역
+  armored: { name: '중갑', desc: '방어 6 (관통 슬라임에 약함)', ch: '갑', hp: 70,  atk: 4,  def: 6, spd: 1, leak: 3,  color: '#8e96a3', weak: ['elec'], resist: ['earth', 'fire'] }, // 방어 6 (관통 슬라임에 약함)
   shaman:  { name: '주술사', desc: '2초마다 주변 고블린 8% 회복', ch: '주', hp: 26, atk: 2,  def: 0, spd: 1, leak: 2,  heal: 0.08, color: '#4b4f7a', weak: ['rad'], resist: ['ice'] }, // 2틱마다 앞뒤 2칸 고블린 최대HP 8% 회복
   siege:   { name: '공성', desc: '무한의 탑 40층부터 · 필드의 메가 수만큼 등장 · 메가 구역에서는 메가를 직접 공격 (공격 x4)', ch: '공', hp: 60, atk: 5, def: 3, spd: 1, leak: 3, megaStomp: true, megaMul: 4, special: true, scale: 1.4, color: '#c04848', weak: ['elec'], resist: ['earth'] }, // v2.21.0 메가 전용
-  king:    { name: '고블린 왕', desc: '중간 보스 · 챕터 X-5 · 탑 10·40·70…층 · 1.2칸 크기, 주변 고블린 공격·방어 강화 + 2초마다 8% 회복, 기절 면역', ch: '왕', hp: 500, atk: 6, def: 4, spd: 1, leak: 8, size: 1.2, aura: true, heal: 0.08, boss: true, immune: ['stun'], color: '#e0b030', weak: ['rad'], resist: ['elec'] }, // v2.9.0 보스
+  king:    { name: '고블린 왕', desc: '중간 보스 · 챕터 X-5 · 탑 10·40·70…층 · 1.2칸 크기, 주변 고블린 공격·방어 강화 + 2초마다 8% 회복, 기절 면역', ch: '왕', hp: 500, atk: 6, def: 4, spd: 1, leak: 8, size: 1.2, aura: true, heal: 0.08, boss: true, immune: ['stun'], color: '#e0b030', weak: ['water', 'poison'], resist: ['elec', 'rad'] }, // v2.9.0 보스
   cook:    { name: '요리사', desc: '쓰러지면 주변 고블린 40% 회복 + 공격 +20%', ch: '요', hp: 38, atk: 3,  def: 1, spd: 1, leak: 2,  feast: 0.4, color: '#d9c2a0', weak: ['water'], resist: ['fire'] },  // 쓰러지면 앞뒤 2칸 고블린 40% 회복 + 공격 +20%
 };
 
@@ -350,10 +350,10 @@ function EXT_CHAPTERS() {
 //  comp: 1~5챕터 고블린 체력 보정 (표시 안 함) — 디버프를 넣어도 스펙별 승률 45~50% 유지 (시뮬레이션 보정값)
 export const CHAPTER_DEBUFF = {
   1: { drop: 1.05, comp: 0.8 },
-  2: { drop: 1.1, comp: 0.8 },
+  2: { drop: 1.1, comp: 0.9 },
   3: { drop: 1.1, slimeHp: 0.95, comp: 0.69 },
-  4: { drop: 1.15, slimeHp: 0.9, comp: 0.6 },
-  5: { drop: 1.15, slimeHp: 0.9, baseHp: 0.9, comp: 0.74 },
+  4: { drop: 1.15, slimeHp: 0.9, comp: 0.63 },
+  5: { drop: 1.15, slimeHp: 0.9, baseHp: 0.9, comp: 0.76 },
   6: { drop: 1.2, slimeHp: 0.85, baseHp: 0.9 },
   7: { drop: 1.2, slimeHp: 0.85, baseHp: 0.85, atk: 0.9 },
   8: { drop: 1.25, slimeHp: 0.8, baseHp: 0.85, atk: 0.85 },
