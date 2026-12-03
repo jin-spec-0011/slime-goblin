@@ -1,7 +1,7 @@
-// v2.49.0 메가 강화 연출 (성공 · 실패): 히든 슬라임 39종이 모여 빛나다가 → 성공이면 폭죽처럼 터지고 / 실패면 검게 흩어진다
+// v2.49.0 메가 강화 연출 (성공 · 실패) · v2.49.1 연출 v7: 슬라임 105종이 3겹 고리로 모여 빛나다가 → 성공이면 5곳에서 폭죽처럼 터지고 / 실패면 가로로 흩어져 떨어진다
 //   playMegaEffect(success, { level, onReveal }) → 확인 버튼을 누르면 resolve. 화면을 누르면 결과 순간으로 건너뜀.
-//   그림: assets/megafx/m00~m38.png (128px 이하, 팔레트 PNG). 설정에서 '이펙트 넘기기'를 켜면 호출하지 않는다.
-const COUNT = 39, SRC = i => `assets/megafx/m${String(i).padStart(2, '0')}.png`;
+//   그림: assets/megafx/m000~m104.png (슬라임 105종, 96px 이하 팔레트 PNG). 설정에서 '이펙트 넘기기'를 켜면 호출하지 않는다.
+const COUNT = 105, SRC = i => `assets/megafx/m${String(i).padStart(3, '0')}.png`;
 let sprites = null, stage = null, canvas = null, ctx = null, resultEl = null, closeBtn = null, busy = false;
 
 function loadSprites() {
@@ -49,11 +49,12 @@ export function playMegaEffect(success, { level = 1, onReveal = () => {} } = {})
       ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, w, h);
       const x = w / 2, y = h * .43, R = Math.min(w, h) * .31;
       const shake = t > 1.2 && t < 2.2 ? Math.sin(t * 95) * Math.min(12, (t - 1.2) * 13) : 0, cx = x + shake;
-      if (t < 1.2) {                                                   // 1) 두 겹 고리로 모여들기
-        const p = Math.min(1, t / 1.2);
-        for (let i = 0; i < sp.length; i++) {
-          const ring = i < 19 ? 0 : 1, j = ring ? i - 19 : i, count = ring ? 20 : 19, a = j * Math.PI * 2 / count + t * (ring ? -1.5 : 1.5), dist = R * (ring ? 1.35 : .82) * (1 - p * p);
-          sprite(sp[i], x + Math.cos(a) * dist, y + Math.sin(a) * dist, Math.min(42, w * .105) * (1 - p * .2), 1 + Math.sin(t * 12 + i) * .13, 1);
+      if (t < 1.2) {                                                   // 1) 세 겹 고리로 모여들기 (안쪽 23% · 가운데 34% · 바깥 나머지)
+        const p = Math.min(1, t / 1.2), n = sp.length, inner = Math.round(n * .23), middle = Math.round(n * .34), outerN = n - inner - middle;
+        for (let i = 0; i < n; i++) {
+          const ring = i < inner ? 0 : i < inner + middle ? 1 : 2, j = i - (ring === 0 ? 0 : ring === 1 ? inner : inner + middle), count = ring === 0 ? inner : ring === 1 ? middle : outerN;
+          const a = j * Math.PI * 2 / count + t * (ring % 2 ? -1.5 : 1.5), dist = R * [.55, .98, 1.42][ring] * (1 - p * p);
+          sprite(sp[i], x + Math.cos(a) * dist, y + Math.sin(a) * dist, Math.min(42, R * 1.42 * 2 * Math.PI / outerN * .88) * (1 - p * .2), 1 + Math.sin(t * 12 + i) * .13, 1);
         }
         glow(x, y, 70 + p * 50, '#9ddcff', p * .8);
       } else if (t < 2.2) {                                            // 2) 한 덩어리로 뭉쳐 진동
@@ -84,16 +85,26 @@ export function playMegaEffect(success, { level = 1, onReveal = () => {} } = {})
           ctx.restore();
         }
         ctx.globalAlpha = 1;
-        for (let i = 0; i < sp.length; i++) {
-          const a = i * 2.399963, k = (i % 7) / 6, size = Math.min(44, w * .105);
+        // V7: 마지막 흩어짐만 변경 — 성공: 시간차를 둔 5곳의 불꽃놀이 중심 · 3겹 깊이 / 실패: 가로 길을 따라 흩어지며 떨어짐
+        const centers = [[.5, .43], [.23, .25], [.77, .25], [.25, .65], [.75, .65]];
+        const firePos = (i, u) => {
+          const group = i % 5, layer = Math.floor(i / 5) % 3, slot = Math.floor(i / 15), angle = slot * 2 * Math.PI / 7 + layer * .36 + group * .57, [fx, fy] = centers[group];
+          const launch = group === 0 ? 0 : .20 + group * .045, travel = launch ? Math.min(1, u / launch) : 1, ease = 1 - (1 - travel) ** 2, age = Math.max(0, u - launch);
+          const speed = R * [.62, 1.03, 1.48][layer], radius = speed * age * (1 - .18 * Math.min(age, 1.5));
+          return { x: x + (w * fx - x) * ease + Math.cos(angle) * radius, y: y + (h * fy - y) * ease + Math.sin(angle) * radius + R * .16 * age * age, age, angle, layer, group, launch };
+        };
+        for (let layer = 0; layer < 3; layer++) for (let i = 0; i < sp.length; i++) {
+          if (Math.floor(i / 5) % 3 !== layer) continue;
+          const a = i * 2.399963, size = Math.min(44, w * .105);
           if (success) {
             if (burst === 0) continue;
-            const qq = burst, speed = R * (1.6 + k * 2.2), px = x + Math.cos(a) * speed * qq, py = y + Math.sin(a) * speed * qq + R * .28 * qq * qq, alpha = Math.max(0, 1 - Math.max(0, qq - .65) / .95);
-            glow(px, py, size * .85, colors[i % colors.length], alpha * .65);
-            for (let j = 1; j <= 5; j++) { const u = Math.max(0, qq - j * .035); glow(x + Math.cos(a) * speed * u, y + Math.sin(a) * speed * u + R * .28 * u * u, size * (.28 - j * .025), colors[i % colors.length], alpha * (1 - j / 6) * .7); }
-            ctx.save(); ctx.translate(px, py); ctx.rotate(Math.sin(a) * qq * 2); sprite(sp[i], 0, 0, size * (1 + .15 * Math.sin(qq * 12)), 1, alpha); ctx.restore();
+            const qq = burst, p = firePos(i, qq), alpha = Math.max(0, 1 - Math.max(0, p.age - .65) / .95), scale = [.72, .92, 1.12][layer];
+            glow(p.x, p.y, size * .85, colors[i % colors.length], alpha * .65);
+            for (let j = 1; j <= 5; j++) { const prev = firePos(i, Math.max(0, qq - j * .035)); glow(prev.x, prev.y, size * (.28 - j * .025), colors[i % colors.length], alpha * (1 - j / 6) * .7); }
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(p.angle) * p.age * 2); sprite(sp[i], 0, 0, size * scale * (1 + .15 * Math.sin(qq * 12)), 1, alpha); ctx.restore();
           } else {
-            const delay = (i % 9) * .035, u = Math.max(0, q - delay), px = x + Math.cos(a) * (8 + R * (.65 + k * .65) * (1 - Math.exp(-5 * u))), py = y + Math.sin(a) * 12 + Math.sin(a) * R * .9 * u * Math.exp(-2 * u) + h * .85 * u * u;
+            const delay = (i % 9) * .035, u = Math.max(0, q - delay), lane = ((i * 37) % sp.length) / Math.max(1, sp.length - 1), target = (lane - .5) * Math.max(0, w - size * 1.2), spread = 1 - Math.exp(-5 * u);
+            const px = x + Math.cos(a) * 8 * (1 - spread) + target * spread, py = y + Math.sin(a) * 12 + Math.sin(a) * R * 1.2 * u * Math.exp(-2 * u) + h * .85 * Math.max(0, u - .12) ** 2;
             ctx.save(); ctx.translate(px, py); ctx.rotate(Math.sin(a) * u * 3); sprite(sp[i], 0, 0, size, 1 + .12 * Math.min(u, 1), 1); ctx.restore();
           }
         }
