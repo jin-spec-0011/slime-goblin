@@ -7,6 +7,10 @@
 // - 💰 기본 = unit × (1 + 누적 접속일 ÷ div), 최대 ×max  (운영자 페이지에서 config/raidGold 로 변경)
 
 export const DAY = 86400000, WEEK = 7 * DAY;
+// v2.50.1 화면에 보이는 시즌 번호는 1부터: 첫 시즌(내부 번호 2969) = 시즌 1. 서버 저장 경로 · 정산 기록은 내부 번호(sid)를 그대로 쓴다
+export const SEASON_NO_OFFSET = 2968;
+export const seasonNo = sid => Math.max(1, sid - SEASON_NO_OFFSET);
+export const sidOfNo = n => n + SEASON_NO_OFFSET;
 // 기준점: 1970-01-04(일) 20:00 UTC = 1970-01-05(월) 05:00 KST
 export const SEASON_EPOCH = 3 * DAY + 20 * 3600000;
 export const SEASON_OPEN_MS = 5 * DAY + 12 * 3600000;   // 월 05:00 → 토 17:00 = 5일 12시간

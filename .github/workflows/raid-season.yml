@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       sid:
-        description: '정산할 시즌 번호 (비우면 방금 마감된 시즌)'
+        description: '정산할 시즌 번호 (1부터. 비우면 방금 마감된 시즌)'
         required: false
         default: ''
       dry:

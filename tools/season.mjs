@@ -1,11 +1,11 @@
 // v2.35.0 보스 레이드 주간 정산 (GitHub Actions: 매주 토요일 17:00 KST 자동 · 수동 실행 가능)
-//   node tools/season.mjs [--sid N] [--dry]
+//   node tools/season.mjs [--sid N] [--dry]   (N = 화면의 시즌 번호. 첫 시즌 = 1)
 //   환경 변수: ADMIN_NICK, ADMIN_PW (GitHub 저장소 Secrets) — 운영자 계정으로 로그인해 🎁 개별 지급을 보낸다
 // 순서: 시즌 기록 읽기 → 보스별 1·2·3위 💎3·2·1 + 3일 이상 참가상 💰 계산 → seasonResult/{sid} 에 먼저 기록(중복 지급 방지)
 //       → 플레이어마다 users/{uid}/grant 지급 → 보낸 사람 표시 → 완료 표시
 // 같은 시즌을 다시 실행하면: 완료면 건너뛰고, 중간에 실패했으면 못 보낸 사람에게만 다시 보낸다
 import { signIn, isAdmin, fetchConfig, sendGrant, fetchSeasonAll, fetchSeasonResult, saveSeasonResult } from '../src/online.js';
-import { settle, settleTarget, raidOpen, seasonId, seasonStart, seasonClose, GOLD_DEFAULT, validGoldCfg } from '../src/season.js';
+import { settle, settleTarget, raidOpen, seasonId, seasonStart, seasonClose, seasonNo, sidOfNo, GOLD_DEFAULT, validGoldCfg } from '../src/season.js';
 
 const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
@@ -20,10 +20,12 @@ async function writeSummary() {
 }
 async function main() {
   const now = Date.now();
-  const sid = opt('--sid') !== undefined ? Math.floor(+opt('--sid')) : settleTarget(now);
+  // --sid 는 화면의 시즌 번호(1, 2, 3…)로 넣는다. 1000 이상이면 내부 번호로 본다 (호환)
+  const sidArg = opt('--sid') !== undefined ? Math.floor(+opt('--sid')) : null;
+  const sid = sidArg !== null ? (sidArg >= 1000 ? sidArg : sidOfNo(sidArg)) : settleTarget(now);
   if (!(sid > 0)) throw new Error('시즌 번호가 올바르지 않습니다.');
-  if (sid === seasonId(now) && raidOpen(now)) throw new Error(`시즌 ${sid}은(는) 아직 진행 중입니다 (마감 ${kst(seasonClose(sid))}).`);
-  log(`시즌 ${sid}: ${kst(seasonStart(sid))} ~ ${kst(seasonClose(sid))}${DRY ? ' (시험 실행: 지급 안 함)' : ''}`);
+  if (sid === seasonId(now) && raidOpen(now)) throw new Error(`시즌 ${seasonNo(sid)}은(는) 아직 진행 중입니다 (마감 ${kst(seasonClose(sid))}).`);
+  log(`시즌 ${seasonNo(sid)} (내부 번호 ${sid}): ${kst(seasonStart(sid))} ~ ${kst(seasonClose(sid))}${DRY ? ' (시험 실행: 지급 안 함)' : ''}`);
 
   const nick = process.env.ADMIN_NICK, pw = process.env.ADMIN_PW;
   if (!nick || !pw) throw new Error('ADMIN_NICK / ADMIN_PW 가 없습니다. GitHub 저장소 Settings → Secrets and variables → Actions 에 등록하세요.');
@@ -55,7 +57,7 @@ async function main() {
   let sent = 0, fail = 0;
   for (const [uid, g] of Object.entries(result.grants || {})) {
     if (g.sent) continue;
-    const r = await sendGrant(acc, uid, { gold: g.gold, crystals: g.crystals, stones: 0, raid: false, memo: `⚔ 시즌 ${sid} 레이드 보상` });
+    const r = await sendGrant(acc, uid, { gold: g.gold, crystals: g.crystals, stones: 0, raid: false, memo: `⚔ 시즌 ${seasonNo(sid)} 레이드 보상` });
     if (r.account) acc = r.account;
     if (r.ok) { sent++; await saveSeasonResult(acc, `${sid}/grants/${uid}/sent`, true); }
     else { fail++; log(`지급 실패: ${g.nick} (${r.msg})`); }

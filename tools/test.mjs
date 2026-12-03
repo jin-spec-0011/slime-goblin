@@ -1232,4 +1232,10 @@ for (const c of CHAPTERS) {
   const cnt = {}; seq.forEach(b => { cnt[b] = (cnt[b] || 0) + 1; });
   t('주간 보스: 3보스가 모두 나오고 한쪽으로 쏠리지 않음', ['king', 'giant', 'glutton'].every(b => cnt[b] > 70), JSON.stringify(cnt));
 }
+// v2.50.1 시즌 번호는 1부터
+{
+  const S = await import('../src/season.js');
+  t('시즌 번호: 첫 시즌(내부 2969) = 1 · 다음 주 = 2', S.seasonNo(2969) === 1 && S.seasonNo(2970) === 2 && S.sidOfNo(1) === 2969);
+  t('시즌 번호: 오늘(2026-12-03)은 시즌 1', S.seasonNo(S.seasonId(Date.UTC(2026, 11, 3))) === 1);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
