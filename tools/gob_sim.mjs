@@ -1,0 +1,43 @@
+// 고블린 밸런스 비교 시뮬레이션 (자동 모드 AI): 챕터 1~10 · 무한의 탑 · 보스 레이드
+//   node tools/gob_sim.mjs <chapters|tower|raid> [판수=12]
+//   환경 변수: CPATCH='{"2":0.9}' (챕터 숨은 체력 보정) · GPATCH='{"king":{"weak":[],"resist":["elec","rad"]}}' (고블린 속성 덮어쓰기) · RAIDHP=1.3 (레이드 보스 체력 배율) · PROF=mid|low (플레이어 성장 정도)
+import { createGame, step, autoPlay } from '../src/engine.js';
+import { CFG, GOBLINS, CHAPTER_DEBUFF } from '../src/data.js';
+import { newProfile, modsOf, UPGRADES, planMods, PLAN_LV, adaptiveDiff, powerOf } from '../src/meta.js';
+
+const mode = process.argv[2] || 'chapters', N = +process.argv[3] || 12;
+if (process.env.GPATCH) for (const [k, v] of Object.entries(JSON.parse(process.env.GPATCH))) Object.assign(GOBLINS[k], v);
+if (process.env.CPATCH) for (const [ch, c] of Object.entries(JSON.parse(process.env.CPATCH))) CHAPTER_DEBUFF[ch].comp = c;   // 챕터별 숨은 체력 보정 덮어쓰기 {"2":0.9}
+if (process.env.RAIDHP) for (const k of Object.keys(CFG.RAID_HP_MUL)) CFG.RAID_HP_MUL[k] *= +process.env.RAIDHP;
+const profile = (up, res, stones) => {
+  const p = newProfile();
+  for (const k of Object.keys(p.upgrades)) if (!UPGRADES[k].extra) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, up) : up;
+  for (const k of Object.keys(p.research)) p.research[k] = res;
+  p.stones = stones; return { p, mods: modsOf(p), deck: p.deck.slice() };
+};
+const LV = { mid: [25, 10, 90], low: [12, 4, 20] }[process.env.PROF || 'mid'];
+const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+const run = s => { let t = 0; while (s.phase !== 'over' && s.phase !== 'won' && t++ < 6000) { autoPlay(s); step(s); } return s; };
+const pct = (a, n) => `${a}/${n}`;
+
+if (mode === 'chapters') {
+  for (let ch = 1; ch <= 10; ch++) {
+    const pl = ch <= 5 ? { mods: planMods(PLAN_LV[ch]), deck: newProfile().deck } : profile(...LV);
+    const diff = ch <= 5 ? adaptiveDiff(pl.mods, ch, pl.deck) : {};
+    let win = 0; const rounds = [];
+    for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { chapter: ch, mods: { ...pl.mods, ...diff }, deck: pl.deck, unlocked: ch - 1 })); if (s.phase === 'won') win++; rounds.push(s.round); }
+    console.log(`챕터 ${ch}: 승 ${pct(win, N)} · 평균 도달 R${avg(rounds).toFixed(1)}`);
+  }
+} else if (mode === 'tower') {
+  const pl = profile(...LV), floors = [];
+  for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { tower: 1, mods: pl.mods, deck: pl.deck })); floors.push(s.round); }
+  console.log(`탑: 평균 ${avg(floors).toFixed(1)}층 (최소 ${Math.min(...floors)} · 최대 ${Math.max(...floors)})`);
+} else {
+  const pl = profile(...LV), base = powerOf(planMods(PLAN_LV[5]), null), r = Math.max(1, powerOf(pl.mods, pl.deck) / base);
+  for (const boss of ['king', 'giant', 'glutton']) {
+    const e = CFG.RAID_SCALE_HP[boss] || 0, sc = e ? { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) } : { hp: 1, spd: 1 };
+    let kill = 0; const pcts = [], secs = [];
+    for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { chapter: 5, raid: boss, mods: pl.mods, deck: pl.deck, raidScale: sc })); if (s.phase === 'won') { kill++; secs.push(s.raidTime); } pcts.push(s.phase === 'won' ? 100 : (s.raidPct || 0)); }
+    console.log(`레이드 ${boss}: 처치 ${pct(kill, N)} · 평균 ${avg(pcts).toFixed(0)}%${secs.length ? ` · 처치 평균 ${avg(secs).toFixed(0)}초` : ''}`);
+  }
+}
