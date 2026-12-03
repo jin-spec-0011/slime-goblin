@@ -538,3 +538,42 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 .questcard details { margin-top: 4px; } .questcard summary { cursor: pointer; color: var(--accent); }
 .questcard table.rank { width: 100%; margin-top: 6px; } .questcard table.rank td:last-child { text-align: right; font-weight: 700; }
 .questcard .boxnote { color: var(--sub); font-size: 12px; margin: 6px 0 0; }
+
+/* v2.51.2 순위 표시 정리 · 1위 강조 */
+@keyframes goldshine { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes crownbob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-2px) rotate(6deg); } }
+.rtopbox .rwd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 2px; }
+.rtopbox .rwd span { background: rgba(0,0,0,.22); border: 1px solid var(--line); border-radius: 8px; padding: 4px 2px; text-align: center; font-size: 13px; white-space: nowrap; }
+.rtopbox .rwd span em { font-style: normal; } .rtopbox .rwd span b { color: #8fe3ff; }
+.rtopbox .rsub { display: block; margin: 2px 0 8px; color: var(--sub); }
+.hero1 { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; margin: 4px 0 6px; border-radius: 12px; color: #2b1a00;
+  background: linear-gradient(110deg, #8a5a00, #ffd34d 22%, #fff3b0 38%, #ffd34d 54%, #b8860b 78%, #ffd34d); background-size: 200% 100%; animation: goldshine 3.2s linear infinite;
+  border: 2px solid #fff3b0; box-shadow: 0 0 14px rgba(255,211,77,.65), inset 0 0 8px rgba(255,255,255,.5); }
+.hero1 .crown { font-size: 28px; animation: crownbob 1.6s ease-in-out infinite; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.hero1 .hn b { display: block; font-size: 17px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.hero1 .hn small { color: #5a3a00; font-weight: 700; }
+.hero1 .hrw { font-weight: 900; font-size: 16px; background: rgba(43,26,0,.85); color: #8fe3ff; border-radius: 8px; padding: 3px 8px; }
+.hero1.me { outline: 2px solid #6be08a; }
+.rrow { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) 6em 3.6em; gap: 6px; align-items: center; background: #263046; border-radius: 8px; padding: 6px 8px; margin-top: 3px; font-size: 13px; }
+.rrow .n { text-align: center; font-weight: 800; }
+.rrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rrow .sc { text-align: right; font-variant-numeric: tabular-nums; }
+.rrow .rw { text-align: right; font-weight: 800; color: #8fe3ff; }
+.rrow.me, tr.me td { background: #2f4a3a; }
+table.rank { display: table; width: 100%; border-collapse: separate; border-spacing: 0 3px; font-size: 13px; }
+table.rank th { color: var(--sub); font-size: 12px; font-weight: 700; padding: 3px 6px; text-align: left; }
+table.rank td { padding: 6px 6px; background: #263046; border: 0; }
+table.rank th { border: 0; }
+table.rank td:first-child { width: 3em; text-align: center; font-weight: 800; border-radius: 8px 0 0 8px; }
+table.rank td:last-child { text-align: right; border-radius: 0 8px 8px 0; }
+table.rank th:last-child { text-align: right; }
+table.rank td:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+table.rank tr.r1 td { color: #2b1a00; font-weight: 900; text-shadow: 0 1px 0 rgba(255,255,255,.55); border-top: 2px solid #fff3b0; border-bottom: 2px solid #fff3b0;
+  background: linear-gradient(110deg, #8a5a00, #ffd34d 22%, #fff3b0 38%, #ffd34d 54%, #b8860b 78%, #ffd34d); background-size: 200% 100%; animation: goldshine 3.2s linear infinite; }
+table.rank tr.r1 td:first-child { font-size: 17px; border-left: 2px solid #fff3b0; }
+table.rank tr.r1 td:last-child { border-right: 2px solid #fff3b0; }
+.rank li.r1 { color: #2b1a00; font-weight: 900; border: 2px solid #fff3b0; box-shadow: 0 0 12px rgba(255,211,77,.6), inset 0 0 6px rgba(255,255,255,.45);
+  background: linear-gradient(110deg, #8a5a00, #ffd34d 22%, #fff3b0 38%, #ffd34d 54%, #b8860b 78%, #ffd34d); background-size: 200% 100%; animation: goldshine 3.2s linear infinite; }
+.rank li.r1 .n { color: #2b1a00; font-size: 18px; animation: crownbob 1.6s ease-in-out infinite; }
+.rank li.r1 .nm small, .rank li.r1 .f { color: #5a3a00; }
+@media (prefers-reduced-motion: reduce) { .hero1, table.rank tr.r1 td, .rank li.r1, .hero1 .crown, .rank li.r1 .n { animation: none; } }

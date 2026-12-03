@@ -64,7 +64,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.51.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.51.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1137,10 +1137,10 @@ function showHome() {
   const wallet = `<div class="wallet${PROF.emerald ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">${EM_ICON} <b>${PROF.emerald}</b></span>` : ''}</div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}${questCardHtml()}
+    ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `${raidOpen() ? `이번 주 보스 ${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name} · 토 17:00 마감 · 깎은 체력만큼 보상` : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
-    ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
     <div class="hrow"><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   if ($('hBox')) $('hBox').onclick = () => { closeModal(); openQuestBox(); };
@@ -1243,7 +1243,7 @@ function showTower(force = false) {
     if (view !== towerView || $('modal').classList.contains('hidden') || !$('tRank')) return;
     if (!r.ok) { $('tRank').innerHTML = `<li class="empty">랭킹을 불러오지 못했습니다. ${escHtml(r.msg)}</li>`; if ($('tMyRank')) $('tMyRank').textContent = '순위 확인 실패'; return; }
     $('tRank').innerHTML = r.list.length
-      ? r.list.map((e, i) => `<li class="${ACC && e.uid === ACC.uid ? 'me' : ''}"><span class="n">${i + 1}</span><span class="nm">${escHtml(e.nick)}${e.stones ? `<i class="stn" title="현자의 돌">🔮${e.stones}</i>` : ''}${ACC && e.uid === ACC.uid ? '<small>나</small>' : ''}</span><span class="f">${e.floor}F</span></li>`).join('')
+      ? r.list.map((e, i) => `<li class="${ACC && e.uid === ACC.uid ? 'me' : ''}${i === 0 ? ' r1' : ''}"><span class="n">${i === 0 ? '👑' : i + 1}</span><span class="nm">${escHtml(e.nick)}${e.stones ? `<i class="stn" title="현자의 돌">🔮${e.stones}</i>` : ''}${ACC && e.uid === ACC.uid ? '<small>나</small>' : ''}</span><span class="f">${e.floor}F</span></li>`).join('')
       : '<li class="empty">아직 등록된 기록이 없습니다. 첫 번째 주인공이 되어 보세요!</li>';
     if ($('tMyRank')) {
       const i = ACC ? r.list.findIndex(e => e.uid === ACC.uid) : -1;
@@ -1500,7 +1500,7 @@ function showRaid(after = showHome) {
     <tr><td>처치</td><td>${(base * 4).toLocaleString()} + 속도 보너스</td><td>1</td></tr></table>
     <p class="tiernote">💎 하루 최대 ${DIA_PER_DAY}개 (오늘 ${st.dia}/${DIA_PER_DAY}) · 💰 기본 = 누적 접속 ${PROF.att | 0}일 기준<br>🏆 이번 주 보스 점수 1·2·3위 💎${RANK_DIA.join('·')} · ${PART_DAYS}일 이상 도전 시 참가상 💰${(base * PART_MUL).toLocaleString()} (토 17:00 자동 지급)</p>`;
   // v2.50.2 순서: 시즌 안내 → 이번 주 순위 → 점수 방법 안내 → 도전
-  const rankBox = `<div class="rtopbox"><b>🏆 이번 주 ${BOSS_INFO[wb].icon} ${RAID_INFO[wb].name} 순위</b> <small>토 17:00 정산 · ${RANK_DIA.map((d, i) => `${i + 1}위 💎${d}`).join(' · ')}</small><div id="raidTop"><p class="empty">순위 불러오는 중…</p></div></div>`;
+  const rankBox = `<div class="rtopbox"><b>🏆 이번 주 ${BOSS_INFO[wb].icon} ${RAID_INFO[wb].name} 순위</b><div class="rwd">${RANK_DIA.map((d, i) => `<span><em>${['🥇', '🥈', '🥉'][i]}</em> ${i + 1}위 <b>💎${d}</b></span>`).join('')}</div><small class="rsub">토 17:00 정산 · 이번 주 보스 점수 기준</small><div id="raidTop"><p class="empty">순위 불러오는 중…</p></div></div>`;
   showModal('⚔ 보스 레이드', `${head}${rankBox}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 이번 주 보스의 점수가 한 주 동안 쌓입니다.</p>
     <p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
@@ -1509,7 +1509,10 @@ function showRaid(after = showHome) {
   fetchSeason(ss.sid, wb, 100).then(r => { const el = $('raidTop'); if (!el) return;
     if (!r.ok) { el.innerHTML = '<p class="empty">순위를 불러오지 못했습니다.</p>'; return; }
     const list = r.list.filter(v => !(ACC && isAdminNow() && v.uid === ACC.uid)), medal = ['🥇', '🥈', '🥉'];
-    el.innerHTML = list.length ? `<table class="rank">${list.slice(0, 5).map((v, i) => `<tr${ACC && v.uid === ACC.uid ? ' class="me"' : ''}><td>${medal[i] || i + 1}</td><td>${escHtml(v.nick)}</td><td>${(+v.score).toLocaleString()}점</td>${i < RANK_DIA.length ? `<td>💎${RANK_DIA[i]}</td>` : '<td></td>'}</tr>`).join('')}</table>${ACC && list.findIndex(v => v.uid === ACC.uid) >= 5 ? `<p class="mine">내 순위 ${list.findIndex(v => v.uid === ACC.uid) + 1}위 / ${list.length}명</p>` : ''}` : '<p class="empty">아직 기록이 없습니다. 첫 기록의 주인공이 되어 보세요!</p>';
+    const mine = v => (ACC && v.uid === ACC.uid ? ' me' : ''), myIdx = ACC ? list.findIndex(v => v.uid === ACC.uid) : -1;
+    const hero = v => `<div class="hero1${mine(v)}"><span class="crown">👑</span><div class="hn"><b>${escHtml(v.nick)}</b><small>🥇 1위 · ${(+v.score).toLocaleString()}점</small></div><span class="hrw">💎${RANK_DIA[0]}</span></div>`;
+    const row = (v, i) => `<div class="rrow${mine(v)}"><span class="n">${medal[i] || i + 1}</span><span class="nm">${escHtml(v.nick)}</span><span class="sc">${(+v.score).toLocaleString()}점</span><span class="rw">${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</span></div>`;
+    el.innerHTML = list.length ? `${hero(list[0])}${list.slice(1, 5).map((v, i) => row(v, i + 1)).join('')}${myIdx >= 5 ? `<p class="mine">내 순위 ${myIdx + 1}위 / ${list.length}명</p>` : ''}` : '<p class="empty">아직 기록이 없습니다. 첫 기록의 주인공이 되어 보세요!</p>';
   }).catch(() => {});
   for (const b of raidBossesNow()) fetchSeason(ss.sid, b, 100).then(r => { const e = $(`rtop-${b}`); if (!e) return;
     if (!r.ok) { e.textContent = '순위 -'; return; }
@@ -1522,21 +1525,21 @@ async function showRaidRank(boss, after, tab = 'week') {
   showModal(title, `${tabs}<p>불러오는 중…</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) });
   document.querySelectorAll('[data-rt]').forEach(el => { el.onclick = () => showRaidRank(boss, after, el.dataset.rt); });
   const adm = await checkAdmin(), hideMe = l => (adm && ACC ? l.filter(v => v.uid !== ACC.uid) : l);
-  const me = v => (ACC && v.uid === ACC.uid ? ' class="me"' : '');
+  const rcls = (v, i) => { const c = [ACC && v.uid === ACC.uid ? 'me' : '', i === 0 ? 'r1' : ''].filter(Boolean).join(' '); return c ? ` class="${c}"` : ''; };   // 내 줄 · 1위 줄
   let html = '';
   if (tab === 'best') {
     const r = await fetchRaidRanking(boss, 20);
     html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !hideMe(r.list).length ? '<p>아직 기록이 없습니다.</p>'
-      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>처치 시간</th></tr>${hideMe(r.list).map((v, i) => `<tr${me(v)}><td>${i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.sec}초</td></tr>`).join('')}</table><p style="color:var(--sub);font-size:12px">명예 기록 (보상 없음)</p>`;
+      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>처치 시간</th></tr>${hideMe(r.list).map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.sec}초</td></tr>`).join('')}</table><p style="color:var(--sub);font-size:12px">명예 기록 (보상 없음)</p>`;
   } else if (tab === 'last') {
     const sid = seasonId() - (raidOpen() ? 1 : 0), r = await fetchSeasonResult(sid);
     const w = r.ok && r.result?.winners?.[boss];
-    html = w && w.length ? `<p>시즌 ${seasonNo(sid)} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map(v => `<tr${me(v)}><td>${v.rank}</td><td>${escHtml(v.nick)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
+    html = w && w.length ? `<p>시즌 ${seasonNo(sid)} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : v.rank}</td><td>${escHtml(v.nick)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
       : `<p>시즌 ${seasonNo(sid)} 결과가 아직 없습니다.</p>`;
   } else {
     const r = await fetchSeason(seasonId(), boss, 50), list = r.ok ? hideMe(r.list) : [];
     html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !list.length ? '<p>이번 주 기록이 아직 없습니다. 첫 점수에 도전해 보세요!</p>'
-      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>판</th></tr>${list.map((v, i) => `<tr${me(v)}><td>${i + 1}${i < RANK_DIA.length ? ` 💎${RANK_DIA[i]}` : ''}</td><td>${escHtml(v.nick)}</td><td>${v.score.toLocaleString()}</td><td>${v.n}</td></tr>`).join('')}</table>`;
+      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>판</th><th>보상</th></tr>${list.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.score.toLocaleString()}</td><td>${v.n}</td><td>${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</td></tr>`).join('')}</table>`;
   }
   if ($('mTitle').textContent !== title) return;
   $('mBody').innerHTML = tabs + html;
