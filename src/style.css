@@ -496,3 +496,11 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 /* v2.47.0 설정: 선택 칩 */
 .setchips { display: flex; gap: 6px; flex-wrap: wrap; }
 .setchips .btn { flex: 1 1 0; min-width: 56px; min-height: 40px; }
+
+/* v2.49.0 메가 강화 연출 */
+#megaFx { position: fixed; inset: 0; z-index: 3000; background: rgba(9, 14, 28, .92); display: grid; place-items: center; overflow: hidden; touch-action: manipulation; }
+#megaFx[hidden] { display: none; }
+#megaFx canvas { width: 100%; height: 100%; position: absolute; inset: 0; }
+#megaFxResult { position: absolute; top: 50%; transform: translateY(-50%); text-align: center; width: 100%; font-size: clamp(24px, 7vw, 38px); font-weight: 900; text-shadow: 0 2px 12px #000; white-space: pre-line; pointer-events: none; }
+#megaFxClose { position: absolute; bottom: 9%; min-width: 150px; min-height: 52px; font-size: 17px; }
+#megaFxClose[hidden] { display: none; }

@@ -11,6 +11,7 @@ import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, gol
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
+import { playMegaEffect } from './megafx.js';   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
@@ -27,10 +28,14 @@ const FLOORS_ON = (() => {
   } catch { return false; }
 })();
 const EL = Object.fromEntries(ELEMENTS.map(e => [e.sym, e]));
+// v2.49.0 운영자 계정 확인 캐시 (맨 위에 두어 어디서든 쓸 수 있게). 운영자는 챕터 10까지 · 레이드 횟수 · 탑 500층 제한 없음
+let adminCache = null;                                // { uid, ok } 세션 동안 1회만 확인
+const isAdminNow = () => { try { return !!(ACC && adminCache && adminCache.uid === ACC.uid && adminCache.ok); } catch { return false; } };   // (ACC 선언 전 호출돼도 안전)
+const ADMIN_TOWER_MAX = 500;
 const LS_BEST = 'esd.bestRound';
 const LS_UNLOCK = 'esd.unlockedChapter'; // 열린 최고 챕터 번호
 const lsBest = n => `esd.best.${n}`;     // 챕터별 최고 기록 (라운드 수, 11 = 클리어)
-const unlocked = () => Math.min(CHAPTERS.length + 1, Math.max(1, +(lsGet(LS_UNLOCK) || 1))); // 열린 다음 챕터 번호. CORE_CHAPTERS(5) 클리어(6 이상) = 무한의 탑 · 레이드 열림 (v2.36.0 챕터 6~10)
+const unlocked = () => (isAdminNow() ? CHAPTERS.length : Math.min(CHAPTERS.length + 1, Math.max(1, +(lsGet(LS_UNLOCK) || 1)))); // 열린 다음 챕터 번호. CORE_CHAPTERS(5) 클리어(6 이상) = 무한의 탑 · 레이드 열림 (v2.36.0 챕터 6~10)
 const towerUnlocked = () => unlocked() > CORE_CHAPTERS;
 // v2.37.0 챕터 디버프 문구 (플레이어 쪽 약화만 · 고블린 보정은 표시 안 함)
 const pctTxt = (m, up) => `${up ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
@@ -58,7 +63,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.48.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.49.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -654,11 +659,11 @@ $('bCombo').onclick = () => {
 // v2.43.0 겹치기 전용은 🫧 겹치기 이용권(💎, 상점)이 남아 있을 때만
 ui.auto = ({ '1': 1, '2': 2 })[lsGet('esd.auto')] || 0;
 const fullAuto = () => ui.auto === 1;
-const isAdminNow = () => !!(ACC && adminCache && adminCache.uid === ACC.uid && adminCache.ok);   // v2.47.1 겹치기 이용권은 운영자 계정에만 보임
 const passOn = () => isAdminNow() && mergePassLeft(PROF) > 0;
 // v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 자동 / 겹치기) — 새 판을 시작하거나 이어할 때 적용
 const SPEED_CHOICES = [1, 2, 3], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '자동'], ['2', '겹치기']];
 const autoChoices = () => AUTO_CHOICES.filter(([k]) => k !== '2' || isAdminNow());
+const skipFx = () => lsGet('esd.skipFx') === '1';   // v2.49.0 ⚙ 설정: 이펙트 넘기기
 const defSpeed = () => { const v = +lsGet('esd.defSpeed'); return SPEED_CHOICES.includes(v) ? v : 1; };
 const defAuto = () => { const v = lsGet('esd.defAuto'); return autoChoices().some(([k]) => k === v) ? v : 'keep'; };
 function applyPlayDefaults() {
@@ -764,7 +769,14 @@ function showUpgrades(tab = 'up', after = null) {
   for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => reopen(buyUpgrade(PROF, b.dataset.buy), 'up');
   for (const b of document.querySelectorAll('[data-res]')) b.onclick = () => reopen(buyResearch(PROF, b.dataset.res), 'res');
   const mub = document.getElementById('megaUpBtn');
-  if (mub) mub.onclick = () => { if (mub.disabled) return; mub.disabled = true; const r = buyMegaUp(PROF); if (r.ok) sfx(r.success ? 'win' : 'lose'); reopen(r, 'res'); };
+  if (mub) mub.onclick = async () => {   // v2.49.0 결과는 먼저 확정 · 저장하고, 연출을 보여 준 뒤 화면을 갱신 (설정 '이펙트 넘기기'로 생략 가능)
+    if (mub.disabled) return; mub.disabled = true;
+    const r = buyMegaUp(PROF);
+    if (r.ok) { saveProf(true); setMods(ui.g, modsOf(PROF)); }
+    if (r.ok && !skipFx()) { try { await playMegaEffect(r.success, { level: megaUpLv(PROF), onReveal: () => sfx(r.success ? 'win' : 'lose') }); } catch { sfx(r.success ? 'win' : 'lose'); } }
+    else if (r.ok) sfx(r.success ? 'win' : 'lose');
+    reopen(r, 'res');
+  };
   const pb = document.getElementById('doPrestige');
   if (pb) pb.onclick = () => {
     const r = prestige(PROF); ui.msg = r.msg;
@@ -829,6 +841,11 @@ function startGame(ch, back = showHome, fresh = false, start = { floor: 1, price
 }
 $('bUpg').onclick = () => showUpgrades('up');
 // ---------- 전투 중 상점: 3가지 옵션, 가격 따로, 같은 판에서 살 때마다 x1.5 ----------
+function startRaidCountdown() {   // v2.49.0 레이드 상점을 닫으면 준비 시간을 5초로 줄여 곧바로 시작
+  ui.raidPre = false;
+  if (ui.g?.raid && ui.g.phase === 'prep') { ui.g.prepLeft = Math.min(ui.g.prepLeft, 5); ui.msg = '⏱ 5초 뒤 레이드가 시작됩니다'; }
+  render();
+}
 function showShop(note = '') {
   const g = ui.g; commitEarnings(0);
   const state = { cat: `보유 촉매 ${g.catalysts}개`, repair: `거점 ${Math.max(0, Math.ceil(g.baseHp))} / ${g.mods.baseHp}`, slime: `필드 ${slimeCount(g)} / ${CFG.CAP}` };
@@ -842,7 +859,8 @@ function showShop(note = '') {
   if (ACC && !(adminCache && adminCache.uid === ACC.uid)) checkAdmin().then(ok => { if (ok && $('mTitle').textContent === '🛒 상점') showShop(note); }).catch(() => {});
   const passRow = !isAdminNow() ? '' : `<div class="uprow passrow"><span class="ic">🫧</span><span class="tx"><b>겹치기 이용권 ${mp.minutes >= 60 && mp.minutes % 60 === 0 ? `${mp.minutes / 60}시간` : `${mp.minutes}분`}</b><span>자동 버튼 <b>겹치기</b> 모드: 배치 · 같은 슬라임 겹치기만 자동, 조합 · 메가는 직접${left ? ` · <b>남은 시간 ${leftText(left)}</b> (사면 이어서 연장)` : ''}</span>${canMp ? '' : `<span class="why">💎 부족 (보유 ${PROF.crystals.toLocaleString()})</span>`}</span>
       <button class="btn ${canMp ? '' : 'cant'}" id="buyPass" ${canMp ? '' : 'disabled'}>💎 ${mp.price.toLocaleString()}</button></div>`;
-  showModal('🛒 상점', `${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화) · 상점이 열려 있는 동안 시간이 멈춥니다.</p>${rows}${passRow}`, { okText: '닫기' });
+  const pre = !!ui.raidPre;   // 레이드 시작 전 상점: 닫으면 5초 뒤 시작
+  showModal('🛒 상점', `${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화) · 상점이 열려 있는 동안 시간이 멈춥니다.</p>${rows}${passRow}`, pre ? { okText: '▶ 닫고 5초 뒤 시작', onOk: startRaidCountdown } : { okText: '닫기' });
   const bp = document.getElementById('buyPass');
   if (bp) bp.onclick = () => { bp.disabled = true; const r = buyMergePass(PROF); if (r.ok) { saveProf(true); sfx('buy'); ui.auto = 2; lsSet('esd.auto', '2'); ui.g.megaFirst = false; ui.g.autoMergeOnly = true; } render(); showShop(r.ok ? `${r.msg} · 겹치기 모드를 켰습니다` : r.msg); };
   for (const b of document.querySelectorAll('[data-shop]')) b.onclick = () => {
@@ -1034,7 +1052,6 @@ async function checkGrant(tries = 0) {
   } catch { /* 오프라인: 다음 실행 때 */ }
   grantBusy = false;
 }
-let adminCache = null;                                // { uid, ok } 세션 동안 1회만 확인
 async function checkAdmin() {
   if (!ACC) return false;
   if (adminCache && adminCache.uid === ACC.uid) return adminCache.ok;
@@ -1046,12 +1063,16 @@ function showSettings(after = showHome) {
   showModal('⚙ 설정', `<h4 style="margin:0 0 8px">🔊 소리</h4>
     <div class="sndrow"><button class="btn sm" id="sSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="sVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">음량 슬라이더를 움직이면 바로 적용됩니다.</p>
+    <h4 style="margin:16px 0 8px">✨ 연출</h4>
+    <div class="sndrow"><button class="btn sm" id="sFx">${skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'}</button></div>
+    <p style="color:var(--sub);font-size:12px;margin:4px 0 0">켜면 🌀 메가 강화의 성공 · 실패 연출을 건너뛰고 결과만 바로 보여 줍니다.</p>
     <h4 style="margin:16px 0 8px">⏩ 기본 배속</h4>
     <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
     <div class="setchips" id="sAuto">${autoChoices().map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
     <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.${isAdminNow() ? ` <b>겹치기</b>는 🛒 상점의 겹치기 이용권이 있을 때만 켜지고, 없으면 끔으로 시작합니다.${passOn() ? ` (이용권 ${leftText(mergePassLeft(PROF))} 남음)` : ''}` : ''}</p>`, { okText: '◀ 홈', onOk: after });
   const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
+  $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
   chips('sSpeed', 'esd.defSpeed');
   chips('sAuto', 'esd.defAuto');
   $('sSnd').onclick = () => { setSound(!soundOn()); $('sSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('sVol').disabled = !soundOn(); sfx('click'); };
@@ -1075,7 +1096,7 @@ function showHome() {
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
-    <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? (raidOpen() ? `${raidLeftToday()}/${CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `${raidOpen() ? '주간 시즌 진행 중 · 토 17:00 마감 · 깎은 체력만큼 보상' : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
+    <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `${raidOpen() ? '주간 시즌 진행 중 · 토 17:00 마감 · 깎은 체력만큼 보상' : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
     <div class="hrow"><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
@@ -1153,6 +1174,9 @@ function showChapterSelect() {
 }
 
 let towerView = 0;                                   // 비동기 응답이 다른 화면을 덮지 않도록 화면 번호로 확인
+// v2.49.0 운영자: 탑 시작 층을 500층까지 무료로 고를 수 있음 (11 · 21 · 31 · 41 · 51 · 75 · 100 · 150 … 500)
+const adminTowerOptions = () => [1, 11, 21, 31, 41, 51, 75, 100, 150, 200, 250, 300, 350, 400, 450, ADMIN_TOWER_MAX].map(f => ({ floor: f, price: 0 }));
+const towerOptionsNow = () => (isAdminNow() ? adminTowerOptions() : towerStartOptions(PROF));
 function showTower(force = false) {
   const view = ++towerView, open = towerUnlocked();
   const mine = ACC
@@ -1163,7 +1187,7 @@ function showTower(force = false) {
     <div class="rhead"><b>전체 랭킹 TOP 100</b><button class="lnk" id="tRefresh">↻ 새로고침</button></div>
     <ol class="rank" id="tRank"><li class="empty">불러오는 중…</li></ol>
     <p class="tnote" id="tInfo">같은 층이면 먼저 도달한 사람이 위 · 60초마다 갱신</p>
-    ${open && towerStartOptions(PROF).length > 1 ? `<div class="tstart"><b>⏩ 시작 층 구매</b> <small>최고 기록보다 10층 이상 낮은 곳까지 · 입장할 때 결제</small><div class="tsbtns">${towerStartOptions(PROF).slice(1).map(o => `<button class="btn ${PROF.gold < o.price ? 'cant' : ''}" data-start="${o.floor}" data-price="${o.price}">${o.floor}층부터<small>💰${o.price.toLocaleString()}</small></button>`).join('')}</div></div>` : ''}`,
+    ${open && towerOptionsNow().length > 1 ? `<div class="tstart"><b>⏩ 시작 층 구매</b> <small>${isAdminNow() ? '🛠 운영자: 최대 500층까지 무료' : '최고 기록보다 10층 이상 낮은 곳까지 · 입장할 때 결제'}</small><div class="tsbtns">${towerOptionsNow().slice(1).map(o => `<button class="btn ${PROF.gold < o.price ? 'cant' : ''}" data-start="${o.floor}" data-price="${o.price}">${o.floor}층부터<small>${o.price ? `💰${o.price.toLocaleString()}` : '무료'}</small></button>`).join('')}</div></div>` : ''}`,
     open ? { okText: '1층부터 도전', onOk: () => startGame(TOWER_ID, showTower), altText: '◀ 홈', onAlt: showHome } : { noOk: true, altText: '◀ 홈', onAlt: showHome });
   if ($('tLogin')) $('tLogin').onclick = () => { closeModal(); showAccount('signup', () => showTower(true)); };
   $('tRefresh').onclick = () => showTower(true);
@@ -1395,7 +1419,9 @@ async function syncConfig() {
 const syncRaidReset = syncConfig;
 const noticeOn = () => { const n = CONF?.notice; return !!(n && n.on && n.text && (!n.until || Date.now() < n.until)); };
 const fmtWhen = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const raidLeftToday = () => Math.max(0, CFG.RAID_PER_DAY - raidState().n);
+const raidLeftToday = () => (isAdminNow() ? 999 : Math.max(0, CFG.RAID_PER_DAY - raidState().n));   // v2.49.0 운영자는 횟수 제한 없음
+const raidLeftText = () => (isAdminNow() ? '∞' : String(raidLeftToday()));
+const raidOpenFor = () => isAdminNow() || raidOpen();   // 운영자는 휴식 시간에도 가능
 // v2.35.0 누적 접속일 (앱을 연 날 수, 08:00 기준) → 레이드 💰 기본값
 function attTick() { const d = envDay(); if (PROF.attDay !== d) { PROF.att = (PROF.att | 0) + 1; PROF.attDay = d; saveProf(true); } return PROF.att | 0; }
 const goldCfg = () => (validGoldCfg(CONF?.raidGold) ? CONF.raidGold : GOLD_DEFAULT);
@@ -1411,8 +1437,8 @@ function raidScale(boss, mods, deck) {
 function showRaid(after = showHome) {
   syncRaidReset().then(ch => { if (ch && $('mTitle').textContent === '⚔ 보스 레이드' && !$('modal').classList.contains('hidden')) showRaid(after); });   // 운영자 횟수 초기화 · 설정 반영
   attTick();
-  const st = raidState(), left = raidLeftToday(), open = raidOpen(), ss = seasonState(), base = goldBase(PROF.att, goldCfg());
-  const head = open
+  const st = raidState(), left = raidLeftToday(), open = raidOpenFor(), ss = seasonState(), base = goldBase(PROF.att, goldCfg());
+  const head = raidOpen()
     ? `<div class="season on">🗓 <b>시즌 ${ss.sid}</b> 진행 중 · 토 17:00 마감까지 <b>${leftTime(seasonClose(ss.sid) - Date.now())}</b></div>`
     : `<div class="season off">🌙 <b>레이드 휴식</b> · 다음 시즌 <b>월요일 05:00</b> 시작 (${leftTime(nextOpen() - Date.now())} 남음)</div>`;
   const cards = RAID_BOSSES.map(b => { const r = RAID_INFO[b], best = st.best[b];
@@ -1426,7 +1452,7 @@ function showRaid(after = showHome) {
     <tr><td>처치</td><td>${(base * 4).toLocaleString()} + 속도 보너스</td><td>1</td></tr></table>
     <p class="tiernote">💎 하루 최대 ${DIA_PER_DAY}개 (오늘 ${st.dia}/${DIA_PER_DAY}) · 💰 기본 = 누적 접속 ${PROF.att | 0}일 기준<br>🏆 주간 보스별 점수 1·2·3위 💎${RANK_DIA.join('·')} · ${PART_DAYS}일 이상 도전 시 참가상 💰${(base * PART_MUL).toLocaleString()} (토 17:00 자동 지급)</p>`;
   showModal('⚔ 보스 레이드', `${head}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 점수는 한 주 동안 보스별로 쌓입니다.</p>
-    <p class="raidleft">오늘 남은 도전 <b>${open ? left : 0}/${CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
+    <p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
   document.querySelectorAll('[data-rrank]').forEach(el => { el.onclick = () => showRaidRank(el.dataset.rrank, after); });
@@ -1462,9 +1488,9 @@ async function showRaidRank(boss, after, tab = 'week') {
   document.querySelectorAll('[data-rt]').forEach(el => { el.onclick = () => showRaidRank(boss, after, el.dataset.rt); });
 }
 function startRaid(boss, after) {
-  if (!raidOpen()) { showModal('⚔ 보스 레이드', `<p>🌙 지금은 레이드 휴식 시간입니다 (토 17:00 ~ 월 05:00). 다음 시즌은 <b>월요일 05:00</b>에 시작합니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
+  if (!raidOpenFor()) { showModal('⚔ 보스 레이드', `<p>🌙 지금은 레이드 휴식 시간입니다 (토 17:00 ~ 월 05:00). 다음 시즌은 <b>월요일 05:00</b>에 시작합니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 08:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
-  showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftToday()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
+  showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftText()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
     onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); newGame(CORE_CHAPTERS, 1, boss); } });
 }
 // v2.35.0 레이드 결과: 깎은 체력 % → 단계 보상 · 주간 점수 (처치는 최단 기록도 등록)
@@ -1677,7 +1703,9 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
     const mods = modsOf(PROF), deck = PROF.deck.slice();
     ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods, deck, raidScale: raidScale(raid, mods, deck), knownJokes: playRecipes() });
-    ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; applyPlayDefaults(); return;
+    ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; applyPlayDefaults();
+    ui.raidPre = true; showShop('⚔ 레이드 시작 전 상점입니다. 필요한 걸 사고 닫으면 <b>5초 뒤</b> 레이드가 시작됩니다.');   // v2.49.0 모든 플레이어: 상점 → 닫으면 5초 카운트
+    return;
   }
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
@@ -1691,7 +1719,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
 function resetUi() {
   rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = [];
   $('queue').dataset.ids = '';
-  ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false;
+  ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
 }
 
 // 버튼 누름 소리 (게임·팝업 버튼)
