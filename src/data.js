@@ -36,10 +36,10 @@ export const CFG = {
   TOWER_REST_EVERY: 20,         // v2.31.0: 무한의 탑 20층마다 쉼터 (고블린 없음)
   TOWER_REST_TICKS: 60,         // 쉼터 시간(게임 초) · [시작]으로 바로 출발
   TOWER_REST_HEAL: 0.3,
-  RAID_HP_MUL: { king: 0.65, giant: 5, glutton: 0.13 },   // 보스 레이드 체력 배율 (v2.35.0 돌파 방식에 맞춰 재조정: 포획 피로 없이 화력으로 깎음)
+  RAID_HP_MUL: { king: 0.35, giant: 5, glutton: 0.13 },   // 보스 레이드 체력 배율 (v2.35.0 돌파 방식에 맞춰 재조정: 포획 피로 없이 화력으로 깎음)
   RAID_TIME: 180,               // 제한 시간(게임 초)
   RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)
-  RAID_SCALE_HP: { king: 0.6, giant: 0.75, glutton: 0.6 },   // v2.33.0 보스별: 플레이어 전투력 비율^지수 만큼 체력 증가 (v2.31.1 왕 · 오우거 0.6)
+  RAID_SCALE_HP: { king: 0.8, giant: 0.75, glutton: 0.6 },   // v2.33.0 보스별: 플레이어 전투력 비율^지수 만큼 체력 증가 (v2.31.1 왕 · 오우거 0.6)
   RAID_SCALE_SPD: 0.25,         // 전투력 비율^0.25 만큼 공격 속도 증가 (최대 RAID_SPD_MAX배)
   RAID_SPD_MAX: 2.5,
   RAID_RAGE: [0.5, 0.25],       // v2.33.0 분노: 체력 50% · 25% 이하에서 이동 · 공격 속도 단계 상승

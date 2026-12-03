@@ -1208,7 +1208,7 @@ for (const c of CHAPTERS) {
   const weakRad = Object.entries(GOBLINS).filter(([, g]) => (g.weak || []).includes('rad')).map(([k]) => k);
   t('방사 약점은 주술사만', weakRad.length === 1 && weakRad[0] === 'shaman');
   t('왕 · 폭식은 방사 내성, 초대형은 방사 지속 피해 50% 감소', GOBLINS.king.resist.includes('rad') && GOBLINS.glutton.resist.includes('rad') && GOBLINS.giant.stRes?.radiate === 0.5);
-  t('레이드 체력 배율: 왕 0.65 · 오우거 5 · 폭식 0.13', CFG.RAID_HP_MUL.king === 0.65 && CFG.RAID_HP_MUL.giant === 5 && CFG.RAID_HP_MUL.glutton === 0.13);
+  t('레이드 체력 배율: 왕 0.35(전투력 지수 0.8) · 오우거 5 · 폭식 0.13', CFG.RAID_HP_MUL.king === 0.35 && CFG.RAID_SCALE_HP.king === 0.8 && CFG.RAID_HP_MUL.giant === 5 && CFG.RAID_HP_MUL.glutton === 0.13);
   const txt = JSON.stringify(Object.values(GOBLINS).map(g => g.desc || ''));
   t('고블린 설명에 히든 슬라임 이름이 없음 (도감에서 유추 불가)', !JOKES.some(j => txt.includes(j.key) || txt.includes(j.name)));
 }

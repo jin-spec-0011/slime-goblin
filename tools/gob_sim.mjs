@@ -8,6 +8,8 @@ import { newProfile, modsOf, UPGRADES, planMods, PLAN_LV, adaptiveDiff, powerOf 
 const mode = process.argv[2] || 'chapters', N = +process.argv[3] || 12;
 if (process.env.GPATCH) for (const [k, v] of Object.entries(JSON.parse(process.env.GPATCH))) Object.assign(GOBLINS[k], v);
 if (process.env.CPATCH) for (const [ch, c] of Object.entries(JSON.parse(process.env.CPATCH))) CHAPTER_DEBUFF[ch].comp = c;   // 챕터별 숨은 체력 보정 덮어쓰기 {"2":0.9}
+if (process.env.KMUL) CFG.RAID_HP_MUL.king = +process.env.KMUL;   // 레이드 왕 기본 체력 배율 덮어쓰기
+if (process.env.KEXP) CFG.RAID_SCALE_HP.king = +process.env.KEXP;   // 레이드 왕 전투력 비례 지수 덮어쓰기
 if (process.env.RAIDHP) for (const k of Object.keys(CFG.RAID_HP_MUL)) CFG.RAID_HP_MUL[k] *= +process.env.RAIDHP;
 const profile = (up, res, stones) => {
   const p = newProfile();
@@ -15,7 +17,7 @@ const profile = (up, res, stones) => {
   for (const k of Object.keys(p.research)) p.research[k] = res;
   p.stones = stones; return { p, mods: modsOf(p), deck: p.deck.slice() };
 };
-const LV = { mid: [25, 10, 90], low: [12, 4, 20] }[process.env.PROF || 'mid'];
+const LV = process.env.PLV ? process.env.PLV.split(',').map(Number) : { mid: [25, 10, 90], low: [12, 4, 20] }[process.env.PROF || 'mid'];   // PLV=강화,연구,돌 로 직접 지정
 const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 const run = s => { let t = 0; while (s.phase !== 'over' && s.phase !== 'won' && t++ < 6000) { autoPlay(s); step(s); } return s; };
 const pct = (a, n) => `${a}/${n}`;
@@ -31,10 +33,11 @@ if (mode === 'chapters') {
 } else if (mode === 'tower') {
   const pl = profile(...LV), floors = [];
   for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { tower: 1, mods: pl.mods, deck: pl.deck })); floors.push(s.round); }
-  console.log(`탑: 평균 ${avg(floors).toFixed(1)}층 (최소 ${Math.min(...floors)} · 최대 ${Math.max(...floors)})`);
+  console.log(`탑 (PLV ${LV}): 평균 ${avg(floors).toFixed(1)}층 (최소 ${Math.min(...floors)} · 최대 ${Math.max(...floors)})`);
 } else {
-  const pl = profile(...LV), base = powerOf(planMods(PLAN_LV[5]), null), r = Math.max(1, powerOf(pl.mods, pl.deck) / base);
-  for (const boss of ['king', 'giant', 'glutton']) {
+  const pl = profile(...LV), base = powerOf(planMods(PLAN_LV[5]), null), r = Math.max(+process.env.RMIN || 1, powerOf(pl.mods, pl.deck) / base);
+  console.log(`전투력 비율 ${(powerOf(pl.mods, pl.deck) / base).toFixed(2)} (PLV ${LV} · 하한 ${process.env.RMIN || 1})`);
+  for (const boss of (process.env.BOSS ? [process.env.BOSS] : ['king', 'giant', 'glutton'])) {
     const e = CFG.RAID_SCALE_HP[boss] || 0, sc = e ? { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) } : { hp: 1, spd: 1 };
     let kill = 0; const pcts = [], secs = [];
     for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { chapter: 5, raid: boss, mods: pl.mods, deck: pl.deck, raidScale: sc })); if (s.phase === 'won') { kill++; secs.push(s.raidTime); } pcts.push(s.phase === 'won' ? 100 : (s.raidPct || 0)); }
