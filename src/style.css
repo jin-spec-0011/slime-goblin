@@ -504,3 +504,9 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 #megaFxResult { position: absolute; top: 50%; transform: translateY(-50%); text-align: center; width: 100%; font-size: clamp(24px, 7vw, 38px); font-weight: 900; text-shadow: 0 2px 12px #000; white-space: pre-line; pointer-events: none; }
 #megaFxClose { position: absolute; bottom: 9%; min-width: 150px; min-height: 52px; font-size: 17px; }
 #megaFxClose[hidden] { display: none; }
+
+/* v2.50.2 레이드 화면: 이번 주 순위 */
+.rtopbox { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
+.rtopbox small { color: var(--sub); }
+.rtopbox table.rank { width: 100%; margin-top: 6px; font-size: 13px; }
+.rtopbox .empty, .rtopbox .mine { color: var(--sub); font-size: 12px; margin: 6px 0 0; }

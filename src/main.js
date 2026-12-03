@@ -63,7 +63,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.50.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.50.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1454,12 +1454,19 @@ function showRaid(after = showHome) {
     <tr><td>${TIERS[1]}% 이상</td><td>${(base * 2).toLocaleString()}</td><td>하루 첫 달성 1</td></tr>
     <tr><td>${TIERS[2]}% 이상</td><td>${(base * 3).toLocaleString()}</td><td>1</td></tr>
     <tr><td>처치</td><td>${(base * 4).toLocaleString()} + 속도 보너스</td><td>1</td></tr></table>
-    <p class="tiernote">💎 하루 최대 ${DIA_PER_DAY}개 (오늘 ${st.dia}/${DIA_PER_DAY}) · 💰 기본 = 누적 접속 ${PROF.att | 0}일 기준<br>🏆 주간 보스별 점수 1·2·3위 💎${RANK_DIA.join('·')} · ${PART_DAYS}일 이상 도전 시 참가상 💰${(base * PART_MUL).toLocaleString()} (토 17:00 자동 지급)</p>`;
-  showModal('⚔ 보스 레이드', `${head}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 점수는 한 주 동안 보스별로 쌓입니다.</p>
+    <p class="tiernote">💎 하루 최대 ${DIA_PER_DAY}개 (오늘 ${st.dia}/${DIA_PER_DAY}) · 💰 기본 = 누적 접속 ${PROF.att | 0}일 기준<br>🏆 이번 주 보스 점수 1·2·3위 💎${RANK_DIA.join('·')} · ${PART_DAYS}일 이상 도전 시 참가상 💰${(base * PART_MUL).toLocaleString()} (토 17:00 자동 지급)</p>`;
+  // v2.50.2 순서: 시즌 안내 → 이번 주 순위 → 점수 방법 안내 → 도전
+  const rankBox = `<div class="rtopbox"><b>🏆 이번 주 ${BOSS_INFO[wb].icon} ${RAID_INFO[wb].name} 순위</b> <small>토 17:00 정산 · ${RANK_DIA.map((d, i) => `${i + 1}위 💎${d}`).join(' · ')}</small><div id="raidTop"><p class="empty">순위 불러오는 중…</p></div></div>`;
+  showModal('⚔ 보스 레이드', `${head}${rankBox}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 이번 주 보스의 점수가 한 주 동안 쌓입니다.</p>
     <p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
   document.querySelectorAll('[data-rrank]').forEach(el => { el.onclick = () => showRaidRank(el.dataset.rrank, after); });
+  fetchSeason(ss.sid, wb, 100).then(r => { const el = $('raidTop'); if (!el) return;
+    if (!r.ok) { el.innerHTML = '<p class="empty">순위를 불러오지 못했습니다.</p>'; return; }
+    const list = r.list.filter(v => !(ACC && isAdminNow() && v.uid === ACC.uid)), medal = ['🥇', '🥈', '🥉'];
+    el.innerHTML = list.length ? `<table class="rank">${list.slice(0, 5).map((v, i) => `<tr${ACC && v.uid === ACC.uid ? ' class="me"' : ''}><td>${medal[i] || i + 1}</td><td>${escHtml(v.nick)}</td><td>${(+v.score).toLocaleString()}점</td>${i < RANK_DIA.length ? `<td>💎${RANK_DIA[i]}</td>` : '<td></td>'}</tr>`).join('')}</table>${ACC && list.findIndex(v => v.uid === ACC.uid) >= 5 ? `<p class="mine">내 순위 ${list.findIndex(v => v.uid === ACC.uid) + 1}위 / ${list.length}명</p>` : ''}` : '<p class="empty">아직 기록이 없습니다. 첫 기록의 주인공이 되어 보세요!</p>';
+  }).catch(() => {});
   for (const b of raidBossesNow()) fetchSeason(ss.sid, b, 100).then(r => { const e = $(`rtop-${b}`); if (!e) return;
     if (!r.ok) { e.textContent = '순위 -'; return; }
     const i = ACC ? r.list.findIndex(v => v.uid === ACC.uid) : -1;

@@ -39,7 +39,7 @@ export function raidBossOfSeason(sid) {
 export const TIERS = [30, 60, 90];                          // 단계 경계 (처치 = 4단계)
 export const SCORE_MAX = 160, KILL_BONUS_MAX = 60, RAID_SEC = 180;
 export const DIA_PER_DAY = 4;
-export const RANK_DIA = [3, 2, 1];
+export const RANK_DIA = [15, 5, 3];   // v2.50.2 주간 순위 보상: 1위 💎15 · 2위 💎5 · 3위 💎3 (이번 주 보스 기준)
 export const PART_DAYS = 3, PART_MUL = 10;
 export const GOLD_DEFAULT = { unit: 10000, div: 10, max: 5 };
 
@@ -65,7 +65,8 @@ export function runReward({ pct, killed, sec, att, cfg, day }) {
   return { tier, gold, dia, day: d, score: runScore(pct, killed, sec) };
 }
 // 주간 정산: entries = { boss: { uid: { nick, score, days, att, at } } } → 지급 목록
-export function settle(entries, cfg = GOLD_DEFAULT, exclude = new Set()) {
+// onlyBoss: 지정하면 그 보스의 순위에만 💎 순위 보상 (주간 보스제). 참가상(도전 일수)은 모든 보스 기록으로 계산
+export function settle(entries, cfg = GOLD_DEFAULT, exclude = new Set(), onlyBoss = null) {
   const grants = {}, winners = {};
   const add = (uid, nick, k, v, why) => { const g = grants[uid] ||= { nick, gold: 0, crystals: 0, why: [] }; g[k] += v; g.why.push(why); };
   const days = {}, att = {}, nick = {};
@@ -73,7 +74,7 @@ export function settle(entries, cfg = GOLD_DEFAULT, exclude = new Set()) {
     const rows = Object.entries(list || {}).filter(([uid, v]) => !exclude.has(uid) && v && +v.score > 0)
       .map(([uid, v]) => ({ uid, nick: String(v.nick || '?').slice(0, 12), score: +v.score, at: +v.at || 0 }))
       .sort((a, b) => b.score - a.score || a.at - b.at);
-    winners[boss] = rows.slice(0, RANK_DIA.length).map((r, i) => ({ ...r, rank: i + 1, dia: RANK_DIA[i] }));
+    winners[boss] = onlyBoss && boss !== onlyBoss ? [] : rows.slice(0, RANK_DIA.length).map((r, i) => ({ ...r, rank: i + 1, dia: RANK_DIA[i] }));
     for (const w of winners[boss]) add(w.uid, w.nick, 'crystals', w.dia, `${boss} ${w.rank}위 💎${w.dia}`);
     for (const [uid, v] of Object.entries(list || {})) { if (exclude.has(uid) || !v) continue; days[uid] = (days[uid] | 0) | (+v.days | 0); att[uid] = Math.max(att[uid] | 0, +v.att | 0); nick[uid] = String(v.nick || '?').slice(0, 12); }
   }

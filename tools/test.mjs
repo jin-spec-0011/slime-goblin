@@ -988,7 +988,8 @@ for (const c of CHAPTERS) {
   t('💎: 60% 하루 첫 1 · 90% 이상 판마다 1 · 하루 최대 4', rw.join(',') === '1,0,1,1,1,0' && day.dia === 4);
   t('판 💰: 30%=×1 · 처치=×4 + 속도', SE.runReward({ pct: 35, killed: false, sec: 0, att: 0, day: {} }).gold === 10000 && SE.runReward({ pct: 100, killed: true, sec: 90, att: 0, day: {} }).gold === 40000 + 20000);
   const st = SE.settle({ king: { a: { nick: 'A', score: 9, days: 0b111, att: 0, at: 2 }, b: { nick: 'B', score: 9, days: 1, att: 0, at: 1 }, c: { nick: 'C', score: 5, days: 0, att: 0, at: 0 }, d: { nick: 'D', score: 1, days: 0, att: 0, at: 0 }, adm: { nick: 'X', score: 99, days: 127, att: 0, at: 0 } } }, SE.GOLD_DEFAULT, new Set(['adm']));
-  t('정산: 동점은 먼저 기록한 사람 위 · 운영자 제외 · 💎3·2·1', st.winners.king.map(w => w.nick + w.dia).join(',') === 'B3,A2,C1');
+  t('정산: 동점은 먼저 기록한 사람 위 · 운영자 제외 · 💎15·5·3', st.winners.king.map(w => w.nick + w.dia).join(',') === 'B15,A5,C3');
+  t('정산: 주간 보스 지정 시 그 보스에만 순위 💎 (다른 보스 순위 보상 없음 · 참가상은 유지)', (() => { const e = { king: { a: { nick: 'A', score: 9, days: 0b111, att: 0, at: 1 } }, giant: { b: { nick: 'B', score: 7, days: 1, att: 0, at: 1 } } }; const x = SE.settle(e, SE.GOLD_DEFAULT, new Set(), 'giant'); return x.winners.king.length === 0 && x.winners.giant[0].dia === 15 && x.grants.a.gold === 100000 && !x.grants.a.crystals; })());
   t('정산: 3일 이상만 참가상 (기본 ×10)', st.grants.a.gold === 100000 && !st.grants.b.gold && st.participants === 1);
   const R2 = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
   const sw = R2.season.$sid.$boss.$uid;
