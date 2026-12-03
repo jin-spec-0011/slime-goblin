@@ -519,6 +519,44 @@ export async function adminDeletePlayer(acc, uid, nick, sids = []) {
   rankMem = null;
   return { ok: w.ok, account: t.account, msg: w.ok ? '' : (w.status === 401 || w.status === 403 ? '권한 오류: Firebase 규칙(삭제 허용)을 먼저 게시하세요.' : dbErr(w)) };
 }
+// v2.52.0 플레이어 본인 계정 삭제 (Google Play 정책: 앱 안에서 계정 삭제)
+//   비밀번호 재확인 → 서버 기록 일괄 삭제(본인 권한, 규칙 변경 불필요) → Firebase 로그인 계정 삭제
+//   ※ 쿠폰 사용 기록(redeemed)은 재사용 방지를 위해 남김 (uid · 코드만, 닉네임 없음)
+export const SELF_DELETE_MAX_DAYS = 730;
+export function selfDeletePaths(uid, nick, sids = [], days = []) {
+  const m = deletePathsOf(uid, nick, sids, days);
+  delete m[`deleted/${uid}`];                       // 삭제 표시는 운영자만 쓸 수 있음
+  return m;
+}
+// 가입 시각 → 지울 시즌 번호 · 접속 기록 날짜 범위 (가입 정보가 없으면 최근 2년)
+export function selfDeleteRanges(joined, now, dayOf, sidOf) {
+  const from = Math.max(+joined > 0 ? +joined - 86400000 : 0, now - SELF_DELETE_MAX_DAYS * 86400000);
+  const days = [], sids = [];
+  for (let d = dayOf(from), e = dayOf(now); d <= e; d++) days.push(d);
+  for (let s = Math.max(0, sidOf(from)), e = sidOf(now); s <= e; s++) sids.push(s);
+  return { days, sids };
+}
+export async function deleteMyAccount(acc, pw, dayOf, sidOf, now = Date.now()) {
+  if (!acc?.uid || !acc.nick) return { ok: false, msg: '로그인이 필요합니다.' };
+  if (!pw) return { ok: false, msg: '비밀번호를 입력하세요.' };
+  const a = await req(authUrl('signInWithPassword'), json('POST', { email: nickEmail(acc.nick), password: String(pw), returnSecureToken: true }));
+  if (!a.ok) return { ok: false, msg: authErr(a) };
+  if (!a.body?.idToken || a.body.localId !== acc.uid) return { ok: false, msg: '로그인 정보가 맞지 않습니다. 다시 로그인해 주세요.' };
+  const tok = a.body.idToken, uid = acc.uid;
+  const ad = await req(dbUrl(`admins/${uid}`, tok));
+  if (!ad.ok) return { ok: false, msg: dbErr(ad) };
+  if (ad.body === true) return { ok: false, msg: '운영자 계정은 여기서 삭제할 수 없습니다.' };
+  const u = await req(dbUrl(`users/${uid}`, tok));
+  if (!u.ok && u.status === 0) return { ok: false, msg: dbErr(u) };
+  const nick = u.body?.nick || acc.nick;
+  const { days, sids } = selfDeleteRanges(u.body?.joined, now, dayOf, sidOf);
+  const w = await req(dbUrl('', tok), json('PATCH', selfDeletePaths(uid, nick, sids, days)));
+  if (!w.ok) return { ok: false, msg: dbErr(w) };
+  rankMem = null;
+  const d = await req(authUrl('delete'), json('POST', { idToken: tok }));
+  if (!d.ok) return { ok: false, partial: true, msg: `게임 기록은 삭제됐지만 로그인 계정 삭제에 실패했습니다 (${authErr(d)}). 다시 로그인해 한 번 더 삭제해 주세요.` };
+  return { ok: true, msg: '계정과 서버 기록을 모두 삭제했습니다.' };
+}
 // 이 계정이 삭제 표시되었는지 (로그인 · 앱 시작 시 확인)
 export async function isDeleted(acc) {
   const r = await req(dbUrl(`deleted/${acc.uid}`, acc.idToken));

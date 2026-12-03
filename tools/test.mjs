@@ -1185,6 +1185,42 @@ for (const c of CHAPTERS) {
   t('규칙: 운영자 삭제 허용 (users · saves · nicknames · activity · deleted)', [rules.users.$uid['.write'], rules.saves.$uid['.write'], rules.nicknames.$nick['.write'], rules.activity.$day.$uid['.write'], rules.deleted.$uid['.write']].every(w => w.includes("admins")));
   t('규칙: 운영자 계정 · 본인은 삭제 대상 아님', rules.users.$uid['.write'].includes('$uid !== auth.uid') && rules.users.$uid['.write'].includes("root.child('admins').child($uid)"));
 }
+// v2.52.0 플레이어 본인 계정 삭제
+{
+  const ON = await import('../src/online.js');
+  const m = ON.selfDeletePaths('UID1', 'Kim잔', [5], [20400]);
+  t('본인 삭제: 계정 · 저장 · 닉네임 · 랭킹 · 레이드 · 시즌 · 접속', m['users/UID1'] === null && m['saves/UID1'] === null && m['nicknames/kim잔'] === null && m['ranking/UID1'] === null && m['raid/king/UID1'] === null && m['season/5/glutton/UID1'] === null && m['activity/20400/UID1'] === null);
+  t('본인 삭제: 삭제 표시(deleted)는 쓰지 않음 (운영자 전용 경로)', !('deleted/UID1' in m));
+  t('본인 삭제: 쿠폰 사용 기록(redeemed)은 남김', !Object.keys(m).some(k => k.startsWith('redeemed')));
+  const DAY = 86400000, now = 1000 * DAY, dayOf = x => Math.floor(x / DAY), sidOf = x => Math.floor(x / (7 * DAY));
+  const r = ON.selfDeleteRanges(now - 10 * DAY, now, dayOf, sidOf);
+  t('본인 삭제 범위: 가입 전날 ~ 오늘 접속 기록', r.days[0] === 989 && r.days.at(-1) === 1000 && r.days.length === 12);
+  t('본인 삭제 범위: 가입 주 ~ 이번 주 시즌', r.sids[0] === sidOf(now - 11 * DAY) && r.sids.at(-1) === sidOf(now));
+  const r2 = ON.selfDeleteRanges(undefined, now, dayOf, sidOf);
+  t('본인 삭제 범위: 가입 정보 없음 → 최근 2년', r2.days.length === ON.SELF_DELETE_MAX_DAYS + 1 && r2.sids[0] >= 0);
+  const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  t('규칙: 본인 삭제 허용 (users · saves · nicknames · ranking · raid · season · activity)', [rules.users.$uid['.write'], rules.saves.$uid['.write'], rules.nicknames.$nick['.write'], rules.ranking.$uid['.write'], rules.raid.$boss.$uid['.write'], rules.season.$sid.$boss.$uid['.write'], rules.activity.$day.$uid['.write']].every(w => w.includes('auth.uid === $uid') || w.includes('data.val() === auth.uid')));
+  t('규칙: 쿠폰 사용 기록은 본인도 지울 수 없음 (재사용 방지)', rules.redeemed.$uid.$code['.write'].includes('newData.exists()'));
+  let calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o = {}) => {
+    calls.push([String(url), o.method || 'GET', o.body]);
+    const body = url.includes('signInWithPassword') ? { localId: 'UID1', idToken: 'T', refreshToken: 'R', expiresIn: '3600' } : url.includes('/admins/') ? null : url.includes('/users/') ? { nick: 'Kim잔', joined: Date.now() - 3 * DAY } : {};
+    return { ok: true, status: 200, json: async () => body };
+  };
+  const d = await ON.deleteMyAccount({ uid: 'UID1', nick: 'kim잔' }, 'pw1234', dayOf, sidOf);
+  const patch = calls.find(c => c[1] === 'PATCH'), del = calls.findIndex(c => c[0].includes('accounts:delete'));
+  t('본인 삭제: 비밀번호 확인 → 기록 삭제 → 로그인 계정 삭제 순서', d.ok && calls[0][0].includes('signInWithPassword') && del > calls.indexOf(patch) && JSON.parse(patch[2])['nicknames/kim잔'] === null);
+  calls = [];
+  globalThis.fetch = async (url, o = {}) => { calls.push([String(url), o.method || 'GET']); return { ok: !url.includes('signInWithPassword'), status: 400, json: async () => ({ error: { message: 'INVALID_LOGIN_CREDENTIALS' } }) }; };
+  const bad = await ON.deleteMyAccount({ uid: 'UID1', nick: 'kim잔' }, 'wrong', dayOf, sidOf);
+  t('본인 삭제: 비밀번호 틀리면 아무것도 지우지 않음', !bad.ok && calls.length === 1);
+  calls = [];
+  globalThis.fetch = async (url, o = {}) => { calls.push([String(url), o.method || 'GET']); const b = url.includes('signInWithPassword') ? { localId: 'UID1', idToken: 'T' } : url.includes('/admins/') ? true : null; return { ok: true, status: 200, json: async () => b }; };
+  const adm = await ON.deleteMyAccount({ uid: 'UID1', nick: 'kim잔' }, 'pw', dayOf, sidOf);
+  t('본인 삭제: 운영자 계정은 거부', !adm.ok && !calls.some(c => c[1] === 'PATCH'));
+  globalThis.fetch = realFetch;
+}
 // v2.45.1 히든 슬라임 대체 그림
 {
   const miss = JOKES.filter(j => !existsSync(new URL(`../assets/hint/slime_${j.key}.png`, import.meta.url))).map(j => j.key);

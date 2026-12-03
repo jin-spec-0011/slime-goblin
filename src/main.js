@@ -7,7 +7,7 @@ import {
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, isDeleted, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg, raidBossOfSeason, seasonNo, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
@@ -64,7 +64,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.51.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.52.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1071,7 +1071,11 @@ function showSettings(after = showHome) {
     <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
     <div class="setchips" id="sAuto">${autoChoices().map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
-    <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.${isAdminNow() ? ` <b>겹치기</b>는 🛒 상점의 겹치기 이용권이 있을 때만 켜지고, 없으면 끔으로 시작합니다.${passOn() ? ` (이용권 ${leftText(mergePassLeft(PROF))} 남음)` : ''}` : ''}</p>`, { okText: '◀ 홈', onOk: after });
+    <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.${isAdminNow() ? ` <b>겹치기</b>는 🛒 상점의 겹치기 이용권이 있을 때만 켜지고, 없으면 끔으로 시작합니다.${passOn() ? ` (이용권 ${leftText(mergePassLeft(PROF))} 남음)` : ''}` : ''}</p>
+    ${ACC ? `<h4 style="margin:16px 0 8px">🗑 계정</h4>
+    <div class="sndrow"><button class="btn sm" id="sDelAcc">🗑 계정 삭제</button></div>
+    <p style="color:var(--sub);font-size:12px;margin:4px 0 0"><b>${escHtml(ACC.nick)}</b> 계정과 서버 기록(닉네임 · 랭킹 · ☁ 저장 · 레이드 · 시즌 · 접속 기록)을 지웁니다.</p>` : ''}`, { okText: '◀ 홈', onOk: after });
+  if ($('sDelAcc')) $('sDelAcc').onclick = () => { sfx('click'); showDeleteAccount(after); };
   const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
   $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
   chips('sSpeed', 'esd.defSpeed');
@@ -1079,6 +1083,36 @@ function showSettings(after = showHome) {
   $('sSnd').onclick = () => { setSound(!soundOn()); $('sSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('sVol').disabled = !soundOn(); sfx('click'); };
   $('sVol').oninput = () => setSound(true, +$('sVol').value / 100);
   $('sVol').onchange = () => sfx('merge');
+}
+// v2.52.0 🗑 계정 삭제 (Google Play 정책: 앱 안에서 계정 · 데이터 삭제) — 비밀번호 재확인 + '삭제' 입력
+function showDeleteAccount(after = showHome) {
+  if (!ACC) { showSettings(after); return; }
+  const nick = ACC.nick;
+  showModal('🗑 계정 삭제', `<form id="dForm" class="aform" autocomplete="off">
+      <p class="tnote warn" style="margin:0">⚠ <b>${escHtml(nick)}</b> 계정을 <b>영구 삭제</b>합니다. 되돌릴 수 없습니다.</p>
+      <p class="tnote" style="margin:0">서버에서 지우는 것: 로그인 계정 · 닉네임 · 🏆 탑 랭킹 · ☁ 계정 저장 · ⚔ 레이드 · 시즌 기록 · 접속 기록<br>남는 것: 이 기기의 게임 진행(게스트로 계속 플레이 가능) · 쿠폰 사용 여부(중복 사용 방지용, 닉네임 없음)</p>
+      <label>비밀번호 <small>본인 확인</small>
+        <input id="dPw" type="password" autocomplete="current-password" minlength="1" required></label>
+      <label>확인 문구 <small>삭제 라고 입력하세요</small>
+        <input id="dCfm" autocomplete="off" maxlength="4" required></label>
+      <p class="astat" id="dMsg"></p>
+      <button class="btn go" id="dSubmit" type="submit" style="background:var(--danger)">계정 영구 삭제</button>
+    </form>`, { noOk: true, altText: '취소', onAlt: () => showSettings(after) });
+  const msg = (t, ok = false) => { $('dMsg').textContent = t; $('dMsg').classList.toggle('ok', ok); };
+  let busy = false;
+  $('dForm').addEventListener('submit', async e => {
+    e.preventDefault(); if (busy) return;
+    if ($('dCfm').value.trim() !== '삭제') return msg("확인 문구에 '삭제'를 입력하세요.");
+    if (!$('dPw').value) return msg('비밀번호를 입력하세요.');
+    busy = true; $('dSubmit').disabled = true; msg('삭제 중… 창을 닫지 마세요.', true);
+    let r;
+    try { r = await deleteMyAccount(ACC, $('dPw').value, envDay, seasonId); } catch { r = { ok: false, msg: '알 수 없는 오류가 발생했습니다. 다시 시도해 주세요.' }; }
+    busy = false; if ($('dSubmit')) $('dSubmit').disabled = false;
+    if (!r.ok && !r.partial) return msg(r.msg);
+    setAcc(null); PROF.cloudAt = 0; cloudChecked = false; adminCache = null; saveProf(true);   // 부분 실패여도 이 기기에선 로그아웃 (다시 로그인해 재시도)
+    showModal(r.ok ? '삭제 완료' : '일부만 삭제됨', `<p>${escHtml(r.msg)}</p><p style="color:var(--sub)">이 기기의 게임 진행은 남아 있어 게스트로 계속할 수 있습니다.${r.ok ? ' 같은 닉네임으로 다시 가입할 수도 있습니다.' : ''}</p>`, { okText: '확인', onOk: showHome });
+  });
+  setTimeout(() => { try { $('dPw').focus({ preventScroll: true }); } catch { /* 무시 */ } }, 50);
 }
 // ---------- v2.51.0 🎯 일일 퀘스트 · 📦 박스 ----------
 // 하루(envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(반복 가능) → 출석 도장 1개 · 도장 5개 = 📦 박스 1개 (홈에서 열기)
