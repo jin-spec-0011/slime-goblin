@@ -58,7 +58,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.46.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.47.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -620,7 +620,7 @@ function resumeSaved() {
   PROF.gold -= PAUSE_COST; saveProf(true);
   clearSave();
   ui.g = g; ui.commitGold = g.gold; ui.commitCrys = g.crystals;
-  resetUi(); ui.msg = `▶ ${saveLabel(g)}부터 이어서 진행합니다. (💰${PAUSE_COST.toLocaleString()} 차감)`; render();
+  resetUi(); ui.msg = `▶ ${saveLabel(g)}부터 이어서 진행합니다. (💰${PAUSE_COST.toLocaleString()} 차감)`; applyPlayDefaults(); render();
 }
 $('bPause').onclick = () => { if (!ui.paused) pauseGame(); else { clearSave(); ui.paused = false; render(); } };
 // 선택한 슬라임이 'Lv5 같은 슬라임 3개'(메가 가능)인지: { key, name } 또는 null
@@ -655,6 +655,18 @@ $('bCombo').onclick = () => {
 ui.auto = ({ '1': 1, '2': 2 })[lsGet('esd.auto')] || 0;
 const fullAuto = () => ui.auto === 1;
 const passOn = () => mergePassLeft(PROF) > 0;
+// v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 자동 / 겹치기) — 새 판을 시작하거나 이어할 때 적용
+const SPEED_CHOICES = [1, 2, 3], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '자동'], ['2', '겹치기']];
+const defSpeed = () => { const v = +lsGet('esd.defSpeed'); return SPEED_CHOICES.includes(v) ? v : 1; };
+const defAuto = () => { const v = lsGet('esd.defAuto'); return AUTO_CHOICES.some(([k]) => k === v) ? v : 'keep'; };
+function applyPlayDefaults() {
+  ui.speed = defSpeed();
+  const da = defAuto(); if (da === 'keep') return;                    // 유지: 마지막으로 쓴 자동 상태 그대로
+  let a = +da, note = '';
+  if (a === 2 && !passOn()) { a = 0; note = '🫧 겹치기 이용권이 없어 기본 자동을 끔으로 시작합니다. (🛒 상점에서 구매)'; }
+  ui.auto = a; ui.g.megaFirst = false; ui.g.autoMergeOnly = a === 2; if (!a) ui.g.autoMode = false;
+  if (note) ui.msg = note;
+}
 const leftText = ms => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
 function runAuto() {
   if (ui.auto === 2 && !passOn()) { ui.auto = 0; lsSet('esd.auto', '0'); ui.g.autoMergeOnly = false; ui.g.autoMode = false; ui.msg = '🫧 겹치기 이용권 시간이 끝났습니다. (🛒 상점에서 연장)'; return 0; }
@@ -1031,7 +1043,15 @@ async function checkAdmin() {
 function showSettings(after = showHome) {
   showModal('⚙ 설정', `<h4 style="margin:0 0 8px">🔊 소리</h4>
     <div class="sndrow"><button class="btn sm" id="sSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="sVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
-    <p style="color:var(--sub);font-size:12px;margin:4px 0 0">음량 슬라이더를 움직이면 바로 적용됩니다.</p>`, { okText: '◀ 홈', onOk: after });
+    <p style="color:var(--sub);font-size:12px;margin:4px 0 0">음량 슬라이더를 움직이면 바로 적용됩니다.</p>
+    <h4 style="margin:16px 0 8px">⏩ 기본 배속</h4>
+    <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
+    <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
+    <div class="setchips" id="sAuto">${AUTO_CHOICES.map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
+    <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다. <b>겹치기</b>는 🛒 상점의 겹치기 이용권이 있을 때만 켜지고, 없으면 끔으로 시작합니다.${passOn() ? ` (이용권 ${leftText(mergePassLeft(PROF))} 남음)` : ''}</p>`, { okText: '◀ 홈', onOk: after });
+  const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
+  chips('sSpeed', 'esd.defSpeed');
+  chips('sAuto', 'esd.defAuto');
   $('sSnd').onclick = () => { setSound(!soundOn()); $('sSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('sVol').disabled = !soundOn(); sfx('click'); };
   $('sVol').oninput = () => setSound(true, +$('sVol').value / 100);
   $('sVol').onchange = () => sfx('merge');
@@ -1655,7 +1675,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
     const mods = modsOf(PROF), deck = PROF.deck.slice();
     ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods, deck, raidScale: raidScale(raid, mods, deck), knownJokes: playRecipes() });
-    ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; return;
+    ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; applyPlayDefaults(); return;
   }
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
@@ -1664,6 +1684,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (tower) ui.g.fragFrom = ui.g.round;
   ui.commitGold = 0; ui.commitCrys = 0;
   resetUi(); ui.msg = !tower && chDebuffText(chapter) ? `⚠ 챕터 ${chapter} 디버프: ${chDebuffText(chapter)}` : '';   // v2.37.0 시작 안내 (안내창)
+  applyPlayDefaults();   // v2.47.0 기본 배속 · 기본 자동 모드
 }
 function resetUi() {
   rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = [];

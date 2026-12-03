@@ -492,3 +492,7 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 .passrow { border: 1px solid #5ab0d8; border-radius: 10px; background: rgba(90,176,216,.10); padding-left: 6px; padding-right: 6px; margin-top: 6px; }
 
 .helpul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+
+/* v2.47.0 설정: 선택 칩 */
+.setchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.setchips .btn { flex: 1 1 0; min-width: 56px; min-height: 40px; }
