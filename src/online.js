@@ -277,11 +277,11 @@ export const saveBurn = (acc, b) => { const v = validBurn(b); return v.ok ? admi
 export const clearBurn = acc => adminPut(acc, 'config/burn', null, 'DELETE');
 
 // 개별 지원: users/{uid}/grant = { gold, crystals, stones, raid(true면 오늘 레이드 횟수 초기화), memo, at } · 운영자 쓰기, 본인은 받은 뒤 삭제만
-export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000, rpiece: 50, frag: 1000 };   // v2.51.0 rpiece = 레시피 조각 · frag = 탑 조각
+export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000 };
 export function validGrant(g) {
-  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), rpiece: Math.floor(+g?.rpiece || 0), frag: Math.floor(+g?.frag || 0), raid: !!g?.raid, memo: String(g?.memo || '').trim().slice(0, 60) };
-  for (const k of ['gold', 'crystals', 'stones', 'rpiece', 'frag']) if (!(out[k] >= 0 && out[k] <= GRANT_MAX[k])) return { ok: false, msg: `${k} 값은 0~${GRANT_MAX[k].toLocaleString()} 사이여야 합니다.` };
-  if (!out.gold && !out.crystals && !out.stones && !out.rpiece && !out.frag && !out.raid) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
+  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), raid: !!g?.raid, memo: String(g?.memo || '').trim().slice(0, 60) };
+  for (const k of ['gold', 'crystals', 'stones']) if (!(out[k] >= 0 && out[k] <= GRANT_MAX[k])) return { ok: false, msg: `${k} 값은 0~${GRANT_MAX[k].toLocaleString()} 사이여야 합니다.` };
+  if (!out.gold && !out.crystals && !out.stones && !out.raid) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
   return { ok: true, grant: out };
 }
 // 받기 전에 또 보내면 합산 (레이드 초기화는 OR)
@@ -289,7 +289,7 @@ export async function sendGrant(acc, uid, g) {
   const v = validGrant(g); if (!v.ok) return v;
   const t = await freshToken(acc); if (!t.ok) return t;
   const cur = await req(dbUrl(`users/${uid}/grant`, t.account.idToken)), c = cur.ok && cur.body ? cur.body : {};
-  const n = v.grant, merged = { gold: Math.min(GRANT_MAX.gold, (+c.gold || 0) + n.gold), crystals: Math.min(GRANT_MAX.crystals, (+c.crystals || 0) + n.crystals), stones: Math.min(GRANT_MAX.stones, (+c.stones || 0) + n.stones), rpiece: Math.min(GRANT_MAX.rpiece, (+c.rpiece || 0) + n.rpiece), frag: Math.min(GRANT_MAX.frag, (+c.frag || 0) + n.frag), raid: !!c.raid || n.raid, memo: n.memo || String(c.memo || ''), at: { '.sv': 'timestamp' } };
+  const n = v.grant, merged = { gold: Math.min(GRANT_MAX.gold, (+c.gold || 0) + n.gold), crystals: Math.min(GRANT_MAX.crystals, (+c.crystals || 0) + n.crystals), stones: Math.min(GRANT_MAX.stones, (+c.stones || 0) + n.stones), raid: !!c.raid || n.raid, memo: n.memo || String(c.memo || ''), at: { '.sv': 'timestamp' } };
   const w = await req(dbUrl(`users/${uid}/grant`, t.account.idToken), json('PUT', merged));
   return { ok: w.ok, account: t.account, merged: !!cur.body, msg: w.ok ? '' : dbErr(w) };
 }

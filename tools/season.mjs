@@ -5,7 +5,6 @@
 //       → 플레이어마다 users/{uid}/grant 지급 → 보낸 사람 표시 → 완료 표시
 // 같은 시즌을 다시 실행하면: 완료면 건너뛰고, 중간에 실패했으면 못 보낸 사람에게만 다시 보낸다
 import { signIn, isAdmin, fetchConfig, sendGrant, fetchSeasonAll, fetchSeasonResult, saveSeasonResult } from '../src/online.js';
-import { randomBytes } from 'node:crypto';
 import { settle, settleTarget, raidOpen, seasonId, seasonStart, seasonClose, seasonNo, sidOfNo, raidBossOfSeason, GOLD_DEFAULT, validGoldCfg } from '../src/season.js';
 
 const args = process.argv.slice(2);
@@ -44,12 +43,11 @@ async function main() {
     const [all, conf] = await Promise.all([fetchSeasonAll(sid), fetchConfig()]);
     if (!all.ok) throw new Error(`시즌 기록 조회 실패: ${all.msg}`);
     const cfg = validGoldCfg(conf?.raidGold) ? conf.raidGold : GOLD_DEFAULT;
-    const rng = () => randomBytes(4).readUInt32LE() / 2 ** 32;   // 📦 출석 박스는 서버(정산)에서 암호학적 난수로 한 번만 뽑아 기록 → 재실행해도 그대로
-    const s = settle(all.entries, cfg, new Set([acc.uid]), raidBossOfSeason(sid), rng);   // 주간 보스 순위에만 💎 순위 보상
-    const grants = Object.fromEntries(Object.entries(s.grants).map(([uid, g]) => [uid, { nick: g.nick, gold: g.gold, crystals: g.crystals, rpiece: g.rpiece || 0, frag: g.frag || 0, why: g.why.join(' · ').slice(0, 200), sent: false }]));
+    const s = settle(all.entries, cfg, new Set([acc.uid]), raidBossOfSeason(sid));   // 주간 보스 순위에만 💎 순위 보상
+    const grants = Object.fromEntries(Object.entries(s.grants).map(([uid, g]) => [uid, { nick: g.nick, gold: g.gold, crystals: g.crystals, why: g.why.join(' · ').slice(0, 200), sent: false }]));
     result = { sid, at: Date.now(), winners: s.winners, participants: s.participants, grants, done: false };
     for (const [boss, w] of Object.entries(s.winners)) log(`${boss}: ${w.map(v => `${v.rank}위 ${v.nick} ${v.score}점 💎${v.dia}`).join(' / ') || '기록 없음'}`);
-    log(`참가상 ${s.participants}명 · 📦 출석 박스 ${s.boxes}명 · 지급 대상 ${Object.keys(grants).length}명`);
+    log(`참가상 ${s.participants}명 · 지급 대상 ${Object.keys(grants).length}명`);
     if (DRY) { log('시험 실행이라 기록 · 지급하지 않았습니다.'); return; }
     const w = await saveSeasonResult(acc, sid, { ...result, at: { '.sv': 'timestamp' } }); if (w.account) acc = w.account;
     if (!w.ok) throw new Error(`정산 결과 저장 실패: ${w.msg}`);
@@ -59,7 +57,7 @@ async function main() {
   let sent = 0, fail = 0;
   for (const [uid, g] of Object.entries(result.grants || {})) {
     if (g.sent) continue;
-    const r = await sendGrant(acc, uid, { gold: g.gold, crystals: g.crystals, stones: 0, rpiece: g.rpiece || 0, frag: g.frag || 0, raid: false, memo: `⚔ 시즌 ${seasonNo(sid)} 레이드 보상${/📦/.test(g.why || '') ? ' · 📦 출석 박스 포함' : ''}` });
+    const r = await sendGrant(acc, uid, { gold: g.gold, crystals: g.crystals, stones: 0, raid: false, memo: `⚔ 시즌 ${seasonNo(sid)} 레이드 보상` });
     if (r.account) acc = r.account;
     if (r.ok) { sent++; await saveSeasonResult(acc, `${sid}/grants/${uid}/sent`, true); }
     else { fail++; log(`지급 실패: ${g.nick} (${r.msg})`); }

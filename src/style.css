@@ -524,3 +524,17 @@ img.rc-mini { width: 28px; height: 28px; vertical-align: middle; }
 .boxbox table.rank { width: 100%; margin-top: 6px; }
 .boxbox .boxnote { color: var(--sub); font-size: 12px; margin: 6px 0 0; }
 .boxbox table.rank td:last-child { text-align: right; font-weight: 700; }
+
+/* v2.51.0 일일 퀘스트 카드 */
+.questcard { background: rgba(201,162,58,.10); border: 1px solid #c9a23a; border-radius: 12px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+.questcard .qhead { display: flex; justify-content: space-between; align-items: center; }
+.questcard .qhead span { color: var(--sub); font-size: 12px; } .questcard .ok { color: #6be08a; }
+.questcard .qrow { display: flex; gap: 14px; margin: 4px 0 2px; flex-wrap: wrap; align-items: center; }
+.questcard .qrow span { line-height: 1.3; }
+.questcard .qstamps { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.questcard .qstamps i { font-style: normal; font-size: 20px; line-height: 1; color: #6a5a2a; } .questcard .qstamps i.on { color: #ffd34d; }
+.questcard .qstamps small { color: var(--sub); margin-left: 4px; }
+.questcard .qstamps .btn { margin-left: auto; }
+.questcard details { margin-top: 4px; } .questcard summary { cursor: pointer; color: var(--accent); }
+.questcard table.rank { width: 100%; margin-top: 6px; } .questcard table.rank td:last-child { text-align: right; font-weight: 700; }
+.questcard .boxnote { color: var(--sub); font-size: 12px; margin: 6px 0 0; }

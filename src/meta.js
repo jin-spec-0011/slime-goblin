@@ -183,6 +183,25 @@ export function buyMergePass(p, now = Date.now()) {
   p.mergeUntil = Math.max(now, +p.mergeUntil || 0) + c.minutes * 60000;
   return { ok: true, msg: `🫧 겹치기 이용권 +${c.minutes}분 (💎${c.price.toLocaleString()})` };
 }
+// v2.51.0 🎯 일일 퀘스트: 하루(08:00 한국 시간 기준 envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(같은 챕터 반복 가능)를 모두 하면 출석 도장 1개.
+//   도장 5개마다 📦 박스 1개 (열면 보상 무작위). 도장 · 박스는 하루가 지나도 유지된다.
+export const QUEST = { raid: 3, chap: 3, stamps: 5 };
+export function questState(p, day) {
+  const q = p.quest && typeof p.quest === 'object' ? p.quest : (p.quest = { day, raid: 0, chap: 0, done: false, stamps: 0, boxes: 0, total: 0 });
+  if (q.day !== day) { q.day = day; q.raid = 0; q.chap = 0; q.done = false; }   // 새 하루: 진행만 초기화, 도장 · 박스는 유지
+  q.stamps |= 0; q.boxes |= 0; q.total |= 0; q.raid |= 0; q.chap |= 0;
+  return q;
+}
+// kind: 'raid' | 'chap' → { stamped(오늘 처음 완료), box(박스 획득) }
+export function questProgress(p, day, kind) {
+  const q = questState(p, day), cap = QUEST[kind]; let stamped = false, box = false;
+  if (q[kind] < cap) q[kind]++;
+  if (!q.done && q.raid >= QUEST.raid && q.chap >= QUEST.chap) {
+    q.done = true; stamped = true; q.stamps++; q.total++;
+    if (q.stamps >= QUEST.stamps) { q.stamps -= QUEST.stamps; q.boxes++; box = true; }
+  }
+  return { stamped, box, q };
+}
 // 게임 엔진에 넘길 보정값
 // 챕터 골드 버닝 (v2.18.0): 챕터를 이기면 +1단계, 지면 -1단계 (0~5) · 챕터 골드에만 적용
 export const BURN_MULS = [1, 1.3, 1.6, 2, 2.5, 3];

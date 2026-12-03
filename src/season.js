@@ -42,11 +42,9 @@ export const DIA_PER_DAY = 4;
 export const RANK_DIA = [15, 5, 3];   // v2.50.2 주간 순위 보상: 1위 💎15 · 2위 💎5 · 3위 💎3 (이번 주 보스 기준)
 export const PART_DAYS = 3, PART_MUL = 10;
 
-// v2.51.0 📦 출석 박스: 시즌의 월~금 5일을 모두 레이드에 도전하면 주간 정산 때 1개 (토 17:00 · 서버가 뽑아서 지급).
-//   한 번 뽑아 하나만 받는다. 전투력과 무관한 확률이라 하위 플레이어도 큰 보상을 노릴 수 있고, 기대값은 작게 잡아 밸런스를 지킨다.
+// v2.51.0 📦 퀘스트 박스: 일일 퀘스트(레이드 3회 도전 + 챕터 3회 클리어)를 5번 완료할 때마다 1개 (앱 안에서 열기).
+//   전투력과 무관한 확률이라 하위 플레이어도 큰 보상을 노릴 수 있고, 기대값은 작게 잡아 밸런스를 지킨다.
 //   골드는 💰 기본(누적 접속일 반영)의 배수 · 탑 조각 10개 = 환생 기회 1회 · 레시피 조각은 아직 없는 레시피 중 무작위
-export const BOX_DAYS_MASK = 0b11111;                      // 월 화 수 목 금
-export const boxEligible = daysBits => ((daysBits | 0) & BOX_DAYS_MASK) === BOX_DAYS_MASK;
 export const BOX_TABLE = [   // w = 확률(%) — 합계 100
   { id: 'gold1', w: 18, kind: 'gold', mul: 5, label: '💰 골드 소' },
   { id: 'gold2', w: 12, kind: 'gold', mul: 10, label: '💰 골드 중' },
@@ -94,9 +92,9 @@ export function runReward({ pct, killed, sec, att, cfg, day }) {
 }
 // 주간 정산: entries = { boss: { uid: { nick, score, days, att, at } } } → 지급 목록
 // onlyBoss: 지정하면 그 보스의 순위에만 💎 순위 보상 (주간 보스제). 참가상(도전 일수)은 모든 보스 기록으로 계산
-export function settle(entries, cfg = GOLD_DEFAULT, exclude = new Set(), onlyBoss = null, rng = Math.random) {
+export function settle(entries, cfg = GOLD_DEFAULT, exclude = new Set(), onlyBoss = null) {
   const grants = {}, winners = {};
-  const add = (uid, nick, k, v, why) => { const g = grants[uid] ||= { nick, gold: 0, crystals: 0, rpiece: 0, frag: 0, why: [] }; g[k] += v; g.why.push(why); };
+  const add = (uid, nick, k, v, why) => { const g = grants[uid] ||= { nick, gold: 0, crystals: 0, why: [] }; g[k] += v; g.why.push(why); };
   const days = {}, att = {}, nick = {};
   for (const [boss, list] of Object.entries(entries || {})) {
     const rows = Object.entries(list || {}).filter(([uid, v]) => !exclude.has(uid) && v && +v.score > 0)
@@ -108,11 +106,5 @@ export function settle(entries, cfg = GOLD_DEFAULT, exclude = new Set(), onlyBos
   }
   let participants = 0;
   for (const [uid, b] of Object.entries(days)) if (bitCount(b) >= PART_DAYS) { participants++; const g = goldBase(att[uid], cfg) * PART_MUL; add(uid, nick[uid], 'gold', g, `참가상 💰${g.toLocaleString()}`); }
-  let boxes = 0;   // 📦 출석 박스: 월~금 5일 모두 도전한 사람 (운영자 제외)
-  for (const [uid, b] of Object.entries(days)) if (boxEligible(b)) {
-    const box = rollBox(rng, goldBase(att[uid], cfg)); boxes++;
-    for (const k of ['gold', 'crystals', 'rpiece', 'frag']) if (box[k]) add(uid, nick[uid], k, box[k], `📦 출석 박스: ${box.label}`);
-    if (!box.gold && !box.crystals && !box.rpiece && !box.frag) add(uid, nick[uid], 'gold', 0, `📦 출석 박스: ${box.label}`);
-  }
-  return { grants, winners, participants, boxes };
+  return { grants, winners, participants };
 }

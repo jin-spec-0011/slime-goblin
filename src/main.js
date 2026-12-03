@@ -5,9 +5,10 @@ import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
+  QUEST, questState, questProgress,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, isDeleted, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
-import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg, raidBossOfSeason, seasonNo, seasonStart, BOX_TABLE, BOX_DAYS_MASK, bitCount, DAY as DAY_MS } from './season.js';
+import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg, raidBossOfSeason, seasonNo, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -63,7 +64,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.51.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.51.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1040,17 +1041,11 @@ async function checkGrant(tries = 0) {
     const r = await fetchGrant(ACC); if (r.account) setAcc({ ...ACC, ...r.account });
     const g = r.ok ? r.grant : null;
     if (g && +g.at > (PROF.grantAt || 0)) {
-      const gold = Math.max(0, +g.gold || 0), crys = Math.max(0, +g.crystals || 0), stones = Math.max(0, +g.stones || 0), rpN = Math.min(50, Math.max(0, +g.rpiece || 0)), frN = Math.min(1000, Math.max(0, +g.frag || 0));
+      const gold = Math.max(0, +g.gold || 0), crys = Math.max(0, +g.crystals || 0), stones = Math.max(0, +g.stones || 0);
       PROF.gold += gold; PROF.crystals = (PROF.crystals || 0) + crys; PROF.stones = (PROF.stones || 0) + stones;
-      // v2.51.0 📦 레시피 조각(아직 없는 레시피 중 무작위) · 🧩 탑 조각
-      const extra = [];
-      if (rpN) { let got = 0; const done = [];
-        for (let i = 0; i < rpN; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(v => v.key === rd.key); done.push(`${j.label} ${j.name}`); } }
-        extra.push(`📜 레시피 조각 ×${got}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}`); }
-      if (frN) { const ch = addFrags(PROF, frN); extra.push(`🧩 탑 조각 ×${frN}${ch ? ` → 환생 기회 +${ch}` : ''}`); }
       if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
       PROF.grantAt = +g.at; saveProf(true);
-      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, ...extra, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움'].filter(Boolean);
+      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움'].filter(Boolean);
       showModal('🎁 운영자 지급', `<p>운영자가 보낸 선물이 도착했습니다.</p><p class="grantlist"><b>${items.join('<br>')}</b></p>${g.memo ? `<p style="color:var(--sub)">${escHtml(g.memo)}</p>` : ''}`, { okText: '받기', onOk: showHome });
       pushCloud(true); pushStats(true);
     }
@@ -1085,6 +1080,48 @@ function showSettings(after = showHome) {
   $('sVol').oninput = () => setSound(true, +$('sVol').value / 100);
   $('sVol').onchange = () => sfx('merge');
 }
+// ---------- v2.51.0 🎯 일일 퀘스트 · 📦 박스 ----------
+// 하루(envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(반복 가능) → 출석 도장 1개 · 도장 5개 = 📦 박스 1개 (홈에서 열기)
+const secureRnd = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch { return Math.random(); } };
+function questTick(kind) {   // 진행 +1 → 화면에 보여 줄 안내 문장 (없으면 '')
+  const r = questProgress(PROF, envDay(), kind), q = r.q; saveProf(true);
+  const prog = `🎯 오늘의 퀘스트 · ⚔ 레이드 ${q.raid}/${QUEST.raid} · 🗺 챕터 ${q.chap}/${QUEST.chap}`;
+  if (r.box) return `${prog}<br>🎉 출석 도장 완료! <b>📦 박스 1개 획득</b> (홈에서 열 수 있어요)`;
+  if (r.stamped) return `${prog}<br>🎉 오늘의 퀘스트 완료! 출석 도장 <b>${q.stamps}/${QUEST.stamps}</b>`;
+  return prog;
+}
+function applyBoxReward(b) {   // 상자 보상 적용 → 안내 줄 목록
+  const lines = [];
+  if (b.gold) { PROF.gold += b.gold; PROF.totalGold = (PROF.totalGold || 0) + b.gold; lines.push(`💰 ${b.gold.toLocaleString()}`); }
+  if (b.crystals) { PROF.crystals = (PROF.crystals || 0) + b.crystals; lines.push(`💎 다이아 ${b.crystals}`); }
+  if (b.frag) { const ch = addFrags(PROF, b.frag); lines.push(`🧩 탑 조각 +${b.frag}${ch ? ` → <b>환생 기회 +${ch}</b>` : ` (${PROF.frag | 0}/10)`}`); }
+  if (b.rpiece) {
+    const done = []; let got = 0;
+    for (let i = 0; i < b.rpiece; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(v => v.key === rd.key); done.push(`${j.label} ${j.name}`); } }
+    lines.push(got ? `📜 레시피 조각 +${got}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}` : '📜 모든 레시피를 보유해 💎 5로 바뀌었습니다');
+    if (!got) { PROF.crystals = (PROF.crystals || 0) + 5; }
+  }
+  return lines;
+}
+function openQuestBox() {
+  const q = questState(PROF, envDay()); if (q.boxes < 1) { showHome(); return; }
+  q.boxes--;
+  const box = rollBox(secureRnd, goldBase(PROF.att, goldCfg())), lines = applyBoxReward(box);
+  saveProf(true); pushCloud(true); pushStats(true);   // 결과를 먼저 저장 (새로고침으로 다시 뽑을 수 없게)
+  sfx('win');
+  const more = questState(PROF, envDay()).boxes;
+  showModal('📦 박스 열기', `<div style="text-align:center"><p style="font-size:34px;margin:6px 0">📦✨</p><p style="font-size:18px;margin:0 0 8px"><b>${escHtml(box.label)}</b></p></div><p class="grantlist"><b>${lines.join('<br>')}</b></p>${more ? `<p style="color:var(--sub)">남은 박스 ${more}개</p>` : ''}`,
+    more ? { okText: `📦 하나 더 열기 (${more})`, onOk: openQuestBox, altText: '◀ 홈', onAlt: showHome } : { okText: '확인', onOk: showHome });
+}
+function questCardHtml() {
+  const q = questState(PROF, envDay());
+  const stamps = Array.from({ length: QUEST.stamps }, (_, i) => `<i class="${i < q.stamps ? 'on' : ''}">${i < q.stamps ? '★' : '☆'}</i>`).join('');
+  return `<div class="questcard"><div class="qhead"><b>🎯 오늘의 퀘스트</b><span class="${q.done ? 'ok' : ''}">${q.done ? '✅ 오늘 완료' : '진행 중'}</span></div>
+    <div class="qrow"><span class="${q.raid >= QUEST.raid ? 'ok' : ''}">⚔ 레이드 도전 <b>${q.raid}/${QUEST.raid}</b></span><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
+    <div class="qstamps">${stamps}<small>출석 도장 ${q.stamps}/${QUEST.stamps} → 📦 박스</small>${q.boxes ? `<button class="btn sm" id="hBox">📦 열기 (${q.boxes})</button>` : ''}</div>
+    <details><summary>📊 박스 확률 · 규칙</summary><table class="rank">${BOX_TABLE.map(r => `<tr><td>${r.label}${r.kind === 'gold' ? ` <small>(💰 기본 ×${r.mul})</small>` : ''}</td><td>${r.w}%</td></tr>`).join('')}</table>
+    <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 하루 도장 1개, 도장 5개마다 박스 1개. 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 · 하루가 지나도 도장은 유지됩니다.</p></details></div>`;
+}
 function showHome() {
   const open = unlocked(), towerOpen = towerUnlocked(), cleared = chaptersCleared();
   const chips = CHAPTERS.map(c => {
@@ -1099,13 +1136,14 @@ function showHome() {
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
   const wallet = `<div class="wallet${PROF.emerald ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">${EM_ICON} <b>${PROF.emerald}</b></span>` : ''}</div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
-  showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}
+  showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}${questCardHtml()}
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${towerOpen ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${towerOpen ? `${raidOpen() ? `이번 주 보스 ${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name} · 토 17:00 마감 · 깎은 체력만큼 보상` : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${CHAPTERS.length} 클리어 시 도전 가능`}</span></button>
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
     <div class="hrow"><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
+  if ($('hBox')) $('hBox').onclick = () => { closeModal(); openQuestBox(); };
   $('wCrys').onclick = () => { closeModal(); showUpgrades('res', showHome); };   // v2.38.0 💎 → 강화 · 연구
   $('wStone').onclick = () => { closeModal(); showUpgrades('pre', showHome); };  // v2.38.0 🔮 → 강화 · 환생
   $('hTower').onclick = () => { closeModal(); showTower(); };
@@ -1462,13 +1500,8 @@ function showRaid(after = showHome) {
     <tr><td>처치</td><td>${(base * 4).toLocaleString()} + 속도 보너스</td><td>1</td></tr></table>
     <p class="tiernote">💎 하루 최대 ${DIA_PER_DAY}개 (오늘 ${st.dia}/${DIA_PER_DAY}) · 💰 기본 = 누적 접속 ${PROF.att | 0}일 기준<br>🏆 이번 주 보스 점수 1·2·3위 💎${RANK_DIA.join('·')} · ${PART_DAYS}일 이상 도전 시 참가상 💰${(base * PART_MUL).toLocaleString()} (토 17:00 자동 지급)</p>`;
   // v2.50.2 순서: 시즌 안내 → 이번 주 순위 → 점수 방법 안내 → 도전
-  const dayBits = ss.days | 0, dayName = ['월', '화', '수', '목', '금'], todayIdx = raidOpen() ? Math.floor((Date.now() - seasonStart(ss.sid)) / DAY_MS) : -1;
-  const boxInfo = `<div class="boxbox"><b>📦 출석 박스</b> <small>월~금 5일 모두 레이드에 도전하면 토 17:00 정산 때 박스 1개를 받아요</small>
-    <div class="bdots">${dayName.map((n, i) => `<i class="bd${(dayBits >> i) & 1 ? ' on' : ''}${i === todayIdx ? ' today' : ''}">${n}</i>`).join('')}<span>${bitCount(dayBits & BOX_DAYS_MASK)}/5일</span></div>
-    <details><summary>📊 박스 확률 보기</summary><table class="rank">${BOX_TABLE.map(r => `<tr><td>${r.label}${r.kind === 'gold' ? ` <small>(💰 기본 ×${r.mul})</small>` : ''}</td><td>${r.w}%</td></tr>`).join('')}</table>
-    <p class="boxnote">한 번 뽑아 하나만 받습니다. 💰 기본 = 누적 접속일 기준 · 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위</p></details></div>`;
   const rankBox = `<div class="rtopbox"><b>🏆 이번 주 ${BOSS_INFO[wb].icon} ${RAID_INFO[wb].name} 순위</b> <small>토 17:00 정산 · ${RANK_DIA.map((d, i) => `${i + 1}위 💎${d}`).join(' · ')}</small><div id="raidTop"><p class="empty">순위 불러오는 중…</p></div></div>`;
-  showModal('⚔ 보스 레이드', `${head}${rankBox}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 이번 주 보스의 점수가 한 주 동안 쌓입니다.</p>${boxInfo}
+  showModal('⚔ 보스 레이드', `${head}${rankBox}<p>3분 동안 보스 체력을 최대한 깎으세요. <b>점수 = 깎은 체력 %</b> (처치 시 100 + 빨리 잡을수록 최대 +60). 이번 주 보스의 점수가 한 주 동안 쌓입니다.</p>
     <p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
@@ -1514,7 +1547,7 @@ function startRaid(boss, after) {
   if (!raidOpenFor()) { showModal('⚔ 보스 레이드', `<p>🌙 지금은 레이드 휴식 시간입니다 (토 17:00 ~ 월 05:00). 다음 시즌은 <b>월요일 05:00</b>에 시작합니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 08:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftText()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
-    onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); newGame(CORE_CHAPTERS, 1, boss); } });
+    onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); const ql = questTick('raid'); newGame(CORE_CHAPTERS, 1, boss); if (ql) ui.msg = ql.replace(/<br>/g, ' · ').replace(/<\/?b>/g, ''); } });   // v2.51.0 일일 퀘스트: 레이드 도전 +1
 }
 // v2.35.0 레이드 결과: 깎은 체력 % → 단계 보상 · 주간 점수 (처치는 최단 기록도 등록)
 function raidEnd(g) {
@@ -1577,6 +1610,7 @@ function checkEnd() {
       return;
     }
     const won = g.phase === 'won', n = g.chapter;
+    const questLine = won ? `<p class="burnbonus">${questTick('chap')}</p>` : '';   // v2.51.0 일일 퀘스트: 챕터 클리어 +1
     const bn = burnAfter(PROF, won);                                 // 골드 버닝: 승리 +1 · 패배 -1
     const bonus = won ? burnBonus(PROF.towerBest, bn.to, n) : 0;       // v2.29.0: 버닝 보너스 (승리 시 확정 지급)
     if (bonus) PROF.gold += bonus;
@@ -1601,7 +1635,7 @@ function checkEnd() {
     else if (won && last) emLine = `<p style="color:var(--sub)">${EM_ICON} 이번 회차 에메랄드는 이미 받았습니다. 환생하면 다시 받을 수 있어요.</p>`;
     const body = `<p>챕터 ${n} <b>${g.ch.name}</b> · 도달 라운드 <b>${g.round}</b> · 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>
       <p>최고 기록: ${best > CFG.ROUNDS ? '클리어' : `라운드 ${best}`}</p>
-      ${rewardCard(g, bonus, rd, rj, emGot)}${burnLine}${bonusLine}${rcpLine}${emLine}${tw ? '<p>🔓 <b>무한의 탑 · 보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
+      ${rewardCard(g, bonus, rd, rj, emGot)}${burnLine}${bonusLine}${rcpLine}${emLine}${questLine}${tw ? '<p>🔓 <b>무한의 탑 · 보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
     // v2.41.1 클리어 화면: 본문 아래 🔁 다시 시도 · 🏠 홈 버튼 줄 (하단은 다음 진행 버튼)
     const endRow = `<div class="mbtns endbtns"><button class="btn" id="eRetry">🔁 다시 시도</button><button class="btn" id="eHome">🏠 홈</button></div>`;
     if (won) {
