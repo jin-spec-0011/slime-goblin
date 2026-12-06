@@ -1324,13 +1324,4 @@ for (const c of CHAPTERS) {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   t('박스 연출 모듈이 오프라인 캐시 목록에 포함', sw.includes('./src/chestfx.js'));
 }
-// v2.55.0 탑 진행도 연동 (챕터 1~5)
-{
-  const M = META, L = M.TOWER_LINK;
-  t('탑 연동: 탑 10층 미만은 챕터가 쉬워지고 골드 보상 감소', M.towerLink(0, 1).hp === 0.85 && M.towerLink(9, 3).hp === 0.5 && M.towerLink(9, 5).gold === 0.85);
-  t('탑 연동: 10층 = 기준(×1.0) · 10층마다 난이도 · 골드 상승', M.towerLink(10, 2).hp === 1 && M.towerLink(10, 2).gold === 1 && Math.abs(M.towerLink(56, 4).hp - 1.12) < 1e-9 && Math.abs(M.towerLink(56, 4).gold - 1.32) < 1e-9);
-  t('탑 연동: 상한 (난이도 ×1.3 · 골드 ×1.5)', M.towerLink(999, 3).hp === 1.3 && M.towerLink(999, 3).gold === 1.5);
-  t('탑 연동: 챕터 6~10은 영향 없음', M.towerLink(0, 6).hp === 1 && M.towerLink(50, 10).gold === 1);
-  t('탑 연동: 신규 구간 난이도가 챕터가 높을수록 더 낮아짐(단조)', [1, 2, 3, 4, 5].every(c => c === 1 || L.ease[c] <= L.ease[c - 1]));
-}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
