@@ -9,8 +9,13 @@
 export const DAY = 86400000, WEEK = 7 * DAY;
 // v2.50.1 화면에 보이는 시즌 번호는 1부터: 첫 시즌(내부 번호 2969) = 시즌 1. 서버 저장 경로 · 정산 기록은 내부 번호(sid)를 그대로 쓴다
 export const SEASON_NO_OFFSET = 2968;
-export const seasonNo = sid => Math.max(1, sid - SEASON_NO_OFFSET);
-export const sidOfNo = n => n + SEASON_NO_OFFSET;
+// v2.56.0 한 시즌 = 보스 3마리를 주마다 한 번씩 모두 만나는 3주. 주차 번호(weekNo)는 1부터, 시즌 번호는 3주마다 +1
+export const WEEKS_PER_SEASON = 3;
+export const weekNo = sid => Math.max(1, sid - SEASON_NO_OFFSET);
+export const sidOfNo = n => n + SEASON_NO_OFFSET;   // 주차 번호 → 내부 번호
+export const seasonNo = sid => Math.ceil(weekNo(sid) / WEEKS_PER_SEASON);
+export const weekInSeason = sid => (weekNo(sid) - 1) % WEEKS_PER_SEASON + 1;
+export const seasonLabel = sid => `시즌 ${seasonNo(sid)} · ${weekInSeason(sid)}주차`;
 // 기준점: 1970-01-04(일) 20:00 UTC = 1970-01-05(월) 05:00 KST
 export const SEASON_EPOCH = 3 * DAY + 20 * 3600000;
 export const SEASON_OPEN_MS = 5 * DAY + 12 * 3600000;   // 월 05:00 → 토 17:00 = 5일 12시간
@@ -29,11 +34,24 @@ export const bitCount = n => { let c = 0; for (let v = n >>> 0; v; v >>>= 1) c +
 //   (시즌 번호만으로 정해지는 값이라 모든 기기 · 정산 스크립트가 같은 보스를 본다)
 export const WEEKLY_BOSS_FIRST_SID = 2969, WEEKLY_BOSS_FIRST = 'giant', RAID_BOSS_LIST = ['king', 'giant', 'glutton'];
 const hashSid = s => { let h = Math.imul(s ^ 0x9e3779b9, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; };
+// v2.56.0 한 시즌(3주) 동안 3보스가 한 번씩: 첫 시즌 1주차 = 오우거, 나머지 2주는 무작위 순서. 이후 시즌은 3보스 순열을 무작위로 (시즌 경계에서 같은 보스 연속 방지)
+function bossOrderOfCycle(c, prevLast) {
+  const pool = c === 0 ? RAID_BOSS_LIST.filter(b => b !== WEEKLY_BOSS_FIRST) : RAID_BOSS_LIST.slice();
+  const out = c === 0 ? [WEEKLY_BOSS_FIRST] : [];
+  let h = hashSid(hashSid(c * 31 + 12345));
+  while (pool.length) {
+    const cand = pool.filter(b => out.length || b !== prevLast);
+    const from = cand.length ? cand : pool;
+    const pick = from[h % from.length]; h = hashSid(h);
+    pool.splice(pool.indexOf(pick), 1); out.push(pick);
+  }
+  return out;
+}
 export function raidBossOfSeason(sid) {
-  if (!(sid > WEEKLY_BOSS_FIRST_SID)) return WEEKLY_BOSS_FIRST;
-  let prev = WEEKLY_BOSS_FIRST;
-  for (let s = WEEKLY_BOSS_FIRST_SID + 1; s <= sid; s++) { const others = RAID_BOSS_LIST.filter(b => b !== prev); prev = others[hashSid(s) % others.length]; }
-  return prev;
+  const w = weekNo(sid), c = Math.floor((w - 1) / WEEKS_PER_SEASON);
+  let order = bossOrderOfCycle(0, null);
+  for (let k = 1; k <= c; k++) order = bossOrderOfCycle(k, order[WEEKS_PER_SEASON - 1]);
+  return order[(w - 1) % WEEKS_PER_SEASON];
 }
 
 export const TIERS = [30, 60, 90];                          // 단계 경계 (처치 = 4단계)

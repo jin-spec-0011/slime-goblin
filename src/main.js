@@ -8,7 +8,7 @@ import {
   QUEST, questState, questProgress,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
-import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg, raidBossOfSeason, seasonNo, BOX_TABLE, rollBox } from './season.js';
+import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.57.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.58.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1547,7 +1547,7 @@ function showRaid(after = showHome) {
   attTick();
   const st = raidState(), left = raidLeftToday(), open = raidOpenFor(), ss = seasonState(), base = goldBase(PROF.att, goldCfg());
   const head = raidOpen()
-    ? `<div class="season on">🗓 <b>시즌 ${seasonNo(ss.sid)}</b> 진행 중 · 토 17:00 마감까지 <b>${leftTime(seasonClose(ss.sid) - Date.now())}</b><br>이번 주 보스: <b>${BOSS_INFO[wb0()].icon} ${RAID_INFO[wb0()].name}</b> <small>(다음 주 보스는 월요일 05:00에 정해집니다)</small></div>`
+    ? `<div class="season on">🗓 <b>${seasonLabel(ss.sid)}</b> 진행 중 · 토 17:00 마감까지 <b>${leftTime(seasonClose(ss.sid) - Date.now())}</b><br>이번 주 보스: <b>${BOSS_INFO[wb0()].icon} ${RAID_INFO[wb0()].name}</b> <small>(다음 주 보스는 월요일 05:00에 정해집니다)</small></div>`
     : `<div class="season off">🌙 <b>레이드 휴식</b> · 다음 시즌 <b>월요일 05:00</b> 시작 (${leftTime(nextOpen() - Date.now())} 남음)</div>`;
   const wb = weeklyBoss(), lockedRaid = !raidUnlocked();
   const cards = raidBossesNow().map(b => { const r = RAID_INFO[b], best = st.best[b];
@@ -1595,8 +1595,8 @@ async function showRaidRank(boss, after, tab = 'week') {
   } else if (tab === 'last') {
     const sid = seasonId() - (raidOpen() ? 1 : 0), r = await fetchSeasonResult(sid);
     const w = r.ok && r.result?.winners?.[boss];
-    html = w && w.length ? `<p>시즌 ${seasonNo(sid)} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : v.rank}</td><td>${escHtml(v.nick)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
-      : `<p>시즌 ${seasonNo(sid)} 결과가 아직 없습니다.</p>`;
+    html = w && w.length ? `<p>${seasonLabel(sid)} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : v.rank}</td><td>${escHtml(v.nick)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
+      : `<p>${seasonLabel(sid)} 결과가 아직 없습니다.</p>`;
   } else {
     const r = await fetchSeason(seasonId(), boss, 50), list = r.ok ? hideMe(r.list) : [];
     html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !list.length ? '<p>이번 주 기록이 아직 없습니다. 첫 점수에 도전해 보세요!</p>'

@@ -315,7 +315,7 @@
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, COUPON_BOX_MAX, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
   fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveMergePass, clearMergePass, adminDeletePlayer, fetchPresence, presenceState } from './src/online.js';
-import { seasonId, seasonNo, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './src/season.js';
+import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './src/season.js';
 import { envDay } from './src/engine.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass } from './src/meta.js';
 
@@ -595,8 +595,8 @@ $('kReload').onclick = () => loadRank();
 async function loadRaid() {
   msg('sMsg', '');
   const sid = seasonId(), open = raidOpen(), left = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)}일 ${Math.floor((m % 1440) / 60)}시간` : `${Math.floor(m / 60)}시간 ${m % 60}분`; };
-  $('sHead').innerHTML = open ? `🗓 <b>시즌 ${seasonNo(sid)}</b> 진행 중 · ${fmtTime(seasonStart(sid))} ~ ${fmtTime(seasonClose(sid))} · 마감까지 <b>${left(seasonClose(sid) - Date.now())}</b>`
-    : `🌙 휴식 중 · 시즌 ${seasonNo(sid)} 마감됨 · 다음 시즌 ${fmtTime(nextOpen())} 시작 (${left(nextOpen() - Date.now())} 남음)`;
+  $('sHead').innerHTML = open ? `🗓 <b>${seasonLabel(sid)}</b> 진행 중 · ${fmtTime(seasonStart(sid))} ~ ${fmtTime(seasonClose(sid))} · 마감까지 <b>${left(seasonClose(sid) - Date.now())}</b>`
+    : `🌙 휴식 중 · ${seasonLabel(sid)} 마감됨 · 다음 시즌 ${fmtTime(nextOpen())} 시작 (${left(nextOpen() - Date.now())} 남음)`;
   $('sBoards').innerHTML = '<p class="empty">불러오는 중…</p>';
   const rows = await Promise.all(RAID_BOSSES.map(async b => ({ b, r: await fetchSeason(sid, b, 200) })));
   $('sBoards').innerHTML = rows.map(({ b, r }) => {
@@ -606,8 +606,8 @@ async function loadRaid() {
   }).join('');
   // 지난 정산
   const ls = settleTarget(), res = await fetchSeasonResult(ls), R = res.result;
-  $('sLast').innerHTML = !res.ok ? `<p class="empty">불러오지 못했습니다. ${esc(res.msg)}</p>` : !R ? `<p class="hint">시즌 ${seasonNo(ls)} 정산 기록이 아직 없습니다.${raidOpen() ? '' : ' (토 17:00 이후 자동 실행 · 늦으면 GitHub에서 수동 실행)'}</p>`
-    : `<p><b>시즌 ${seasonNo(ls)}</b> ${R.done ? '<span class="pill on">완료</span>' : '<span class="pill exp">진행 중 · 실패분 재실행 필요</span>'} · ${fmtTime(R.at)} · 참가상 ${R.participants || 0}명 · 지급 ${Object.values(R.grants || {}).filter(g => g.sent).length}/${Object.keys(R.grants || {}).length}명</p>
+  $('sLast').innerHTML = !res.ok ? `<p class="empty">불러오지 못했습니다. ${esc(res.msg)}</p>` : !R ? `<p class="hint">${seasonLabel(ls)} 정산 기록이 아직 없습니다.${raidOpen() ? '' : ' (토 17:00 이후 자동 실행 · 늦으면 GitHub에서 수동 실행)'}</p>`
+    : `<p><b>${seasonLabel(ls)}</b> ${R.done ? '<span class="pill on">완료</span>' : '<span class="pill exp">진행 중 · 실패분 재실행 필요</span>'} · ${fmtTime(R.at)} · 참가상 ${R.participants || 0}명 · 지급 ${Object.values(R.grants || {}).filter(g => g.sent).length}/${Object.keys(R.grants || {}).length}명</p>
        <div class="scroll"><table><thead><tr><th>보스</th><th>1위</th><th>2위</th><th>3위</th></tr></thead><tbody>${RAID_BOSSES.map(b => `<tr><td>${RAID_NAME[b]}</td>${[0, 1, 2].map(i => { const w = R.winners?.[b]?.[i]; return `<td>${w ? `${esc(w.nick)} <small>${(+w.score).toLocaleString()}</small>` : '-'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 $('sBoards').addEventListener('click', async e => {

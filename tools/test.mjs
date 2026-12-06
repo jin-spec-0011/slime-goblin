@@ -1299,8 +1299,10 @@ for (const c of CHAPTERS) {
 // v2.50.1 시즌 번호는 1부터
 {
   const S = await import('../src/season.js');
-  t('시즌 번호: 첫 시즌(내부 2969) = 1 · 다음 주 = 2', S.seasonNo(2969) === 1 && S.seasonNo(2970) === 2 && S.sidOfNo(1) === 2969);
-  t('시즌 번호: 오늘(2026-12-03)은 시즌 1', S.seasonNo(S.seasonId(Date.UTC(2026, 11, 3))) === 1);
+  t('시즌 번호: 3주 = 1시즌 (1~3주 시즌1, 4주 시즌2)', S.seasonNo(2969) === 1 && S.seasonNo(2971) === 1 && S.seasonNo(2972) === 2 && S.weekInSeason(2972) === 1 && S.sidOfNo(1) === 2969);
+  t('시즌 번호: 오늘(2026-12-03)은 시즌 1 · 1주차', S.seasonLabel(S.seasonId(Date.UTC(2026, 11, 3))) === '시즌 1 · 1주차');
+  t('주간 보스: 시즌마다 3보스가 한 번씩 · 시즌 경계 연속 없음', (() => { let prev = null; for (let c = 0; c < 60; c++) { const b = [0, 1, 2].map(k => S.raidBossOfSeason(2969 + c * 3 + k)); if (new Set(b).size !== 3 || b[0] === prev) return false; prev = b[2]; } return true; })());
+
 }
 // v2.51.0 🎯 일일 퀘스트 · 📦 박스
 {
