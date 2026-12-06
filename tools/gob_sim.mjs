@@ -3,7 +3,7 @@
 //   환경 변수: CPATCH='{"2":0.9}' (챕터 숨은 체력 보정) · GPATCH='{"king":{"weak":[],"resist":["elec","rad"]}}' (고블린 속성 덮어쓰기) · RAIDHP=1.3 (레이드 보스 체력 배율) · PROF=mid|low (플레이어 성장 정도)
 import { createGame, step, autoPlay } from '../src/engine.js';
 import { CFG, GOBLINS, CHAPTER_DEBUFF } from '../src/data.js';
-import { newProfile, modsOf, UPGRADES, planMods, PLAN_LV, adaptiveDiff, powerOf } from '../src/meta.js';
+import { newProfile, modsOf, UPGRADES, planMods, PLAN_LV, adaptiveDiff, powerOf, towerLink } from '../src/meta.js';
 
 const mode = process.argv[2] || 'chapters', N = +process.argv[3] || 12;
 if (process.env.GPATCH) for (const [k, v] of Object.entries(JSON.parse(process.env.GPATCH))) Object.assign(GOBLINS[k], v);
@@ -22,7 +22,19 @@ const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 const run = s => { let t = 0; while (s.phase !== 'over' && s.phase !== 'won' && t++ < 6000) { autoPlay(s); step(s); } return s; };
 const pct = (a, n) => `${a}/${n}`;
 
-if (mode === 'chapters') {
+if (mode === 'newb') {   // 챕터 1~5를 성장 단계별 플레이어(PLV=강화,연구,돌 목록 ';'로 구분)로: 승률 · 이긴 판 평균 골드 · (선택) 탑 연동 TB=탑 최고 층
+  const lk = process.env.TL ? JSON.parse(process.env.TL) : null;   // {"hp":0.85,"gold":0.8} 곱셈 보정 덮어쓰기
+  for (const spec of (process.env.PLVS || '0,0,0;2,0,0;5,1,0;10,3,10;25,10,90').split(';')) {
+    const [u, r2, s2] = spec.split(',').map(Number), pl = profile(u, r2, s2); const row = [];
+    for (let ch = 1; ch <= 5; ch++) {
+      const d0 = adaptiveDiff(pl.mods, ch, pl.deck), tl = process.env.TB !== undefined ? towerLink(+process.env.TB, ch) : lk, d = tl ? { ...d0, diffHp: d0.diffHp * tl.hp, diffGold: d0.diffGold * tl.gold } : d0;
+      let win = 0, gold = 0;
+      for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { chapter: ch, mods: { ...pl.mods, ...d }, deck: pl.deck, unlocked: ch - 1 })); if (s.phase === 'won') { win++; gold += s.gold; } }
+      row.push(`${Math.round(win / N * 100)}%/${win ? Math.round(gold / win) : 0}`);
+    }
+    console.log(`강화${u} 연구${r2} 돌${s2}: ` + row.join('  ') + '   (챕터1~5 승률/이긴 판 평균 골드)');
+  }
+} else if (mode === 'chapters') {
   for (let ch = 1; ch <= 10; ch++) {
     const pl = ch <= 5 ? { mods: planMods(PLAN_LV[ch]), deck: newProfile().deck } : profile(...LV);
     const diff = ch <= 5 ? adaptiveDiff(pl.mods, ch, pl.deck) : {};

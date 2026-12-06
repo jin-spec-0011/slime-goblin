@@ -203,6 +203,15 @@ export function questProgress(p, day, kind, needRaid = true) {
   }
   return { stamped, box, q };
 }
+// v2.55.0 🗼 탑 진행도 연동 (챕터 1~5): 신규 구간(탑 10층 미만)은 고블린을 약하게 · 골드 보상을 조금 줄이고,
+//   탑 10층부터는 10층마다 챕터가 어려워지는 대신 골드 보상이 늘어남. 적응형 난이도 위에 곱하는 값이며 화면에는 표시하지 않음.
+export const TOWER_LINK = { ease: { 1: 0.85, 2: 0.6, 3: 0.5, 4: 0.5, 5: 0.5 }, newGold: 0.85, hpStep: 0.03, hpMax: 1.3, goldStep: 0.08, goldMax: 1.5 };
+export function towerLink(towerBest, chapter) {
+  if (!(chapter >= 1 && chapter <= 5)) return { hp: 1, gold: 1 };
+  const tier = Math.floor(Math.max(0, towerBest | 0) / 10);
+  if (tier < 1) return { hp: TOWER_LINK.ease[chapter] ?? 1, gold: TOWER_LINK.newGold };
+  return { hp: Math.min(TOWER_LINK.hpMax, 1 + TOWER_LINK.hpStep * (tier - 1)), gold: Math.min(TOWER_LINK.goldMax, 1 + TOWER_LINK.goldStep * (tier - 1)) };
+}
 // 게임 엔진에 넘길 보정값
 // 챕터 골드 버닝 (v2.18.0): 챕터를 이기면 +1단계, 지면 -1단계 (0~5) · 챕터 골드에만 적용
 export const BURN_MULS = [1, 1.3, 1.6, 2, 2.5, 3];

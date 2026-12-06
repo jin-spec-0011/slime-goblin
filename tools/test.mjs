@@ -988,8 +988,8 @@ for (const c of CHAPTERS) {
   t('💎: 60% 하루 첫 1 · 90% 이상 판마다 1 · 하루 최대 4', rw.join(',') === '1,0,1,1,1,0' && day.dia === 4);
   t('판 💰: 30%=×1 · 처치=×4 + 속도', SE.runReward({ pct: 35, killed: false, sec: 0, att: 0, day: {} }).gold === 10000 && SE.runReward({ pct: 100, killed: true, sec: 90, att: 0, day: {} }).gold === 40000 + 20000);
   const st = SE.settle({ king: { a: { nick: 'A', score: 9, days: 0b111, att: 0, at: 2 }, b: { nick: 'B', score: 9, days: 1, att: 0, at: 1 }, c: { nick: 'C', score: 5, days: 0, att: 0, at: 0 }, d: { nick: 'D', score: 1, days: 0, att: 0, at: 0 }, adm: { nick: 'X', score: 99, days: 127, att: 0, at: 0 } } }, SE.GOLD_DEFAULT, new Set(['adm']));
-  t('정산: 동점은 먼저 기록한 사람 위 · 운영자 제외 · 💎15·5·3', st.winners.king.map(w => w.nick + w.dia).join(',') === 'B15,A5,C3');
-  t('정산: 주간 보스 지정 시 그 보스에만 순위 💎 (다른 보스 순위 보상 없음 · 참가상은 유지)', (() => { const e = { king: { a: { nick: 'A', score: 9, days: 0b111, att: 0, at: 1 } }, giant: { b: { nick: 'B', score: 7, days: 1, att: 0, at: 1 } } }; const x = SE.settle(e, SE.GOLD_DEFAULT, new Set(), 'giant'); return x.winners.king.length === 0 && x.winners.giant[0].dia === 15 && x.grants.a.gold === 100000 && !x.grants.a.crystals; })());
+  t('정산: 동점은 먼저 기록한 사람 위 · 운영자 제외 · 💎20·5·3', st.winners.king.map(w => w.nick + w.dia).join(',') === 'B20,A5,C3');
+  t('정산: 주간 보스 지정 시 그 보스에만 순위 💎 (다른 보스 순위 보상 없음 · 참가상은 유지)', (() => { const e = { king: { a: { nick: 'A', score: 9, days: 0b111, att: 0, at: 1 } }, giant: { b: { nick: 'B', score: 7, days: 1, att: 0, at: 1 } } }; const x = SE.settle(e, SE.GOLD_DEFAULT, new Set(), 'giant'); return x.winners.king.length === 0 && x.winners.giant[0].dia === 20 && x.grants.a.gold === 100000 && !x.grants.a.crystals; })());
   t('정산: 3일 이상만 참가상 (기본 ×10)', st.grants.a.gold === 100000 && !st.grants.b.gold && st.participants === 1);
   const R2 = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
   const sw = R2.season.$sid.$boss.$uid;
@@ -1323,5 +1323,14 @@ for (const c of CHAPTERS) {
   t('박스 연출 등급: 1% 전설 · 5% 희귀 · 12% 이하 고급 · 그 외 일반', CF.chestTier(1) === 3 && CF.chestTier(5) === 2 && CF.chestTier(12) === 1 && CF.chestTier(8) === 1 && CF.chestTier(18) === 0 && CF.chestTier(20) === 0);
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   t('박스 연출 모듈이 오프라인 캐시 목록에 포함', sw.includes('./src/chestfx.js'));
+}
+// v2.55.0 탑 진행도 연동 (챕터 1~5)
+{
+  const M = META, L = M.TOWER_LINK;
+  t('탑 연동: 탑 10층 미만은 챕터가 쉬워지고 골드 보상 감소', M.towerLink(0, 1).hp === 0.85 && M.towerLink(9, 3).hp === 0.5 && M.towerLink(9, 5).gold === 0.85);
+  t('탑 연동: 10층 = 기준(×1.0) · 10층마다 난이도 · 골드 상승', M.towerLink(10, 2).hp === 1 && M.towerLink(10, 2).gold === 1 && Math.abs(M.towerLink(56, 4).hp - 1.12) < 1e-9 && Math.abs(M.towerLink(56, 4).gold - 1.32) < 1e-9);
+  t('탑 연동: 상한 (난이도 ×1.3 · 골드 ×1.5)', M.towerLink(999, 3).hp === 1.3 && M.towerLink(999, 3).gold === 1.5);
+  t('탑 연동: 챕터 6~10은 영향 없음', M.towerLink(0, 6).hp === 1 && M.towerLink(50, 10).gold === 1);
+  t('탑 연동: 신규 구간 난이도가 챕터가 높을수록 더 낮아짐(단조)', [1, 2, 3, 4, 5].every(c => c === 1 || L.ease[c] <= L.ease[c - 1]));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

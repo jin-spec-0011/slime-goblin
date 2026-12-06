@@ -39,7 +39,7 @@ export function raidBossOfSeason(sid) {
 export const TIERS = [30, 60, 90];                          // 단계 경계 (처치 = 4단계)
 export const SCORE_MAX = 160, KILL_BONUS_MAX = 60, RAID_SEC = 180;
 export const DIA_PER_DAY = 4;
-export const RANK_DIA = [15, 5, 3];   // v2.50.2 주간 순위 보상: 1위 💎15 · 2위 💎5 · 3위 💎3 (이번 주 보스 기준)
+export const RANK_DIA = [20, 5, 3];   // 주간 순위 보상: 1위 💎20 (v2.55.0 15→20) · 2위 💎5 · 3위 💎3 (이번 주 보스 기준)
 export const PART_DAYS = 3, PART_MUL = 10;
 
 // v2.51.0 📦 퀘스트 박스: 일일 퀘스트(레이드 3회 도전 + 챕터 3회 클리어)를 5번 완료할 때마다 1개 (앱 안에서 열기).
