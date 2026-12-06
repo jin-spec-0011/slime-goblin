@@ -105,7 +105,8 @@
   .pc-more span { color: var(--sub); } .pc-more b { color: var(--text); } .pc-more small { color: var(--sub); font-size: 11px; } .pc-more .full { grid-column: 1 / -1; }
   .reasons { background: var(--dangerbg); color: #ffc4c4; border-radius: 8px; padding: 6px 8px; font-size: 12px; line-height: 1.5; }
   .gpanel { border-top: 1px dashed var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
-  .gpanel .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .gpanel .g3 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  @media (max-width: 420px) { .gpanel .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .gpanel input { font-size: 15px; padding: 7px 8px; }
   /* 랭킹 탭 */
   .seg { display: inline-flex; background: #171d2b; border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
@@ -477,7 +478,7 @@ function questText(s, has) {
 function progressRows(p) {
   const s = p.stats || {}, has = s.recipes !== undefined || s.chCleared !== undefined, d = v => (has ? num(v || 0) : '-');
   const a = act7[p.uid], g = p.grant;
-  const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
+  const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.boxes && `📦${g.boxes}`, g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
   return `<span>🗺 챕터 <b>${d(s.chCleared)}/10</b>${s.chOpen ? ` <small>(열림 ${s.chOpen})</small>` : ''}</span><span>📜 레시피 <b>${d(s.recipes)}/39</b> <small>조각 ${d(s.rpiece)}개</small></span>
     <span>💚 <b>${d(s.emerald)}</b> · 🌀 메가 <b>Lv${d(s.megaUp)}</b> · 🔁 환생 <b>${d(s.prestiges)}</b></span><span>🧩 기회 <b>${d(s.preChance)}</b> <small>조각 ${d(s.frag)}/10</small></span>
     <span>📅 접속 <b>${d(s.att)}일</b></span><span>⬆ 강화 <b>${d(s.upSum)}</b> · 🔥 <b>${d(s.burn)}</b></span>
@@ -501,7 +502,7 @@ function renderPlayers() {
       ${p.flags.length ? `<div class="reasons">${p.flags.map(esc).join('<br>')}</div>` : ''}
       <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button><button class="sm warn" data-act="del" type="button">🗑 삭제</button></div>
       <div class="gpanel hidden">
-        <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label></div>
+        <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>📦 박스<input data-f="boxes" type="number" min="0" max="50" step="1" inputmode="numeric" placeholder="0"></label></div>
         <label class="chk"><input data-f="raid" type="checkbox"> ⚔ 오늘 레이드 도전 3회 다시 채우기</label>
         <label>메시지 <small>플레이어에게 표시 · 60자</small><input data-f="memo" maxlength="60" placeholder="예: 오류 보상입니다"></label>
         <div class="row"><button class="go sm" data-act="send" type="button">보내기</button><button class="sm" data-act="close" type="button">닫기</button></div>
@@ -548,7 +549,7 @@ $('pList').addEventListener('click', async e => {
   if (b.dataset.act === 'del') { openDelete(players.find(p => p.uid === card.dataset.uid)); return; }
   if (b.dataset.act === 'close') { panel.classList.add('hidden'); return; }
   const f = k => card.querySelector(`[data-f="${k}"]`);
-  const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, raid: f('raid').checked, memo: f('memo').value };
+  const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, boxes: +f('boxes').value || 0, raid: f('raid').checked, memo: f('memo').value };
   const nick = players.find(p => p.uid === card.dataset.uid)?.nick || '';
   if (!confirmTwice(b, `${nick}에게 보낼까요?`)) return;
   b.disabled = true; out.textContent = '보내는 중…'; out.classList.add('ok');

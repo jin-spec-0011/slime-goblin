@@ -1231,6 +1231,23 @@ for (const c of CHAPTERS) {
   const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
   t('쿠폰 상자: 규칙 변경 없이 저장 가능 (codes에 추가 필드 허용)', !JSON.stringify(rules.codes).includes('$other'));
 }
+// v2.57.0 운영자 지원 📦 박스
+{
+  const ON = await import('../src/online.js');
+  const v = ON.validGrant({ boxes: 3 });
+  t('지원 박스: 박스만 보내도 됨', v.ok && v.grant.boxes === 3);
+  t('지원 박스: 범위 밖 거부 (51개 · 음수)', !ON.validGrant({ boxes: 51 }).ok && !ON.validGrant({ boxes: -1 }).ok);
+  t('지원 박스: 없으면 0', ON.validGrant({ gold: 10 }).grant.boxes === 0);
+  let sent = null; const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); const b = !o.method || o.method === 'GET' ? { gold: 5, crystals: 0, stones: 0, boxes: 49, raid: false, at: 1 } : {}; return { ok: true, status: 200, json: async () => b }; };
+  const r = await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { boxes: 3 });
+  t('지원 박스: 받기 전 재지급은 합산 · 최대 50', r.ok && sent.boxes === 50 && sent.gold === 5);
+  sent = null;
+  globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); return { ok: true, status: 200, json: async () => null }; };
+  await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { gold: 100 });
+  t('지원 박스: 0개면 boxes 항목을 쓰지 않음', sent && !('boxes' in sent) && sent.gold === 100);
+  globalThis.fetch = realFetch;
+}
 // v2.45.1 히든 슬라임 대체 그림
 {
   const miss = JOKES.filter(j => !existsSync(new URL(`../assets/hint/slime_${j.key}.png`, import.meta.url))).map(j => j.key);

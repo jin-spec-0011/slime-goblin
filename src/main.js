@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.56.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.57.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1056,9 +1056,11 @@ async function checkGrant(tries = 0) {
     if (g && +g.at > (PROF.grantAt || 0)) {
       const gold = Math.max(0, +g.gold || 0), crys = Math.max(0, +g.crystals || 0), stones = Math.max(0, +g.stones || 0);
       PROF.gold += gold; PROF.crystals = (PROF.crystals || 0) + crys; PROF.stones = (PROF.stones || 0) + stones;
+      const boxes = Math.max(0, Math.min(50, Math.floor(+g.boxes || 0)));   // v2.57.0 📦 박스: 홈 오늘의 퀘스트 박스에 더함
+      if (boxes) questState(PROF, envDay()).boxes += boxes;
       if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
       PROF.grantAt = +g.at; saveProf(true);
-      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움'].filter(Boolean);
+      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `📦 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움'].filter(Boolean);
       showModal('🎁 운영자 지급', `<p>운영자가 보낸 선물이 도착했습니다.</p><p class="grantlist"><b>${items.join('<br>')}</b></p>${g.memo ? `<p style="color:var(--sub)">${escHtml(g.memo)}</p>` : ''}`, { okText: '받기', onOk: showHome });
       pushCloud(true); pushStats(true);
     }
