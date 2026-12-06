@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.55.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.56.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1245,9 +1245,10 @@ function showCoupon() {
     if (r.expired) setAcc(null);
     if (!r.ok) { if ($('cMsg')) { $('cMsg').classList.remove('ok'); $('cMsg').textContent = r.msg; } return; }
     PROF.gold += r.reward.gold; PROF.totalGold += r.reward.gold; PROF.crystals += r.reward.crystals; PROF.stones += r.reward.stones;
+    if (r.reward.boxes) questState(PROF, envDay()).boxes += r.reward.boxes;   // v2.56.0 📦 박스: 홈의 퀘스트 박스에 더함 (홈에서 열기)
     saveProf(true); setMods(ui.g, modsOf(PROF));
     closeModal();
-    showModal('🎉 쿠폰 보상', `<p>코드 <b>${escHtml(r.code)}</b></p><p style="font-size:18px">${escHtml(rewardText(r.reward))}</p>`, { okText: '확인', onOk: showHome });
+    showModal('🎉 쿠폰 보상', `<p>코드 <b>${escHtml(r.code)}</b></p><p style="font-size:18px">${escHtml(rewardText(r.reward))}</p>${r.reward.boxes ? '<p style="color:var(--sub)">📦 박스는 홈 화면의 오늘의 퀘스트에서 열 수 있어요.</p>' : ''}`, { okText: '확인', onOk: showHome });
   });
   setTimeout(() => { try { $('cCode').focus({ preventScroll: true }); } catch { /* 무시 */ } }, 50);
 }

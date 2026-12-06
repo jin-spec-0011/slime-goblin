@@ -384,7 +384,7 @@ export async function resetRaid(acc, boss) {
 }
 
 // ---------- 보상 코드 (쿠폰) ----------
-// 서버 구조: codes/{CODE} = { gold, crystals, stones, maxUses(0=무제한), used, expires(ms, 0=없음), active, memo, created }
+// 서버 구조: codes/{CODE} = { gold, crystals, stones, boxes(📦 박스, v2.56.0), maxUses(0=무제한), used, expires(ms, 0=없음), active, memo, created }
 //           redeemed/{uid}/{CODE} = 사용 시각   (계정당 1회)
 //           admins/{uid} = true                  (Firebase 콘솔에서 직접 지정)
 export const CODE_MIN = 4, CODE_MAX = 20;
@@ -403,8 +403,9 @@ export function codeState(c, now = Date.now()) {
   if (c.maxUses && (c.used || 0) >= c.maxUses) return { ok: false, msg: '선착순 수량이 모두 소진된 코드입니다.' };
   return { ok: true };
 }
-export const rewardOf = c => ({ gold: Math.max(0, Math.floor(+c?.gold || 0)), crystals: Math.max(0, Math.floor(+c?.crystals || 0)), stones: Math.max(0, Math.floor(+c?.stones || 0)) });
-export const rewardText = r => [r.gold ? `💰 골드 ${r.gold.toLocaleString()}` : '', r.crystals ? `💎 원소 결정 ${r.crystals}` : '', r.stones ? `🔮 현자의 돌 ${r.stones}` : ''].filter(Boolean).join(' · ') || '보상 없음';
+export const COUPON_BOX_MAX = 50;   // v2.56.0 쿠폰 1장당 📦 박스 최대 개수
+export const rewardOf = c => ({ gold: Math.max(0, Math.floor(+c?.gold || 0)), crystals: Math.max(0, Math.floor(+c?.crystals || 0)), stones: Math.max(0, Math.floor(+c?.stones || 0)), boxes: Math.max(0, Math.min(COUPON_BOX_MAX, Math.floor(+c?.boxes || 0))) });
+export const rewardText = r => [r.gold ? `💰 골드 ${r.gold.toLocaleString()}` : '', r.crystals ? `💎 원소 결정 ${r.crystals}` : '', r.stones ? `🔮 현자의 돌 ${r.stones}` : '', r.boxes ? `📦 박스 ${r.boxes}` : ''].filter(Boolean).join(' · ') || '보상 없음';
 
 export async function redeemCode(acc, raw) {
   const v = validCode(raw); if (!v.ok) return v;

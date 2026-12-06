@@ -292,6 +292,7 @@
           <label>💰 골드<input id="fGold" type="number" min="0" step="1" value="1000" inputmode="numeric"></label>
           <label>💎 원소 결정<input id="fCrys" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
           <label>🔮 현자의 돌<input id="fStone" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+          <label>📦 박스(상자) <small>0~50 · 플레이어가 홈에서 열기</small><input id="fBox" type="number" min="0" max="50" step="1" value="0" inputmode="numeric"></label>
           <label>사용 가능 횟수 <small>0 = 무제한</small><input id="fMax" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
           <label>만료일 <small>해당 날짜 23:59까지</small><input id="fExp" type="date"></label>
           <label>메모 <small>관리용</small><input id="fMemo" maxlength="60" placeholder="예: 오픈 기념"></label>
@@ -310,7 +311,7 @@
 </main>
 
 <script type="module">
-import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, ACCOUNT_KEY, listPlayers, hideFromRanking,
+import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, COUPON_BOX_MAX, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
   fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveMergePass, clearMergePass, adminDeletePlayer, fetchPresence, presenceState } from './src/online.js';
 import { seasonId, seasonNo, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './src/season.js';
@@ -728,13 +729,14 @@ $('reload').onclick = refresh;
 $('codeForm').addEventListener('submit', async e => {
   e.preventDefault();
   const v = validCode($('fCode').value); if (!v.ok) return msg('fMsg', v.msg);
-  const gold = +$('fGold').value || 0, crystals = +$('fCrys').value || 0, stones = +$('fStone').value || 0;
-  if (gold < 0 || crystals < 0 || stones < 0) return msg('fMsg', '보상은 0 이상이어야 합니다.');
-  if (!gold && !crystals && !stones) return msg('fMsg', '보상을 하나 이상 입력하세요.');
+  const gold = +$('fGold').value || 0, crystals = +$('fCrys').value || 0, stones = +$('fStone').value || 0, boxes = +$('fBox').value || 0;
+  if (gold < 0 || crystals < 0 || stones < 0 || boxes < 0) return msg('fMsg', '보상은 0 이상이어야 합니다.');
+  if (!Number.isInteger(boxes) || boxes > COUPON_BOX_MAX) return msg('fMsg', `📦 박스는 0~${COUPON_BOX_MAX}개 정수로 입력하세요.`);
+  if (!gold && !crystals && !stones && !boxes) return msg('fMsg', '보상을 하나 이상 입력하세요.');
   let expires = 0;
   if ($('fExp').value) { const [y, m, d] = $('fExp').value.split('-').map(Number); expires = new Date(y, m - 1, d, 23, 59, 59).getTime(); if (expires <= Date.now()) return msg('fMsg', '만료일이 이미 지났습니다.'); }
   $('fBtn').disabled = true; msg('fMsg', '만드는 중…', true);
-  const r = await saveCode(acc, v.code, { gold, crystals, stones, maxUses: +$('fMax').value || 0, expires, active: $('fActive').value === '1', memo: $('fMemo').value }, true);
+  const r = await saveCode(acc, v.code, { gold, crystals, stones, boxes, maxUses: +$('fMax').value || 0, expires, active: $('fActive').value === '1', memo: $('fMemo').value }, true);
   $('fBtn').disabled = false; if (r.account) keep(r.account);
   if (!r.ok) return msg('fMsg', r.msg);
   msg('fMsg', `${r.msg} · 플레이어는 홈 > 🎁 쿠폰에서 ${r.code} 입력`, true);

@@ -321,7 +321,7 @@ for (const c of CHAPTERS) {
   const now = Date.now(), base = { active: true, maxUses: 0, used: 0, expires: 0, gold: 500 };
   t('쿠폰: 사용 가능', ON.codeState(base, now).ok);
   t('쿠폰: 중지·만료·소진·없음 거부', !ON.codeState({ ...base, active: false }, now).ok && !ON.codeState({ ...base, expires: now - 1 }, now).ok && !ON.codeState({ ...base, maxUses: 3, used: 3 }, now).ok && !ON.codeState(null, now).ok);
-  t('쿠폰: 보상 정리 (음수·소수 방지)', JSON.stringify(ON.rewardOf({ gold: 1000.7, crystals: -3, stones: '2' })) === JSON.stringify({ gold: 1000, crystals: 0, stones: 2 }));
+  t('쿠폰: 보상 정리 (음수·소수 방지)', JSON.stringify(ON.rewardOf({ gold: 1000.7, crystals: -3, stones: '2' })) === JSON.stringify({ gold: 1000, crystals: 0, stones: 2, boxes: 0 }));
   t('쿠폰: 무작위 코드 형식', /^[A-Z2-9]{10}$/.test(ON.randomCode()) && ON.randomCode() !== ON.randomCode());
   t('업데이트 노트: 최신 버전 = 게임 버전', NOTES.NOTES[0].v === NOTES.LATEST_NOTE && NOTES.NOTES.every(n => n.v && n.items.length));
 }
@@ -1220,6 +1220,16 @@ for (const c of CHAPTERS) {
   const adm = await ON.deleteMyAccount({ uid: 'UID1', nick: 'kim잔' }, 'pw', dayOf, sidOf);
   t('본인 삭제: 운영자 계정은 거부', !adm.ok && !calls.some(c => c[1] === 'PATCH'));
   globalThis.fetch = realFetch;
+}
+// v2.56.0 쿠폰 보상 📦 상자
+{
+  const ON = await import('../src/online.js');
+  t('쿠폰 상자: 보상에 포함', ON.rewardOf({ gold: 10, boxes: 3 }).boxes === 3);
+  t('쿠폰 상자: 없으면 0 · 음수/소수 보정', ON.rewardOf({ gold: 1 }).boxes === 0 && ON.rewardOf({ boxes: -2 }).boxes === 0 && ON.rewardOf({ boxes: 2.7 }).boxes === 2);
+  t('쿠폰 상자: 최대 개수 제한', ON.rewardOf({ boxes: 999 }).boxes === ON.COUPON_BOX_MAX);
+  t('쿠폰 상자: 안내 문구', ON.rewardText({ gold: 0, crystals: 0, stones: 0, boxes: 2 }) === '📦 박스 2' && ON.rewardText(ON.rewardOf({ gold: 5, boxes: 1 })) === '💰 골드 5 · 📦 박스 1');
+  const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  t('쿠폰 상자: 규칙 변경 없이 저장 가능 (codes에 추가 필드 허용)', !JSON.stringify(rules.codes).includes('$other'));
 }
 // v2.45.1 히든 슬라임 대체 그림
 {
