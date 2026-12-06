@@ -54,6 +54,18 @@ export function raidBossOfSeason(sid) {
   return order[(w - 1) % WEEKS_PER_SEASON];
 }
 
+// v2.58.0 시즌 보상: 시즌(3주) 출석일수(접속 기록이 있는 날, 시작 월 05:00 ~ 마지막 토 17:00 = 20일)로 3주차 정산 때 한 번 지급 (레이드 참가 여부와 무관)
+export const SEASON_ATT_DAYS = 20;
+export const SEASON_ATT_TIERS = [{ days: 7, mul: 20, dia: 0, boxes: 0 }, { days: 14, mul: 40, dia: 10, boxes: 0 }, { days: 20, mul: 60, dia: 20, boxes: 1 }];
+export const isSeasonLastWeek = sid => weekInSeason(sid) === WEEKS_PER_SEASON;
+export const seasonFirstSid = sid => sid - (weekInSeason(sid) - 1);
+// 출석 판정에 쓰는 날짜 키 (engine.envDay 와 같은 공식: 활동 기록 activity/{day} 의 day) — 이 시즌 20일치
+export const seasonAttDays = sid => { const f = seasonFirstSid(sid), a = []; for (let k = 0; k < SEASON_ATT_DAYS; k++) a.push(Math.floor((seasonStart(f) + k * DAY + 12 * 3600000 + 3600000) / DAY)); return a; };
+export function seasonAttReward(count, att, cfg = GOLD_DEFAULT) {
+  let t = null; for (const x of SEASON_ATT_TIERS) if (count >= x.days) t = x;
+  if (!t) return null;
+  return { gold: goldBase(att, cfg) * t.mul, crystals: t.dia, boxes: t.boxes, tier: t.days };
+}
 export const TIERS = [30, 60, 90];                          // 단계 경계 (처치 = 4단계)
 export const SCORE_MAX = 160, KILL_BONUS_MAX = 60, RAID_SEC = 180;
 export const DIA_PER_DAY = 4;

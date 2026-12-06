@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.58.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.59.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1547,7 +1547,7 @@ function showRaid(after = showHome) {
   attTick();
   const st = raidState(), left = raidLeftToday(), open = raidOpenFor(), ss = seasonState(), base = goldBase(PROF.att, goldCfg());
   const head = raidOpen()
-    ? `<div class="season on">🗓 <b>${seasonLabel(ss.sid)}</b> 진행 중 · 토 17:00 마감까지 <b>${leftTime(seasonClose(ss.sid) - Date.now())}</b><br>이번 주 보스: <b>${BOSS_INFO[wb0()].icon} ${RAID_INFO[wb0()].name}</b> <small>(다음 주 보스는 월요일 05:00에 정해집니다)</small></div>`
+    ? `<div class="season on">🗓 <b>${seasonLabel(ss.sid)}</b> 진행 중 · 토 17:00 마감까지 <b>${leftTime(seasonClose(ss.sid) - Date.now())}</b><br>이번 주 보스: <b>${BOSS_INFO[wb0()].icon} ${RAID_INFO[wb0()].name}</b> <small>(다음 주 보스는 월요일 05:00에 정해집니다)</small><br><small>🎁 시즌 보상: 3주 출석 7일 💰 · 14일 💰+💎10 · 20일 💰+💎20+📦 (3주차 정산 때 지급)</small></div>`
     : `<div class="season off">🌙 <b>레이드 휴식</b> · 다음 시즌 <b>월요일 05:00</b> 시작 (${leftTime(nextOpen() - Date.now())} 남음)</div>`;
   const wb = weeklyBoss(), lockedRaid = !raidUnlocked();
   const cards = raidBossesNow().map(b => { const r = RAID_INFO[b], best = st.best[b];

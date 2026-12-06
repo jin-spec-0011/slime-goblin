@@ -1296,6 +1296,14 @@ for (const c of CHAPTERS) {
   const cnt = {}; seq.forEach(b => { cnt[b] = (cnt[b] || 0) + 1; });
   t('주간 보스: 3보스가 모두 나오고 한쪽으로 쏠리지 않음', ['king', 'giant', 'glutton'].every(b => cnt[b] > 70), JSON.stringify(cnt));
 }
+// v2.58.0 시즌 출석 보상
+{
+  const S = await import('../src/season.js');
+  const k = S.seasonAttDays(2971);
+  t('시즌 출석: 20일 · 연속 · 3주차도 같은 시즌 창', k.length === 20 && k.every((d, i) => !i || d === k[i - 1] + 1) && S.seasonAttDays(2969)[0] === k[0] && S.isSeasonLastWeek(2971) && !S.isSeasonLastWeek(2970));
+  const r = c => S.seasonAttReward(c, 0);
+  t('시즌 출석: 6일 이하 보상 없음 · 7/14/20일 단계', r(6) === null && r(7).gold === S.goldBase(0) * 20 && r(14).crystals === 10 && r(19).tier === 14 && r(20).crystals === 20 && r(20).boxes === 1);
+}
 // v2.50.1 시즌 번호는 1부터
 {
   const S = await import('../src/season.js');
