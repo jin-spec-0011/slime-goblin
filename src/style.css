@@ -587,3 +587,22 @@ table.odds tbody th { width: 7.6em; text-align: left; vertical-align: middle; pa
 table.odds tbody th small { display: block; color: var(--sub); font-weight: 600; font-size: 11px; margin-top: 2px; }
 table.odds td { padding: 6px; border-bottom: 1px solid rgba(255,255,255,.08); word-break: keep-all; }
 table.odds tr.g1 th, table.odds tr.g1 td { border-top: 1px solid var(--line); }
+
+/* v2.54.0 퀘스트 박스 열기 연출 */
+#chestFx { position: fixed; inset: 0; z-index: 3000; background: rgba(9, 14, 28, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; touch-action: manipulation; }
+#chestFx[hidden] { display: none; }
+#chestFx .cf-stage { position: relative; width: min(100%, 440px); height: min(68vh, 460px); overflow: hidden; border-radius: 16px; background: radial-gradient(ellipse at 50% 65%, #34415d, #111827 70%); isolation: isolate; }
+#chestFx canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+#chestFx .cf-chest { position: absolute; left: 50%; top: 55%; width: 180px; height: 140px; transform: translate(-50%, -50%); z-index: 2; filter: drop-shadow(0 12px 8px #0009); overflow: visible; }
+#chestFx .cf-lid { transform-origin: 90px 68px; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+#chestFx .cf-stage.open .cf-lid { animation: cfJelly .65s cubic-bezier(.2, .8, .2, 1) forwards; }
+@keyframes cfJelly { 0% { transform: scale(1); } 25% { transform: translateY(-9px) scale(1.08, .84); } 60% { transform: translateY(-40px) scale(.94, 1.06) rotate(-7deg); } 100% { transform: translateY(-34px) scale(1, .82) rotate(-9deg); } }
+#chestFx .cf-stage.charge .cf-chest { animation: cfShake .12s infinite alternate; filter: drop-shadow(0 0 20px #ffe89b); }
+@keyframes cfShake { from { transform: translate(-52%, -50%) rotate(-3deg); } to { transform: translate(-48%, -50%) rotate(3deg); } }
+#chestFx .cf-reward { position: absolute; z-index: 4; left: 0; right: 0; top: 12%; text-align: center; opacity: 0; transform: translateY(70px) scale(.6); transition: opacity .45s, transform .65s cubic-bezier(.2, .8, .2, 1); text-shadow: 0 2px 6px #000, 0 0 18px var(--glow, #fff); pointer-events: none; padding: 0 10px; }
+#chestFx .cf-stage.reveal .cf-reward { opacity: 1; transform: translateY(0) scale(1); }
+#chestFx .cf-reward b { display: block; font-size: 26px; line-height: 1.25; }
+#chestFx .cf-reward .cf-symbol { font-size: 48px; }
+#chestFx .cf-close { min-width: 160px; min-height: 52px; font-size: 17px; }
+#chestFx .cf-close[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #chestFx .cf-stage.charge .cf-chest { animation: none; } }

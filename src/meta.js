@@ -193,10 +193,11 @@ export function questState(p, day) {
   return q;
 }
 // kind: 'raid' | 'chap' → { stamped(오늘 처음 완료), box(박스 획득) }
-export function questProgress(p, day, kind) {
+// needRaid=false: 보스 레이드가 아직 잠긴 플레이어(챕터 3 미클리어)는 챕터 3회 클리어만으로 완료
+export function questProgress(p, day, kind, needRaid = true) {
   const q = questState(p, day), cap = QUEST[kind]; let stamped = false, box = false;
   if (q[kind] < cap) q[kind]++;
-  if (!q.done && q.raid >= QUEST.raid && q.chap >= QUEST.chap) {
+  if (!q.done && (q.raid >= QUEST.raid || !needRaid) && q.chap >= QUEST.chap) {
     q.done = true; stamped = true; q.stamps++; q.total++;
     if (q.stamps >= QUEST.stamps) { q.stamps -= QUEST.stamps; q.boxes++; box = true; }
   }

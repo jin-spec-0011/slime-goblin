@@ -181,7 +181,7 @@
   <!-- 👥 플레이어 -->
   <div class="view" id="v-players">
     <section class="card">
-      <div class="ch"><h2>플레이어 <small id="pCount" style="color:var(--sub);font-weight:400"></small><small id="pOnline" style="color:#4cd964;font-weight:700"></small></h2><button class="sm" id="pReload" type="button">↻ 새로고침</button></div>
+      <div class="ch"><h2>플레이어 <small id="pCount" style="color:var(--sub);font-weight:400"></small><small id="pOnline" style="color:#4cd964;font-weight:700"></small><small id="pQuest" style="color:var(--accent);font-weight:700"></small></h2><button class="sm" id="pReload" type="button">↻ 새로고침</button></div>
       <div class="tools">
         <label>닉네임 검색<input id="pSearch" placeholder="닉네임 일부" autocomplete="off"></label>
         <label>정렬<select id="pSort"><option value="online">🟢 접속 중 먼저</option><option value="at">🕒 최근 활동 순</option><option value="gold">💰 골드 많은 순</option><option value="crystals">💎 다이아 많은 순</option><option value="stones">🔮 현자의 돌 많은 순</option><option value="towerBest">🗼 탑 최고층 순</option><option value="chCleared">🗺 챕터 진행 순</option><option value="recipes">📜 레시피 많은 순</option><option value="prestiges">🔁 환생 많은 순</option><option value="att">📅 접속일 많은 순</option><option value="play7">⏱ 7일 플레이 순</option><option value="joined">🆕 최근 가입 순</option></select></label>
@@ -465,6 +465,13 @@ async function loadPlayers(force = true) {
   if (!r.ok) { $('pList').innerHTML = `<p class="empty">불러오지 못했습니다. ${esc(r.msg)}</p>`; return; }
   renderPlayers();
 }
+// v2.54.0 오늘의 퀘스트 진척 (레이드 3회 도전 + 챕터 3회 클리어 → 도장 5개 = 박스)
+function questText(s, has) {
+  if (!has || s.qDay === undefined) return '🎯 오늘 퀘스트 <b>-</b> <small>(새 버전 미접속)</small>';
+  if (s.qDay !== envDay()) return `🎯 오늘 퀘스트 <b>미진행</b> <small>(⚔ 0/3 · 🗺 0/3)</small> · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
+  const mark = (v, n) => `<b${v >= n ? ' style="color:var(--ok)"' : ''}>${v}/${n}</b>`;
+  return `🎯 오늘 퀘스트 ${s.qDone ? '<span class="pill on">✅ 완료</span>' : '<span class="pill exp">진행 중</span>'} ⚔ ${mark(s.qRaid | 0, 3)} · 🗺 ${mark(s.qChap | 0, 3)} · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
+}
 // v2.40.0 진행 현황 줄 (v2.40.0 이전 버전 플레이어는 '-')
 function progressRows(p) {
   const s = p.stats || {}, has = s.recipes !== undefined || s.chCleared !== undefined, d = v => (has ? num(v || 0) : '-');
@@ -474,7 +481,7 @@ function progressRows(p) {
     <span>💚 <b>${d(s.emerald)}</b> · 🌀 메가 <b>Lv${d(s.megaUp)}</b> · 🔁 환생 <b>${d(s.prestiges)}</b></span><span>🧩 기회 <b>${d(s.preChance)}</b> <small>조각 ${d(s.frag)}/10</small></span>
     <span>📅 접속 <b>${d(s.att)}일</b></span><span>⬆ 강화 <b>${d(s.upSum)}</b> · 🔥 <b>${d(s.burn)}</b></span>
     <span>⏱ 7일 <b>${a ? mins(a.sec) : '-'}</b> · ⚔ <b>${a ? a.raid : 0}회</b></span><span>☁ 저장 <b>${s.cloudAt ? fmtTime(s.cloudAt) : '-'}</b></span>
-    <span class="full">${gtxt}</span>`;
+    <span class="full">${questText(s, has)}</span><span class="full">${gtxt}</span>`;
 }
 function renderPlayers() {
   const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value, flagOnly = $('pFlagOnly').checked;
@@ -482,6 +489,7 @@ function renderPlayers() {
   const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q)) && (!flagOnly || p.flags.length)).sort((a, b) => val(b) - val(a));
   $('pCount').textContent = `· ${list.length} / ${players.length}명`;
   queueMicrotask(updatePresence);
+  { const td = envDay(), done = players.filter(p => p.stats?.qDay === td && p.stats?.qDone).length, going = players.filter(p => p.stats?.qDay === td && !p.stats?.qDone && ((p.stats.qRaid | 0) + (p.stats.qChap | 0)) > 0).length; $('pQuest').textContent = ` · 🎯 오늘 완료 ${done}명 · 진행 중 ${going}명`; }
   $('pList').innerHTML = list.length ? list.map(p => {
     const s = p.stats;
     return `<div class="pcard${p.flags.length ? ' flag' : ''}" data-uid="${esc(p.uid)}">

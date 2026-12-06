@@ -484,6 +484,8 @@ export const statsOf = p => ({
   chCleared: nn(p?.chCleared), chOpen: nn(p?.chOpen), recipes: nn(Array.isArray(p?.recipes) ? p.recipes.length : p?.recipes), rpiece: nn(p?.rpiece),
   emerald: nn(p?.emerald), megaUp: nn(p?.megaUp), prestiges: nn(p?.prestiges), preChance: nn(p?.preChance), frag: nn(p?.frag), att: nn(p?.att),
   upSum: nn(p?.upSum), burn: nn(p?.burn), cloudAt: nn(p?.cloudAt),
+  // v2.54.0 오늘의 퀘스트 진척 (운영자 페이지)
+  qDay: nn(p?.quest?.day), qRaid: nn(p?.quest?.raid), qChap: nn(p?.quest?.chap), qDone: p?.quest?.done ? 1 : 0, qStamps: nn(p?.quest?.stamps), qBoxes: nn(p?.quest?.boxes),
 });
 export async function syncStats(acc, profile, force = false) {
   if (!acc) return { ok: false, msg: '로그인이 필요합니다.' };

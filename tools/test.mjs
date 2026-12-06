@@ -1303,4 +1303,25 @@ for (const c of CHAPTERS) {
   t('규칙: presence 본인만 쓰기 · 운영자만 읽기 · 숫자 시각만', /admins/.test(R.presence['.read']) && /auth.uid === \$uid/.test(R.presence.$uid['.write']) && /isNumber/.test(R.presence.$uid['.validate']));
   t('플레이어 삭제 시 접속 신호도 삭제', ON.deletePathsOf('U', 'N')['presence/U'] === null);
 }
+// v2.54.0 퀘스트: 레이드 잠금 중 면제 · 통계 · 해금 기준
+{
+  const M = META, p = M.newProfile(), D = 30000;
+  M.questProgress(p, D, 'chap', false); M.questProgress(p, D, 'chap', false);
+  const r = M.questProgress(p, D, 'chap', false);
+  t('퀘스트: 레이드가 잠긴 플레이어는 챕터 3회만으로 완료', r.stamped && p.quest.done && p.quest.stamps === 1 && p.quest.raid === 0);
+  const q2 = M.newProfile(); for (let i = 0; i < 3; i++) M.questProgress(q2, D, 'chap', true);
+  t('퀘스트: 레이드가 열린 플레이어는 레이드도 필요', !q2.quest.done);
+  const ON = await import('../src/online.js');
+  const st = ON.statsOf({ gold: 1, crystals: 1, stones: 1, towerBest: 1, quest: { day: D, raid: 2, chap: 3, done: false, stamps: 4, boxes: 1 } });
+  t('통계: 오늘 퀘스트 진척 필드', st.qDay === D && st.qRaid === 2 && st.qChap === 3 && st.qDone === 0 && st.qStamps === 4 && st.qBoxes === 1);
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  t('해금: 보스 레이드 챕터 3 · 무한의 탑 챕터 5 · 잠겨도 순위는 열람', main.includes('RAID_UNLOCK_CH = 3') && main.includes('unlocked() > RAID_UNLOCK_CH') && main.includes('unlocked() > CORE_CHAPTERS') && main.includes("$('hRaid').onclick = () => { closeModal(); showRaid(); }"));
+}
+// v2.54.0 박스 열기 연출
+{
+  const CF = await import('../src/chestfx.js');
+  t('박스 연출 등급: 1% 전설 · 5% 희귀 · 12% 이하 고급 · 그 외 일반', CF.chestTier(1) === 3 && CF.chestTier(5) === 2 && CF.chestTier(12) === 1 && CF.chestTier(8) === 1 && CF.chestTier(18) === 0 && CF.chestTier(20) === 0);
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  t('박스 연출 모듈이 오프라인 캐시 목록에 포함', sw.includes('./src/chestfx.js'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
