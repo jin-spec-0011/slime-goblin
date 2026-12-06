@@ -1,0 +1,445 @@
+// 운영자 페이지 스크립트 (CSP: 인라인 스크립트 금지 → 별도 파일, v2.60.0)
+import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, COUPON_BOX_MAX, ACCOUNT_KEY, listPlayers, hideFromRanking,
+  fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveMergePass, clearMergePass, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
+import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
+import { envDay } from './engine.js';
+import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass } from './meta.js';
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => (v === undefined || v === null ? '-' : Number(v).toLocaleString());
+const msg = (id, t, ok = false) => { $(id).textContent = t || ''; $(id).classList.toggle('ok', ok); };
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+const pad = n => String(n).padStart(2, '0');
+const fmtDate = ms => { if (!ms) return '기한 없음'; const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fmtTime = ms => { if (!ms) return '-'; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const since = ms => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+const toLocalInput = ms => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fromLocalInput = v => (v ? new Date(v).getTime() : 0);
+const mins = sec => (sec >= 3600 ? `${(sec / 3600).toFixed(1)}시간` : `${Math.round(sec / 60)}분`);
+// 두 번 눌러 확정 (3초 안에)
+function confirmTwice(b, label) {
+  if (b.dataset.confirm === '1') { b.dataset.confirm = ''; return true; }
+  b.dataset.confirm = '1'; const t0 = b.dataset.label || b.textContent; b.dataset.label = t0; b.textContent = label;
+  setTimeout(() => { if (b.isConnected && b.dataset.confirm === '1') { b.dataset.confirm = ''; b.textContent = t0; } }, 3000);
+  return false;
+}
+const restore = b => { if (b.dataset.label) b.textContent = b.dataset.label; b.dataset.confirm = ''; b.disabled = false; };
+
+// ---------- 세션 (게임 로그인과 분리된 키) ----------
+const ADMIN_KEY = 'esd.adminAccount';
+const store = { getItem: k => { try { return localStorage.getItem(k === ACCOUNT_KEY ? ADMIN_KEY : k); } catch { return null; } },
+                setItem: (k, v) => { try { localStorage.setItem(k === ACCOUNT_KEY ? ADMIN_KEY : k, v); } catch { /* 무시 */ } } };
+let acc = null; try { acc = JSON.parse(store.getItem(ACCOUNT_KEY) || 'null'); } catch { acc = null; }
+const keep = a => { if (a) { acc = a; store.setItem(ACCOUNT_KEY, JSON.stringify(a)); } };
+function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catch { /* 무시 */ } location.reload(); }
+
+// ---------- 탭 ----------
+const loaded = {};
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); }, ops: () => { loadOps(); loadMergePass(); }, coupon: () => refresh() };
+function openTab(tab) {
+  if (!LOADERS[tab]) tab = 'dash';
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === `v-${tab}`));
+  if (location.hash !== `#${tab}`) history.replaceState(null, '', `#${tab}`);
+  if (!loaded[tab]) { loaded[tab] = true; LOADERS[tab](); }
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) openTab(b.dataset.tab); });
+
+async function enter() {
+  const r = await isAdmin(acc);
+  if (r.account) keep(r.account);
+  if (!r.ok) { show('loginCard', true); msg('lMsg', r.msg); return; }
+  show('loginCard', false);
+  $('who').innerHTML = `👤 <b>${esc(acc.nick)}</b> · <a href="#" id="out2" style="color:var(--sub)">로그아웃</a>`;
+  show('who', true); $('out2').onclick = e => { e.preventDefault(); logout(); };
+  if (!r.admin) { $('myUid').textContent = acc.uid; show('notAdmin', true); return; }
+  show('tabs', true);
+  $('fCode').value = randomCode();
+  openTab(location.hash.slice(1));
+  hideFromRanking(acc).then(h => { if (h.account) keep(h.account); });   // 운영자 기록은 모든 랭킹에서 비공개
+}
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('lBtn').disabled = true; msg('lMsg', '로그인 중…', true);
+  const r = await signIn($('lNick').value, $('lPw').value);
+  $('lBtn').disabled = false;
+  if (!r.ok) return msg('lMsg', r.msg);
+  keep(r.account); msg('lMsg', ''); enter();
+});
+$('out1').onclick = logout;
+$('copyUid').onclick = async () => { try { await navigator.clipboard.writeText(acc.uid); $('copyUid').textContent = '복사됨'; } catch { $('copyUid').textContent = '길게 눌러 복사하세요'; } };
+
+// ---------- 플레이어 데이터 (대시보드 · 플레이어 탭 공용) ----------
+let players = [], playersAt = 0;
+async function getPlayers(force = false) {
+  if (!force && players.length && Date.now() - playersAt < 60000) return { ok: true };
+  const r = await listPlayers(acc); if (r.account) keep(r.account);
+  if (r.ok) { players = r.list.filter(p => p.uid !== acc.uid); playersAt = Date.now(); markFlags(); }
+  return r;
+}
+// 재화 이상치: 가입 후 하루 평균 보유량이 중앙값의 10배 초과 + 기준량 이상
+const FLAG_RULES = [['gold', '💰 골드', 1e7], ['crystals', '💎 다이아', 500], ['stones', '🔮 현자의 돌', 50], ['towerBest', '🗼 탑', 100]];
+function markFlags() {
+  const days = p => Math.max(1, (Date.now() - (p.joined || Date.now())) / 86400000);
+  const withStats = players.filter(p => p.stats);
+  const median = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+  for (const p of players) p.flags = [];
+  for (const [k, label, floor] of FLAG_RULES) {
+    const m = median(withStats.map(p => (+p.stats[k] || 0) / days(p)));
+    for (const p of withStats) {
+      const v = +p.stats[k] || 0, rate = v / days(p);
+      if (v >= floor && rate > Math.max(m * 10, 1e-9)) p.flags.push(`${label} ${num(Math.round(v))} · 하루 평균 ${num(Math.round(rate))}${m > 0 ? ` (중앙값의 ${Math.round(rate / m)}배)` : ''}`);
+    }
+  }
+}
+
+// ---------- 📊 대시보드 ----------
+async function loadDash() {
+  msg('dMsg', '');
+  const today = envDay(), from = today - 13;
+  const [pr, ar, sr] = await Promise.all([getPlayers(true), fetchActivity(acc, from), countSaves(acc)]);
+  if (ar.account) keep(ar.account);
+  if (pr.ok) {
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0); const week = Date.now() - 7 * 86400000;
+    $('kTotal').innerHTML = `${players.length.toLocaleString()}<small> 명</small>`;
+    $('kToday').innerHTML = `${players.filter(p => (p.joined || 0) >= day0.getTime()).length}<small> 명</small>`;
+    $('kActive').innerHTML = `${players.filter(p => (p.stats?.at || 0) >= week).length}<small> 명</small>`;
+    const nf = players.filter(p => p.flags.length).length;
+    $('kFlag').innerHTML = `${nf}<small> 명</small>`; $('kFlagBox').classList.toggle('alert', nf > 0);
+  } else msg('dMsg', `플레이어 목록을 불러오지 못했습니다. ${pr.msg || ''}`);
+  $('kSaves').innerHTML = sr.ok ? `${sr.n}<small> 명</small>` : '-';
+  if (!ar.ok) { $('dTable').innerHTML = `<tr><td colspan="5" class="empty">이용 지표를 불러오지 못했습니다. ${esc(ar.msg)}<br><small>보안 규칙(v2.34.0)을 게시했는지 확인하세요.</small></td></tr>`; ['kDau', 'kAvg', 'kRaid'].forEach(id => { $(id).textContent = '-'; }); $('chart').innerHTML = ''; $('chartX').innerHTML = ''; return; }
+  const rows = [];
+  for (let d = from; d <= today; d++) {
+    const users = Object.entries(ar.days[d] || {}).filter(([uid]) => uid !== acc.uid).map(([, v]) => v);
+    const sec = users.reduce((s, v) => s + (+v?.sec || 0), 0), raid = users.reduce((s, v) => s + (+v?.raid || 0), 0);
+    const label = new Date(Date.now() - (today - d) * 86400000);
+    rows.push({ d, n: users.length, sec, raid, avg: users.length ? sec / users.length : 0, label: `${label.getMonth() + 1}/${label.getDate()}`, short: `${label.getDate()}` });
+  }
+  const t = rows[rows.length - 1];
+  $('kDau').innerHTML = `${t.n}<small> 명</small>`; $('kAvg').textContent = t.n ? mins(t.avg) : '-'; $('kRaid').innerHTML = `${t.raid}<small> 회</small>`;
+  const max = Math.max(1, ...rows.map(r => r.n));
+  $('chart').innerHTML = rows.map(r => `<div class="col${r.d === today ? ' today' : ''}"><span class="v">${r.n || ''}</span><div class="bar" style="height:${Math.round(r.n / max * 100)}%" title="${r.label} ${r.n}명"></div></div>`).join('');
+  $('chartX').innerHTML = rows.map(r => `<span>${r.short}</span>`).join('');   // 폰 폭에서 겹치지 않게 일(日)만
+  $('dTable').innerHTML = rows.slice().reverse().map(r => `<tr><td>${r.label}${r.d === today ? ' <span class="pill exp">오늘</span>' : ''}</td><td class="num">${r.n}</td><td class="num">${r.sec ? mins(r.sec) : '-'}</td><td class="num">${r.n ? mins(r.avg) : '-'}</td><td class="num">${r.raid}</td></tr>`).join('');
+}
+$('dReload').onclick = loadDash;
+
+// ---------- 👥 플레이어 ----------
+let act7 = {};   // v2.40.0 최근 7일 플레이 초 · 레이드 수 (uid별)
+async function loadAct7() {
+  const today = envDay(), r = await fetchActivity(acc, today - 6); if (r.account) keep(r.account); act7 = {};
+  if (r.ok) for (const day of Object.values(r.days || {})) for (const [uid, v] of Object.entries(day || {})) { const a = act7[uid] ||= { sec: 0, raid: 0, days: 0 }; a.sec += +v?.sec || 0; a.raid += +v?.raid || 0; a.days++; }
+}
+let presence = {};   // v2.52.0 uid → 마지막 접속 신호 시각
+const presLabel = at => { const st = presenceState(at); return { st, text: st === 'on' ? '🟢 접속 중' : at ? `${st === 'recent' ? '🟡' : '⚪'} ${since(at)}` : '⚪ 신호 없음' }; };
+function updatePresence() {   // 목록을 다시 그리지 않고 점 · 접속 인원만 갱신 (열어 둔 지원 창 · 스크롤 유지)
+  let on = 0;
+  for (const card of document.querySelectorAll('#pList .pcard')) {
+    const uid = card.dataset.uid, at = presence[uid], pl = presLabel(at), dot = card.querySelector('.pdot'), tx = card.querySelector('.pstate');
+    if (pl.st === 'on') on++;
+    if (dot) dot.className = `pdot ${pl.st}`; if (tx) { tx.textContent = pl.text; tx.className = `pstate ${pl.st}`; }
+  }
+  const c = $('pOnline'); if (c) c.textContent = `· 🟢 ${on}명 접속 중`;
+}
+setInterval(async () => {
+  if (!acc || document.hidden || !$('v-players')?.classList.contains('on')) return;
+  const pr = await fetchPresence(acc); if (pr?.account) keep(pr.account); if (pr?.ok) { presence = pr.map; updatePresence(); }
+}, 30000);
+async function loadPlayers(force = true) {
+  msg('pMsg', ''); $('pList').innerHTML = '<p class="empty">불러오는 중…</p>';
+  const [r, , pr] = await Promise.all([getPlayers(force), loadAct7(), fetchPresence(acc)]);
+  if (pr?.account) keep(pr.account); presence = pr?.map || {};
+  if (!r.ok) { $('pList').innerHTML = `<p class="empty">불러오지 못했습니다. ${esc(r.msg)}</p>`; return; }
+  renderPlayers();
+}
+// v2.54.0 오늘의 퀘스트 진척 (레이드 3회 도전 + 챕터 3회 클리어 → 도장 5개 = 박스)
+function questText(s, has) {
+  if (!has || s.qDay === undefined) return '🎯 오늘 퀘스트 <b>-</b> <small>(새 버전 미접속)</small>';
+  if (s.qDay !== envDay()) return `🎯 오늘 퀘스트 <b>미진행</b> <small>(⚔ 0/3 · 🗺 0/3)</small> · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
+  const mark = (v, n) => `<b${v >= n ? ' style="color:var(--ok)"' : ''}>${v}/${n}</b>`;
+  return `🎯 오늘 퀘스트 ${s.qDone ? '<span class="pill on">✅ 완료</span>' : '<span class="pill exp">진행 중</span>'} ⚔ ${mark(s.qRaid | 0, 3)} · 🗺 ${mark(s.qChap | 0, 3)} · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
+}
+// v2.40.0 진행 현황 줄 (v2.40.0 이전 버전 플레이어는 '-')
+function progressRows(p) {
+  const s = p.stats || {}, has = s.recipes !== undefined || s.chCleared !== undefined, d = v => (has ? num(v || 0) : '-');
+  const a = act7[p.uid], g = p.grant;
+  const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.boxes && `📦${g.boxes}`, g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
+  return `<span>🗺 챕터 <b>${d(s.chCleared)}/10</b>${s.chOpen ? ` <small>(열림 ${s.chOpen})</small>` : ''}</span><span>📜 레시피 <b>${d(s.recipes)}/39</b> <small>조각 ${d(s.rpiece)}개</small></span>
+    <span>💚 <b>${d(s.emerald)}</b> · 🌀 메가 <b>Lv${d(s.megaUp)}</b> · 🔁 환생 <b>${d(s.prestiges)}</b></span><span>🧩 기회 <b>${d(s.preChance)}</b> <small>조각 ${d(s.frag)}/10</small></span>
+    <span>📅 접속 <b>${d(s.att)}일</b></span><span>⬆ 강화 <b>${d(s.upSum)}</b> · 🔥 <b>${d(s.burn)}</b></span>
+    <span>⏱ 7일 <b>${a ? mins(a.sec) : '-'}</b> · ⚔ <b>${a ? a.raid : 0}회</b></span><span>☁ 저장 <b>${s.cloudAt ? fmtTime(s.cloudAt) : '-'}</b></span>
+    <span class="full">${questText(s, has)}</span><span class="full">${gtxt}</span>`;
+}
+function renderPlayers() {
+  const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value, flagOnly = $('pFlagOnly').checked;
+  const val = p => (key === 'online' ? (presence[p.uid] || p.stats?.at || 0) : key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : key === 'play7' ? act7[p.uid]?.sec : p.stats?.[key]) || 0;
+  const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q)) && (!flagOnly || p.flags.length)).sort((a, b) => val(b) - val(a));
+  $('pCount').textContent = `· ${list.length} / ${players.length}명`;
+  queueMicrotask(updatePresence);
+  { const td = envDay(), done = players.filter(p => p.stats?.qDay === td && p.stats?.qDone).length, going = players.filter(p => p.stats?.qDay === td && !p.stats?.qDone && ((p.stats.qRaid | 0) + (p.stats.qChap | 0)) > 0).length; $('pQuest').textContent = ` · 🎯 오늘 완료 ${done}명 · 진행 중 ${going}명`; }
+  $('pList').innerHTML = list.length ? list.map(p => {
+    const s = p.stats;
+    return `<div class="pcard${p.flags.length ? ' flag' : ''}" data-uid="${esc(p.uid)}">
+      <div class="pc-id"><span class="pdot ${presenceState(presence[p.uid])}" title="접속 상태"></span><b>${esc(p.nick)}</b><span class="pstate ${presenceState(presence[p.uid])}">${presLabel(presence[p.uid]).text}</span>${p.flags.length ? '<span class="pill off">⚠ 이상치</span>' : ''}${s ? '' : '<span class="pill exp">미동기화</span>'}</div>
+      <div class="pc-stats"><span>💰 골드 <b>${num(s?.gold)}</b></span><span>🗼 탑 <b>${s ? `${s.towerBest}F` : '-'}</b></span><span>💎 다이아 <b>${num(s?.crystals)}</b></span><span>🔮 돌 <b>${num(s?.stones)}</b></span></div>
+      <div class="pc-more">${progressRows(p)}</div>
+      <div class="pc-time">🆕 가입 ${p.joined ? fmtDate(p.joined) : '-'} · 🕒 최종 접속 ${s?.at ? since(s.at) : '-'}</div>
+      ${p.flags.length ? `<div class="reasons">${p.flags.map(esc).join('<br>')}</div>` : ''}
+      <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button><button class="sm warn" data-act="del" type="button">🗑 삭제</button></div>
+      <div class="gpanel hidden">
+        <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>📦 박스<input data-f="boxes" type="number" min="0" max="50" step="1" inputmode="numeric" placeholder="0"></label></div>
+        <label class="chk"><input data-f="raid" type="checkbox"> ⚔ 오늘 레이드 도전 3회 다시 채우기</label>
+        <label>메시지 <small>플레이어에게 표시 · 60자</small><input data-f="memo" maxlength="60" placeholder="예: 오류 보상입니다"></label>
+        <div class="row"><button class="go sm" data-act="send" type="button">보내기</button><button class="sm" data-act="close" type="button">닫기</button></div>
+        <p class="msg" data-msg></p>
+      </div>
+    </div>`;
+  }).join('') : '<p class="empty">조건에 맞는 플레이어가 없습니다.</p>';
+}
+// v2.45.0 플레이어 삭제: 팝업에서 아이디(닉네임)를 똑같이 입력해야 삭제 버튼이 켜진다
+function openDelete(p) {
+  if (!p) return;
+  if (p.uid === acc.uid) { msg('pMsg', '내 계정은 삭제할 수 없습니다.'); return; }
+  const s = p.stats, el = document.createElement('div'); el.className = 'dlgback';
+  el.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+    <h3 id="dTitle">🗑 플레이어 삭제</h3>
+    <div class="who2">삭제할 아이디<br><b>${esc(p.nick)}</b><br><small>${s ? `💰 ${num(s.gold)} · 💎 ${num(s.crystals)} · 🔮 ${num(s.stones)} · 🗼 ${s.towerBest}F` : '진행 정보 없음'} · 가입 ${p.joined ? fmtDate(p.joined) : '-'}</small></div>
+    <ul><li>계정 정보 · ☁ 저장 · 랭킹 · 레이드 · 시즌 기록 · 접속 기록이 <b>모두 삭제되며 되돌릴 수 없습니다.</b></li><li>닉네임 사용이 풀리고, 이 계정으로는 더 이상 로그인할 수 없습니다.</li></ul>
+    <label>확인을 위해 아이디를 똑같이 입력하세요<input id="dNick" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(p.nick)}"></label>
+    <p class="msg" id="dMsg2"></p>
+    <div class="row"><button class="danger" id="dGo" type="button" disabled>삭제하기</button><button id="dNo" type="button">취소</button></div></div>`;
+  document.body.appendChild(el);
+  const inp = el.querySelector('#dNick'), go = el.querySelector('#dGo'), out = el.querySelector('#dMsg2');
+  const same = () => inp.value.normalize('NFC').trim() === String(p.nick).normalize('NFC').trim();
+  const close = () => el.remove();
+  inp.addEventListener('input', () => { go.disabled = !same(); out.textContent = ''; });
+  el.querySelector('#dNo').onclick = close;
+  el.addEventListener('click', ev => { if (ev.target === el) close(); });
+  el.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); if (ev.key === 'Enter' && same()) go.click(); });
+  go.onclick = async () => {
+    if (!same()) return;
+    go.disabled = true; go.textContent = '삭제 중…';
+    const cur = seasonId(), sids = [...Array(14).keys()].map(i => cur - i).filter(v => v > 0);
+    const r = await adminDeletePlayer(acc, p.uid, p.nick, sids); if (r.account) keep(r.account);
+    if (!r.ok) { out.textContent = `삭제 실패: ${r.msg}`; go.disabled = false; go.textContent = '삭제하기'; return; }
+    close(); players = players.filter(v => v.uid !== p.uid); renderPlayers();
+    msg('pMsg', `🗑 ${p.nick} 계정 데이터를 삭제했습니다.`, true);
+  };
+  inp.focus();
+}
+$('pList').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const card = b.closest('.pcard'), panel = card.querySelector('.gpanel'), out = card.querySelector('[data-msg]');
+  if (b.dataset.act === 'grant') { panel.classList.toggle('hidden'); return; }
+  if (b.dataset.act === 'del') { openDelete(players.find(p => p.uid === card.dataset.uid)); return; }
+  if (b.dataset.act === 'close') { panel.classList.add('hidden'); return; }
+  const f = k => card.querySelector(`[data-f="${k}"]`);
+  const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, boxes: +f('boxes').value || 0, raid: f('raid').checked, memo: f('memo').value };
+  const nick = players.find(p => p.uid === card.dataset.uid)?.nick || '';
+  if (!confirmTwice(b, `${nick}에게 보낼까요?`)) return;
+  b.disabled = true; out.textContent = '보내는 중…'; out.classList.add('ok');
+  const r = await sendGrant(acc, card.dataset.uid, g); if (r.account) keep(r.account); restore(b);
+  out.classList.toggle('ok', !!r.ok);
+  out.textContent = r.ok ? `보냈습니다${r.merged ? ' (받기 전 지급과 합산)' : ''}. 플레이어가 홈 화면에서 받습니다.` : r.msg;
+  if (r.ok) card.querySelectorAll('.gpanel input').forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = ''; });
+});
+$('pReload').onclick = () => loadPlayers(true);
+$('pSearch').addEventListener('input', renderPlayers);
+$('pSort').addEventListener('change', renderPlayers);
+$('pFlagOnly').addEventListener('change', renderPlayers);
+
+// ---------- 🏆 랭킹 ----------
+const RAID_NAME = { king: '👑 고블린 왕', giant: '🪓 오우거', glutton: '😋 폭식' };
+let rankKind = 'tower';
+async function loadRank(keepMsg = false) {
+  if (!keepMsg) msg('kMsg', ''); $('kList').innerHTML = '<tr><td class="empty">불러오는 중…</td></tr>';
+  const tower = rankKind === 'tower';
+  $('kHead').innerHTML = tower ? '<tr><th>순위</th><th>닉네임</th><th class="num">최고 층</th><th class="num">🔮 돌</th><th>기록 시각</th><th></th></tr>' : '<tr><th>순위</th><th>닉네임</th><th class="num">처치 시간</th><th></th></tr>';
+  show('kAllRow', !tower);
+  const r = tower ? await fetchTowerAll() : await fetchRaidRanking(rankKind, 1000);
+  if (!r.ok) { $('kList').innerHTML = `<tr><td colspan="6" class="empty">불러오지 못했습니다. ${esc(r.msg)}</td></tr>`; return; }
+  if (!r.list.length) { $('kList').innerHTML = '<tr><td colspan="6" class="empty">기록이 없습니다.</td></tr>'; $('kAll').disabled = true; return; }
+  $('kAll').disabled = false;
+  $('kList').innerHTML = r.list.map((v, i) => `<tr><td>${i + 1}</td><td>${esc(v.nick)}</td>${tower ? `<td class="num">${v.floor}F</td><td class="num">${v.stones || '-'}</td><td>${fmtTime(v.at)}</td>` : `<td class="num">${v.sec}초</td>`}<td><button class="sm warn" data-del="${esc(v.uid)}" data-nick="${esc(v.nick)}" type="button">삭제</button></td></tr>`).join('');
+}
+$('kSeg').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; rankKind = b.dataset.k; $('kSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('kAll').dataset.label = ''; $('kAll').textContent = `🗑 ${RAID_NAME[rankKind] || ''} 기록 전체 삭제`; loadRank(); });
+$('kList').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-del]'); if (!b) return;
+  if (!confirmTwice(b, '정말?')) return;
+  b.disabled = true; const r = await deleteRankEntry(acc, rankKind, b.dataset.del); if (r.account) keep(r.account);
+  msg('kMsg', r.ok ? `${b.dataset.nick} 기록을 삭제했습니다.` : `삭제 실패: ${r.msg}`, r.ok); loadRank(true);
+});
+$('kAll').onclick = async () => {
+  const b = $('kAll'); if (rankKind === 'tower' || !confirmTwice(b, `정말 ${RAID_NAME[rankKind]} 기록을 모두 삭제?`)) return;
+  b.disabled = true; const r = await resetRaid(acc, rankKind); if (r.account) keep(r.account); restore(b);
+  msg('kMsg', r.ok ? `${RAID_NAME[rankKind]} 기록을 모두 삭제했습니다.` : `삭제 실패: ${r.msg}`, r.ok); loadRank(true);
+};
+$('kReload').onclick = () => loadRank();
+
+// ---------- ⚔ 레이드 ----------
+async function loadRaid() {
+  msg('sMsg', '');
+  const sid = seasonId(), open = raidOpen(), left = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)}일 ${Math.floor((m % 1440) / 60)}시간` : `${Math.floor(m / 60)}시간 ${m % 60}분`; };
+  $('sHead').innerHTML = open ? `🗓 <b>${seasonLabel(sid)}</b> 진행 중 · ${fmtTime(seasonStart(sid))} ~ ${fmtTime(seasonClose(sid))} · 마감까지 <b>${left(seasonClose(sid) - Date.now())}</b>`
+    : `🌙 휴식 중 · ${seasonLabel(sid)} 마감됨 · 다음 시즌 ${fmtTime(nextOpen())} 시작 (${left(nextOpen() - Date.now())} 남음)`;
+  $('sBoards').innerHTML = '<p class="empty">불러오는 중…</p>';
+  const rows = await Promise.all(RAID_BOSSES.map(async b => ({ b, r: await fetchSeason(sid, b, 200) })));
+  $('sBoards').innerHTML = rows.map(({ b, r }) => {
+    const list = r.ok ? r.list : [];
+    return `<h3 style="font-size:14px;margin:12px 0 4px">${RAID_NAME[b]} <small style="color:var(--sub);font-weight:400">${r.ok ? `${list.length}명 참여` : esc(r.msg)}</small></h3>
+      ${list.length ? `<div class="scroll"><table><thead><tr><th>순위</th><th>닉네임</th><th class="num">점수</th><th class="num">판</th><th class="num">도전 일수</th><th></th></tr></thead><tbody>${list.slice(0, 10).map((v, i) => `<tr><td>${i + 1}${i < RANK_DIA.length ? ` 💎${RANK_DIA[i]}` : ''}</td><td>${esc(v.nick)}</td><td class="num">${v.score.toLocaleString()}</td><td class="num">${v.n}</td><td class="num">${[0, 1, 2, 3, 4, 5].filter(k => v.days & (1 << k)).length}</td><td><button class="sm warn" data-sdel="${esc(v.uid)}" data-boss="${b}" data-nick="${esc(v.nick)}" type="button">삭제</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">아직 기록이 없습니다.</p>'}`;
+  }).join('');
+  // 지난 정산
+  const ls = settleTarget(), res = await fetchSeasonResult(ls), R = res.result;
+  $('sLast').innerHTML = !res.ok ? `<p class="empty">불러오지 못했습니다. ${esc(res.msg)}</p>` : !R ? `<p class="hint">${seasonLabel(ls)} 정산 기록이 아직 없습니다.${raidOpen() ? '' : ' (토 17:00 이후 자동 실행 · 늦으면 GitHub에서 수동 실행)'}</p>`
+    : `<p><b>${seasonLabel(ls)}</b> ${R.done ? '<span class="pill on">완료</span>' : '<span class="pill exp">진행 중 · 실패분 재실행 필요</span>'} · ${fmtTime(R.at)} · 참가상 ${R.participants || 0}명 · 지급 ${Object.values(R.grants || {}).filter(g => g.sent).length}/${Object.keys(R.grants || {}).length}명</p>
+       <div class="scroll"><table><thead><tr><th>보스</th><th>1위</th><th>2위</th><th>3위</th></tr></thead><tbody>${RAID_BOSSES.map(b => `<tr><td>${RAID_NAME[b]}</td>${[0, 1, 2].map(i => { const w = R.winners?.[b]?.[i]; return `<td>${w ? `${esc(w.nick)} <small>${(+w.score).toLocaleString()}</small>` : '-'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+$('sBoards').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-sdel]'); if (!b) return;
+  if (!confirmTwice(b, '정말?')) return;
+  b.disabled = true; const r = await deleteSeasonEntry(acc, seasonId(), b.dataset.boss, b.dataset.sdel); if (r.account) keep(r.account);
+  await loadRaid(); msg('sMsg', r.ok ? `${b.dataset.nick}의 이번 주 ${RAID_NAME[b.dataset.boss]} 기록을 삭제했습니다.` : `삭제 실패: ${r.msg}`, r.ok);
+});
+// 💰 골드 공식
+function goldPreview() {
+  const c = { unit: +$('gUnit').value, div: +$('gDiv').value, max: +$('gMax').value }, ok = validGoldCfg(c);
+  $('gPrev').innerHTML = [1, 10, 30, 40, 60].map(d => { const b = goldBase(d, ok ? c : GOLD_DEFAULT); return `<tr><td>${d}일</td><td class="num">${b.toLocaleString()}</td><td class="num">${(b * 4).toLocaleString()} + 속도</td><td class="num">${(b * PART_MUL).toLocaleString()}</td></tr>`; }).join('');
+  $('gSave').disabled = !ok;
+}
+async function loadGold() {
+  const c = (await fetchConfig())?.raidGold, v = validGoldCfg(c) ? c : GOLD_DEFAULT;
+  $('gUnit').value = v.unit; $('gDiv').value = v.div; $('gMax').value = v.max; goldPreview();
+  $('gState').textContent = validGoldCfg(c) ? '서버 설정' : '기본값'; $('gState').className = `pill ${validGoldCfg(c) ? 'on' : 'adm'}`;
+}
+['gUnit', 'gDiv', 'gMax'].forEach(id => $(id).addEventListener('input', goldPreview));
+$('gSave').onclick = async () => {
+  const b = $('gSave'); if (!confirmTwice(b, '모든 플레이어에게 적용할까요?')) return;
+  b.disabled = true; const r = await saveRaidGold(acc, { unit: $('gUnit').value, div: $('gDiv').value, max: $('gMax').value }); restore(b); if (r.account) keep(r.account);
+  msg('gMsg', r.ok ? '저장했습니다. 플레이어가 레이드 화면을 열 때 적용됩니다.' : r.msg, r.ok); if (r.ok) loadGold();
+};
+$('gReset').onclick = async () => {
+  const b = $('gReset'); if (!confirmTwice(b, '기본값으로 되돌릴까요?')) return;
+  b.disabled = true; const r = await clearRaidGold(acc); restore(b); if (r.account) keep(r.account);
+  msg('gMsg', r.ok ? '기본값(💰10,000 · ÷10일 · 최대 ×5)으로 되돌렸습니다.' : r.msg, r.ok); if (r.ok) loadGold();
+};
+async function loadRaidCount() { $('rCountAt').textContent = `마지막 초기화: ${fmtTime(await fetchRaidReset())}`; }
+$('rCount').onclick = async () => {
+  const b = $('rCount'); if (!confirmTwice(b, '정말 모든 플레이어 횟수를 초기화할까요?')) return;
+  b.disabled = true; const r = await resetRaidCount(acc); if (r.account) keep(r.account); restore(b);
+  msg('rMsg', r.ok ? '모든 플레이어의 오늘 레이드 도전 횟수를 초기화했습니다.' : `횟수 초기화 실패: ${r.msg}`, r.ok); loadRaidCount();
+};
+$('rReload').onclick = () => { loadRaid(); loadRaidCount(); };
+
+// ---------- 🫧 겹치기 이용권 (v2.43.0) ----------
+function mpPreview() {
+  const c = { price: +$('mpPrice').value, minutes: +$('mpMin').value }, ok = validMergePass(c) && Number.isInteger(c.price) && Number.isInteger(c.minutes);
+  $('mpPrev').textContent = ok ? `플레이어 화면: “겹치기 이용권 ${c.minutes % 60 === 0 ? `${c.minutes / 60}시간` : `${c.minutes}분`} · 💎${c.price.toLocaleString()}”` : '⚠ 가격 0~1,000,000 · 시간 1~10080분 정수로 입력하세요.';
+  $('mpSave').disabled = !ok;
+}
+async function loadMergePass() {
+  const c = (await fetchConfig())?.mergePass, v = validMergePass(c) ? c : MERGE_PASS_DEFAULT;
+  $('mpPrice').value = v.price; $('mpMin').value = v.minutes; mpPreview();
+  $('mpState').textContent = validMergePass(c) ? '서버 설정' : '기본값'; $('mpState').className = `pill ${validMergePass(c) ? 'on' : 'adm'}`;
+}
+['mpPrice', 'mpMin'].forEach(id => $(id).addEventListener('input', mpPreview));
+$('mpSave').onclick = async () => {
+  const b = $('mpSave'); if (!confirmTwice(b, '모든 플레이어에게 적용할까요?')) return;
+  b.disabled = true; const r = await saveMergePass(acc, { price: $('mpPrice').value, minutes: $('mpMin').value }); restore(b); if (r.account) keep(r.account);
+  msg('mpMsg', r.ok ? '저장했습니다. 플레이어가 앱을 새로 열거나 설정을 다시 받을 때 적용됩니다.' : r.msg, r.ok); if (r.ok) loadMergePass();
+};
+$('mpReset').onclick = async () => {
+  const b = $('mpReset'); if (!confirmTwice(b, '기본값으로 되돌릴까요?')) return;
+  b.disabled = true; const r = await clearMergePass(acc); restore(b); if (r.account) keep(r.account);
+  msg('mpMsg', r.ok ? '기본값(💎9,000 · 60분)으로 되돌렸습니다.' : r.msg, r.ok); if (r.ok) loadMergePass();
+};
+
+// ---------- 📢 운영 (공지 · 버닝) ----------
+function previewNotice() {
+  const t = $('nText').value.trim();
+  $('nPrev').textContent = `📢 ${t || '(내용 없음)'}`;
+}
+function burnText(c) {
+  const now = Date.now(), on = now < c.end && c.event !== c.normal;
+  return on ? `지금 <b>${+(c.event / BURN_UNIT).toFixed(1)}배 이벤트</b> · 층당 💰${c.event.toLocaleString()} · ${fmtTime(c.end)}에 종료 → 이후 층당 💰${c.normal.toLocaleString()} (${+(c.normal / BURN_UNIT).toFixed(1)}배)`
+    : `이벤트 없음 · 평상시 층당 💰${c.normal.toLocaleString()} (${+(c.normal / BURN_UNIT).toFixed(1)}배)`;
+}
+async function loadOps() {
+  const c = await fetchConfig() || {};
+  const n = c.notice || {};
+  $('nText').value = n.text || ''; $('nOn').checked = !!n.on; $('nUntil').value = toLocalInput(n.until || 0); previewNotice();
+  const live = n.on && n.text && (!n.until || Date.now() < n.until);
+  $('nState').textContent = live ? '표시 중' : n.on ? '기간 종료' : '꺼짐'; $('nState').className = `pill ${live ? 'on' : 'off'}`;
+  const def = { event: BURN_BONUS_EVENT, normal: BURN_BONUS_NORMAL, end: BURN_EVENT_END }, b = c.burn ? { ...def, ...c.burn } : def;
+  $('bEvent').value = b.event; $('bNormal').value = b.normal; $('bEnd').value = toLocalInput(b.end);
+  $('bNow').innerHTML = burnText(b); $('bState').textContent = c.burn ? '서버 설정' : '기본값'; $('bState').className = `pill ${c.burn ? 'on' : 'adm'}`;
+}
+$('nText').addEventListener('input', previewNotice);
+$('nSave').onclick = async () => {
+  const b = $('nSave'); b.disabled = true; msg('nMsg', '저장 중…', true);
+  const r = await saveNotice(acc, { text: $('nText').value, on: $('nOn').checked, until: fromLocalInput($('nUntil').value) });
+  b.disabled = false; if (r.account) keep(r.account);
+  msg('nMsg', r.ok ? (($('nOn').checked) ? '공지를 저장했습니다. 플레이어가 앱을 열 때 표시됩니다.' : '공지를 껐습니다.') : r.msg, r.ok); if (r.ok) loadOps();
+};
+$('bSave').onclick = async () => {
+  const b = $('bSave'); if (!confirmTwice(b, '모든 플레이어에게 적용할까요?')) return;
+  b.disabled = true; msg('bMsg', '저장 중…', true);
+  const r = await saveBurn(acc, { event: $('bEvent').value, normal: $('bNormal').value, end: fromLocalInput($('bEnd').value) });
+  restore(b); if (r.account) keep(r.account);
+  msg('bMsg', r.ok ? '버닝 설정을 저장했습니다. 플레이어가 앱을 열 때 적용됩니다.' : r.msg, r.ok); if (r.ok) loadOps();
+};
+$('bReset').onclick = async () => {
+  const b = $('bReset'); if (!confirmTwice(b, '코드 기본값으로 되돌릴까요?')) return;
+  b.disabled = true; const r = await clearBurn(acc); restore(b); if (r.account) keep(r.account);
+  msg('bMsg', r.ok ? '서버 설정을 지웠습니다. 코드 기본값이 적용됩니다.' : r.msg, r.ok); if (r.ok) loadOps();
+};
+
+// ---------- 🎁 쿠폰 ----------
+async function refresh() {
+  msg('listMsg', '');
+  const r = await listCodes(acc); if (r.account) keep(r.account);
+  if (!r.ok) { $('list').innerHTML = `<tr><td colspan="6" class="empty">불러오지 못했습니다. ${esc(r.msg)}</td></tr>`; return; }
+  if (!r.list.length) { $('list').innerHTML = '<tr><td colspan="6" class="empty">아직 만든 쿠폰이 없습니다.</td></tr>'; return; }
+  const now = Date.now();
+  $('list').innerHTML = r.list.map(c => {
+    const expired = c.expires && c.expires <= now, soldOut = c.maxUses && c.used >= c.maxUses;
+    const state = !c.active ? '<span class="pill off">중지</span>' : expired ? '<span class="pill exp">만료</span>' : soldOut ? '<span class="pill exp">소진</span>' : '<span class="pill on">사용 가능</span>';
+    return `<tr><td class="c">${esc(c.code)}</td><td>${esc(rewardText(rewardOf(c)))}</td><td>${c.used || 0} / ${c.maxUses ? c.maxUses : '∞'}</td>
+      <td>${state}<br><small style="color:var(--sub)">${esc(fmtDate(c.expires))}</small></td><td><small>${esc(c.memo || '')}</small></td>
+      <td><div class="row" style="flex-wrap:nowrap"><button class="sm" data-act="toggle" data-code="${esc(c.code)}" data-on="${c.active ? 1 : 0}" type="button">${c.active ? '중지' : '재개'}</button><button class="sm warn" data-act="del" data-code="${esc(c.code)}" type="button">삭제</button></div></td></tr>`;
+  }).join('');
+  window.__codes = Object.fromEntries(r.list.map(c => [c.code, c]));
+}
+$('genBtn').onclick = () => { $('fCode').value = randomCode(); };
+$('reload').onclick = refresh;
+$('codeForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = validCode($('fCode').value); if (!v.ok) return msg('fMsg', v.msg);
+  const gold = +$('fGold').value || 0, crystals = +$('fCrys').value || 0, stones = +$('fStone').value || 0, boxes = +$('fBox').value || 0;
+  if (gold < 0 || crystals < 0 || stones < 0 || boxes < 0) return msg('fMsg', '보상은 0 이상이어야 합니다.');
+  if (!Number.isInteger(boxes) || boxes > COUPON_BOX_MAX) return msg('fMsg', `📦 박스는 0~${COUPON_BOX_MAX}개 정수로 입력하세요.`);
+  if (!gold && !crystals && !stones && !boxes) return msg('fMsg', '보상을 하나 이상 입력하세요.');
+  let expires = 0;
+  if ($('fExp').value) { const [y, m, d] = $('fExp').value.split('-').map(Number); expires = new Date(y, m - 1, d, 23, 59, 59).getTime(); if (expires <= Date.now()) return msg('fMsg', '만료일이 이미 지났습니다.'); }
+  $('fBtn').disabled = true; msg('fMsg', '만드는 중…', true);
+  const r = await saveCode(acc, v.code, { gold, crystals, stones, boxes, maxUses: +$('fMax').value || 0, expires, active: $('fActive').value === '1', memo: $('fMemo').value }, true);
+  $('fBtn').disabled = false; if (r.account) keep(r.account);
+  if (!r.ok) return msg('fMsg', r.msg);
+  msg('fMsg', `${r.msg} · 플레이어는 홈 > 🎁 쿠폰에서 ${r.code} 입력`, true);
+  $('fCode').value = randomCode(); $('fMemo').value = ''; refresh();
+});
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const code = b.dataset.code, c = (window.__codes || {})[code]; if (!c) return;
+  if (b.dataset.act === 'del') {
+    if (!confirmTwice(b, '정말 삭제?')) return;
+    b.disabled = true; const r = await deleteCode(acc, code); if (r.account) keep(r.account); msg('listMsg', r.msg, r.ok); refresh(); return;
+  }
+  b.disabled = true;
+  const r = await saveCode(acc, code, { ...rewardOf(c), maxUses: c.maxUses, expires: c.expires, memo: c.memo, active: b.dataset.on !== '1' }, false);
+  if (r.account) keep(r.account); msg('listMsg', r.ok ? `${code} ${b.dataset.on === '1' ? '중지' : '재개'}` : r.msg, r.ok); refresh();
+});
+
+if (acc && acc.uid && acc.refreshToken) enter(); else show('loginCard', true);

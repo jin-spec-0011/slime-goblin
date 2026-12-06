@@ -1,7 +1,7 @@
 // 핵심 규칙 단위 테스트: node tools/test.mjs
 import { CFG, ROUND_TABLE, GOBLINS, CHAPTERS, FUSIONS, RECIPES, ATTRS, JOKES, ELEMENTS } from '../src/data.js';
 const ELEMENTS_U = ELEMENTS.find(e => e.sym === 'U');
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import * as META from '../src/meta.js';
 import * as ON from '../src/online.js';
 import * as NOTES from '../src/notes.js';
@@ -1247,6 +1247,23 @@ for (const c of CHAPTERS) {
   await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { gold: 100 });
   t('지원 박스: 0개면 boxes 항목을 쓰지 않음', sent && !('boxes' in sent) && sent.gold === 100);
   globalThis.fetch = realFetch;
+}
+// v2.60.0 CSP (콘텐츠 보안 정책, 메타 태그)
+{
+  const rd = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const pages = ['index.html', 'admin.html', 'privacy.html'];
+  const csp = h => (h.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+  t('CSP: 세 페이지 모두 메타 태그 있음 · 동일 정책', pages.every(f => csp(rd(f))) && new Set(pages.map(f => csp(rd(f)))).size === 1);
+  const c = csp(rd('index.html'));
+  t("CSP: script-src는 'self'만 (unsafe-inline · unsafe-eval 없음)", /script-src 'self';/.test(c) && !/script-src[^;]*unsafe/.test(c));
+  t("CSP: object-src none · base-uri self · form-action self", c.includes("object-src 'none'") && c.includes("base-uri 'self'") && c.includes("form-action 'self'"));
+  t('CSP: 연결 허용은 Firebase 3개 호스트뿐 (와일드카드 없음)', (c.match(/connect-src ([^;]+)/)?.[1] || '').split(' ').filter(x => x.startsWith('http')).sort().join() === ['https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://slime-goblin-default-rtdb.asia-southeast1.firebasedatabase.app'].sort().join() && !c.includes('*'));
+  t('CSP: HTML에 인라인 <script> 본문 없음', pages.every(f => ![...rd(f).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].some(m => !/\bsrc=/.test(m[1]) || m[2].trim())));
+  const srcFiles = readdirSync(new URL('../src/', import.meta.url)).filter(f => f.endsWith('.js'));
+  const bad = [...pages.map(f => [f, rd(f)]), ...srcFiles.map(f => [`src/${f}`, rd(`src/${f}`)])].filter(([, x]) => /\son(error|click|load|input|change|submit|mouse\w+|key\w+)\s*=\s*["']/.test(x)).map(([f]) => f);
+  t('CSP: 인라인 이벤트 속성(onerror= 등) 없음', bad.length === 0, bad.join(','));
+  t('CSP: eval · new Function 사용 없음', srcFiles.every(f => !/\beval\(|new Function\(/.test(rd(`src/${f}`))));
+  t('CSP: admin.html은 외부 파일 스크립트 사용', /<script type="module" src="src\/admin\.js"><\/script>/.test(rd('admin.html')) && existsSync(new URL('../src/admin.js', import.meta.url)));
 }
 // v2.45.1 히든 슬라임 대체 그림
 {

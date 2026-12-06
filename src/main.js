@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.59.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.60.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -716,6 +716,8 @@ function bindModalBtn(id, take) {
 }
 // 유령 클릭 방지: 팝업 버튼이 손 뗄 때 실행된 직후, 휴대폰이 같은 자리에 보내는 click이
 // 새로 열린 팝업의 다른 버튼(예: 챕터 선택)을 누르지 않도록 잠깐 모든 click을 막는다
+// v2.60.0 CSP(인라인 이벤트 금지): 이미지 로드 실패 시 숨김 — 위임 리스너 (error 이벤트는 버블링이 없어 캡처 단계에서 받음)
+document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.hasAttribute('data-hide-on-error')) t.style.visibility = 'hidden'; }, true);
 document.addEventListener('click', e => {
   if (performance.now() - lastModalFire < 450) { e.stopPropagation(); e.preventDefault(); }
 }, true);
@@ -913,8 +915,8 @@ function showCodex(after, tab = 'element', lv = 1) {
   if (tab === 'recipe') {   // v2.38.1 📜 레시피 · 🧩 조각 한눈에 보기
     const pc = k => (owned.has(k) ? 100 : ((PROF.rpieces || {})[k] | 0));
     const rows = [...JOKES].sort((a, b) => pc(b.key) - pc(a.key)).map(j => owned.has(j.key)   // 보유 → 조각 많은 순
-      ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}${j.effect ? `<br><small class="rc-eff">${escHtml(j.effect)}</small>` : ''}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
-      : `<li class="rc-lock${(PROF.rpieces || {})[j.key] ? ' rc-part' : ''}"><img src="${hintArt(j.key)}" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(j.label)}</b><span>${escHtml(j.name)} · 레시피 미보유</span><em>🧩 조각 ${(PROF.rpieces || {})[j.key] | 0}/${RECIPE_PIECES}</em><small>완성하면 재료 · 효과 공개</small></li>`).join('');   // v2.41.0 미보유 = 이름 · 그림 공개 (재료 숨김)
+      ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" data-hide-on-error><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}${j.effect ? `<br><small class="rc-eff">${escHtml(j.effect)}</small>` : ''}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
+      : `<li class="rc-lock${(PROF.rpieces || {})[j.key] ? ' rc-part' : ''}"><img src="${hintArt(j.key)}" alt="" data-hide-on-error><b>${escHtml(j.label)}</b><span>${escHtml(j.name)} · 레시피 미보유</span><em>🧩 조각 ${(PROF.rpieces || {})[j.key] | 0}/${RECIPE_PIECES}</em><small>완성하면 재료 · 효과 공개</small></li>`).join('');   // v2.41.0 미보유 = 이름 · 그림 공개 (재료 숨김)
     const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각은 아직 없는 레시피 중 무작위 하나의 조각 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성</small><div class="rc-rates">${CHAPTERS.map(c => `<span>${c.id}<b>${Math.round(recipeDropRate(c.id) * 100)}%</b></span>`).join('')}</div></div>`;
     showModal('📚 도감', head + tabs + pieces + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
@@ -923,11 +925,11 @@ function showCodex(after, tab = 'element', lv = 1) {
   }
   const cards = codexList(tab).map(key => {
     const secret = tab === 'joke' && !owned.has(key);
-    if (secret && !adminAll) return `<div class="cx-card locked"><img class="cx-img" src="${hintArt(key)}" alt="" onerror="this.style.visibility='hidden'"><b>${escHtml(JOKES.find(j => j.key === key)?.label || '???')}</b><small>레시피 미보유 · 🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES}</small></div>`;
+    if (secret && !adminAll) return `<div class="cx-card locked"><img class="cx-img" src="${hintArt(key)}" alt="" data-hide-on-error><b>${escHtml(JOKES.find(j => j.key === key)?.label || '???')}</b><small>레시피 미보유 · 🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES}</small></div>`;
     const b = codexSlime(tab, key, {}, lv), s = codexSlime(tab, key, mods, lv); if (!b || !s) return '';
     const at = s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
     const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
-    return `<div class="cx-card"><img class="cx-img" src="assets/slime_${key}.png" alt="" onerror="this.style.visibility='hidden'">
+    return `<div class="cx-card"><img class="cx-img" src="assets/slime_${key}.png" alt="" data-hide-on-error>
       <b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
       <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span><small>효과: ${tab === 'joke' && JOKES.find(j => j.key === key)?.effect ? escHtml(JOKES.find(j => j.key === key).effect) : `${sts}${s.pierce ? ' · 방어 관통' : ''}`}</small>
       ${tab === 'joke' && (adminAll || owned.has(key)) ? `<small class="cx-admin">${adminAll && secret ? '🛠' : '📜'} 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}</small>` : ''}</div>`;
