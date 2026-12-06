@@ -1313,6 +1313,11 @@ for (const c of CHAPTERS) {
   const cnt = {}; seq.forEach(b => { cnt[b] = (cnt[b] || 0) + 1; });
   t('주간 보스: 3보스가 모두 나오고 한쪽으로 쏠리지 않음', ['king', 'giant', 'glutton'].every(b => cnt[b] > 70), JSON.stringify(cnt));
 }
+// v2.60.1 운영자 관련 업데이트 노트는 플레이어에게 숨김
+{
+  const N = await import('../src/notes.js');
+  t('업데이트 노트: admin 표시 항목은 플레이어 목록에서 빠짐 · 최신 버전도 공개 노트 기준', N.NOTES.every(n => !n.admin) && N.NOTES_ALL.some(n => n.admin) && N.NOTES.length < N.NOTES_ALL.length && N.LATEST_NOTE === N.NOTES[0].v && !N.NOTES.some(n => /운영자 (지원|페이지)/.test(n.title)));
+}
 // v2.58.0 시즌 출석 보상
 {
   const S = await import('../src/season.js');

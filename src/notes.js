@@ -1,6 +1,7 @@
 // 업데이트 노트 (플레이어용). 새 버전은 맨 앞에 추가한다.
 // 홈 화면 📢 버튼에서 볼 수 있고, 새 버전을 처음 실행하면 한 번 자동으로 열린다.
-export const NOTES = [
+// v2.60.1 운영자 페이지 · 운영 도구 관련 변경은 admin: true 로 표시 → 플레이어 업데이트 노트에 나오지 않는다 (새 버전 자동 팝업도 안 뜸)
+export const NOTES_ALL = [
   {
     v: 'v2.60.0', date: '2026-12-08', title: '🔒 보안 강화',
     items: [
@@ -21,7 +22,7 @@ export const NOTES = [
     ],
   },
   {
-    v: 'v2.57.0', date: '2026-12-06', title: '🎁 운영자 지원에 📦 박스',
+    v: 'v2.57.0', date: '2026-12-06', title: '🎁 운영자 지원에 📦 박스', admin: true,
     items: [
       ['📦', '운영자 개별 지원으로도 <b>📦 박스</b>를 받을 수 있습니다. 받은 박스는 홈 화면의 <b>오늘의 퀘스트</b>에서 열 수 있어요.'],
     ],
@@ -788,4 +789,5 @@ export const NOTES = [
     ],
   },
 ];
+export const NOTES = NOTES_ALL.filter(n => !n.admin);
 export const LATEST_NOTE = NOTES[0].v;
