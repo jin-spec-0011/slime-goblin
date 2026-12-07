@@ -201,7 +201,15 @@ export function restoreGame(json) {
   const s = { ...rest, ch, autoRounds: new Set(rest.autoRounds || []), fx: [] };
   if (v === 1 || !Array.isArray(s.floorStore)) { s.floor = 0; s.floorCd = 0; s.floorStore = emptyStore(); s.floorsOpen = floorsOpenFor(s.tower ? 1 : 0, s.chapter); }   // v1 저장 = 1F만
   s.rng = makeRng(s);
+  for (const m of allMegas(s)) if (!('fx' in m)) megaBackfill(m);   // v2.66.0 이전 저장 메가: 특수 능력 채우기
   return s;
+}
+// v2.66.0 메가 특수 능력 원본 (저장 이전 버전 복원용)
+function megaBackfill(m) {
+  const k = m.combo ? m.artKey : m.key.replace(/M$/, '');
+  const src = m.combo ? (JOKES.find(j => j.key === k) || RECIPES.find(r => r.key === k) || FUSIONS.find(f => f.key === k)) : EL[k];
+  m.fx = src?.fx ? { ...src.fx } : null;
+  if (m.combo) m.healAura = src?.healAura || 0;
 }
 
 function say(s, msg) { s.log.push(msg); if (s.log.length > 40) s.log.shift(); }
@@ -373,6 +381,13 @@ export function columnSlimes(s, x, y) {
   return out;
 }
 export const megaAt = (s, x, y) => s.megas.find(m => x >= m.zx && x < m.zx + 3 && y >= m.zy && y < m.zy + 3) || null;
+// v2.66.0 메가 오라 범위: 3×3 구역 + 바깥 테두리 상하좌우 1칸 (구역 가장자리에 맞닿은 칸)
+export const nearMega = (m, x, y) => {
+  if (x == null) return false;
+  const dx = x < m.zx ? m.zx - x : x > m.zx + 2 ? x - m.zx - 2 : 0, dy = y < m.zy ? m.zy - y : y > m.zy + 2 ? y - m.zy - 2 : 0;
+  return dx + dy <= 1;
+};
+const megasNear = (s, x, y) => s.megas.filter(m => m.fx && nearMega(m, x, y));
 const trapAt = (s, x, y) => columnSlimes(s, x, y).length > 0 || !!megaAt(s, x, y);
 
 function removeSlime(s, sl) {
@@ -400,6 +415,11 @@ function bonus(s, sl, col, x, y) {
     if (o.fx?.auraAtk) atk *= 1 + o.fx.auraAtk;
     if (o.fx?.auraDef) take *= 1 - o.fx.auraDef;
     if (o.fx?.auraJoke && sl.kind === 'joke') atk *= 1 + o.fx.auraJoke;
+  }
+  for (const m of megasNear(s, x, y)) {   // v2.66.0 메가 오라: 구역 안 + 테두리 1칸 슬라임
+    if (m.fx.auraAtk) atk *= 1 + m.fx.auraAtk;
+    if (m.fx.auraDef) take *= 1 - m.fx.auraDef;
+    if (m.fx.auraJoke && sl.kind === 'joke') atk *= 1 + m.fx.auraJoke;
   }
   if (sl.fx?.auraJoke && nb.some(o => o.kind === 'joke')) atk *= 1 + sl.fx.auraJoke;
   if (sl.fx?.union) atk *= 1 + sl.fx.union * distinctKeys(s);
@@ -605,6 +625,7 @@ export function makeMega(s, list) {
       id: s.nextId++, kind: 'mega', key: src.key + 'M', label: e.label || src.key, name: `메가 ${e.name}`, els: [src.key], attrs: [e.attr], lv: 6,
       maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp * (s.mods.megaMul || 1)), atk: e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1) * (s.mods.megaMul || 1),
       def: e.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: [e.st], color: e.color, zx, zy, cd: 0, sealed: 0,
+      fx: e.fx ? { ...e.fx } : null,   // v2.66.0 원소 고유 효과 (티타늄 피해 감소 등) 계승
     };
   } else {
     const b = src.base, km = src.kindMul || 1;
@@ -613,6 +634,7 @@ export function makeMega(s, list) {
       id: s.nextId++, kind: 'mega', combo: true, artKey: src.key, key: src.key + 'M', label: src.label, name: `메가 ${src.name}`, els: src.els, attrs: src.attrs, lv: 6,
       maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1),
       def: b.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: src.status, pierce: !!src.pierce, color: src.color, zx, zy, cd: 0, sealed: 0,
+      fx: src.fx ? { ...src.fx } : null, healAura: src.healAura || 0,   // v2.66.0 특수 능력 전부 계승 (자해 패널티는 제외)
     };
   }
   mega.hp = mega.maxhp;
@@ -886,7 +908,7 @@ export function rollRound(s) {
 export const rollBoss = rollRound;
 function startRound(s) {
   s.rest = false;
-  for (const sl of allSlimes(s)) if (sl.rageN) sl.rageN = 0;   // v2.63.0 RAGE: 분노 누적은 라운드마다 초기화
+  for (const sl of [...allSlimes(s), ...allMegas(s)]) if (sl.rageN) sl.rageN = 0;   // v2.63.0 RAGE: 분노 누적은 라운드마다 초기화
   if (s.raid) s.raidStart = s.tick;
   s.phase = 'run'; s.spawnList = buildSpawn(s, s.round);
   say(s, `라운드 ${s.round} 시작! 고블린 ${s.spawnList.length}마리`);
@@ -952,7 +974,7 @@ function hurt(s, g, dmg, aff = 1) {
 function slimeStatus(s, sl, g, x, y, aff = 1) {
   sl.cd = (sl.cd || 0) + 1;
   const m = lvMult(Math.min(sl.lv, CFG.MAX_LV));
-  const haste = x != null && neighborSlimes(s, x, y).some(o => o.fx?.auraHaste) ? 1 : 0;   // v2.64.0 틱틱 시계: 효과 주기 -1
+  const haste = x != null && (neighborSlimes(s, x, y).some(o => o.fx?.auraHaste) || megasNear(s, x, y).some(m => m.fx.auraHaste)) ? 1 : 0;   // v2.64.0 틱틱 시계: 효과 주기 -1 (v2.66.0 메가 포함)
   for (let st of sl.status) {
     if (sl.cd % Math.max(1, (st.every || 1) - haste) !== 0) continue;
     const kind = STATUS[st.name].kind;
@@ -1125,8 +1147,8 @@ function fight(s, g, x, y) {
     if (mega && g.megaStomp) {
       // 오우거 짓밟기: 메가 구역에서는 칸의 슬라임을 무시하고 메가를 직접 강타 (피해 x GIANT_STOMP_MUL)
       // 공성 고블린(megaMul): 메가 전용 공격 (충격파 없음)
-      const d = Math.max(1, Math.round(gatk * (g.megaMul || CFG.GIANT_STOMP_MUL) - mega.def));
-      mega.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' }, { k: 'stomp', idx: g.idx });
+      const d = hitSlime(s, g, mega, gatk * (g.megaMul || CFG.GIANT_STOMP_MUL));   // v2.66.0 메가도 방어 효과(무적·회피·감소·반사) 적용
+      if (d) mega.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' }, { k: 'stomp', idx: g.idx });
       if (!g.stompSaid) { g.stompSaid = true; say(s, g.megaMul ? `🛡 공성 고블린이 ${mega.name}을(를) 공격합니다!` : `🦶 오우거가 ${mega.name}을(를) 짓밟습니다!`); }
       // 짓밟기 충격파: 서 있는 칸 + 상하좌우의 슬라임 전부 (레벨 무관) 오우거 공격력 x GIANT_STOMP_SPLASH
       if (!g.megaMul) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1145,8 +1167,8 @@ function fight(s, g, x, y) {
       }
       if (g.type === 'mage' && g.fights % 3 === 0) col[0].sealed = 2;
     } else if (mega) {
-      const d = Math.max(1, Math.round(gatk - mega.def));
-      mega.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' });
+      const d = hitSlime(s, g, mega, gatk);
+      if (d) { mega.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' }); }
     }
   }
   for (const t of col) if (t.hp <= 0) { removeSlime(s, t); say(s, `${t.label} 슬라임이 쓰러졌습니다.`); }
@@ -1189,6 +1211,9 @@ function breakOut(s, g) {
   if (!g.breakSaid) { g.breakSaid = true; say(s, `💨 ${g.name}이(가) 슬라임을 뿌리치고 돌파합니다! (칸마다 최대 ${g.hold}초)`); }
 }
 
+// v2.66.0 메가 특수 능력 계승: 비밀 족보 효과를 3×3 구역용으로 재설계
+//  - 공격 효과(연타·도박·집중·정예·분노·처형·처치 골드·저지)는 구역 안 대상마다 적용 (분노·관통·넉백은 틱당 1회, 넉백은 선두 1마리)
+//  - 폭발·연쇄 상태: 대상마다 추가 폭발 피해 (MEGA_BLAST 배율, 화약통 군집 보너스 포함)
 function actMega(s, m) {
   const targets = s.goblins
     .filter(g => !g.dead && g.pit)
@@ -1196,10 +1221,68 @@ function actMega(s, m) {
     .sort((a, b) => b.idx - a.idx).slice(0, CFG.MEGA_MAX_TARGETS);
   if (!targets.length || m.sealed > 0) return;
   m.cd++;
+  const fx = m.fx || {};
+  let base = 1;
+  if (fx.union) base *= 1 + fx.union * distinctKeys(s);
+  if (fx.auraJoke && megaJokeNear(s, m)) base *= 1 + fx.auraJoke;
+  if (fx.rage) { m.rageN = Math.min(Math.round(fx.rage.max / fx.rage.step), (m.rageN || 0) + 1); m.rageMul = 1 + fx.rage.step * m.rageN; base *= m.rageMul; }
+  const haste = fx.auraHaste ? 1 : 0;
+  const cm = fx.crowd && targets.length >= fx.crowd.min ? fx.crowd.mul : 1;
+  if (fx.focus) { const f = {}; for (const g of targets) f[g.id] = Math.min(10, ((m.focus || {})[g.id] ?? -1) + 1); m.focus = f; }
   for (const g of targets) {
+    if (g.dead) continue;
     const aff = affinity(m, g);
-    hurt(s, g, Math.max(1, Math.round(m.atk * aff - (m.pierce ? 0 : effDef(s, g)))), aff);
-    if (!g.dead) for (const st of m.status) if (m.cd % (st.every || 1) === 0 && STATUS[st.name].kind !== 'explode') applyStatus(g, st, { lv: CFG.MAX_LV, atk: m.atk });
+    for (let h = 0; h < (fx.hits || 1) && !g.dead; h++) {
+      let mul = base;
+      if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];
+      if (fx.focus) mul *= 1 + fx.focus * m.focus[g.id];
+      if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;
+      hurt(s, g, Math.max(1, Math.round(m.atk * aff * mul - (m.pierce ? 0 : effDef(s, g)))), aff);
+      if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) hurt(s, g, g.hp + 1);
+      if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);
+    }
+    if (g.dead) continue;
+    for (const st of m.status) {
+      if (m.cd % Math.max(1, (st.every || 1) - haste) !== 0) continue;
+      if (STATUS[st.name].kind === 'explode') hurt(s, g, m.atk * (st.mul || 1) * CFG.MEGA_BLAST * cm * aff, aff);
+      else applyStatus(g, st, { lv: CFG.MAX_LV, atk: m.atk });
+      if (g.dead) break;
+    }
+    if (!g.dead && fx.stopFast && (g.spd > 1 || g.type === 'rider')) applyStatus(g, { name: 'stun', dur: fx.stopFast }, { lv: CFG.MAX_LV, atk: m.atk });
+  }
+  { const g = targets[0];   // 넉백: 구역 선두 1마리만 (구역 전체 밀어내기 방지)
+    if (fx.knock && !g.dead && m.cd % fx.knock === 0 && !isBossGob(s, g)) { g.pit = false; g.trapT = 0; g.idx = Math.max(0, g.idx - 1); s.fx.push({ k: 'knock', idx: g.idx }); } }
+  if (fx.rail) {   // 관통: 구역 선두 대상 뒤쪽(입구 방향) rail마리
+    const lead = targets[0];
+    const behind = s.goblins.filter(o => !o.dead && !targets.includes(o) && o.idx < lead.idx).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);
+    for (const o of behind) { hurt(s, o, Math.max(1, Math.round(m.atk * base * fx.railMul))); if (!o.dead) for (const st of m.status) if (st.name === 'decay') applyStatus(o, st, { lv: CFG.MAX_LV, atk: m.atk }); }
+    if (behind.length) s.fx.push({ k: 'rail', idx: lead.idx });
+  }
+}
+// 메가 구역 + 테두리에 비밀 족보 슬라임이 있는지 (오호 등 auraJoke)
+function megaJokeNear(s, m) {
+  for (let y = Math.max(0, m.zy - 1); y <= Math.min(CFG.H - 1, m.zy + 3); y++) for (let x = Math.max(0, m.zx - 1); x <= Math.min(CFG.W - 1, m.zx + 3); x++)
+    if (nearMega(m, x, y) && columnSlimes(s, x, y).some(o => o.kind === 'joke')) return true;
+  return false;
+}
+// v2.66.0 메가 보조 능력: 정화 · 플래시 · 회복 오라 · 자가 회복 (매 틱)
+function megaSupport(s) {
+  for (const m of s.megas) {
+    const fx = m.fx || {};
+    const ring = [];
+    if (fx.cleanse || m.healAura) for (let y = Math.max(0, m.zy - 1); y <= Math.min(CFG.H - 1, m.zy + 3); y++) for (let x = Math.max(0, m.zx - 1); x <= Math.min(CFG.W - 1, m.zx + 3); x++) if (nearMega(m, x, y)) ring.push(...columnSlimes(s, x, y));
+    if (fx.cleanse) { m.sealed = 0; for (const o of ring) if (o.sealed > 0) o.sealed = 0; }
+    const fl = fx.flash;
+    if (fl && s.phase === 'run' && !(m.sealed > 0) && (m.flashT = (m.flashT || 0) + 1) % fl.every === 0) {
+      const cx = m.zx + 1, cy = m.zy + 1; let n = 0;
+      for (const g of s.goblins) if (!g.dead && Math.abs(PATH[g.idx][0] - cx) + Math.abs(PATH[g.idx][1] - cy) <= fl.range + 1) { applyStatus(g, { name: 'stun', dur: fl.dur }, { lv: CFG.MAX_LV, atk: m.atk }); n++; }
+      if (n) s.fx.push({ k: 'flash', x: cx, y: cy });
+    }
+    if (m.healAura) {
+      for (const o of ring) if (o.hp < o.maxhp) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * m.healAura * CFG.MEGA_HEAL_RING);
+      if (m.hp < m.maxhp) m.hp = Math.min(m.maxhp, m.hp + m.maxhp * m.healAura * CFG.MEGA_SELF_HEAL);
+    }
+    if (fx.regen && m.hp < m.maxhp) m.hp = Math.min(m.maxhp, m.hp + m.maxhp * fx.regen * CFG.MEGA_SELF_HEAL);
   }
 }
 
@@ -1268,6 +1351,7 @@ export function step(s) {
     }
   }
   for (const sl of s.cells.flat(2)) if (sl?.fx?.regen && sl.hp < sl.maxhp) sl.hp = Math.min(sl.maxhp, sl.hp + sl.maxhp * sl.fx.regen);   // v2.64.0 임플란트: 자가 회복
+  megaSupport(s);
   for (const m of s.megas) if (m.sealed > 0) m.sealed--;
   s.goblins = s.goblins.filter(g => !g.dead);
   computeCounts(s);
@@ -1288,7 +1372,7 @@ export function step(s) {
     const boss = !s.tower && s.round >= CFG.ROUNDS, manual = boss && !s.autoRounds.has(s.round);
     const g0 = Math.round(goldFor(s, 6 * s.round) * (manual ? 1.5 : 1));
     s.gold += g0;
-    { const rg = allSlimes(s).reduce((a, c) => a + (c.fx?.roundGold || 0), 0); if (rg) { const v = goldFor(s, rg); s.gold += v; say(s, `🧪 연금술 실패작: 의문의 황금 💰${v}`); } }   // v2.39.0
+    { const rg = [...allSlimes(s), ...allMegas(s)].reduce((a, c) => a + (c.fx?.roundGold || 0), 0); if (rg) { const v = goldFor(s, rg); s.gold += v; say(s, `🧪 연금술 실패작: 의문의 황금 💰${v}`); } }   // v2.39.0
     if (s.tower) {
       if (s.round % 5 === 0) { s.crystals += 1; say(s, `탑 ${s.round}층 돌파! 원소 결정 +1`); }
     } else if (boss) {

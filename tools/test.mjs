@@ -1476,4 +1476,56 @@ for (const c of CHAPTERS) {
   t('홈에서 박스 열기 · 메가 연출 · 스토리 중 게임 시간 정지', main.includes("document.getElementById('storyView')") && main.includes("$('chestFx'), $('megaFx')"));
   t('모든 원소 · 화학 족보 효과 라벨 존재', [...RECIPES, ...ELEMENTS].every(r => [].concat(r.st).every(x => x && x.name)));
 }
+// v2.66.0 메가 특수 능력 계승
+{
+  const kindOf = k => JOKES.some(j => j.key === k) ? 'joke' : RECIPES.some(r => r.key === k) ? 'compound' : FUSIONS.some(f => f.key === k) ? 'fusion' : 'element';
+  const mk = (key, seed = 3) => {
+    const g = createGame(seed, { autoField: false }); g.tower = true; g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.round = 12; g.phase = 'run'; g.spawnList = []; g.dropAcc = -1e9;
+    const pos = [[2, 2], [0, 0], [4, 4]];
+    for (const [x, y] of pos) { const sl = ENG.codexSlime(kindOf(key), key, g.mods, 5); sl.id = g.nextId++; g.cells[0][y][x] = sl; }
+    const r = makeMega(g, pos.map(([x, y]) => ({ x, y, z: 0 })));
+    return { g, m: g.megas[0], ok: r.ok };
+  };
+  const gob = (g, idx, atk = 0, type = 'normal') => { const o = ENG.__makeGoblinForTest(g, type); o.maxhp = o.hp = 1e8; o.atk = atk; o.spd = 0; o.idx = idx; o.pit = true; o.hold = 0; o.trapT = -1e9; o.cleanse = false; o.heal = 0; return o; };
+  const run = (g, n) => { for (let i = 0; i < n; i++) { ENG.step(g); g.phase = 'run'; } };
+  const J = k => JOKES.find(j => j.key === k);
+  { const { m, ok } = mk('SONIC'); t('메가 계승: 비밀 족보 메가가 fx 복사 (원본과 별개 객체)', ok && m.fx && m.fx.hits === 2 && m.fx !== J('SONIC').fx); }
+  { const { m } = mk('COOKER'); t('메가 계승: 회복 오라 복사', m.healAura === J('COOKER').healAura); }
+  { const { m } = mk('Ti'); t('메가 계승: 원소 메가도 원소 고유 효과(티타늄 피해 감소)', m.fx && m.fx.guard === 0.2); }
+  { const { m } = mk('LEAK'); t('메가 계승: 누전 자해 패널티는 계승 안 함', !m.decay); }
+  // 연타: hits 2 → 같은 조건에서 피해 2배 이상
+  { const a = mk('SONIC'), b = mk('SONIC'); b.m.fx = null;
+    a.g.goblins = [gob(a.g, 12)]; b.g.goblins = [gob(b.g, 12)]; run(a.g, 1); run(b.g, 1);
+    t('메가 계승: 연타(hits 2)는 대상마다 2번 공격', (1e8 - a.g.goblins[0].hp) >= 1.9 * (1e8 - b.g.goblins[0].hp)); }
+  // 폭발·연쇄: 대상마다 추가 피해
+  { const a = mk('ELEC'); const o = mk('ELEC'); o.m.status = [];
+    a.g.goblins = [gob(a.g, 12)]; o.g.goblins = [gob(o.g, 12)]; run(a.g, 1); run(o.g, 1);
+    t('메가 계승: 연쇄 상태는 대상마다 추가 폭발 피해', (1e8 - a.g.goblins[0].hp) > (1e8 - o.g.goblins[0].hp)); }
+  // 넉백: 선두 1마리만
+  { const { g } = mk('TIRE'); g.goblins = [gob(g, 18), gob(g, 12), gob(g, 7)]; g.megas[0].fx.knock = 1; run(g, 1);
+    t('메가 계승: 넉백은 구역 선두 1마리만', g.goblins[0].idx === 17 && g.goblins[1].idx === 12 && g.goblins[2].idx === 7); }
+  // 오라: 구역 + 바깥 1칸
+  { const { g, m } = mk('CAFE'); t('메가 오라 범위: 구역 안 · 테두리 1칸 포함, 모서리 대각선 · 2칸 밖 제외', ENG.nearMega(m, 2, 2) && ENG.nearMega(m, 4, 1) && ENG.nearMega(m, 2, 0) && !ENG.nearMega(m, 0, 0) && !ENG.nearMega(m, 4, 4) && m.zx === 1 && m.zy === 1); void g; }
+  { const a = mk('CAFE'), b = mk('CAFE'); b.m.fx = null;
+    for (const x of [a, b]) { const sl = ENG.codexSlime('element', 'Fe', x.g.mods, 5); sl.id = x.g.nextId++; sl.maxhp = sl.hp = 1e9; x.g.cells[0][1][4] = sl; x.g.goblins = [gob(x.g, 5)]; run(x.g, 3); }
+    t('메가 계승: 공격 오라가 테두리 슬라임 공격력 증가', (1e8 - a.g.goblins[0].hp) > (1e8 - b.g.goblins[0].hp) * 1.15); }
+  // 방어: 무적·감소·반사가 메가 자신에게
+  { const a = mk('TIPAN'), b = mk('TIPAN'); b.m.fx = null;
+    for (const x of [a, b]) { x.m.atk = 0; x.m.status = []; x.g.goblins = [gob(x.g, 12, 30, 'fighter')]; run(x.g, 3); }
+    t('메가 계승: 반사(thorns)로 메가를 때린 고블린이 피해', a.g.goblins[0].hp < b.g.goblins[0].hp); }
+  { const a = mk('Ti'), b = mk('Ti'); b.m.fx = null;
+    for (const x of [a, b]) { x.m.atk = 0; x.m.status = []; x.m.def = 0; x.g.goblins = [gob(x.g, 12, 50, 'fighter')]; run(x.g, 3); }
+    t('메가 계승: 피해 감소(guard)로 메가가 덜 맞음', a.m.maxhp - a.m.hp < b.m.maxhp - b.m.hp); }
+  // 회복: 메가 자신 절반 · 주변 감쇄
+  { const { g, m } = mk('COOKER'); m.hp = m.maxhp * 0.5; const sl = ENG.codexSlime('element', 'Fe', g.mods, 5); sl.id = g.nextId++; sl.hp = sl.maxhp * 0.5; g.cells[0][1][4] = sl; run(g, 1);
+    t('메가 회복 오라: 메가 자신 ×0.5 · 주변 슬라임 ×' + CFG.MEGA_HEAL_RING, Math.abs(m.hp - m.maxhp * (0.5 + m.healAura * CFG.MEGA_SELF_HEAL)) < 1e-6 && Math.abs(sl.hp - sl.maxhp * (0.5 + m.healAura * CFG.MEGA_HEAL_RING)) < 1e-6); }
+  // 정화: 메가 봉인 해제
+  { const { g, m } = mk('CHEF'); m.sealed = 3; run(g, 1); t('메가 계승: 정화는 메가 봉인 즉시 해제', m.sealed === 0); }
+  // 이전 저장 메가: 복원 시 특수 능력 채움
+  { const { g, m } = mk('SONIC'); delete m.fx; delete m.healAura; const r = ENG.restoreGame(ENG.serializeGame(g));
+    t('메가 계승: v2.65 이전 저장 메가도 복원 시 능력 채움', r.megas[0].fx && r.megas[0].fx.hits === 2); }
+  // 라운드 골드: 메가도 포함
+  { const main = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8'); t('메가 계승: 라운드 골드(연금술 실패작) 메가 포함', main.includes('[...allSlimes(s), ...allMegas(s)].reduce((a, c) => a + (c.fx?.roundGold')); }
+  t('v2.66.0 노트: 메가 계승 안내 · 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.66.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
