@@ -38,7 +38,22 @@ export function newProfile() {
     research: Object.fromEntries(Object.keys(ATTRS).map(k => [k, 0])),
     deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'],
     towerBest: 0, totalGold: 0, goldRate: 0, lastSeen: Date.now(),
+    codex: [], codexTier: 0,   // v2.65.0 도감 완성도: 만들어 본(필드에 나온) 슬라임 키 · 받은 20% 단계 수
   };
+}
+// v2.65.0 도감 완성도 보상: 20%마다 박스 10개 (최대 5단계 = 50개)
+export const CODEX_STEP = 20, CODEX_BOX = 10;
+export const codexTierOf = (made, total) => (total > 0 ? Math.min(Math.floor(100 / CODEX_STEP), Math.floor((made / total) * 100 / CODEX_STEP + 1e-9)) : 0);
+// 새로 만든 슬라임 키를 기록 → { added, boxes(이번에 받을 박스), tier }. keys = 도감에 있는 키만 넘길 것
+export function codexMark(p, keys, total) {
+  if (!Array.isArray(p.codex)) p.codex = [];
+  const set = new Set(p.codex); let added = 0;
+  for (const k of keys) if (k && !set.has(k)) { set.add(k); added++; }
+  if (added) p.codex = [...set];
+  const tier = codexTierOf(set.size, total), prev = p.codexTier | 0;
+  const boxes = tier > prev ? (tier - prev) * CODEX_BOX : 0;
+  if (tier > prev) p.codexTier = tier;
+  return { added, boxes, tier, made: set.size };
 }
 
 export function loadProfile(storage) {
@@ -54,6 +69,8 @@ export function loadProfile(storage) {
     out.deck = (Array.isArray(out.deck) ? out.deck : base.deck).filter(sym => DECK_POOL.includes(sym));
     out.deck = [...new Set(out.deck)].slice(0, DECK_SIZE);
     for (const sym of DECK_POOL) { if (out.deck.length >= DECK_SIZE) break; if (!out.deck.includes(sym)) out.deck.push(sym); } // 항상 8종
+    out.codex = Array.isArray(out.codex) ? [...new Set(out.codex.filter(k => typeof k === 'string'))] : [];
+    out.codexTier = Math.max(0, Math.min(5, out.codexTier | 0));
     return out;
   } catch { return newProfile(); }
 }

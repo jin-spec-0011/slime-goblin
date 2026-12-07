@@ -1458,4 +1458,22 @@ for (const c of CHAPTERS) {
   const NT = await import('../src/notes.js');
   t('운영자 도감 노트는 플레이어 업데이트 노트에서 숨김', NT.NOTES_ALL.some(n => n.v === 'v2.64.2-admin' && n.admin) && !NT.NOTES.some(n => n.v === 'v2.64.2-admin'));
 }
+// v2.65.0 도감 완성도 · 도움말 표 · 연출 중 시간 정지
+{
+  const M = await import('../src/meta.js');
+  const p = M.newProfile(), T = 129;
+  const r1 = M.codexMark(p, Array.from({ length: 25 }, (_, i) => 'k' + i), T);
+  t('도감 완성도: 20% 미만이면 보상 없음', r1.boxes === 0 && r1.tier === 0);
+  const r2 = M.codexMark(p, Array.from({ length: 30 }, (_, i) => 'k' + i), T);
+  t('도감 완성도: 20% 달성 시 박스 10개 (한 번만)', r2.boxes === 10 && M.codexMark(p, ['k0'], T).boxes === 0);
+  const r3 = M.codexMark(p, Array.from({ length: T }, (_, i) => 'k' + i), T);
+  t('도감 완성도: 100% 달성 시 남은 단계 한꺼번에 (총 50개)', r3.boxes === 40 && p.codexTier === 5);
+  const lp = M.loadProfile({ getItem: () => JSON.stringify({ v: 1, codex: ['FIRE', 3, 'FIRE'], codexTier: 9 }) });
+  t('도감 완성도: 저장값 정리 (중복 · 잘못된 값 제거 · 단계 최대 5)', lp.codex.length === 1 && lp.codexTier === 5);
+  t('도감 완성도: 새 프로필 기본값', Array.isArray(M.newProfile().codex) && M.newProfile().codexTier === 0);
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  t('도움말 표: 효과가 여러 개인 족보도 표시 (배열 st)', main.includes('stLabels(r.st)') && main.includes('stLabels(e.st)') && !main.includes('STATUS[r.st.name]'));
+  t('홈에서 박스 열기 · 메가 연출 · 스토리 중 게임 시간 정지', main.includes("document.getElementById('storyView')") && main.includes("$('chestFx'), $('megaFx')"));
+  t('모든 원소 · 화학 족보 효과 라벨 존재', [...RECIPES, ...ELEMENTS].every(r => [].concat(r.st).every(x => x && x.name)));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

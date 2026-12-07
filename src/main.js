@@ -5,7 +5,7 @@ import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
-  QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll,
+  QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, SEASON_ATT_TIERS, SEASON_ATT_DAYS, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
@@ -16,7 +16,7 @@ import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
+  getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.64.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.65.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -901,8 +901,14 @@ function showCodex(after, tab = 'element', lv = 1) {
   if (ACC && !(adminCache && adminCache.uid === ACC.uid)) checkAdmin().then(ok => { if (ok && $('mTitle').textContent === '📚 도감') showCodex(after, tab, lv); }).catch(() => {});
   const gAtk = mods.atkUp || 1, hpMul = mods.hp || 1, stone = mods.stoneAtk || 1;
   const res = Object.entries(mods.attrAtk || {}).filter(([, m]) => m > 1).map(([a, m]) => `${attrTxt(a)} ${pct(m)}`).join(' · ');
-  const head = `<div class="cx-buff"><b>내 강화 버프</b> 💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)} · 🔮환생 공격 ${pct(stone)}<br>💎다이아 연구 ${res || '없음'}</div>`;
-  const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}</button>`).join('')}
+  const made = new Set(PROF.codex || []), cxAll = CODEX_KEYS(), cxN = [...cxAll].filter(k => made.has(k)).length, cxPct = Math.floor(cxN / cxAll.size * 1000) / 10;
+  const nextT = Math.min(100, (Math.floor(cxPct / CODEX_STEP) + 1) * CODEX_STEP);
+  const prog = `<div class="cx-prog"><div class="cx-ptop"><b>📚 도감 완성도 ${cxPct}%</b><span>${cxN} / ${cxAll.size}종</span></div>
+    <div class="cx-bar"><i style="width:${cxPct}%"></i>${[1, 2, 3, 4].map(i => `<s style="left:${i * CODEX_STEP}%"></s>`).join('')}</div>
+    <small>${cxPct >= 100 ? '🎉 도감 완성! 보상을 모두 받았습니다.' : `다음 보상: <b>${nextT}%</b> 달성 시 📦 박스 ${CODEX_BOX}개 · 받은 보상 ${(PROF.codexTier | 0) * CODEX_BOX}개 / ${100 / CODEX_STEP * CODEX_BOX}개`} · 실제 판에서 필드에 나오면 기록</small></div>`;
+  const head = prog + `<div class="cx-buff"><b>내 강화 버프</b> 💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)} · 🔮환생 공격 ${pct(stone)}<br>💎다이아 연구 ${res || '없음'}</div>`;
+  const tabCnt = k => (['element', 'compound', 'fusion', 'joke'].includes(k) ? ` <small>${codexList(k).filter(x => made.has(x)).length}/${codexList(k).length}</small>` : '');
+  const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}${tabCnt(k)}</button>`).join('')}
     ${tab === 'recipe' || tab === 'help' ? '' : `<span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span>`}</div>`;
   if (tab === 'help') {   // v2.46.0 ❓ 도움말 (필드의 ? 버튼을 옮김)
     const back = () => showCodex(after, 'help', lv);
@@ -921,7 +927,7 @@ function showCodex(after, tab = 'element', lv = 1) {
     const rows = [...JOKES].sort((a, b) => pc(b.key) - pc(a.key)).map(j => owned.has(j.key)   // 보유 → 조각 많은 순
       ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" data-hide-on-error><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}${j.effect ? `<br><small class="rc-eff">${escHtml(j.effect)}</small>` : ''}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
       : `<li class="rc-lock${(PROF.rpieces || {})[j.key] ? ' rc-part' : ''}"><img src="${hintArt(j.key)}" alt="" data-hide-on-error><b>${escHtml(j.label)}</b><span>${escHtml(j.name)} · 레시피 미보유</span><em>🧩 조각 ${(PROF.rpieces || {})[j.key] | 0}/${RECIPE_PIECES}</em><small>완성하면 재료 · 효과 공개</small></li>`).join('');   // v2.41.0 미보유 = 이름 · 그림 공개 (재료 숨김)
-    const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각은 아직 없는 레시피 중 무작위 하나의 조각 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성</small><div class="rc-rates">${CHAPTERS.map(c => `<span>${c.id}<b>${Math.round(recipeDropRate(c.id) * 100)}%</b></span>`).join('')}</div></div>`;
+    const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각은 아직 없는 레시피 중 무작위 하나의 조각 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성</small></div>`;
     showModal('📚 도감', head + tabs + pieces + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
     document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, 'joke', +el.dataset.cxlv); });
@@ -934,8 +940,8 @@ function showCodex(after, tab = 'element', lv = 1) {
     const fu = tab === 'fusion' ? FUSIONS.find(f => f.key === key) : null;
     const at = fu?.needEl ? `☢라듐(Ra)+${attrTxt(fu.pair[1])}${fu.alt ? '/' + attrTxt(fu.alt[1]) : ''}` : s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
     const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
-    return `<div class="cx-card"><img class="cx-img" src="assets/slime_${key}.png" alt="" data-hide-on-error>
-      <b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
+    return `<div class="cx-card${made.has(key) ? ' cx-made' : ' cx-new'}"><img class="cx-img" src="assets/slime_${key}.png" alt="" data-hide-on-error>
+      <em class="cx-badge">${made.has(key) ? '✅ 획득' : '미획득'}</em><b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
       <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span>${s.fx?.guard ? `<span>🛡 받는 피해 <b>−${Math.round(s.fx.guard * 100)}%</b></span>` : ''}<small>효과: ${tab === 'joke' && JOKES.find(j => j.key === key)?.effect ? escHtml(JOKES.find(j => j.key === key).effect) : `${sts}${s.pierce ? ' · 방어 관통' : ''}${tab !== 'joke' && s.fx ? defFxTxt(s.fx) : ''}`}</small>
       ${tab === 'joke' && (adminAll || owned.has(key)) ? `<small class="cx-admin">${adminAll && secret ? '🛠' : '📜'} 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}</small>` : ''}</div>`;
   }).join('');
@@ -1017,6 +1023,7 @@ function applyCloud(d, at) {
   lsSet(LS_JOKES, JSON.stringify(Array.isArray(d.jokes) ? d.jokes : []));
   ensureRecipes();                                   // v2.38.0 예전 ☁ 저장도 발견한 족보 = 레시피
   migratePieces();                                   // v2.40.2 예전 ☁ 저장의 공용 조각도 레시피별로
+  codexGain([...foundJokes()]);                     // v2.65.0 도감 완성도 (불러온 비밀 족보 발견 반영)
   saveProf(true);
 }
 async function pushCloud(force = false) {
@@ -1404,6 +1411,7 @@ function migratePieces() { const un = JOKES.map(j => j.key).filter(k => !PROF.re
   for (const k of Object.keys(PROF.rpieces || {})) PROF.rpieces[k] = Math.min(RECIPE_PIECES - 1, Math.max(0, PROF.rpieces[k] | 0)) || delete PROF.rpieces[k];
   if (ch) saveProf(true); }
 migratePieces();
+codexGain([...foundJokes()]);   // v2.65.0 예전에 만든 비밀 족보를 도감 완성도에 반영
 const ownedJokes = () => new Set(ensureRecipes());
 function grantRecipe() {
   const left = JOKES.filter(j => !ensureRecipes().includes(j.key)); if (!left.length) return null;
@@ -1431,9 +1439,11 @@ function showComic(after = null, backLabel = null) {
     <ol class="comiccap">${COMIC_CAPTIONS.map(c => `<li>${c}</li>`).join('')}</ol>`,
     { okText: backLabel || (after ? '시작하기' : '닫기'), onOk: after || null, altText: '📖 자세한 설명', onAlt: () => showHelp(after, backLabel) });
 }
+// v2.65.0 효과가 1개(객체) 또는 여러 개(배열)인 족보 모두 표시 (염화라듐 · 사염화티타늄 등 배열 → 도움말 표 오류 수정)
+const stLabels = st => [].concat(st || []).map(x => STATUS[x?.name]?.label).filter(Boolean).join('·') || '-';
 function showHelp(after = null, backLabel = null) {
-  const rec = RECIPES.map(r => `<tr><td>${r.label} ${r.name}</td><td>${Object.entries(r.need).map(([k, v]) => v > 1 ? `${k}×${v}` : k).join(' + ')}</td><td>${STATUS[r.st.name].label}</td></tr>`).join('');
-  const els = ELEMENTS.map(e => `<tr><td>${e.label || e.sym} ${e.label ? '' : e.name}</td><td>${ATTRS[e.attr].icon} ${ATTRS[e.attr].label}</td><td>${STATUS[e.st.name].label}</td><td>${e.noDrop ? 'H₂O로만' : '덱'}</td></tr>`).join('');
+  const rec = RECIPES.map(r => `<tr><td>${r.label} ${r.name}</td><td>${Object.entries(r.need).map(([k, v]) => v > 1 ? `${k}×${v}` : k).join(' + ')}</td><td>${stLabels(r.st)}</td></tr>`).join('');
+  const els = ELEMENTS.map(e => `<tr><td>${e.label || e.sym} ${e.label ? '' : e.name}</td><td>${ATTRS[e.attr].icon} ${ATTRS[e.attr].label}</td><td>${stLabels(e.st)}</td><td>${e.noDrop ? 'H₂O로만' : '덱'}</td></tr>`).join('');
   const fj = ownedJokes();
   const jokeRows = () => JOKES.map(j => fj.has(j.key)
     ? `<tr><td><b>${j.label}</b> ${j.name}</td><td>${needText(j.need)}</td><td>${j.effect ? j.effect : `${j.st.map(s => STATUS[s.name].label).join('·')}${j.onCreate?.baseHp ? '·거점+' + j.onCreate.baseHp : ''}${j.onCreate?.catalysts ? '·촉매+' + j.onCreate.catalysts : ''}${j.healAura ? '·회복' : ''}`}</td></tr>`
@@ -1853,7 +1863,9 @@ function frame(t) {
   const g = ui.g;
   const anyModal = !$('modal').classList.contains('hidden');
   if (!anyModal || $('mTitle').textContent !== '🛒 상점') ui.liveShop = false;
-  const modalOpen = anyModal && !(ui.liveShop && g.raid);   // 팝업이 열려 있으면 시간 정지 (v2.62.0 레이드 진행 중 상점은 예외)
+  // v2.65.0 박스 열기 · 메가 강화 연출 · 스토리 화면도 팝업처럼 시간 정지 (홈에서 열었을 때 뒤에서 판이 돌던 문제)
+  const overlay = !!document.getElementById('storyView') || [$('chestFx'), $('megaFx')].some(el => el && !el.hidden);
+  const modalOpen = (anyModal && !(ui.liveShop && g.raid)) || overlay;   // 팝업이 열려 있으면 시간 정지 (v2.62.0 레이드 진행 중 상점은 예외)
   if (!ui.paused && !modalOpen && g.phase !== 'over' && g.phase !== 'won' && !document.hidden) {
     actTick(dt);                                       // v2.34.0 오늘 플레이 시간 (이용 지표)
     ui.acc += dt * ui.speed;
@@ -1864,7 +1876,7 @@ function frame(t) {
       if (ui.sel?.t === 'c' && !getCell(g, ui.sel.x, ui.sel.y, ui.sel.z)) ui.sel = null;
       ui.comboList = ui.comboList.filter(p => getCell(g, p.x, p.y, p.z));
     }
-    towerBoxCheck(g);
+    towerBoxCheck(g); codexCheck(g);
   }
   commitEarnings(!ui.paused && !modalOpen && !document.hidden ? dt : 0);
   render(); checkEnd();
@@ -1872,6 +1884,24 @@ function frame(t) {
 }
 
 // v2.62.0 무한의 탑: 층을 클리어할 때마다 3% 확률로 박스 (하루 최대 3개) — 입장한 층부터만 (시작 층 구매로 건너뛴 층은 제외)
+// v2.65.0 도감 완성도: 실제 플레이 중 필드에 나온 원소 · 화학 족보 · 속성 합성 · 비밀 족보를 기록. 20%마다 박스 10개
+function CODEX_KEYS() { return (ui.codexKeys ||= new Set(['element', 'compound', 'fusion', 'joke'].flatMap(codexList))); }   // 함수 선언: 시작 시 미리 호출됨
+function codexCheck(g) {
+  if (ui.cxTick === g.tick) return; ui.cxTick = g.tick;
+  if (g.tick % 2) return;                                   // 2초마다 한 번이면 충분
+  const keys = CODEX_KEYS(), seen = allSlimes(g).map(c => c.key).filter(k => keys.has(k) && !(PROF.codex || []).includes(k));
+  if (!seen.length) return;
+  codexGain(seen);
+}
+function codexGain(seen) {
+  const keys = CODEX_KEYS(), r = codexMark(PROF, seen, keys.size);
+  if (r.boxes) {
+    questState(PROF, envDay()).boxes += r.boxes; sfx('win');
+    ui.msg = `📚 도감 완성도 ${r.tier * CODEX_STEP}% 달성! 박스 +${r.boxes} (홈 오늘의 퀘스트에서 열기)`; ui.msgAt = performance.now();
+  }
+  if (r.added) { saveProf(true); if (r.boxes) { pushCloud(true); pushStats(true); } }
+  return r;
+}
 function towerBoxCheck(g) {
   if (!g.tower || g.round == null) return;
   if (ui.tbFloor == null || ui.tbGame !== g) { ui.tbFloor = g.round; ui.tbGame = g; return; }
