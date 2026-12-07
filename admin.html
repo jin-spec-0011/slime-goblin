@@ -130,6 +130,7 @@
     <button data-tab="players">👥 플레이어</button>
     <button data-tab="rank">🏆 랭킹</button>
     <button data-tab="raid">⚔ 레이드</button>
+    <button data-tab="reward">💰 보상</button>
     <button data-tab="ops">📢 운영</button>
     <button data-tab="coupon">🎁 쿠폰</button>
   </nav>
@@ -240,9 +241,32 @@
       <div class="row" style="margin-top:12px"><button class="go" id="gSave" type="button">공식 저장</button><button class="sm" id="gReset" type="button">기본값으로</button></div>
       <p class="msg" id="gMsg"></p>
     </section>
+    <section class="card">
+      <div class="ch"><h2>📦 박스 골드 공식</h2><span id="bState" class="pill adm">레이드와 같음</span></div>
+      <p class="hint">일일 퀘스트 박스의 💰 = 기본 💰 × 배수(소 ×5 · 중 ×10 · 대박 ×30). 기본 💰 = <b>단위</b> × (1 + 누적 접속일 ÷ <b>나눔</b>), 최대 <b>배수</b>배. 설정이 없으면 레이드 골드 공식과 같습니다.</p>
+      <div class="grid">
+        <label>단위 💰<input id="bUnit" type="number" min="0" max="1000000" step="1000" inputmode="numeric"></label>
+        <label>나눔 (일)<input id="bDiv" type="number" min="1" max="1000" step="1" inputmode="numeric"></label>
+        <label>최대 배수<input id="bMax" type="number" min="1" max="100" step="0.5" inputmode="decimal"></label>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table><thead><tr id="bHead"></tr></thead><tbody id="bPrev"></tbody></table></div>
+      <div class="row" style="margin-top:12px"><button class="go" id="bSave" type="button">박스 공식 저장</button><button class="sm" id="bReset" type="button">레이드와 같게</button></div>
+      <p class="msg" id="bMsg"></p>
+    </section>
   </div>
 
   <!-- 📢 운영 -->
+  <div class="view" id="v-reward">
+    <section class="card">
+      <div class="ch"><h2>💰 콘텐츠별 보상 조회</h2></div>
+      <p class="hint">강화 · 연구 · 버닝이 없는 기준값입니다. 고블린 처치 골드는 판마다 달라 제외했습니다.</p>
+      <div class="grid">
+        <label>콘텐츠<select id="rwKind"><option value="chap">🗺 챕터</option><option value="tower">♾ 무한의 탑 (층별)</option><option value="raid">⚔ 보스 레이드</option></select></label>
+        <label id="rwNumL">챕터 (1~10) <input id="rwNum" type="number" min="0" max="500" step="1" value="1" inputmode="numeric"></label>
+      </div>
+      <div id="rwOut" style="margin-top:10px"></div>
+    </section>
+  </div>
   <div class="view" id="v-ops">
     <section class="card">
       <div class="ch"><h2>📢 홈 공지</h2><span id="nState" class="pill off">꺼짐</span></div>
@@ -294,7 +318,7 @@
           <label>💰 골드<input id="fGold" type="number" min="0" step="1" value="1000" inputmode="numeric"></label>
           <label>💎 원소 결정<input id="fCrys" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
           <label>🔮 현자의 돌<input id="fStone" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
-          <label>📦 박스(상자) <small>0~50 · 플레이어가 홈에서 열기</small><input id="fBox" type="number" min="0" max="50" step="1" value="0" inputmode="numeric"></label>
+          <label>📦 박스(상자) <small>0~9,999 · 플레이어가 홈에서 열기</small><input id="fBox" type="number" min="0" max="9999" step="1" value="0" inputmode="numeric"></label>
           <label>사용 가능 횟수 <small>0 = 무제한</small><input id="fMax" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
           <label>만료일 <small>해당 날짜 23:59까지</small><input id="fExp" type="date"></label>
           <label>메모 <small>관리용</small><input id="fMemo" maxlength="60" placeholder="예: 오픈 기념"></label>

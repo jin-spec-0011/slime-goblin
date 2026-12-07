@@ -277,7 +277,8 @@ export const saveBurn = (acc, b) => { const v = validBurn(b); return v.ok ? admi
 export const clearBurn = acc => adminPut(acc, 'config/burn', null, 'DELETE');
 
 // 개별 지원: users/{uid}/grant = { gold, crystals, stones, boxes(📦 박스, v2.57.0), raid(true면 오늘 레이드 횟수 초기화), memo, at } · 운영자 쓰기, 본인은 받은 뒤 삭제만
-export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000, boxes: 50 };
+export const BOX_GIFT_MAX = 9999;   // v2.61.0 운영자 지원 · 쿠폰 📦 박스 50개 제한 해제 (입력 실수 방지용 상한만)
+export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000, boxes: BOX_GIFT_MAX };
 export function validGrant(g) {
   const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), boxes: Math.floor(+g?.boxes || 0), raid: !!g?.raid, memo: String(g?.memo || '').trim().slice(0, 60) };
   for (const k of ['gold', 'crystals', 'stones', 'boxes']) if (!(out[k] >= 0 && out[k] <= GRANT_MAX[k])) return { ok: false, msg: `${k} 값은 0~${GRANT_MAX[k].toLocaleString()} 사이여야 합니다.` };
@@ -372,6 +373,9 @@ export async function fetchSeasonAll(sid) {
 export const deleteSeasonEntry = (acc, sid, boss, uid) => adminPut(acc, `season/${sid}/${boss}/${uid}`, null, 'DELETE');
 export const saveRaidGold = (acc, c) => adminPut(acc, 'config/raidGold', { unit: Math.floor(+c.unit), div: Math.floor(+c.div), max: +(+c.max).toFixed(2) });
 export const clearRaidGold = acc => adminPut(acc, 'config/raidGold', null, 'DELETE');
+// v2.61.0 📦 박스 💰 기본 (레이드와 같은 형식 · 없으면 레이드 설정을 따름)
+export const saveBoxGold = (acc, c) => adminPut(acc, 'config/boxGold', { unit: Math.floor(+c.unit), div: Math.floor(+c.div), max: +(+c.max).toFixed(2) });
+export const clearBoxGold = acc => adminPut(acc, 'config/boxGold', null, 'DELETE');
 // v2.43.0 🫧 겹치기 이용권 가격 · 시간
 export const saveMergePass = (acc, c) => adminPut(acc, 'config/mergePass', { price: Math.floor(+c.price), minutes: Math.floor(+c.minutes) });
 export const clearMergePass = acc => adminPut(acc, 'config/mergePass', null, 'DELETE');
@@ -404,7 +408,7 @@ export function codeState(c, now = Date.now()) {
   if (c.maxUses && (c.used || 0) >= c.maxUses) return { ok: false, msg: '선착순 수량이 모두 소진된 코드입니다.' };
   return { ok: true };
 }
-export const COUPON_BOX_MAX = 50;   // v2.56.0 쿠폰 1장당 📦 박스 최대 개수
+export const COUPON_BOX_MAX = BOX_GIFT_MAX;   // v2.56.0 쿠폰 1장당 📦 박스 최대 개수 (v2.61.0 50 → 제한 해제)
 export const rewardOf = c => ({ gold: Math.max(0, Math.floor(+c?.gold || 0)), crystals: Math.max(0, Math.floor(+c?.crystals || 0)), stones: Math.max(0, Math.floor(+c?.stones || 0)), boxes: Math.max(0, Math.min(COUPON_BOX_MAX, Math.floor(+c?.boxes || 0))) });
 export const rewardText = r => [r.gold ? `💰 골드 ${r.gold.toLocaleString()}` : '', r.crystals ? `💎 원소 결정 ${r.crystals}` : '', r.stones ? `🔮 현자의 돌 ${r.stones}` : '', r.boxes ? `📦 박스 ${r.boxes}` : ''].filter(Boolean).join(' · ') || '보상 없음';
 

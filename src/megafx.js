@@ -2,7 +2,7 @@
 //   playMegaEffect(success, { level, onReveal }) → 확인 버튼을 누르면 resolve. 화면을 누르면 결과 순간으로 건너뜀.
 //   그림: assets/megafx/m000~m104.png (슬라임 105종, 96px 이하 팔레트 PNG). 설정에서 '이펙트 넘기기'를 켜면 호출하지 않는다.
 const COUNT = 105, SRC = i => `assets/megafx/m${String(i).padStart(3, '0')}.png`;
-let sprites = null, stage = null, canvas = null, ctx = null, resultEl = null, closeBtn = null, busy = false;
+let sprites = null, stage = null, canvas = null, ctx = null, resultEl = null, closeBtn = null, skipBtn = null, busy = false;
 
 function loadSprites() {
   if (sprites) return sprites;
@@ -16,7 +16,8 @@ function ensureStage() {
   canvas = document.createElement('canvas'); ctx = canvas.getContext('2d');
   resultEl = document.createElement('div'); resultEl.id = 'megaFxResult'; resultEl.setAttribute('role', 'status'); resultEl.setAttribute('aria-live', 'polite');
   closeBtn = document.createElement('button'); closeBtn.id = 'megaFxClose'; closeBtn.className = 'btn'; closeBtn.type = 'button'; closeBtn.textContent = '확인'; closeBtn.hidden = true;
-  stage.append(canvas, resultEl, closeBtn); document.body.appendChild(stage);
+  skipBtn = document.createElement('button'); skipBtn.id = 'megaFxSkip'; skipBtn.className = 'btn'; skipBtn.type = 'button'; skipBtn.textContent = '⏭ Skip';   // v2.61.0 즉시 건너뛰기
+  stage.append(canvas, resultEl, skipBtn, closeBtn); document.body.appendChild(stage);
 }
 
 export function playMegaEffect(success, { level = 1, onReveal = () => {} } = {}) {
@@ -32,13 +33,14 @@ export function playMegaEffect(success, { level = 1, onReveal = () => {} } = {})
     };
     const cluster = (x, y, size, t, spread, alpha = 1) => { for (let i = 0; i < sp.length; i++) { const a = i * 2.399963 + t * .4, r = spread * Math.sqrt((i + 1) / sp.length); sprite(sp[i], x + Math.cos(a) * r, y + Math.sin(a) * r * .75, size * .52, 1 + Math.sin(t * 35 + i) * .07, alpha); } };
     const glow = (x, y, r, color, alpha) => { ctx.save(); ctx.globalAlpha = alpha; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'transparent'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); };
-    stage.hidden = false; closeBtn.hidden = true; resultEl.textContent = '';
+    stage.hidden = false; closeBtn.hidden = true; skipBtn.hidden = false; resultEl.textContent = '';
     const REVEAL_T = 2.2 + 1.65, END_T = 4.5;
     let start = null, revealed = false, finished = false, last = 0;
     const colors = ['#ff674b', '#45caff', '#ffe34b', '#a6f5ff', '#6ee7a0', '#c18aff'];
     const particles = Array.from({ length: 95 }, () => ({ a: Math.random() * Math.PI * 2, v: 45 + Math.random() * 240, r: 2 + Math.random() * 5, life: .4 + Math.random() * .8 }));
-    const finish = () => { finished = true; closeBtn.hidden = false; closeBtn.focus(); };
-    stage.onclick = e => { if (e.target === closeBtn) return; if (start !== null && !finished && last < REVEAL_T) start -= (REVEAL_T - last) * 1000; };   // 탭: 결과 순간으로 건너뛰기
+    const finish = () => { finished = true; skipBtn.hidden = true; closeBtn.hidden = false; closeBtn.focus(); };
+    skipBtn.onclick = e => { e.stopPropagation(); if (start !== null && !finished) start -= (END_T - last + .05) * 1000; };   // ⏭ Skip: 결과까지 바로
+    stage.onclick = e => { if (e.target === closeBtn || e.target === skipBtn) return; if (start !== null && !finished && last < REVEAL_T) start -= (REVEAL_T - last) * 1000; };   // 탭: 결과 순간으로 건너뛰기
     closeBtn.onclick = () => { stage.hidden = true; stage.onclick = null; busy = false; resolve(true); };
 
     function frame(now) {

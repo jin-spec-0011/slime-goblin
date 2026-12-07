@@ -1,9 +1,11 @@
 // 운영자 페이지 스크립트 (CSP: 인라인 스크립트 금지 → 별도 파일, v2.60.0)
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, COUPON_BOX_MAX, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
-  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveMergePass, clearMergePass, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
 import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
 import { envDay } from './engine.js';
+import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
+import { BOX_TABLE } from './season.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass } from './meta.js';
 
 const $ = id => document.getElementById(id);
@@ -37,7 +39,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); }, ops: () => { loadOps(); loadMergePass(); }, coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), ops: () => { loadOps(); loadMergePass(); }, coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -189,7 +191,7 @@ function renderPlayers() {
       ${p.flags.length ? `<div class="reasons">${p.flags.map(esc).join('<br>')}</div>` : ''}
       <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button><button class="sm warn" data-act="del" type="button">🗑 삭제</button></div>
       <div class="gpanel hidden">
-        <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>📦 박스<input data-f="boxes" type="number" min="0" max="50" step="1" inputmode="numeric" placeholder="0"></label></div>
+        <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>📦 박스<input data-f="boxes" type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="0"></label></div>
         <label class="chk"><input data-f="raid" type="checkbox"> ⚔ 오늘 레이드 도전 3회 다시 채우기</label>
         <label>메시지 <small>플레이어에게 표시 · 60자</small><input data-f="memo" maxlength="60" placeholder="예: 오류 보상입니다"></label>
         <div class="row"><button class="go sm" data-act="send" type="button">보내기</button><button class="sm" data-act="close" type="button">닫기</button></div>
@@ -325,6 +327,63 @@ $('gReset').onclick = async () => {
   b.disabled = true; const r = await clearRaidGold(acc); restore(b); if (r.account) keep(r.account);
   msg('gMsg', r.ok ? '기본값(💰10,000 · ÷10일 · 최대 ×5)으로 되돌렸습니다.' : r.msg, r.ok); if (r.ok) loadGold();
 };
+// v2.61.0 📦 박스 💰 기본 (config/boxGold · 없으면 레이드 💰 기본과 같음)
+const boxExp = BOX_TABLE.filter(r => r.kind === 'gold').reduce((a, r) => a + r.w / 100 * r.mul, 0);
+let raidCfgNow = GOLD_DEFAULT;
+function boxGoldPreview() {
+  const c = { unit: +$('bUnit').value, div: +$('bDiv').value, max: +$('bMax').value }, ok = validGoldCfg(c), gold = BOX_TABLE.filter(r => r.kind === 'gold');
+  $('bPrev').innerHTML = [0, 10, 20, 30, 40, 60].map(d => { const b = goldBase(d, ok ? c : raidCfgNow); return `<tr><td>${d}일</td><td class="num">${b.toLocaleString()}</td>${gold.map(r => `<td class="num">${(b * r.mul).toLocaleString()}</td>`).join('')}<td class="num">${Math.round(b * boxExp).toLocaleString()}</td></tr>`; }).join('');
+  $('bHead').innerHTML = `<th>누적 접속</th><th class="num">기본 💰</th>${gold.map(r => `<th class="num">×${r.mul} (${r.w}%)</th>`).join('')}<th class="num">박스 1개 기대값</th>`;
+  $('bSave').disabled = !ok;
+}
+async function loadBoxGold() {
+  const conf = await fetchConfig(), c = conf?.boxGold;
+  raidCfgNow = validGoldCfg(conf?.raidGold) ? conf.raidGold : GOLD_DEFAULT;
+  const v = validGoldCfg(c) ? c : raidCfgNow;
+  $('bUnit').value = v.unit; $('bDiv').value = v.div; $('bMax').value = v.max; boxGoldPreview();
+  $('bState').textContent = validGoldCfg(c) ? '박스 전용 설정' : '레이드와 같음'; $('bState').className = `pill ${validGoldCfg(c) ? 'on' : 'adm'}`;
+}
+['bUnit', 'bDiv', 'bMax'].forEach(id => $(id).addEventListener('input', boxGoldPreview));
+$('bSave').onclick = async () => {
+  const b = $('bSave'); if (!confirmTwice(b, '모든 플레이어 박스에 적용할까요?')) return;
+  b.disabled = true; const r = await saveBoxGold(acc, { unit: $('bUnit').value, div: $('bDiv').value, max: $('bMax').value }); restore(b); if (r.account) keep(r.account);
+  msg('bMsg', r.ok ? '저장했습니다. 플레이어가 앱을 다시 열면 적용됩니다.' : r.msg, r.ok); if (r.ok) loadBoxGold();
+};
+$('bReset').onclick = async () => {
+  const b = $('bReset'); if (!confirmTwice(b, '레이드 공식과 같게 되돌릴까요?')) return;
+  b.disabled = true; const r = await clearBoxGold(acc); restore(b); if (r.account) keep(r.account);
+  msg('bMsg', r.ok ? '박스 전용 설정을 지웠습니다 (레이드 💰 기본과 같음).' : r.msg, r.ok); if (r.ok) loadBoxGold();
+};
+// v2.61.0 💰 보상 조회: 챕터 · 무한의 탑(층별) · 보스 레이드
+function loadRewards() { $('rwKind').onchange = () => { const k = $('rwKind').value; $('rwNumL').firstChild.textContent = k === 'chap' ? '챕터 (1~10) ' : k === 'tower' ? '시작 층 (1~500) ' : '누적 접속일 '; $('rwNum').value = k === 'chap' ? 1 : k === 'tower' ? 1 : 10; showRewards(); }; $('rwNum').oninput = showRewards; $('rwKind').onchange(); }
+async function showRewards() {
+  const k = $('rwKind').value, n = Math.max(0, Math.floor(+$('rwNum').value || 0)), out = $('rwOut');
+  if (k === 'chap') {
+    const c = chapterRewards(Math.min(10, Math.max(1, n))); if (!c) return;
+    out.innerHTML = `<p><b>챕터 ${c.id} · ${esc(c.name)}</b> <small>(골드 배율 ×${c.goldMul})</small></p>
+      <table><thead><tr><th>항목</th><th class="num">보상</th></tr></thead><tbody>
+      <tr><td>라운드 클리어 💰 합계 (1~10R)</td><td class="num">${c.total.toLocaleString()}</td></tr>
+      <tr><td>…보스 라운드 직접 지휘 시</td><td class="num">${c.totalManual.toLocaleString()}</td></tr>
+      <tr><td>클리어 💎</td><td class="num">${c.crystals} (직접 지휘 ${c.crystalsManual})</td></tr>
+      <tr><td>오우거 · 폭식 처치</td><td class="num">💎1씩 + 처치 💰×20</td></tr>
+      <tr><td>📜 레시피 조각 (승리 시)</td><td class="num">${c.recipePct}%</td></tr>
+      ${c.emerald ? `<tr><td>💚 에메랄드 (환생 주기당 첫 클리어)</td><td class="num">메가 +${c.emerald.step * 100}% (최대 ${c.emerald.max * 100}%)</td></tr>` : ''}
+      </tbody></table>
+      <div class="scroll" style="margin-top:8px"><table><thead><tr><th>라운드</th>${c.rounds.map(r => `<th class="num">${r.round}</th>`).join('')}</tr></thead><tbody><tr><td>클리어 💰</td>${c.rounds.map(r => `<td class="num">${r.gold.toLocaleString()}</td>`).join('')}</tr></tbody></table></div>`;
+  } else if (k === 'tower') {
+    const rows = towerRewards(Math.min(500, Math.max(1, n)), 20);
+    out.innerHTML = `<div class="scroll"><table><thead><tr><th>층</th><th class="num">클리어 💰</th><th class="num">💎</th><th class="num">🧩 조각</th><th class="num">🔮 기록 (누적)</th><th>비고</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${r.floor}F</td><td class="num">${r.gold.toLocaleString()}</td><td class="num">${r.crystals || ''}</td><td class="num">${r.frag || ''}</td><td class="num">${r.stones || ''}</td><td>${r.rest ? '🏕 다음 층 쉼터' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  } else {
+    const conf = await fetchConfig(), cfg = validGoldCfg(conf?.raidGold) ? conf.raidGold : GOLD_DEFAULT, r = raidRewards(n, cfg);
+    out.innerHTML = `<p>누적 접속 <b>${n}일</b> · 💰 기본 <b>${r.base.toLocaleString()}</b></p>
+      <table><thead><tr><th>판 결과</th><th class="num">💰</th></tr></thead><tbody>${r.tiers.map(t => `<tr><td>${t.label}</td><td class="num">${t.gold.toLocaleString()}</td></tr>`).join('')}
+      <tr><td>💎 (60% 하루 첫 달성 +1 · 90%/처치 판마다 +1)</td><td class="num">하루 최대 ${r.diaPerDay}</td></tr>
+      <tr><td>주간 순위 (그 주 보스)</td><td class="num">💎${r.rankDia.join(' · ')}</td></tr>
+      <tr><td>참가상 (${r.partDays}일 이상 도전)</td><td class="num">${r.part.toLocaleString()}</td></tr>
+      ${r.season.map(s => `<tr><td>시즌 출석 ${s.days}/${s.of}일</td><td class="num">💰${s.gold.toLocaleString()}${s.dia ? ` · 💎${s.dia}` : ''}${s.boxes ? ` · 📦${s.boxes}` : ''}</td></tr>`).join('')}</tbody></table>`;
+  }
+}
 async function loadRaidCount() { $('rCountAt').textContent = `마지막 초기화: ${fmtTime(await fetchRaidReset())}`; }
 $('rCount').onclick = async () => {
   const b = $('rCount'); if (!confirmTwice(b, '정말 모든 플레이어 횟수를 초기화할까요?')) return;

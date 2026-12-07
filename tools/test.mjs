@@ -1226,7 +1226,7 @@ for (const c of CHAPTERS) {
   const ON = await import('../src/online.js');
   t('쿠폰 상자: 보상에 포함', ON.rewardOf({ gold: 10, boxes: 3 }).boxes === 3);
   t('쿠폰 상자: 없으면 0 · 음수/소수 보정', ON.rewardOf({ gold: 1 }).boxes === 0 && ON.rewardOf({ boxes: -2 }).boxes === 0 && ON.rewardOf({ boxes: 2.7 }).boxes === 2);
-  t('쿠폰 상자: 최대 개수 제한', ON.rewardOf({ boxes: 999 }).boxes === ON.COUPON_BOX_MAX);
+  t('쿠폰 상자: 50개 제한 해제 (상한 9,999)', ON.rewardOf({ boxes: 999 }).boxes === 999 && ON.rewardOf({ boxes: 1e6 }).boxes === ON.COUPON_BOX_MAX && ON.COUPON_BOX_MAX === 9999);
   t('쿠폰 상자: 안내 문구', ON.rewardText({ gold: 0, crystals: 0, stones: 0, boxes: 2 }) === '📦 박스 2' && ON.rewardText(ON.rewardOf({ gold: 5, boxes: 1 })) === '💰 골드 5 · 📦 박스 1');
   const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
   t('쿠폰 상자: 규칙 변경 없이 저장 가능 (codes에 추가 필드 허용)', !JSON.stringify(rules.codes).includes('$other'));
@@ -1236,12 +1236,12 @@ for (const c of CHAPTERS) {
   const ON = await import('../src/online.js');
   const v = ON.validGrant({ boxes: 3 });
   t('지원 박스: 박스만 보내도 됨', v.ok && v.grant.boxes === 3);
-  t('지원 박스: 범위 밖 거부 (51개 · 음수)', !ON.validGrant({ boxes: 51 }).ok && !ON.validGrant({ boxes: -1 }).ok);
+  t('지원 박스: 50개 제한 해제 · 범위 밖 거부 (10,000개 · 음수)', ON.validGrant({ boxes: 51 }).ok && !ON.validGrant({ boxes: 10000 }).ok && !ON.validGrant({ boxes: -1 }).ok);
   t('지원 박스: 없으면 0', ON.validGrant({ gold: 10 }).grant.boxes === 0);
   let sent = null; const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); const b = !o.method || o.method === 'GET' ? { gold: 5, crystals: 0, stones: 0, boxes: 49, raid: false, at: 1 } : {}; return { ok: true, status: 200, json: async () => b }; };
   const r = await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { boxes: 3 });
-  t('지원 박스: 받기 전 재지급은 합산 · 최대 50', r.ok && sent.boxes === 50 && sent.gold === 5);
+  t('지원 박스: 받기 전 재지급은 합산 (49 + 3 = 52)', r.ok && sent.boxes === 52 && sent.gold === 5);
   sent = null;
   globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); return { ok: true, status: 200, json: async () => null }; };
   await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { gold: 100 });
@@ -1312,6 +1312,31 @@ for (const c of CHAPTERS) {
   t('주간 보스: 전주와 같은 보스가 연속으로 나오지 않음', seq.every((b, i) => b !== (i ? seq[i - 1] : 'giant')));
   const cnt = {}; seq.forEach(b => { cnt[b] = (cnt[b] || 0) + 1; });
   t('주간 보스: 3보스가 모두 나오고 한쪽으로 쏠리지 않음', ['king', 'giant', 'glutton'].every(b => cnt[b] > 70), JSON.stringify(cnt));
+}
+// v2.62.0 무한의 탑 박스 (층마다 3% · 하루 최대 3개)
+{
+  const M = await import('../src/meta.js');
+  const p = {}; let got = 0;
+  for (let k = 0; k < 10; k++) if (M.towerBoxRoll(p, 100, 0.01)) got++;
+  t('탑 박스: 당첨이어도 하루 최대 3개 · 퀘스트 박스에 더함', got === 3 && p.quest.boxes === 3 && p.tbox.n === 3);
+  t('탑 박스: 다음 날 다시 3개 · 꽝(3% 이상)은 지급 없음', M.towerBoxRoll(p, 101, 0.01) && !M.towerBoxRoll(p, 101, 0.5) && p.quest.boxes === 4 && p.tbox.n === 1);
+}
+// v2.61.0 보상 조회 (운영자 페이지)
+{
+  const R = await import('../src/rewards.js'), S = await import('../src/season.js');
+  const c1 = R.chapterRewards(1), c5 = R.chapterRewards(5);
+  t('보상 조회: 챕터 라운드 💰 증가 · 보스 직접 지휘 1.5배 · 💎 = 챕터 번호', c1.rounds.every((r, i) => !i || r.gold > c1.rounds[i - 1].gold) && c5.totalManual > c5.total && c5.crystals === 5 && c5.crystalsManual === 8 && R.chapterRewards(11) === null);
+  const tw = R.towerRewards(1, 20);
+  t('보상 조회: 탑 5층마다 💎1 · 10층마다 조각 1 · 20층 쉼터 · 🔮 기록', tw.filter(r => r.crystals).length === 4 && tw.filter(r => r.frag).length === 2 && tw[19].rest && tw[9].stones === 2 && tw[8].stones === 0);
+  const rr = R.raidRewards(0);
+  t('보상 조회: 레이드 단계 💰 = 기본 ×1/2/3/4 · 시즌 출석 3단계', rr.tiers[0].gold === rr.base && rr.tiers[3].gold === rr.base * 4 && rr.tiers[4].gold > rr.tiers[3].gold && rr.season.length === 3 && rr.season[2].boxes === 1);
+  const N = await import('../src/notes.js');
+  t('업데이트 노트: v2.61.0 운영자 항목은 플레이어에게 안 보임', !N.NOTES.some(n => n.admin || /운영자 페이지/.test(n.title)) && /^v2\.6[1-9]/.test(N.LATEST_NOTE));
+}
+// v2.60.1 운영자 관련 업데이트 노트는 플레이어에게 숨김
+{
+  const N = await import('../src/notes.js');
+  t('업데이트 노트: admin 표시 항목은 플레이어 목록에서 빠짐 · 최신 버전도 공개 노트 기준', N.NOTES.every(n => !n.admin) && N.NOTES_ALL.some(n => n.admin) && N.NOTES.length < N.NOTES_ALL.length && N.LATEST_NOTE === N.NOTES[0].v && !N.NOTES.some(n => /운영자 (지원|페이지)/.test(n.title)));
 }
 // v2.58.0 시즌 출석 보상
 {
