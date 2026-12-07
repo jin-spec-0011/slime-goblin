@@ -23,6 +23,8 @@ export const CFG = {
   COMPOUND_MUL: 1.5,
   MIXTURE_MUL: 0.7,
   FUSION_MUL: 1.3,
+  DECAY_STACK: 0.25,            // v2.63.0 라듐 붕괴: 표식 1개당 폭발 피해 +25%
+  DECAY_SPLASH: 0.6,            // v2.63.0 붕괴 폭발: 앞뒤 1칸 고블린에게 60%
   JOKE_MUL: 1.4,                // 비밀 족보(말장난) 슬라임 능력치 배율              // 속성 합성 슬라임 능력치 배율
   WEAK_MUL: 1.5,                // 고블린 약점 속성 피해 배율
   RESIST_MUL: 0.5,              // 고블린 내성 속성 피해 배율
@@ -122,6 +124,7 @@ export const STATUS = {
   float:    { label: '부양', kind: 'float', color: '#ffe9a8' },
   explode:  { label: '폭발', kind: 'explode', color: '#ff9d2e' },
   chain:    { label: '연쇄', kind: 'explode', color: '#ffe14d' }, // 전기: 옆 칸 고블린에게도 피해
+  decay:    { label: '붕괴', kind: 'decay', color: '#b6ff3a' },   // v2.63.0 라듐: 맞을 때마다 표식이 쌓이고 dur초 뒤 주변(앞뒤 1칸)까지 폭발 (표식 1개당 +25%)
 };
 
 // 속성 8종 (초기 컨셉: 원소를 모티브로 한 속성 슬라임)
@@ -157,6 +160,8 @@ export const ELEMENTS = [
   { sym: 'F',  attr: 'poison', name: '플루오린', color: '#8ad44a', hp: 26, atk: 6, def: 0, unlock: 5, st: { name: 'corrode', every: 1, dur: 3, mul: 0.8 } },
   { sym: 'Ca', attr: 'earth', name: '칼슘',     color: '#c8c8c8', hp: 52, atk: 3, def: 3, unlock: 7, st: { name: 'stun', every: 3, dur: 1 } },
   { sym: 'I',  attr: 'ice', name: '아이오딘',   color: '#9a7ae0', hp: 28, atk: 4, def: 1, unlock: 7, st: { name: 'slow', every: 1, dur: 3 } },
+  // ---- v2.63.0 신규 원소: 라듐 (방사 · 붕괴 폭발) ----
+  { sym: 'Ra', attr: 'rad', name: '라듐', color: '#b6ff3a', hp: 30, atk: 6, def: 1, unlock: 7, st: { name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 } },
 ];
 
 // 화합물 족보 (재료는 원소 슬라임 개수 기준)
@@ -182,6 +187,8 @@ export const RECIPES = [
   { key: 'CaO',   label: 'CaO',   name: '산화칼슘',   need: { Ca: 1, O: 1 },       hp: 60, atk: 5, def: 4, color: '#eeeeee', st: { name: 'burn', every: 1, dur: 3, mul: 0.6 } },
   { key: 'CaCO3', label: 'CaCO₃', name: '탄산칼슘',   need: { Ca: 1, C: 1, O: 3 }, hp: 75, atk: 6, def: 6, color: '#f4f4f4', st: { name: 'stun', every: 3, dur: 1 } },
   { key: 'HI',    label: 'HI',    name: '아이오딘화수소', need: { H: 1, I: 1 },    hp: 38, atk: 8, def: 1, color: '#9a7ae0', st: { name: 'corrode', every: 1, dur: 3, mul: 0.6 } },
+  // ---- v2.63.0 라듐 화학 족보 (st 배열 = 효과 2개) ----
+  { key: 'RaCl2', label: 'RaCl₂', name: '염화라듐', need: { Ra: 1, Cl: 2 },        hp: 48, atk: 9, def: 2, color: '#b6ff3a', st: [{ name: 'decay', every: 1, dur: 3, mul: 0.7, cap: 6 }, { name: 'corrode', every: 1, dur: 3, mul: 0.5 }] },
 ];
 
 // 비밀 족보: 말도 안 되지만 위트 있는 '화학식'. 정확히 일치하면 화학 족보·속성 합성보다 우선
@@ -230,6 +237,12 @@ export const JOKES = [
   { key: 'LEAK',   label: '누전',   name: '누전 슬라임', need: { WATER: 1, ELEC: 1, Li: 1 },      hint: '젖은 손으로 배터리를 만지면 큰일 나요', color: '#4aa8ff', hp: 40, atk: 12, def: 0, st: [{ name: 'chain', every: 1, mul: 0.8 }], decay: true, effect: '감전 주의: 강력한 연쇄 감전 · 공격할 때마다 자신도 체력 −5%' },
   { key: 'ALCH',   label: '연금',   name: '연금술 실패작', need: { U: 1, Fe: 1, C: 1 },           hint: '철로 금을 만들려다 탄생한 수상한 덩어리', color: '#d8b040', hp: 50, atk: 5,  def: 3, st: [], fx: { roundGold: 4 }, effect: '의문의 황금: 공격은 약하지만 라운드(층)를 넘길 때마다 골드' },
   { key: 'POWDER', label: '화약',   name: '화약통',     need: { C: 1, S: 1, N: 1, O: 1 },       hint: '불꽃만 튀면 걷잡을 수 없는 검은 가루',   color: '#d04a3a', hp: 40, atk: 10, def: 1, st: [{ name: 'explode', every: 3, mul: 1.6 }], fx: { crowd: { min: 3, mul: 2 } }, effect: '대폭발: 3번마다 폭발 · 주변에 고블린 3마리 이상이면 폭발 피해 ×2' },
+  // 4) v2.63.0 라듐 히든 조합 5종
+  { key: 'RAD',    label: 'RAD',    name: '래드',       need: { Ra: 1, U: 1 },                  hint: '이름부터 빛나는 위험 신호',            color: '#7aff3a', hp: 44, atk: 12, def: 1, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.9, cap: 6 }, { name: 'radiate', every: 1, dur: 3, mul: 0.6, aoe: 0.4 }], effect: '광역 피폭 + 강한 붕괴 폭발 (표식 최대 6개)' },
+  { key: 'RARE',   label: 'RARE',   name: '레어',       need: { Ra: 1, Fe: 1 },                 hint: '쉽게 볼 수 없는 희귀한 조합',          color: '#f3c23a', hp: 60, atk: 10, def: 4, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 }], fx: { eliteDmg: 0.6, killGold: 3 }, effect: '대장 · 중갑 · 주술사 · 공성 · 요리사 · 보스에게 피해 +60% · 처치 시 추가 골드 · 붕괴' },
+  { key: 'RAGE',   label: 'RAGE',   name: '분노',       need: { Ra: 1, FIRE: 1 },               hint: '참지 못하고 폭발하는 붉은 분노',        color: '#ff4a2a', hp: 40, atk: 9,  def: 0, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.7, cap: 5 }, { name: 'burn', every: 1, dur: 2, mul: 0.4 }], fx: { rage: { step: 0.08, max: 1.0 } }, effect: '때릴수록 공격 · 붕괴 폭발이 강해짐 (최대 +100%, 라운드마다 초기화)' },
+  { key: 'RAIL',   label: 'RAIL',   name: '레일',       need: { Ra: 1, Li: 1, I: 1 },           hint: '직선으로 쭉 뻗어나가는 궤도',          color: '#d8f0ff', hp: 40, atk: 11, def: 1, pierce: true, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 }], fx: { rail: 3, railMul: 0.4 }, effect: '관통 · 뒤따르는 고블린 3마리까지 40% 피해 + 붕괴 표식' },
+  { key: 'GLOW',   label: '야광시계', name: '야광 시계', need: { Ra: 1, Ca: 1 },                 hint: '불 꺼진 방에서도 혼자 빛나는 바늘',      color: '#c8ff5a', hp: 56, atk: 7,  def: 3, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.5, cap: 5 }], fx: { auraAtk: 0.2, auraDef: 0.1, seeAll: true }, effect: '주변 슬라임 공격 +20% · 받는 피해 -10% · 폭식 고블린에게도 공격 · 붕괴' },
   { key: 'PASTE',  label: '치약',   name: '치약 슬라임', need: { F: 1, Ca: 1, O: 1 },            hint: '식후 3분 이내에 꼭 필요한 하얀 거품',   color: '#cfe8ff', hp: 50, atk: 6,  def: 3, st: [], fx: { auraDef: 0.2, cleanse: true }, effect: '상쾌한 코팅: 상하좌우 슬라임 받는 피해 −20% · 봉인 해제' },
 ];
 
@@ -263,6 +276,10 @@ export const FUSIONS = [
   { key: 'FALLOUT',   label: '낙진',     pair: ['wind', 'rad'],     color: '#8a8f6a', hp: 40, atk: 9,  def: 1, st: [{ name: 'radiate', every: 1, dur: 3, mul: 0.5, aoe: 0.5 }] },
   { key: 'SWAMP',     label: '독늪',     pair: ['earth', 'poison'], color: '#5f7a3a', hp: 56, atk: 6,  def: 3, st: [{ name: 'poison', every: 1, dur: 4, mul: 0.5 }, { name: 'slow', every: 1, dur: 2 }] },
   { key: 'ORE',       label: '우라늄광석', pair: ['earth', 'rad'],  color: '#5a5f6a', hp: 70, atk: 9,  def: 5, st: [{ name: 'radiate', every: 1, dur: 3, mul: 0.5 }] },
+  // ---- v2.63.0 라듐 전용 속성 합성: 재료 중 하나가 라듐(Ra)일 때만 (needEl) 일반 방사 합성 대신 나온다. alt = 같은 결과가 나오는 다른 속성 쌍 ----
+  { key: 'RAORE',  label: '라듐 광석', needEl: 'Ra', pair: ['rad', 'earth'], color: '#9ad43a', hp: 72, atk: 9,  def: 5, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 }, { name: 'slow', every: 2, dur: 1 }] },
+  { key: 'RAMIST', label: '라듐 안개', needEl: 'Ra', pair: ['rad', 'wind'],  color: '#bfe8c8', hp: 40, atk: 8,  def: 1, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.5, cap: 5 }, { name: 'radiate', every: 1, dur: 3, mul: 0.4, aoe: 0.4 }] },
+  { key: 'RAHEAT', label: '라듐 열선', needEl: 'Ra', pair: ['rad', 'fire'], alt: ['rad', 'elec'], color: '#ff9d2e', hp: 36, atk: 13, def: 0, pierce: true, st: [{ name: 'decay', every: 1, dur: 2, mul: 0.7, cap: 8 }] },
   { key: 'MUTAGEN',   label: '돌연변이', pair: ['poison', 'rad'],   color: '#a64dff', hp: 42, atk: 11, def: 1, decay: true, st: [{ name: 'poison', every: 1, dur: 3, mul: 0.6 }, { name: 'radiate', every: 1, dur: 3, mul: 0.6, aoe: 0.3 }] },
 ];
 

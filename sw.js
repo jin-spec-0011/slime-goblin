@@ -1,5 +1,5 @@
 // 앱 셸 캐시. 파일 변경 시 VERSION을 올리면 구버전 캐시가 삭제된다.
-const VERSION = 'esd-v2.62.0';
+const VERSION = 'esd-v2.63.0';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './src/style.css', './src/main.js', './src/engine.js', './src/data.js', './src/meta.js', './src/sprites.js', './src/online.js', './src/season.js', './src/notes.js', './src/story.js', './src/sound.js', './src/megafx.js', './src/chestfx.js',
@@ -130,6 +130,11 @@ const ASSETS = [
   './assets/megafx/m104.png',
   './assets/chest.svg',
   './assets/hint/slime_HEHE.png',
+  './assets/hint/slime_RAD.png',
+  './assets/hint/slime_RARE.png',
+  './assets/hint/slime_RAGE.png',
+  './assets/hint/slime_RAIL.png',
+  './assets/hint/slime_GLOW.png',
   './assets/hint/slime_NANA.png',
   './assets/hint/slime_SUN.png',
   './assets/hint/slime_SOS.png',
@@ -213,6 +218,16 @@ const ASSETS = [
   './assets/slime_HCl.png',
   './assets/slime_HEAVYWATER.png',
   './assets/slime_HEHE.png',
+  './assets/slime_Ra.png',
+  './assets/slime_RAORE.png',
+  './assets/slime_RAMIST.png',
+  './assets/slime_RaCl2.png',
+  './assets/slime_RAHEAT.png',
+  './assets/slime_RAD.png',
+  './assets/slime_RARE.png',
+  './assets/slime_RAGE.png',
+  './assets/slime_RAIL.png',
+  './assets/slime_GLOW.png',
   './assets/slime_HOHOHO.png',
   './assets/slime_HUSH.png',
   './assets/slime_He.png',

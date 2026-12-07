@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.62.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.63.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -931,7 +931,8 @@ function showCodex(after, tab = 'element', lv = 1) {
     const secret = tab === 'joke' && !owned.has(key);
     if (secret && !adminAll) return `<div class="cx-card locked"><img class="cx-img" src="${hintArt(key)}" alt="" data-hide-on-error><b>${escHtml(JOKES.find(j => j.key === key)?.label || '???')}</b><small>레시피 미보유 · 🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES}</small></div>`;
     const b = codexSlime(tab, key, {}, lv), s = codexSlime(tab, key, mods, lv); if (!b || !s) return '';
-    const at = s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
+    const fu = tab === 'fusion' ? FUSIONS.find(f => f.key === key) : null;
+    const at = fu?.needEl ? `☢라듐(Ra)+${attrTxt(fu.pair[1])}${fu.alt ? '/' + attrTxt(fu.alt[1]) : ''}` : s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
     const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
     return `<div class="cx-card"><img class="cx-img" src="assets/slime_${key}.png" alt="" data-hide-on-error>
       <b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
@@ -1437,7 +1438,7 @@ function showHelp(after = null, backLabel = null) {
   const jokeRows = () => JOKES.map(j => fj.has(j.key)
     ? `<tr><td><b>${j.label}</b> ${j.name}</td><td>${needText(j.need)}</td><td>${j.effect ? j.effect : `${j.st.map(s => STATUS[s.name].label).join('·')}${j.onCreate?.baseHp ? '·거점+' + j.onCreate.baseHp : ''}${j.onCreate?.catalysts ? '·촉매+' + j.onCreate.catalysts : ''}${j.healAura ? '·회복' : ''}`}</td></tr>`
     : `<tr><td>???</td><td>???</td><td>💡 ${j.hint}</td></tr>`).join('');
-  const fus = FUSIONS.map(f => `<tr><td>${ATTRS[f.pair[0]].icon}${ATTRS[f.pair[0]].label} + ${ATTRS[f.pair[1]].icon}${ATTRS[f.pair[1]].label}</td><td><b>${f.label}</b></td><td>${f.st.map(s => STATUS[s.name].label).join('·')}${f.pierce ? '·관통' : ''}</td></tr>`).join('');
+  const fus = FUSIONS.map(f => `<tr><td>${f.needEl ? `라듐(${f.needEl}) + ${ATTRS[f.pair[1]].icon}${ATTRS[f.pair[1]].label}${f.alt ? `/${ATTRS[f.alt[1]].icon}${ATTRS[f.alt[1]].label}` : ''}` : `${ATTRS[f.pair[0]].icon}${ATTRS[f.pair[0]].label} + ${ATTRS[f.pair[1]].icon}${ATTRS[f.pair[1]].label}`}</td><td><b>${f.label}</b></td><td>${f.st.map(s => STATUS[s.name].label).join('·')}${f.pierce ? '·관통' : ''}</td></tr>`).join('');
   const atl = arr => arr.map(a => ATTRS[a].icon + ATTRS[a].label).join(' ') || '-';
   const gbs = Object.entries(GOBLINS).map(([k, d]) => `<tr><td><img class="gimg" src="assets/goblin_${k}.png" alt=""> ${d.name}<br><small>${d.desc || ''}</small></td><td>${atl(d.weak || [])}</td><td>${atl(d.resist || [])}</td><td>-${d.leak}</td></tr>`).join('');
   showModal(`게임 방법 · ${APP_VERSION}`, `
@@ -1502,6 +1503,8 @@ function collectFx() {
     if (f.k === 'leak') ui.floats.push({ idx: f.idx, text: `거점 -${f.v}`, col: '#ff4040', t0: now, dx: 0 });
     if (f.k === 'eat') ui.floats.push({ idx: f.idx, text: '냠!', col: '#9be36a', t0: now, dx: 12 });
     if (f.k === 'stomp') ui.floats.push({ idx: f.idx, text: '쿵!', col: '#e0b07a', t0: now, dx: -14 });
+    if (f.k === 'decay') { ui.floats.push({ idx: f.idx, text: '☢붕괴!', col: '#b6ff3a', t0: now, dx: 10 }); ui.puffs.push({ idx: f.idx, t0: now, seed: Math.random() * 6 }); }
+    if (f.k === 'rail') ui.floats.push({ idx: f.idx, text: '⇢관통', col: '#d8f0ff', t0: now, dx: -10 });
     if (f.k === 'slimeHit') { const i = PATH_IDX.get(`${f.x},${f.y}`); if (i !== undefined) ui.floats.push({ idx: i, text: '▼' + f.v, col: '#ff9a5a', t0: now, dx: (Math.random() - 0.5) * 14 }); }
   }
 }

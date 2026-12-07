@@ -232,7 +232,7 @@ function makeCompound(s, rec, lv) {
   const sl = {
     id: s.nextId++, kind: 'compound', key: rec.key, label: rec.label, name: rec.name, els: Object.keys(rec.need),
     attrs: rec.attr ? [rec.attr] : [...new Set(Object.keys(rec.need).map(k => EL[k].attr))], lv,
-    base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: [rec.st], kindMul: CFG.COMPOUND_MUL,
+    base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: Array.isArray(rec.st) ? rec.st : [rec.st], kindMul: CFG.COMPOUND_MUL,
     color: rec.color, color2: null, cd: 0, sealed: 0,
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
@@ -286,7 +286,10 @@ export function codexSlime(kind, key, mods = {}, lv = 1) {
 }
 const sameCounts = (a, b) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); for (const x of k) if ((a[x] || 0) !== (b[x] || 0)) return false; return true; };
 
-const fusionOf = (a, b) => FUSIONS.find(f => (f.pair[0] === a && f.pair[1] === b) || (f.pair[0] === b && f.pair[1] === a)) || null;
+// v2.63.0 라듐 전용 합성(needEl): 재료 중 하나가 그 원소일 때 우선. 그 외에는 일반 속성 합성만 (needEl 제외)
+const pairIs = (p, a, b) => p && ((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
+const fusionOf = (a, b, keys = []) => FUSIONS.find(f => f.needEl && keys.includes(f.needEl) && (pairIs(f.pair, a, b) || pairIs(f.alt, a, b)))
+  || FUSIONS.find(f => !f.needEl && pairIs(f.pair, a, b)) || null;
 // 조합 재료 키: 원소 슬라임은 자기 기호, 물 역할 화합물(H₂O)은 'WATER'로 취급. 그 외(조합·혼합물)는 재료 불가
 const ACTS_AS = Object.fromEntries(RECIPES.filter(r => r.actsAs).map(r => [r.key, r.actsAs]));
 export const ingKey = c => (!c ? null : c.kind === 'element' ? c.key : c.kind === 'compound' && ACTS_AS[c.key] ? ACTS_AS[c.key] : null);
@@ -488,7 +491,7 @@ export function recipeHint(s, list) {
   if (best.diff === 0) return { state: 'match', recipe: best.r, text: `${best.r.label} ${best.r.name} (화학 족보 150%)` };
   // 2) 서로 다른 속성 슬라임 2마리 -> 속성 합성
   if (sl.length === 2 && ingAttr(sl[0]) !== ingAttr(sl[1])) {
-    const fu = fusionOf(ingAttr(sl[0]), ingAttr(sl[1]));
+    const fu = fusionOf(ingAttr(sl[0]), ingAttr(sl[1]), sl.map(ingKey));
     if (fu) return { state: 'fusion', fusion: fu, text: `${ATTRS[fu.pair[0]].label} + ${ATTRS[fu.pair[1]].label} = ${fu.label} (속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%)` };
   }
   // 3) 그 외 -> 혼합물 70%
@@ -883,6 +886,7 @@ export function rollRound(s) {
 export const rollBoss = rollRound;
 function startRound(s) {
   s.rest = false;
+  for (const sl of allSlimes(s)) if (sl.rageN) sl.rageN = 0;   // v2.63.0 RAGE: 분노 누적은 라운드마다 초기화
   if (s.raid) s.raidStart = s.tick;
   s.phase = 'run'; s.spawnList = buildSpawn(s, s.round);
   say(s, `라운드 ${s.round} 시작! 고블린 ${s.spawnList.length}마리`);
@@ -899,8 +903,14 @@ function applyStatus(g, st, owner) {
   if (g.immune && g.immune.includes(st.name)) return; // 방독: 독·질식 면역
   const e = g.st[st.name] || (g.st[st.name] = { t: 0, v: 0, fresh: false });
   const m = lvMult(owner.lv > CFG.MAX_LV ? CFG.MAX_LV : owner.lv);
-  e.t = Math.max(e.t, st.dur || 1); e.fresh = true;
+  if (def.kind !== 'decay') { e.t = Math.max(e.t, st.dur || 1); e.fresh = true; }
   if (def.kind === 'dot') e.v = Math.max(e.v, owner.atk * (st.mul || 0.5) * stResOf(g, st.name));
+  else if (def.kind === 'decay') {
+    // v2.63.0 라듐 붕괴: 표식(n)이 쌓이고, 첫 표식 후 dur초 뒤 터진다 (다시 맞아도 시간은 갱신되지 않음)
+    if (!(e.n > 0)) { e.t = st.dur || 3; e.fresh = true; }
+    e.n = Math.min(st.cap || 5, (e.n || 0) + 1);
+    e.v = Math.max(e.v, owner.atk * (st.mul || 0.6) * (owner.rageMul || 1) * stResOf(g, st.name));
+  }
   else if (def.kind === 'defdown') e.v = Math.min(st.cap || 8, e.v + (st.val || 1) * m);
 }
 
@@ -918,6 +928,7 @@ function effDef(s, g) {
   return Math.max(0, g.def + a.def - (hasSt(g, 'defdown') ? g.st.defdown.v : 0));
 }
 
+const ELITE_GOB = new Set(['captain', 'armored', 'shaman', 'siege', 'cook', 'smart']);   // v2.63.0 RARE 추가 피해 대상
 const isBossGob = (s, g) => !!(g.boss || g.type === 'giant' || g.type === 'glutton' || g.type === 'king' || (s.raid && g.type === s.raid));
 function hurt(s, g, dmg, aff = 1) {
   if (g.dead) return;
@@ -1078,8 +1089,15 @@ function fight(s, g, x, y) {
       let mul = 1;
       if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];   // 코인: 떡상 · 떡락
       if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
+      if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;   // v2.63.0 RARE: 정예 · 보스 추가 피해
+      if (fx.rage) { top.rageN = Math.min(Math.round(fx.rage.max / fx.rage.step), (top.rageN || 0) + 1); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }   // v2.63.0 RAGE
       const dmg = Math.max(1, Math.round(top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))));
       hurt(s, g, dmg, aff);
+      if (fx.rail) {   // v2.63.0 RAIL: 경로 뒤쪽(입구 방향) 고블린 rail마리에게 관통 피해 + 붕괴 표식
+        const behind = s.goblins.filter(o => !o.dead && o !== g && o.idx < g.idx && !ignores(o, top)).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);
+        for (const o of behind) { hurt(s, o, Math.max(1, Math.round(top.atk * b.atk * fx.railMul))); if (!o.dead) for (const st of top.status) if (st.name === 'decay') applyStatus(o, st, top); }
+        if (behind.length) s.fx.push({ k: 'rail', idx: g.idx });
+      }
       if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) { hurt(s, g, g.hp + 1); say(s, `🎬 ${top.name}: ${g.name} 강제 종료!`); }
       if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);   // 코인: 처치 시 추가 골드
       if (!g.dead) slimeStatus(s, top, g, x, y, aff);
@@ -1206,6 +1224,15 @@ export function step(s) {
   for (const g of s.goblins) {
     if (g.dead) continue;
     for (const [n, e] of Object.entries(g.st)) if (e.t > 0 && STATUS[n].kind === 'dot') hurt(s, g, e.v);
+  }
+  // v2.63.0 라듐 붕괴 폭발: 표식 시간이 다 되면 자신 + 앞뒤 1칸 고블린에게 폭발 피해 (표식 1개당 +25%)
+  for (const g of s.goblins) {
+    const e = g.st.decay;
+    if (g.dead || !e || !(e.n > 0) || e.fresh || e.t !== 1) continue;
+    const dmg = e.v * (1 + CFG.DECAY_STACK * (e.n - 1)), at = g.idx;
+    e.n = 0; e.v = 0; e.t = 0;
+    for (const o of s.goblins) if (!o.dead && Math.abs(o.idx - at) <= 1) hurt(s, o, o === g ? dmg : dmg * CFG.DECAY_SPLASH);
+    s.fx.push({ k: 'decay', idx: at });
   }
   // 행동 (선두부터)
   for (const g of [...s.goblins].sort((a, b) => b.idx - a.idx)) if (!g.dead) actGoblin(s, g);

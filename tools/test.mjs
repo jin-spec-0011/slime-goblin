@@ -148,11 +148,33 @@ t('거점 0 → 패배', s.phase === 'over');
 }
 // 조합 확장: 8속성 28쌍 전부 결과 존재, 모든 조합 슬라임에 전용 그림 존재
 {
-  const A = Object.keys(ATTRS), pairs = new Set(FUSIONS.map(f => [...f.pair].sort().join('+')));
+  const GEN = FUSIONS.filter(f => !f.needEl), A = Object.keys(ATTRS), pairs = new Set(GEN.map(f => [...f.pair].sort().join('+')));
   let all = true; for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) if (!pairs.has([A[i], A[j]].sort().join('+'))) all = false;
-  t('속성 합성: 28쌍 모두 결과 존재', all && FUSIONS.length === 28);
+  t('속성 합성: 28쌍 모두 결과 존재 (라듐 전용 합성 제외)', all && GEN.length === 28);
   const missing = [...FUSIONS.map(f => f.key), ...RECIPES.map(r => r.key)].filter(k => !existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url)));
   t(`조합 슬라임 전용 그림 (${FUSIONS.length + RECIPES.length}종)`, missing.length === 0);
+  // v2.63.0 라듐
+  const sr = cg(63); sr.catalysts = 20; sr.knownJokes = [];
+  const RC = (...c) => combine(sr, c.map(([x, y]) => ({ x, y, z: 0 })));
+  put(sr, 'Ra', 0, 0, 0); put(sr, 'Fe', 1, 0, 0); RC([0, 0], [1, 0]);
+  t('Ra + 철(대지) = 라듐 광석 (레시피 없을 때)', getCell(sr, 0, 0, 0)?.key === 'RAORE');
+  put(sr, 'Ra', 2, 0, 0); put(sr, 'O', 3, 0, 0); RC([2, 0], [3, 0]);
+  t('Ra + 산소(바람) = 라듐 안개', getCell(sr, 2, 0, 0)?.key === 'RAMIST');
+  put(sr, 'Ra', 4, 0, 0); put(sr, 'Na', 0, 1, 0); RC([4, 0], [0, 1]);
+  t('Ra + 나트륨(전기) = 라듐 열선 (alt 쌍)', getCell(sr, 4, 0, 0)?.key === 'RAHEAT' && getCell(sr, 4, 0, 0).pierce);
+  put(sr, 'Ra', 1, 1, 0); put(sr, 'Cl', 2, 1, 0); put(sr, 'Cl', 3, 1, 0); RC([1, 1], [2, 1], [3, 1]);
+  t('Ra + Cl×2 = 염화라듐 (효과 2개)', getCell(sr, 1, 1, 0)?.key === 'RaCl2' && getCell(sr, 1, 1, 0).status.length === 2);
+  put(sr, 'U', 4, 1, 0); put(sr, 'C', 0, 2, 0); RC([4, 1], [0, 2]);
+  t('Ra 아닌 방사(U) + 대지 = 기존 일반 합성 유지', getCell(sr, 4, 1, 0)?.key === 'ORE');
+  sr.knownJokes = null; put(sr, 'Ra', 1, 2, 0); put(sr, 'Fe', 2, 2, 0);
+  t('Ra + Fe: 레시피 보유 시 비밀 족보 RARE 우선', recipeHint(sr, [{ x: 1, y: 2, z: 0 }, { x: 2, y: 2, z: 0 }]).joke?.key === 'RARE');
+  // 붕괴: 표식 누적 후 3초 뒤 폭발 (앞뒤 1칸 포함)
+  const sd = createGame(64, { autoField: false }); sd.cells.forEach(f => f.forEach(r => r.fill(null))); sd.queue = []; sd.round = 3; sd.phase = 'run'; sd.spawnList = []; sd.dropAcc = -1e9;
+  const [rx, ry] = PATH[3]; put(sd, 'Ra', rx, ry, 0);
+  const g1 = ENG.__makeGoblinForTest(sd, 'normal'), g2 = ENG.__makeGoblinForTest(sd, 'normal');
+  g1.maxhp = g1.hp = g2.maxhp = g2.hp = 1e7; g1.atk = g2.atk = 0; g1.idx = 3; g1.pit = true; g2.idx = 2; g2.spd = 0; sd.goblins = [g1, g2];
+  const log = []; for (let i = 0; i < 6; i++) { sd.fx = []; ENG.step(sd); log.push(sd.fx.some(f => f.k === 'decay')); }
+  t('붕괴: 첫 표식 후 3초 뒤 1회 폭발 · 뒤 칸 고블린도 피해', log.indexOf(true) === 3 && log.filter(Boolean).length === 1 && g2.hp < g2.maxhp);
   const s3 = cg(31); s3.catalysts = 9;
   put(s3, 'H', 0, 0, 0); put(s3, 'Cl', 1, 0, 0);
   t('H + Cl = 염산(화학 족보가 속성 합성보다 우선)', combine(s3, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]).ok && getCell(s3, 0, 0, 0).key === 'HCl');
@@ -1034,11 +1056,11 @@ for (const c of CHAPTERS) {
 // v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
 {
   const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
-  t('신규 족보 20종 · 총 39종 · 그림 파일 있음', JOKES.length === 39 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  t('신규 족보 20종 · 라듐 5종 · 총 44종 · 그림 파일 있음', JOKES.length === 44 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
   const key = n => JSON.stringify(Object.entries(n).sort());
   t('족보끼리 재료 중복 없음', new Set(JOKES.map(j => key(j.need))).size === JOKES.length);
   const attrOf = k => ELEMENTS.find(e => e.sym === k).attr, NEWK = new Set(NEW);
-  t('모든 비밀 족보가 화학 족보 · 속성 합성(서로 다른 속성 2마리)을 가리지 않음 (먼저 있던 합성 우선)', JOKES.every(j => !RECIPES.some(r => key(r.need) === key(j.need)) && !(Object.keys(j.need).length === 2 && Object.values(j.need).every(v => v === 1) && attrOf(Object.keys(j.need)[0]) !== attrOf(Object.keys(j.need)[1]))));
+  t('모든 비밀 족보가 화학 족보 · 속성 합성(서로 다른 속성 2마리)을 가리지 않음 (먼저 있던 합성 우선 · 라듐 히든은 레시피 보유 시 우선)', JOKES.filter(j => !j.need.Ra).every(j => !RECIPES.some(r => key(r.need) === key(j.need)) && !(Object.keys(j.need).length === 2 && Object.values(j.need).every(v => v === 1) && attrOf(Object.keys(j.need)[0]) !== attrOf(Object.keys(j.need)[1]))));
   t('모든 재료가 원소 · 순수 속성', JOKES.every(j => Object.keys(j.need).every(k => ELEMENTS.some(e => e.sym === k))));
   // 조합: 온천(불+물) · 누전(물+전기)
   const mk = () => { const s = cg(77); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.catalysts = 9; s.round = 3; s.phase = 'run'; s.spawnList = ['normal']; s.dropAcc = -1e9; return s; };
