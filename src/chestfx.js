@@ -79,7 +79,7 @@ export function playChestEffect({ symbol = '🎁', label = '', w = 20, onReveal 
 // v2.61.0 📦 일괄 열기: 보상마다 카드 한 장 · 카드가 차례로(시간차) 흔들리고 열리며 보상을 공개 → 모두 열리면 합계 + 확인
 //   playChestBatch([{ symbol, label, w }], { onReveal }) → 확인을 누르면 resolve. ⏭ Skip = 모든 카드 즉시 공개
 const TIER_COLOR = ['#fff1cc', '#69caff', '#d69aff', '#ffdb68'], TIER_NAME = ['보상 획득', '고급 보상', '희귀 보상', '전설 보상'];
-export function playChestBatch(items = [], { onReveal = () => {} } = {}) {
+export function playChestBatch(items = [], { onReveal = () => {}, summary = '' } = {}) {   // summary: 호출하는 쪽이 만든 합계 HTML (없으면 보상 이름별 개수)
   const list = (Array.isArray(items) ? items : []).filter(Boolean);
   if (busy || !list.length) return Promise.resolve(false);
   busy = true; ensure();
@@ -101,7 +101,8 @@ export function playChestBatch(items = [], { onReveal = () => {} } = {}) {
     const end = () => {
       finished = true; skipBtn.hidden = true;
       const cnt = new Map(); for (const it of list) cnt.set(it.label, (cnt.get(it.label) || 0) + 1);
-      sumEl.textContent = `개봉 완료 · ${list.length}개 | ${[...cnt].map(([k, v]) => `${k}${v > 1 ? ` ×${v}` : ''}`).join(' · ')}`;
+      if (summary) sumEl.innerHTML = summary;
+      else sumEl.textContent = `개봉 완료 · ${list.length}개 | ${[...cnt].map(([k, v]) => `${k}${v > 1 ? ` ×${v}` : ''}`).join(' · ')}`;
       sumEl.hidden = false; closeBtn.hidden = false; closeBtn.focus();
     };
     const step = c => {   // 0 대기 → 1 흔들림 → 2 열림 → 3 공개

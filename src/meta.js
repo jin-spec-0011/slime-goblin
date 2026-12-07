@@ -186,6 +186,14 @@ export function buyMergePass(p, now = Date.now()) {
 // v2.51.0 🎯 일일 퀘스트: 하루(08:00 한국 시간 기준 envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(같은 챕터 반복 가능)를 모두 하면 출석 도장 1개.
 //   도장 5개마다 📦 박스 1개 (열면 보상 무작위). 도장 · 박스는 하루가 지나도 유지된다.
 export const QUEST = { raid: 3, chap: 3, stamps: 5 };
+// v2.62.0 무한의 탑 박스: 층을 클리어할 때마다 3% 확률로 📦 1개 (하루 최대 3개 · 같은 날 envDay 기준). 받은 박스는 퀘스트 박스에 더해진다
+export const TOWER_BOX = { p: 0.03, perDay: 3 };
+export function towerBoxRoll(p, day, rnd = Math.random()) {
+  if (!p.tbox || p.tbox.day !== day) p.tbox = { day, n: 0 };
+  if (p.tbox.n >= TOWER_BOX.perDay || !(rnd < TOWER_BOX.p)) return false;
+  p.tbox.n++; questState(p, day).boxes++;
+  return true;
+}
 export function questState(p, day) {
   const q = p.quest && typeof p.quest === 'object' ? p.quest : (p.quest = { day, raid: 0, chap: 0, done: false, stamps: 0, boxes: 0, total: 0 });
   if (q.day !== day) { q.day = day; q.raid = 0; q.chap = 0; q.done = false; }   // 새 하루: 진행만 초기화, 도장 · 박스는 유지
