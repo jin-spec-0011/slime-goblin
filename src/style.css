@@ -606,3 +606,27 @@ table.odds tr.g1 th, table.odds tr.g1 td { border-top: 1px solid var(--line); }
 #chestFx .cf-close { min-width: 160px; min-height: 52px; font-size: 17px; }
 #chestFx .cf-close[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { #chestFx .cf-stage.charge .cf-chest { animation: none; } }
+
+/* v2.61.0 ⏭ Skip · 📦 일괄 열기 카드 */
+#megaFxSkip, #chestFx .cf-skip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 6; min-height: 40px; padding: 6px 14px; font-size: 15px; }
+#megaFxSkip[hidden], #chestFx .cf-skip[hidden], #chestFx .cf-stage[hidden], #chestFx .cf-batch[hidden], #chestFx .cf-sum[hidden] { display: none; }
+#chestFx .cf-batch { width: min(100%, 520px); max-height: 66vh; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 2px; }
+@media (min-width: 560px) { #chestFx .cf-batch { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+#chestFx .cf-batch.one { grid-template-columns: minmax(0, 260px); justify-content: center; }
+#chestFx .cf-card { position: relative; height: 158px; border: 1px solid #485570; border-radius: 12px; background: radial-gradient(ellipse at 50% 25%, #35415a, #20283e 75%); overflow: hidden; text-align: center; transition: border-color .3s, box-shadow .3s, background .4s; }
+#chestFx .cf-cimg { position: absolute; left: 50%; top: 56%; width: 96px; transform: translate(-50%, -50%); filter: drop-shadow(0 8px 6px #0009); transition: opacity .3s, transform .35s cubic-bezier(.2, .8, .2, 1); }
+#chestFx .cf-card.charge .cf-cimg { animation: cfShakeC .12s infinite alternate; filter: drop-shadow(0 0 14px #ffe89b); }
+@keyframes cfShakeC { from { transform: translate(-53%, -50%) rotate(-4deg); } to { transform: translate(-47%, -50%) rotate(4deg); } }
+#chestFx .cf-card.open .cf-cimg { transform: translate(-50%, -62%) scale(1.15, .85); opacity: .0; }
+#chestFx .cf-card.open { box-shadow: inset 0 0 40px color-mix(in srgb, var(--glow) 55%, transparent); }
+#chestFx .cf-creward { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; opacity: 0; transform: translateY(24px) scale(.6); transition: opacity .4s, transform .55s cubic-bezier(.2, .8, .2, 1); text-shadow: 0 2px 5px #0008; pointer-events: none; }
+#chestFx .cf-card.reveal { border-color: var(--glow); background: radial-gradient(ellipse at 50% 24%, color-mix(in srgb, var(--glow) 22%, #20283e), #20283e 75%); }
+#chestFx .cf-card.reveal .cf-creward { opacity: 1; transform: none; }
+#chestFx .cf-creward .cf-symbol { font-size: 40px; line-height: 1.1; filter: drop-shadow(0 0 12px var(--glow)); }
+#chestFx .cf-creward b { font-size: clamp(13px, 3.9vw, 17px); line-height: 1.2; overflow-wrap: anywhere; }
+#chestFx .cf-creward span { font-size: clamp(11px, 3.3vw, 14px); }
+#chestFx .cf-card.t3.reveal { animation: cfLegend 1.2s ease-out; }
+@keyframes cfLegend { 0% { box-shadow: 0 0 0 0 #ffdb68; } 40% { box-shadow: 0 0 26px 6px #ffdb68; } 100% { box-shadow: inset 0 0 40px #ffdb6855; } }
+#chestFx .cf-sum { margin: 0; max-width: 520px; font-size: 13px; line-height: 1.6; color: #ffe391; text-align: center; }
+img.chesticon { width: 1.35em; height: auto; vertical-align: -0.3em; }
+@media (prefers-reduced-motion: reduce) { #chestFx .cf-card.charge .cf-cimg { animation: none; } }

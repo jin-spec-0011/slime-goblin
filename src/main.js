@@ -13,7 +13,7 @@ import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
-import { playChestEffect } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
+import { playChestEffect, playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
   autoPlay, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText,
@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.60.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.61.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1058,11 +1058,11 @@ async function checkGrant(tries = 0) {
     if (g && +g.at > (PROF.grantAt || 0)) {
       const gold = Math.max(0, +g.gold || 0), crys = Math.max(0, +g.crystals || 0), stones = Math.max(0, +g.stones || 0);
       PROF.gold += gold; PROF.crystals = (PROF.crystals || 0) + crys; PROF.stones = (PROF.stones || 0) + stones;
-      const boxes = Math.max(0, Math.min(50, Math.floor(+g.boxes || 0)));   // v2.57.0 📦 박스: 홈 오늘의 퀘스트 박스에 더함
+      const boxes = Math.max(0, Math.min(9999, Math.floor(+g.boxes || 0)));   // v2.57.0 (v2.61.0 50개 제한 해제) 📦 박스: 홈 오늘의 퀘스트 박스에 더함
       if (boxes) questState(PROF, envDay()).boxes += boxes;
       if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
       PROF.grantAt = +g.at; saveProf(true);
-      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `📦 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움'].filter(Boolean);
+      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움'].filter(Boolean);
       showModal('🎁 운영자 지급', `<p>운영자가 보낸 선물이 도착했습니다.</p><p class="grantlist"><b>${items.join('<br>')}</b></p>${g.memo ? `<p style="color:var(--sub)">${escHtml(g.memo)}</p>` : ''}`, { okText: '받기', onOk: showHome });
       pushCloud(true); pushStats(true);
     }
@@ -1131,13 +1131,14 @@ function showDeleteAccount(after = showHome) {
   });
   setTimeout(() => { try { $('dPw').focus({ preventScroll: true }); } catch { /* 무시 */ } }, 50);
 }
+const CHEST_IMG = '<img class="chesticon" src="assets/chest.svg" alt="박스">';   // v2.61.0 보물상자 그림 통일 (슬라임 박스)
 // ---------- v2.51.0 🎯 일일 퀘스트 · 📦 박스 ----------
 // 하루(envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(반복 가능) → 출석 도장 1개 · 도장 5개 = 📦 박스 1개 (홈에서 열기)
 const secureRnd = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch { return Math.random(); } };
 function questTick(kind) {   // 진행 +1 → 화면에 보여 줄 안내 문장 (없으면 '')
   const r = questProgress(PROF, envDay(), kind, raidUnlocked()), q = r.q; saveProf(true); pushStats(true);
   const prog = `🎯 오늘의 퀘스트 · ${raidUnlocked() ? `⚔ 레이드 ${q.raid}/${QUEST.raid} · ` : ''}🗺 챕터 ${q.chap}/${QUEST.chap}`;
-  if (r.box) return `${prog}<br>🎉 출석 도장 완료! <b>📦 박스 1개 획득</b> (홈에서 열 수 있어요)`;
+  if (r.box) return `${prog}<br>🎉 출석 도장 완료! <b>${CHEST_IMG} 박스 1개 획득</b> (홈에서 열 수 있어요)`;
   if (r.stamped) return `${prog}<br>🎉 오늘의 퀘스트 완료! 출석 도장 <b>${q.stamps}/${QUEST.stamps}</b>`;
   return prog;
 }
@@ -1157,14 +1158,31 @@ function applyBoxReward(b) {   // 상자 보상 적용 → 안내 줄 목록
 async function openQuestBox() {
   const q = questState(PROF, envDay()); if (q.boxes < 1) { showHome(); return; }
   q.boxes--;
-  const box = rollBox(secureRnd, goldBase(PROF.att, goldCfg())), lines = applyBoxReward(box);
+  const box = rollBox(secureRnd, goldBase(PROF.att, boxGoldCfg())), lines = applyBoxReward(box);
   saveProf(true); pushCloud(true); pushStats(true);   // 결과를 먼저 저장 (새로고침으로 다시 뽑을 수 없게)
   const row = BOX_TABLE.find(r => r.id === box.id), symbol = { gold: '💰', frag: '🧩', rpiece: '📜', crystals: '💎' }[row?.kind] || '🎁';
   if (skipFx()) sfx('win');
   else { try { await playChestEffect({ symbol, label: box.label.replace(/^[^\s]+\s/, ''), w: row?.w ?? 20, onReveal: () => sfx('win') }); } catch { sfx('win'); } }   // ⚙ 설정 '이펙트 넘기기'를 켜면 생략
   const more = questState(PROF, envDay()).boxes;
-  showModal('📦 박스 열기', `<div style="text-align:center"><p style="font-size:34px;margin:6px 0">📦✨</p><p style="font-size:18px;margin:0 0 8px"><b>${escHtml(box.label)}</b></p></div><p class="grantlist"><b>${lines.join('<br>')}</b></p>${more ? `<p style="color:var(--sub)">남은 박스 ${more}개</p>` : ''}`,
-    more ? { okText: `📦 하나 더 열기 (${more})`, onOk: openQuestBox, altText: '◀ 홈', onAlt: showHome } : { okText: '확인', onOk: showHome });
+  showModal("박스 열기", `<div style="text-align:center"><p style="margin:6px 0"><img src="assets/chest.svg" alt="" style="width:76px">✨</p><p style="font-size:18px;margin:0 0 8px"><b>${escHtml(box.label)}</b></p></div><p class="grantlist"><b>${lines.join('<br>')}</b></p>${more ? `<p style="color:var(--sub)">남은 박스 ${more}개</p>` : ''}`,
+    more ? { okText: `하나 더 열기 (${more})`, onOk: openQuestBox, altText: '◀ 홈', onAlt: showHome } : { okText: '확인', onOk: showHome });
+}
+// v2.61.0 📦 모두 열기: 가진 박스를 한 번에 (한 번에 최대 100개) → 카드 연출 → 합계
+const BOX_BATCH_MAX = 100;
+async function openAllBoxes() {
+  const q = questState(PROF, envDay()), n = Math.min(BOX_BATCH_MAX, q.boxes | 0); if (n < 1) { showHome(); return; }
+  q.boxes -= n;
+  const base = goldBase(PROF.att, boxGoldCfg()), rolls = Array.from({ length: n }, () => rollBox(secureRnd, base));
+  const agg = { gold: 0, crystals: 0, frag: 0, rpiece: 0 };
+  for (const b of rolls) for (const k of Object.keys(agg)) agg[k] += +b[k] || 0;
+  const lines = applyBoxReward(agg);
+  saveProf(true); pushCloud(true); pushStats(true);   // 결과를 먼저 저장
+  const items = rolls.map(b => { const row = BOX_TABLE.find(r => r.id === b.id); return { symbol: { gold: '💰', frag: '🧩', rpiece: '📜', crystals: '💎' }[row?.kind] || '🎁', label: b.label.replace(/^[^\s]+\s/, ''), w: row?.w ?? 20 }; });
+  if (skipFx()) sfx('win');
+  else { let rang = 0; try { await playChestBatch(items, { onReveal: () => { if (rang++ < 12) sfx('win'); } }); } catch { sfx('win'); } }
+  const more = questState(PROF, envDay()).boxes;
+  showModal(`박스 ${n}개 열기`, `<p class="grantlist"><b>${lines.join('<br>')}</b></p>${more ? `<p style="color:var(--sub)">남은 박스 ${more}개</p>` : ''}`,
+    more ? { okText: `모두 열기 (${more})`, onOk: openAllBoxes, altText: '◀ 홈', onAlt: showHome } : { okText: '확인', onOk: showHome });
 }
 // 박스 확률표: 종류(묶음) · 내용 · 확률 — 열을 맞춘 표
 function boxOddsHtml() {
@@ -1180,7 +1198,7 @@ function questCardHtml() {
   const stamps = Array.from({ length: QUEST.stamps }, (_, i) => `<i class="${i < q.stamps ? 'on' : ''}">${i < q.stamps ? '★' : '☆'}</i>`).join('');
   return `<div class="questcard"><div class="qhead"><b>🎯 오늘의 퀘스트</b><span class="${q.done ? 'ok' : ''}">${q.done ? '✅ 오늘 완료' : '진행 중'}</span></div>
     <div class="qrow"><span class="${q.raid >= QUEST.raid || !raidUnlocked() ? 'ok' : ''}">${raidUnlocked() ? `⚔ 레이드 도전 <b>${q.raid}/${QUEST.raid}</b>` : `⚔ 레이드 🔒 <small>(챕터 ${RAID_UNLOCK_CH} 클리어 후)</small>`}</span><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
-    <div class="qstamps">${stamps}<small>출석 도장 ${q.stamps}/${QUEST.stamps} → 📦 박스</small>${q.boxes ? `<button class="btn sm" id="hBox">📦 열기 (${q.boxes})</button>` : ''}</div>
+    <div class="qstamps">${stamps}<small>출석 도장 ${q.stamps}/${QUEST.stamps} → ${CHEST_IMG} 박스</small>${q.boxes ? `<button class="btn sm" id="hBox">${CHEST_IMG} 열기 (${q.boxes})</button>${q.boxes > 1 ? `<button class="btn sm" id="hBoxAll">모두 열기</button>` : ''}` : ''}</div>
     <details><summary>📊 박스 확률 · 규칙</summary>${boxOddsHtml()}
     <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 (레이드가 열리기 전에는 챕터 3회만)  하루 도장 1개, 도장 5개마다 박스 1개. 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 · 하루가 지나도 도장은 유지됩니다.</p></details></div>`;
 }
@@ -1206,6 +1224,7 @@ function showHome() {
     <div class="hrow"><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   if ($('hBox')) $('hBox').onclick = () => { closeModal(); openQuestBox(); };
+  if ($('hBoxAll')) $('hBoxAll').onclick = () => { closeModal(); openAllBoxes(); };   // v2.61.0 일괄 열기
   $('wCrys').onclick = () => { closeModal(); showUpgrades('res', showHome); };   // v2.38.0 💎 → 강화 · 연구
   $('wStone').onclick = () => { closeModal(); showUpgrades('pre', showHome); };  // v2.38.0 🔮 → 강화 · 환생
   $('hTower').onclick = () => { closeModal(); showTower(); };
@@ -1534,6 +1553,7 @@ const raidOpenFor = () => isAdminNow() || raidOpen();   // 운영자는 휴식 �
 // v2.35.0 누적 접속일 (앱을 연 날 수, 08:00 기준) → 레이드 💰 기본값
 function attTick() { const d = envDay(); if (PROF.attDay !== d) { PROF.att = (PROF.att | 0) + 1; PROF.attDay = d; saveProf(true); } return PROF.att | 0; }
 const goldCfg = () => (validGoldCfg(CONF?.raidGold) ? CONF.raidGold : GOLD_DEFAULT);
+const boxGoldCfg = () => (validGoldCfg(CONF?.boxGold) ? CONF.boxGold : goldCfg());   // v2.61.0 📦 박스 💰 기본: 운영자 페이지 설정(config/boxGold), 없으면 레이드 💰 기본과 같음
 // 이번 시즌 내 기록 (기기): { sid, score:{boss}, days }
 function seasonState() { const sid = seasonId(); if (!PROF.season || PROF.season.sid !== sid) PROF.season = { sid, score: {}, days: 0 }; PROF.season.score ||= {}; return PROF.season; }
 const leftTime = ms => { const m = Math.max(0, Math.round(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d}일 ${h}시간` : h ? `${h}시간 ${m % 60}분` : `${m % 60}분`; };
