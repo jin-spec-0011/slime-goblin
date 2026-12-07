@@ -31,7 +31,7 @@ function row(cat, kind, key, recipe, extra = {}) {
 
 export function codexRows() {
   const out = [];
-  for (const e of ELEMENTS) out.push(row('element', 'element', e.sym, e.noDrop ? 'H₂O(H×2 + O)로만 생성' : `${e.unlock}라운드부터 지급`));
+  for (const e of ELEMENTS) out.push(row('element', 'element', e.sym, e.noDrop ? 'H₂O(H×2 + O)로만 생성' : '덱 편성 시 1라운드부터 지급'));
   for (const r of RECIPES) out.push(row('compound', 'compound', r.key, needTxt(r.need)));
   for (const f of FUSIONS) {
     out.push(f.needEl

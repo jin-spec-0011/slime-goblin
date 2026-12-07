@@ -1453,6 +1453,8 @@ for (const c of CHAPTERS) {
   const rows = CD.codexRows();
   t(`운영자 도감: 슬라임 ${rows.length}종 = 원소 + 화학 + 합성 + 비밀 족보 전부`, rows.length === ELEMENTS.length + RECIPES.length + FUSIONS.length + JOKES.length);
   t('운영자 도감: 모든 카드 그림 · 조합법 · 효과 있음', rows.every(r => existsSync(new URL(`../assets/slime_${r.key}.png`, import.meta.url)) && r.recipe && r.eff));
+  { const sd = createGame(1, { deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Ti', 'Ra'], autoField: false }); sd.round = 1; const got = new Set(); for (let i = 0; i < 400; i++) got.add(ENG.__dropForTest(sd).sym);
+    t('라듐 · 티타늄: 덱에 넣으면 챕터 1라운드부터 지급 (해금 제한 없음)', got.has('Ti') && got.has('Ra') && got.size === 8); }
   const NT = await import('../src/notes.js');
   t('운영자 도감 노트는 플레이어 업데이트 노트에서 숨김', NT.NOTES_ALL.some(n => n.v === 'v2.64.2-admin' && n.admin) && !NT.NOTES.some(n => n.v === 'v2.64.2-admin'));
 }
