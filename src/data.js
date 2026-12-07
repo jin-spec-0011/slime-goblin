@@ -161,6 +161,8 @@ export const ELEMENTS = [
   { sym: 'Ca', attr: 'earth', name: '칼슘',     color: '#c8c8c8', hp: 52, atk: 3, def: 3, unlock: 7, st: { name: 'stun', every: 3, dur: 1 } },
   { sym: 'I',  attr: 'ice', name: '아이오딘',   color: '#9a7ae0', hp: 28, atk: 4, def: 1, unlock: 7, st: { name: 'slow', every: 1, dur: 3 } },
   // ---- v2.63.0 신규 원소: 라듐 (방사 · 붕괴 폭발) ----
+  // ---- v2.64.0 신규 원소: 티타늄 (대지 · 경량 장갑: 받는 피해 -20%) ----
+  { sym: 'Ti', attr: 'earth', name: '티타늄', color: '#a9b3cf', hp: 55, atk: 3, def: 4, unlock: 5, st: { name: 'slow', every: 3, dur: 1 }, fx: { guard: 0.2 } },
   { sym: 'Ra', attr: 'rad', name: '라듐', color: '#b6ff3a', hp: 30, atk: 6, def: 1, unlock: 7, st: { name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 } },
 ];
 
@@ -187,6 +189,15 @@ export const RECIPES = [
   { key: 'CaO',   label: 'CaO',   name: '산화칼슘',   need: { Ca: 1, O: 1 },       hp: 60, atk: 5, def: 4, color: '#eeeeee', st: { name: 'burn', every: 1, dur: 3, mul: 0.6 } },
   { key: 'CaCO3', label: 'CaCO₃', name: '탄산칼슘',   need: { Ca: 1, C: 1, O: 3 }, hp: 75, atk: 6, def: 6, color: '#f4f4f4', st: { name: 'stun', every: 3, dur: 1 } },
   { key: 'HI',    label: 'HI',    name: '아이오딘화수소', need: { H: 1, I: 1 },    hp: 38, atk: 8, def: 1, color: '#9a7ae0', st: { name: 'corrode', every: 1, dur: 3, mul: 0.6 } },
+  // ---- v2.64.0 티타늄 족보 8종 (fx = 방어 특수 효과: guard 받는 피해 감소 · dodge 회피 · thorns 반사 · auraDef 주변 보호 · cleanse 봉인 해제) ----
+  { key: 'TiO2',    label: 'TiO₂',  name: '이산화티타늄', need: { Ti: 1, O: 2 },  hp: 58, atk: 5, def: 4, color: '#eef0f6', st: { name: 'slow', every: 2, dur: 1 }, fx: { dodge: 0.25 } },
+  { key: 'TiN',     label: 'TiN',   name: '질화티타늄',   need: { Ti: 1, N: 1 },  hp: 62, atk: 6, def: 6, color: '#e0b43a', st: { name: 'defdown', every: 1, dur: 3, val: 1.5, cap: 8 }, fx: { guard: 0.25 } },
+  { key: 'TiC',     label: 'TiC',   name: '탄화티타늄',   need: { Ti: 1, C: 1 },  hp: 66, atk: 7, def: 4, color: '#4a4e5a', st: { name: 'stun', every: 3, dur: 1 }, fx: { guard: 0.25 } },
+  { key: 'TiH2',    label: 'TiH₂',  name: '수소화티타늄', need: { Ti: 1, H: 2 },  hp: 54, atk: 6, def: 4, color: '#8fd0ff', st: { name: 'burn', every: 1, dur: 2, mul: 0.4 }, fx: { thorns: 0.5 } },
+  { key: 'TiCl4',   label: 'TiCl₄', name: '사염화티타늄', need: { Ti: 1, Cl: 4 }, hp: 56, atk: 8, def: 3, color: '#b6e65a', st: [{ name: 'slow', every: 1, dur: 2, aoe: 0.3 }, { name: 'poison', every: 1, dur: 3, mul: 0.4 }], fx: { dodge: 0.15 } },
+  { key: 'TiF4',    label: 'TiF₄',  name: '사플루오린화티타늄', need: { Ti: 1, F: 4 }, hp: 54, atk: 9, def: 3, color: '#9ee6f0', st: [{ name: 'defdown', every: 1, dur: 3, val: 2, cap: 10 }, { name: 'corrode', every: 1, dur: 3, mul: 0.5 }], fx: { cleanse: true } },
+  { key: 'TIALLOY', label: '합금',  name: '티타늄 합금',  need: { Ti: 1, Fe: 1 }, attr: 'earth', hp: 78, atk: 5, def: 6, color: '#9a8a7a', st: { name: 'defdown', every: 1, dur: 3, val: 1.5, cap: 8 }, fx: { guard: 0.2, thorns: 0.3 } },
+  { key: 'TIARMOR', label: '방사장갑', name: '방사 장갑', need: { Ti: 1, U: 1 },  hp: 64, atk: 7, def: 5, color: '#9cff3a', st: { name: 'radiate', every: 1, dur: 3, mul: 0.5 }, fx: { auraDef: 0.15 } },
   // ---- v2.63.0 라듐 화학 족보 (st 배열 = 효과 2개) ----
   { key: 'RaCl2', label: 'RaCl₂', name: '염화라듐', need: { Ra: 1, Cl: 2 },        hp: 48, atk: 9, def: 2, color: '#b6ff3a', st: [{ name: 'decay', every: 1, dur: 3, mul: 0.7, cap: 6 }, { name: 'corrode', every: 1, dur: 3, mul: 0.5 }] },
 ];
@@ -237,6 +248,15 @@ export const JOKES = [
   { key: 'LEAK',   label: '누전',   name: '누전 슬라임', need: { WATER: 1, ELEC: 1, Li: 1 },      hint: '젖은 손으로 배터리를 만지면 큰일 나요', color: '#4aa8ff', hp: 40, atk: 12, def: 0, st: [{ name: 'chain', every: 1, mul: 0.8 }], decay: true, effect: '감전 주의: 강력한 연쇄 감전 · 공격할 때마다 자신도 체력 −5%' },
   { key: 'ALCH',   label: '연금',   name: '연금술 실패작', need: { U: 1, Fe: 1, C: 1 },           hint: '철로 금을 만들려다 탄생한 수상한 덩어리', color: '#d8b040', hp: 50, atk: 5,  def: 3, st: [], fx: { roundGold: 4 }, effect: '의문의 황금: 공격은 약하지만 라운드(층)를 넘길 때마다 골드' },
   { key: 'POWDER', label: '화약',   name: '화약통',     need: { C: 1, S: 1, N: 1, O: 1 },       hint: '불꽃만 튀면 걷잡을 수 없는 검은 가루',   color: '#d04a3a', hp: 40, atk: 10, def: 1, st: [{ name: 'explode', every: 3, mul: 1.6 }], fx: { crowd: { min: 3, mul: 2 } }, effect: '대폭발: 3번마다 폭발 · 주변에 고블린 3마리 이상이면 폭발 피해 ×2' },
+  // 5) v2.64.0 티타늄 비밀 족보 8종 (invuln 주기 무적 · auraHaste 주변 효과 주기 -1 · regen 매초 회복 · thornsRanged 궁수 저격 반사)
+  { key: 'TINCAN',  label: '통조림',  name: 'TiN 통조림',  need: { Ti: 1, N: 2 },          hint: '뚜껑을 따기 전까지는 아무도 못 건드린다',  color: '#3a6fc0', hp: 60, atk: 5, def: 5, st: [{ name: 'slow', every: 2, dur: 1 }], fx: { invuln: { every: 8, dur: 3 } }, effect: '8초마다 3초간 무적 (피해를 받지 않음)' },
+  { key: 'TICTIC',  label: '틱틱',    name: 'TiC TIC 시계', need: { Ti: 2, C: 2 },          hint: '둘씩 짝지어 똑딱거리는 소리',            color: '#e8e8f0', hp: 52, atk: 6, def: 3, st: [{ name: 'stun', every: 3, dur: 1 }], fx: { auraHaste: 1, auraAtk: 0.1 }, effect: '상하좌우 슬라임 효과 발동 주기 -1 · 공격 +10%' },
+  { key: 'TITAN',   label: 'TITAN',   name: '타이탄',      need: { Ti: 2, Fe: 1, N: 1 },   hint: '신화 속 거인의 이름을 닮은 갑옷',        color: '#c9cfe0', hp: 110, atk: 8, def: 5, st: [{ name: 'stun', every: 3, dur: 1 }], fx: { guard: 0.25 }, effect: '거대한 체력 · 받는 피해 -25%' },
+  { key: 'TIRE',    label: 'TiRE',    name: '타이어',      need: { Ti: 1, C: 2 },          hint: '둥글게 굴러가는 검은 고무',              color: '#3a3c44', hp: 70, atk: 9, def: 4, st: [{ name: 'stun', every: 3, dur: 1 }], fx: { knock: 3 }, effect: '3번에 1번 고블린을 한 칸 뒤로 밀어냄 (보스 제외)' },
+  { key: 'TIFOIL',  label: '은박지',  name: '은박지 모자', need: { Ti: 1, F: 1 },          hint: '전파를 막는다는 반짝이 모자',            color: '#d8dbe6', hp: 56, atk: 6, def: 4, st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.5 }], fx: { thorns: 0.3, thornsRanged: 1.2 }, effect: '받은 공격 30% 반사 · 궁수 저격은 120% 반사' },
+  { key: 'TIPHONE', label: '티폰',    name: 'TiPhone',     need: { Ti: 1, ELEC: 1, Li: 1 }, hint: '손 안에서 빛나는 작은 전기 상자',       color: '#8ad8ff', hp: 46, atk: 9, def: 2, st: [{ name: 'chain', every: 1, mul: 0.6 }], fx: { auraAtk: 0.15 }, effect: '연쇄 감전 · 상하좌우 슬라임 공격 +15%' },
+  { key: 'TIPAN',   label: '프라이팬', name: '프라이팬',   need: { Ti: 1, FIRE: 1 },       hint: '달걀이 지글지글 익는 납작한 무언가',     color: '#5a5d68', hp: 60, atk: 8, def: 5, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.6 }], fx: { thorns: 0.5 }, effect: '받은 공격 50% 반사 · 화상' },
+  { key: 'TITOOTH', label: '임플란트', name: '임플란트',   need: { Ti: 1, Ca: 1 },         hint: '치과에서 심는 튼튼한 뿌리',              color: '#f2f2f8', hp: 72, atk: 5, def: 5, st: [{ name: 'stun', every: 4, dur: 1 }], fx: { regen: 0.02 }, effect: '매초 최대 체력 2% 회복 · 높은 방어' },
   // 4) v2.63.0 라듐 히든 조합 5종
   { key: 'RAD',    label: 'RAD',    name: '래드',       need: { Ra: 1, U: 1 },                  hint: '이름부터 빛나는 위험 신호',            color: '#7aff3a', hp: 44, atk: 12, def: 1, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.9, cap: 6 }, { name: 'radiate', every: 1, dur: 3, mul: 0.6, aoe: 0.4 }], effect: '광역 피폭 + 강한 붕괴 폭발 (표식 최대 6개)' },
   { key: 'RARE',   label: 'RARE',   name: '레어',       need: { Ra: 1, Fe: 1 },                 hint: '쉽게 볼 수 없는 희귀한 조합',          color: '#f3c23a', hp: 60, atk: 10, def: 4, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 }], fx: { eliteDmg: 0.6, killGold: 3 }, effect: '대장 · 중갑 · 주술사 · 공성 · 요리사 · 보스에게 피해 +60% · 처치 시 추가 골드 · 붕괴' },

@@ -223,7 +223,7 @@ function makeElement(s, sym, lv = 1) {
   const sl = {
     id: s.nextId++, kind: 'element', key: sym, label: e.label || sym, name: e.name, els: [sym], attrs: [e.attr], lv,
     base: { hp: e.hp, atk: e.atk, def: e.def }, status: [e.st], kindMul: 1,
-    color: e.color, color2: null, cd: 0, sealed: 0,
+    color: e.color, color2: null, cd: 0, sealed: 0, ...(e.fx ? { fx: e.fx } : {}),
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
 }
@@ -233,7 +233,7 @@ function makeCompound(s, rec, lv) {
     id: s.nextId++, kind: 'compound', key: rec.key, label: rec.label, name: rec.name, els: Object.keys(rec.need),
     attrs: rec.attr ? [rec.attr] : [...new Set(Object.keys(rec.need).map(k => EL[k].attr))], lv,
     base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: Array.isArray(rec.st) ? rec.st : [rec.st], kindMul: CFG.COMPOUND_MUL,
-    color: rec.color, color2: null, cd: 0, sealed: 0,
+    color: rec.color, color2: null, cd: 0, sealed: 0, ...(rec.fx ? { fx: rec.fx } : {}),
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
 }
@@ -637,7 +637,7 @@ function roundFoes(s) {                                                     // �
 function slimeValue(s, sl, foes) {
   let aff = 1;
   if (foes.length) { let w = 0, sum = 0; for (const f of foes) { sum += affinity(sl, f) * f.n; w += f.n; } aff = sum / w; }
-  const fx = 1 + 0.15 * sl.status.length + (sl.pierce ? 0.3 : 0) + (sl.healAura ? 0.4 : 0) - (sl.decay ? 0.15 : 0) + (sl.fx ? 0.35 : 0)
+  const fx = 1 + 0.15 * sl.status.length + (sl.pierce ? 0.3 : 0) + (sl.healAura ? 0.4 : 0) - (sl.decay ? 0.15 : 0) + (sl.fx && sl.kind !== 'element' ? 0.35 : 0)
     + sl.status.reduce((a, st) => a + (st.aoe ? 0.2 : 0) + (STATUS[st.name].kind === 'explode' ? 0.25 : 0), 0);
   return sl.atk * aff * fx + sl.maxhp * 0.06 + sl.def * 0.6;
 }
@@ -952,8 +952,9 @@ function hurt(s, g, dmg, aff = 1) {
 function slimeStatus(s, sl, g, x, y, aff = 1) {
   sl.cd = (sl.cd || 0) + 1;
   const m = lvMult(Math.min(sl.lv, CFG.MAX_LV));
+  const haste = x != null && neighborSlimes(s, x, y).some(o => o.fx?.auraHaste) ? 1 : 0;   // v2.64.0 틱틱 시계: 효과 주기 -1
   for (let st of sl.status) {
-    if (sl.cd % (st.every || 1) !== 0) continue;
+    if (sl.cd % Math.max(1, (st.every || 1) - haste) !== 0) continue;
     const kind = STATUS[st.name].kind;
     if (kind === 'explode') {
       const crowd = sl.fx?.crowd, near = crowd ? s.goblins.filter(o => !o.dead && Math.abs(PATH[o.idx][0] - x) + Math.abs(PATH[o.idx][1] - y) <= 1).length : 0;
@@ -1066,6 +1067,15 @@ function stompBy(s, g, x, y) {
   computeCounts(s);
 }
 
+// v2.64.0 티타늄 방어 효과: 슬라임이 받는 피해 (무적 · 회피 · 피해 감소 · 반사). 0 = 막음
+function hitSlime(s, g, t, raw, ranged = false) {
+  const f = t.fx || {};
+  if (f.invuln && s.tick % f.invuln.every < f.invuln.dur) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
+  if (f.dodge && s.rng() < f.dodge) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
+  const th = (ranged && f.thornsRanged) || f.thorns;
+  if (th && !g.dead) hurt(s, g, raw * th);
+  return Math.max(1, Math.round(raw * (1 - (f.guard || 0)) - t.def));
+}
 const rowSlimes = (s, y) => { const out = []; for (let z = 0; z < CFG.D; z++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x]) out.push(s.cells[z][y][x]); return out; };
 
 function fight(s, g, x, y) {
@@ -1130,8 +1140,8 @@ function fight(s, g, x, y) {
     } else if (col.length) {
       const b = bonus(s, col[0], row, x, y);
       for (const t of col.slice(0, g.multi)) {
-        const d = Math.max(1, Math.round(gatk * b.take - t.def));
-        t.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' });
+        const d = hitSlime(s, g, t, gatk * b.take);
+        if (d) { t.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' }); }
       }
       if (g.type === 'mage' && g.fights % 3 === 0) col[0].sealed = 2;
     } else if (mega) {
@@ -1163,8 +1173,8 @@ function actGoblin(s, g) {
       const p = PATH[g.idx + k]; if (!p) break;
       const col = columnSlimes(s, p[0], p[1]);
       if (col.length) {
-        const d = Math.max(1, Math.round(g.atk - col[0].def));
-        col[0].hp -= d; s.fx.push({ k: 'dmg', idx: g.idx + k, v: d, who: 's' });
+        const d = hitSlime(s, g, col[0], g.atk, true);
+        if (d) { col[0].hp -= d; s.fx.push({ k: 'dmg', idx: g.idx + k, v: d, who: 's' }); }
         if (col[0].hp <= 0) { removeSlime(s, col[0]); say(s, `${col[0].label} 슬라임이 저격당했습니다.`); }
         break;
       }
@@ -1257,6 +1267,7 @@ export function step(s) {
       const o = s.cells[0][y + dy]?.[x + dx]; if (o && o.hp < o.maxhp) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * src.healAura);
     }
   }
+  for (const sl of s.cells.flat(2)) if (sl?.fx?.regen && sl.hp < sl.maxhp) sl.hp = Math.min(sl.maxhp, sl.hp + sl.maxhp * sl.fx.regen);   // v2.64.0 임플란트: 자가 회복
   for (const m of s.megas) if (m.sealed > 0) m.sealed--;
   s.goblins = s.goblins.filter(g => !g.dead);
   computeCounts(s);

@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.63.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.64.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -936,7 +936,7 @@ function showCodex(after, tab = 'element', lv = 1) {
     const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
     return `<div class="cx-card"><img class="cx-img" src="assets/slime_${key}.png" alt="" data-hide-on-error>
       <b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
-      <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span><small>효과: ${tab === 'joke' && JOKES.find(j => j.key === key)?.effect ? escHtml(JOKES.find(j => j.key === key).effect) : `${sts}${s.pierce ? ' · 방어 관통' : ''}`}</small>
+      <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span><small>효과: ${tab === 'joke' && JOKES.find(j => j.key === key)?.effect ? escHtml(JOKES.find(j => j.key === key).effect) : `${sts}${s.pierce ? ' · 방어 관통' : ''}${tab !== 'joke' && s.fx ? defFxTxt(s.fx) : ''}`}</small>
       ${tab === 'joke' && (adminAll || owned.has(key)) ? `<small class="cx-admin">${adminAll && secret ? '🛠' : '📜'} 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}</small>` : ''}</div>`;
   }).join('');
   const jokeNote = tab === 'joke' ? `<p class="cx-note">📜 레시피 보유 ${owned.size}/${JOKES.length} · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '챕터 승리 시 챕터별 확률(4~26%)로 아직 없는 레시피 중 하나의 조각을 받고, 같은 레시피 조각 4개면 완성됩니다. 레시피가 없으면 같은 재료로 조합해도 혼합물이 됩니다.'}</p>` : '';
@@ -1504,6 +1504,7 @@ function collectFx() {
     if (f.k === 'eat') ui.floats.push({ idx: f.idx, text: '냠!', col: '#9be36a', t0: now, dx: 12 });
     if (f.k === 'stomp') ui.floats.push({ idx: f.idx, text: '쿵!', col: '#e0b07a', t0: now, dx: -14 });
     if (f.k === 'decay') { ui.floats.push({ idx: f.idx, text: '☢붕괴!', col: '#b6ff3a', t0: now, dx: 10 }); ui.puffs.push({ idx: f.idx, t0: now, seed: Math.random() * 6 }); }
+    if (f.k === 'block') ui.floats.push({ idx: f.idx, text: '🛡막음', col: '#c9d4f0', t0: now, dx: 8 });
     if (f.k === 'rail') ui.floats.push({ idx: f.idx, text: '⇢관통', col: '#d8f0ff', t0: now, dx: -10 });
     if (f.k === 'slimeHit') { const i = PATH_IDX.get(`${f.x},${f.y}`); if (i !== undefined) ui.floats.push({ idx: i, text: '▼' + f.v, col: '#ff9a5a', t0: now, dx: (Math.random() - 0.5) * 14 }); }
   }
@@ -1756,6 +1757,9 @@ function checkEnd() {
 
 // ---------- 튜토리얼 (무한의 탑 10층 전까지): 상성 표기 · 챕터별 조합 설명 · 추천 조합 ----------
 // 상단: 이번 필드(챕터)의 특성 · 하단: 지금 만들 수 있는 화학 족보 추천 (비밀 족보 제외)
+// v2.64.0 티타늄 방어 효과 설명 (원소 · 화학 족보 도감)
+const defFxTxt = f => [f.guard && `받는 피해 -${Math.round(f.guard * 100)}%`, f.dodge && `공격 회피 ${Math.round(f.dodge * 100)}%`, f.thorns && `받은 공격 ${Math.round(f.thorns * 100)}% 반사`,
+  f.auraDef && `상하좌우 슬라임 받는 피해 -${Math.round(f.auraDef * 100)}%`, f.cleanse && '봉인 해제'].filter(Boolean).map(x => ' · ' + x).join('');
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 // 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
 function bossSched(g) {

@@ -168,6 +168,28 @@ t('거점 0 → 패배', s.phase === 'over');
   t('Ra 아닌 방사(U) + 대지 = 기존 일반 합성 유지', getCell(sr, 4, 1, 0)?.key === 'ORE');
   sr.knownJokes = null; put(sr, 'Ra', 1, 2, 0); put(sr, 'Fe', 2, 2, 0);
   t('Ra + Fe: 레시피 보유 시 비밀 족보 RARE 우선', recipeHint(sr, [{ x: 1, y: 2, z: 0 }, { x: 2, y: 2, z: 0 }]).joke?.key === 'RARE');
+  // v2.64.0 티타늄
+  const st2 = cg(65); st2.catalysts = 20; st2.knownJokes = [];
+  const TC = (...c) => combine(st2, c.map(([x, y]) => ({ x, y, z: 0 })));
+  put(st2, 'Ti', 0, 0, 0); put(st2, 'Fe', 1, 0, 0); TC([0, 0], [1, 0]);
+  t('Ti + Fe = 티타늄 합금 (같은 대지 속성도 화학 족보)', getCell(st2, 0, 0, 0)?.key === 'TIALLOY' && getCell(st2, 0, 0, 0).fx?.thorns > 0);
+  put(st2, 'Ti', 2, 0, 0); put(st2, 'U', 3, 0, 0); TC([2, 0], [3, 0]);
+  t('Ti + U = 방사 장갑 (속성 합성보다 화학 족보 우선)', getCell(st2, 2, 0, 0)?.key === 'TIARMOR');
+  put(st2, 'Ti', 4, 0, 0); put(st2, 'FIRE', 0, 1, 0); TC([4, 0], [0, 1]);
+  t('Ti + 불: 레시피 없으면 일반 속성 합성(용암)', getCell(st2, 4, 0, 0)?.key === 'LAVA');
+  st2.knownJokes = null; put(st2, 'Ti', 1, 1, 0); put(st2, 'FIRE', 2, 1, 0);
+  t('Ti + 불: 레시피 보유 시 프라이팬', recipeHint(st2, [{ x: 1, y: 1, z: 0 }, { x: 2, y: 1, z: 0 }]).joke?.key === 'TIPAN');
+  t('Ti 원소: 받는 피해 -20% 효과 보유', ENG.codexSlime('element', 'Ti').fx?.guard === 0.2);
+  // 방어 효과: 같은 고블린 공격 30초 동안 받은 피해 비교
+  const tank = (kind, key) => { const s = createGame(66, { autoField: false }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 3; s.phase = 'run'; s.spawnList = []; s.dropAcc = -1e9;
+    const [x, y] = PATH[4]; const sl = ENG.codexSlime(kind, key, s.mods, 3); sl.id = s.nextId++; sl.maxhp = sl.hp = 1e6; sl.atk = 0; sl.status = []; s.cells[0][y][x] = sl;
+    const g = ENG.__makeGoblinForTest(s, 'fighter'); g.maxhp = g.hp = 1e9; g.atk = 40; g.idx = 4; g.pit = true; g.hold = 0; s.goblins = [g];
+    for (let i = 0; i < 30; i++) { step(s); s.phase = 'run'; } return { taken: 1e6 - sl.hp, back: 1e9 - g.hp }; };
+  const fe = tank('element', 'Fe'), ti = tank('element', 'Ti'), can = tank('joke', 'TINCAN'), pan = tank('joke', 'TIPAN'), tooth = tank('joke', 'TITOOTH');
+  t('티타늄: 철보다 받는 피해 적음', ti.taken < fe.taken);
+  t('통조림: 주기 무적으로 받는 피해 감소', can.taken < fe.taken);
+  t('프라이팬: 받은 공격 반사', pan.back > 0);
+  t('임플란트: 자가 회복으로 체력 유지', tooth.taken < fe.taken);
   // 붕괴: 표식 누적 후 3초 뒤 폭발 (앞뒤 1칸 포함)
   const sd = createGame(64, { autoField: false }); sd.cells.forEach(f => f.forEach(r => r.fill(null))); sd.queue = []; sd.round = 3; sd.phase = 'run'; sd.spawnList = []; sd.dropAcc = -1e9;
   const [rx, ry] = PATH[3]; put(sd, 'Ra', rx, ry, 0);
@@ -1056,11 +1078,11 @@ for (const c of CHAPTERS) {
 // v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
 {
   const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
-  t('신규 족보 20종 · 라듐 5종 · 총 44종 · 그림 파일 있음', JOKES.length === 44 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 총 52종 · 그림 파일 있음', JOKES.length === 52 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
   const key = n => JSON.stringify(Object.entries(n).sort());
   t('족보끼리 재료 중복 없음', new Set(JOKES.map(j => key(j.need))).size === JOKES.length);
   const attrOf = k => ELEMENTS.find(e => e.sym === k).attr, NEWK = new Set(NEW);
-  t('모든 비밀 족보가 화학 족보 · 속성 합성(서로 다른 속성 2마리)을 가리지 않음 (먼저 있던 합성 우선 · 라듐 히든은 레시피 보유 시 우선)', JOKES.filter(j => !j.need.Ra).every(j => !RECIPES.some(r => key(r.need) === key(j.need)) && !(Object.keys(j.need).length === 2 && Object.values(j.need).every(v => v === 1) && attrOf(Object.keys(j.need)[0]) !== attrOf(Object.keys(j.need)[1]))));
+  t('모든 비밀 족보가 화학 족보 · 속성 합성(서로 다른 속성 2마리)을 가리지 않음 (먼저 있던 합성 우선 · 라듐 히든은 레시피 보유 시 우선)', JOKES.filter(j => !j.need.Ra && !j.need.Ti).every(j => !RECIPES.some(r => key(r.need) === key(j.need)) && !(Object.keys(j.need).length === 2 && Object.values(j.need).every(v => v === 1) && attrOf(Object.keys(j.need)[0]) !== attrOf(Object.keys(j.need)[1]))));
   t('모든 재료가 원소 · 순수 속성', JOKES.every(j => Object.keys(j.need).every(k => ELEMENTS.some(e => e.sym === k))));
   // 조합: 온천(불+물) · 누전(물+전기)
   const mk = () => { const s = cg(77); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.catalysts = 9; s.round = 3; s.phase = 'run'; s.spawnList = ['normal']; s.dropAcc = -1e9; return s; };
