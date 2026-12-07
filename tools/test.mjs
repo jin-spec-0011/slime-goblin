@@ -1447,4 +1447,13 @@ for (const c of CHAPTERS) {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   t('박스 연출 모듈이 오프라인 캐시 목록에 포함', sw.includes('./src/chestfx.js'));
 }
+// v2.64.2 운영자 도감: 게임 데이터 전체 · 모든 그림 존재 · 플레이어 노트에 안 보임
+{
+  const CD = await import('../src/codexdata.js');
+  const rows = CD.codexRows();
+  t(`운영자 도감: 슬라임 ${rows.length}종 = 원소 + 화학 + 합성 + 비밀 족보 전부`, rows.length === ELEMENTS.length + RECIPES.length + FUSIONS.length + JOKES.length);
+  t('운영자 도감: 모든 카드 그림 · 조합법 · 효과 있음', rows.every(r => existsSync(new URL(`../assets/slime_${r.key}.png`, import.meta.url)) && r.recipe && r.eff));
+  const NT = await import('../src/notes.js');
+  t('운영자 도감 노트는 플레이어 업데이트 노트에서 숨김', NT.NOTES_ALL.some(n => n.v === 'v2.64.2-admin' && n.admin) && !NT.NOTES.some(n => n.v === 'v2.64.2-admin'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

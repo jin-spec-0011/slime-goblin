@@ -5,6 +5,7 @@ import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode
 import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
 import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
+import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass } from './meta.js';
 
@@ -39,7 +40,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), ops: () => { loadOps(); loadMergePass(); }, coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), ops: () => { loadOps(); loadMergePass(); }, coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -355,6 +356,33 @@ $('bReset').onclick = async () => {
   msg('bMsg', r.ok ? '박스 전용 설정을 지웠습니다 (레이드 💰 기본과 같음).' : r.msg, r.ok); if (r.ok) loadBoxGold();
 };
 // v2.61.0 💰 보상 조회: 챕터 · 무한의 탑(층별) · 보스 레이드
+// ---------- 📚 도감 (v2.64.2) ----------
+const CX_COLOR = { element: '#6fc3ff', compound: '#ffd34d', fusion: '#ff9de2', joke: '#9be36a' };
+function loadCodex() {
+  const rows = codexRows(), st = { on: new Set(CODEX_CATS.map(c => c[0])), lv: 0, q: '' };
+  $('cxTot').textContent = `${rows.length}종`;
+  $('cxCats').innerHTML = CODEX_CATS.map(([k, n]) => { const m = rows.filter(r => r.cat === k).length; return `<button data-k="${k}" style="flex:${m} 1 0;background:${CX_COLOR[k]}">${n}<small>${m}종</small></button>`; }).join('');
+  const card = r => { const L = st.lv;
+    return `<article class="cxc" style="--c:${CX_COLOR[r.cat]}"><img src="assets/slime_${esc(r.key)}.png" alt="" loading="lazy">
+      <div class="t"><b>${esc(r.label)}</b><span>${esc(r.name)}</span></div><div class="a">${esc(r.attrs)}</div><div class="r">${esc(r.recipe)}</div>
+      <div class="s"><div>❤ HP<b>${Math.round(r.hp[L])}</b></div><div>⚔ 공격<b>${r.atk[L]}</b></div><div>🛡 방어<b>${r.def[L]}</b></div></div>
+      <div class="e">${esc(r.eff)}</div>${r.hint ? `<div class="h">힌트 · ${esc(r.hint)}</div>` : ''}</article>`; };
+  const render = () => {
+    for (const b of $('cxCats').children) b.classList.toggle('off', !st.on.has(b.dataset.k));
+    const q = st.q.trim().toLowerCase();
+    const list = rows.filter(r => st.on.has(r.cat) && (!q || [r.key, r.label, r.name, r.attrs, r.recipe, r.eff, r.hint].join(' ').toLowerCase().includes(q)));
+    $('cxGrid').innerHTML = list.length ? list.map(card).join('') : '<div class="empty">조건에 맞는 슬라임이 없습니다.</div>';
+    $('cxCnt').textContent = `${list.length}종 표시 중`;
+  };
+  // 분류 막대: 전체 상태에서 누르면 그 분류만 · 하나만 켜진 것을 다시 누르면 전체 · 그 외에는 켜고 끄기
+  $('cxCats').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; const k = b.dataset.k, all = CODEX_CATS.length;
+    if (st.on.size === all) st.on = new Set([k]); else if (st.on.has(k) && st.on.size === 1) st.on = new Set(CODEX_CATS.map(c => c[0])); else if (st.on.has(k)) st.on.delete(k); else st.on.add(k);
+    render(); };
+  $('cxQ').oninput = e => { st.q = e.target.value; render(); };
+  const setLv = v => { st.lv = v; $('cxLv1').classList.toggle('on', v === 0); $('cxLv5').classList.toggle('on', v === 1); render(); };
+  $('cxLv1').onclick = () => setLv(0); $('cxLv5').onclick = () => setLv(1);
+  render();
+}
 function loadRewards() { $('rwKind').onchange = () => { const k = $('rwKind').value; $('rwNumL').firstChild.textContent = k === 'chap' ? '챕터 (1~10) ' : k === 'tower' ? '시작 층 (1~500) ' : '누적 접속일 '; $('rwNum').value = k === 'chap' ? 1 : k === 'tower' ? 1 : 10; showRewards(); }; $('rwNum').oninput = showRewards; $('rwKind').onchange(); }
 async function showRewards() {
   const k = $('rwKind').value, n = Math.max(0, Math.floor(+$('rwNum').value || 0)), out = $('rwOut');

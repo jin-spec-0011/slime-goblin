@@ -80,6 +80,28 @@
   .chart-x { display: flex; gap: 4px; padding: 4px 2px 0; }
   .chart-x span { flex: 1; text-align: center; font-size: 10px; color: var(--sub); min-width: 0; overflow: hidden; }
   .scroll { overflow-x: auto; }
+  .cxstrip { display: flex; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); margin-bottom: 10px; }
+  .cxstrip button { border: 0; border-radius: 0; padding: 10px 8px; color: #141a2b; font-weight: 800; font-size: 14px; text-align: left; display: flex; flex-direction: column; cursor: pointer; }
+  .cxstrip button small { font-size: 11px; opacity: .75; font-weight: 600; }
+  .cxstrip button.off { filter: saturate(.25) brightness(.55); }
+  .cxctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .cxctl input { flex: 1 1 220px; }
+  .cxseg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .cxseg button { border: 0; border-radius: 0; padding: 8px 14px; background: var(--panel2); color: var(--sub); cursor: pointer; }
+  .cxseg button.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+  .cxcnt { margin-left: auto; font-size: 12px; color: var(--sub); }
+  .cxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+  .cxc { background: var(--panel2); border-radius: 12px; padding: 10px; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 2px 10px; align-content: start; border-top: 4px solid var(--c); }
+  .cxc img { width: 76px; height: 62px; object-fit: contain; grid-row: span 3; }
+  .cxc .t b { font-size: 16px; } .cxc .t span { color: var(--sub); font-size: 12px; margin-left: 4px; }
+  .cxc .a { font-size: 12px; color: var(--sub); }
+  .cxc .r { font-size: 12px; color: var(--c); font-weight: 700; overflow-wrap: anywhere; }
+  .cxc .s { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+  .cxc .s div { background: var(--panel); border-radius: 8px; padding: 3px 7px; font-size: 11px; color: var(--sub); white-space: nowrap; }
+  .cxc .s div b { display: block; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .cxc .e { grid-column: 1 / -1; font-size: 12px; margin-top: 4px; }
+  .cxc .h { grid-column: 1 / -1; font-size: 11px; color: var(--sub); border-top: 1px dashed var(--line); padding-top: 5px; margin-top: 2px; }
+  @media (max-width: 600px) { .cxgrid { grid-template-columns: minmax(0, 1fr); } .cxcnt { width: 100%; margin-left: 0; } }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   th { color: var(--sub); font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -131,6 +153,7 @@
     <button data-tab="rank">🏆 랭킹</button>
     <button data-tab="raid">⚔ 레이드</button>
     <button data-tab="reward">💰 보상</button>
+    <button data-tab="codex">📚 도감</button>
     <button data-tab="ops">📢 운영</button>
     <button data-tab="coupon">🎁 쿠폰</button>
   </nav>
@@ -255,6 +278,20 @@
     </section>
   </div>
 
+  <!-- 📚 도감 (v2.64.2): 게임 데이터에서 바로 생성 → 배포마다 자동 최신 -->
+  <div class="view" id="v-codex">
+    <section class="card">
+      <div class="ch"><h2>📚 슬라임 전체 도감</h2><span class="pill adm" id="cxTot"></span></div>
+      <p class="hint">현재 배포된 게임 데이터 그대로입니다. 비밀 족보 조합법 · 힌트 포함 (운영자 전용). 능력치는 강화 · 연구 · 환생이 없는 기본값입니다.</p>
+      <div class="cxstrip" id="cxCats"></div>
+      <div class="cxctl">
+        <input id="cxQ" type="search" placeholder="이름 · 기호 · 재료 · 효과 검색 (예: 붕괴, Ti, 반사)" aria-label="도감 검색">
+        <div class="cxseg"><button id="cxLv1" class="on">Lv1</button><button id="cxLv5">Lv5</button></div>
+        <span class="cxcnt" id="cxCnt"></span>
+      </div>
+      <div class="cxgrid" id="cxGrid"></div>
+    </section>
+  </div>
   <!-- 📢 운영 -->
   <div class="view" id="v-reward">
     <section class="card">
