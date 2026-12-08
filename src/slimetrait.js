@@ -24,6 +24,19 @@ export const TRAIT_POOL = [
 ];
 const POOL_MAP = new Map(TRAIT_POOL.map(t => [t.key, t]));
 export const traitName = key => POOL_MAP.get(key)?.name || key;
+// v2.73.3 특성 칩 표시용: 무엇이 강해지는지 짧게 (예: '감속 지속', '화상 피해', '특수 능력')
+const DEF_MAP = new Map([...ELEMENTS.map(e => [e.sym, e]), ...RECIPES.map(r => [r.key, r]), ...FUSIONS.map(f => [f.key, f]), ...JOKES.map(j => [j.key, j])]);
+export function traitEffect(key) {
+  const d = DEF_MAP.get(key); if (!d) return '';
+  const out = [];
+  for (const x of stList(d.st)) {
+    const lb = STATUS[x.name]?.label; if (!lb) continue;
+    const t = `${lb} ${ST_SCALE.some(k => typeof x[k] === 'number') ? (x.name === 'defdown' ? '효과' : '피해') : '지속'}`;
+    if (!out.includes(t)) out.push(t);
+  }
+  if (!out.length || d.fx || d.healAura > 0) if ((d.fx && Object.keys(d.fx).length) || d.healAura > 0) out.push('특수 능력');
+  return out.slice(0, 2).join(' · ');
+}
 
 export const trMul = n => 1 + SLIME_TR_STEP * Math.max(0, n | 0);
 

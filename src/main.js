@@ -1,5 +1,5 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
-import { boostedStatusInfo } from './slimetrait.js';
+import { boostedStatusInfo, traitEffect } from './slimetrait.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
@@ -79,7 +79,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.73.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.73.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -766,7 +766,8 @@ function showUpgrades(tab = 'up', after = null) {
         return `<div class="megaup"><div class="uprow"><span class="ic">🌀</span><span class="tx"><b>메가 강화 Lv${lv}</b><span>메가 공격 · 체력 +${Math.round(megaUpBonus(PROF) * 100)}%${emeraldBonus(PROF) ? ` <small>(👑 칭호 +${Math.round(emeraldBonus(PROF) * 100)}% 별도)</small>` : ''}</span></span>
           <button class="btn ${PROF.crystals < MEGA_UP.cost ? 'cant' : ''}" id="megaUpBtn">💎 ${MEGA_UP.cost}</button></div>
           ${(() => { const tr = Object.entries(PROF.slimeTr || {}).sort((a, b) => b[1] - a[1]), tot = tr.reduce((a, [, n]) => a + n, 0);   // v2.73.0 🎰 슬라임 고유 특성
-            return `<div class="mtraits"><b>🎰 슬라임 특성 강화</b> <small>Lv${TRAIT_FROM}부터 강화 성공마다 전체 ${TRAIT_POOL.length}종 중 무작위 1종 고유 능력 +${Math.round(SLIME_TR_STEP * 100)}%</small>${tr.length ? `<div>${tr.slice(0, 9).map(([k, n]) => `<span class="on" title="${escHtml(traitName(k))} 고유 능력 +${Math.round(SLIME_TR_STEP * n * 100)}%">${escHtml(traitName(k))} <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></span>`).join('')}</div>${tr.length > 9 ? `<small style="color:var(--sub)">외 ${tr.length - 9}종 · 총 ${tot}회</small>` : ''}` : `<small style="color:var(--sub);display:block">아직 강화된 슬라임이 없습니다.</small>`}</div>`; })()}
+            return `<div class="mtraits"><b>🎰 슬라임 특성 강화</b> <small>Lv${TRAIT_FROM}부터 강화 성공마다 전체 ${TRAIT_POOL.length}종 중 무작위 1종 고유 능력 +${Math.round(SLIME_TR_STEP * 100)}%</small>${tr.length ? (() => { const chip = ([k, n]) => `<span class="on" title="${escHtml(traitName(k))} ${escHtml(traitEffect(k))} +${Math.round(SLIME_TR_STEP * n * 100)}%"><i>${escHtml(traitName(k))} <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></i><em>${escHtml(traitEffect(k) || '고유 능력')}</em></span>`;   // v2.73.3 무엇이 강해졌는지 표시
+              return `<div>${tr.slice(0, 9).map(chip).join('')}</div>${tr.length > 9 ? `<details class="mtmore"><summary>외 ${tr.length - 9}종 더 보기 · 총 ${tot}회</summary><div>${tr.slice(9).map(chip).join('')}</div></details>` : `<small style="color:var(--sub)">총 ${tot}회</small>`}`; })() : `<small style="color:var(--sub);display:block">아직 강화된 슬라임이 없습니다.</small>`}</div>`; })()}
           <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%)${lv + 1 >= TRAIT_FROM ? ' + 🎰 특성 1개' : ''} · <b>성공률 ${Math.round(rate * 100)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +1%p, 최대 ${Math.round((MEGA_UP.high + MEGA_UP.pity * MEGA_UP.pityMax) * 100)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small></div>`;
       })() +
       Object.entries(ATTRS).map(([a, at]) => {
