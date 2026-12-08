@@ -7,7 +7,8 @@ import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
-import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, FIXED_TITLES } from './meta.js';
+import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, FIXED_TITLES, titleName } from './meta.js';
+import { fetchTitles, parseTitleCode } from './online.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -264,11 +265,11 @@ async function loadRank(keepMsg = false) {
   const tower = rankKind === 'tower';
   $('kHead').innerHTML = tower ? '<tr><th>순위</th><th>닉네임</th><th class="num">최고 층</th><th class="num">🔮 돌</th><th>기록 시각</th><th></th></tr>' : '<tr><th>순위</th><th>닉네임</th><th class="num">처치 시간</th><th></th></tr>';
   show('kAllRow', !tower);
-  const r = tower ? await fetchTowerAll() : await fetchRaidRanking(rankKind, 1000);
+  const [r, tt] = await Promise.all([tower ? fetchTowerAll() : fetchRaidRanking(rankKind, 1000), fetchTitles().catch(() => TT)]); TT = tt || TT;
   if (!r.ok) { $('kList').innerHTML = `<tr><td colspan="6" class="empty">불러오지 못했습니다. ${esc(r.msg)}</td></tr>`; return; }
   if (!r.list.length) { $('kList').innerHTML = '<tr><td colspan="6" class="empty">기록이 없습니다.</td></tr>'; $('kAll').disabled = true; return; }
   $('kAll').disabled = false;
-  $('kList').innerHTML = r.list.map((v, i) => `<tr><td>${i + 1}</td><td>${esc(v.nick)}</td>${tower ? `<td class="num">${v.floor}F</td><td class="num">${v.stones || '-'}</td><td>${fmtTime(v.at)}</td>` : `<td class="num">${v.sec}초</td>`}<td><button class="sm warn" data-del="${esc(v.uid)}" data-nick="${esc(v.nick)}" type="button">삭제</button></td></tr>`).join('');
+  $('kList').innerHTML = r.list.map((v, i) => `<tr><td>${i + 1}</td><td>${esc(v.nick)}${ttlOf(v)}</td>${tower ? `<td class="num">${v.floor}F</td><td class="num">${v.stones || '-'}</td><td>${fmtTime(v.at)}</td>` : `<td class="num">${v.sec}초</td>`}<td><button class="sm warn" data-del="${esc(v.uid)}" data-nick="${esc(v.nick)}" type="button">삭제</button></td></tr>`).join('');
 }
 $('kSeg').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; rankKind = b.dataset.k; $('kSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('kAll').dataset.label = ''; $('kAll').textContent = `🗑 ${RAID_NAME[rankKind] || ''} 기록 전체 삭제`; loadRank(); });
 $('kList').addEventListener('click', async e => {
@@ -284,6 +285,9 @@ $('kAll').onclick = async () => {
 };
 $('kReload').onclick = () => loadRank();
 
+// v2.70.0 👑 랭킹 칭호 (플레이어 화면과 같은 방식: titles/{uid} → 기록에 저장된 칭호)
+let TT = { byUid: {}, byNick: {} };
+const ttlOf = v => { const t = parseTitleCode((v.uid && TT.byUid[v.uid]) || TT.byNick[v.nick] || v.ttl); return t ? ` <small class="ttlrk">${esc(titleName(t.id, t.lv))}</small>` : ''; };
 // ---------- ⚔ 레이드 ----------
 async function loadRaid() {
   msg('sMsg', '');
@@ -291,11 +295,11 @@ async function loadRaid() {
   $('sHead').innerHTML = open ? `🗓 <b>${seasonLabel(sid)}</b> 진행 중 · ${fmtTime(seasonStart(sid))} ~ ${fmtTime(seasonClose(sid))} · 마감까지 <b>${left(seasonClose(sid) - Date.now())}</b>`
     : `🌙 휴식 중 · ${seasonLabel(sid)} 마감됨 · 다음 시즌 ${fmtTime(nextOpen())} 시작 (${left(nextOpen() - Date.now())} 남음)`;
   $('sBoards').innerHTML = '<p class="empty">불러오는 중…</p>';
-  const rows = await Promise.all(RAID_BOSSES.map(async b => ({ b, r: await fetchSeason(sid, b, 200) })));
+  const [rows, tt] = await Promise.all([Promise.all(RAID_BOSSES.map(async b => ({ b, r: await fetchSeason(sid, b, 200) }))), fetchTitles().catch(() => TT)]); TT = tt || TT;
   $('sBoards').innerHTML = rows.map(({ b, r }) => {
     const list = r.ok ? r.list : [];
     return `<h3 style="font-size:14px;margin:12px 0 4px">${RAID_NAME[b]} <small style="color:var(--sub);font-weight:400">${r.ok ? `${list.length}명 참여` : esc(r.msg)}</small></h3>
-      ${list.length ? `<div class="scroll"><table><thead><tr><th>순위</th><th>닉네임</th><th class="num">점수</th><th class="num">판</th><th class="num">도전 일수</th><th></th></tr></thead><tbody>${list.slice(0, 10).map((v, i) => `<tr><td>${i + 1}${i < RANK_DIA.length ? ` 💎${RANK_DIA[i]}` : ''}</td><td>${esc(v.nick)}</td><td class="num">${v.score.toLocaleString()}</td><td class="num">${v.n}</td><td class="num">${[0, 1, 2, 3, 4, 5].filter(k => v.days & (1 << k)).length}</td><td><button class="sm warn" data-sdel="${esc(v.uid)}" data-boss="${b}" data-nick="${esc(v.nick)}" type="button">삭제</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">아직 기록이 없습니다.</p>'}`;
+      ${list.length ? `<div class="scroll"><table><thead><tr><th>순위</th><th>닉네임</th><th class="num">점수</th><th class="num">판</th><th class="num">도전 일수</th><th></th></tr></thead><tbody>${list.slice(0, 10).map((v, i) => `<tr><td>${i + 1}${i < RANK_DIA.length ? ` 💎${RANK_DIA[i]}` : ''}</td><td>${esc(v.nick)}${ttlOf(v)}</td><td class="num">${v.score.toLocaleString()}</td><td class="num">${v.n}</td><td class="num">${[0, 1, 2, 3, 4, 5].filter(k => v.days & (1 << k)).length}</td><td><button class="sm warn" data-sdel="${esc(v.uid)}" data-boss="${b}" data-nick="${esc(v.nick)}" type="button">삭제</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">아직 기록이 없습니다.</p>'}`;
   }).join('');
   // 지난 정산
   const ls = settleTarget(), res = await fetchSeasonResult(ls), R = res.result;

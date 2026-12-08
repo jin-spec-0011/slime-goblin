@@ -2,6 +2,7 @@
 import { CFG, ROUND_TABLE, GOBLINS, CHAPTERS, FUSIONS, RECIPES, ATTRS, JOKES, ELEMENTS } from '../src/data.js';
 const ELEMENTS_U = ELEMENTS.find(e => e.sym === 'U');
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import * as META from '../src/meta.js';
 import * as ON from '../src/online.js';
 import * as NOTES from '../src/notes.js';
@@ -1093,7 +1094,11 @@ for (const c of CHAPTERS) {
     t('💚 교환: 모두 모으면 단계 상승', c.ok && !c.first && c.lv >= 2);
     const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { r5: 1, ch10: 1 }, emStock: 4, emerald: 2 }) });
     t('💚 불러오기: 교환 칭호 · 보유 에메랄드 유지 (칭호 단계와 별개)', ld.emStock === 4 && META.titleLv(ld, 'r5') === 1 && ld.emerald === 2);
-    t('칭호 이름 200종 중복 없음', new Set(META.RANDOM_TITLES.map(t2 => t2.name)).size === 200); }
+    t('v2.70.0 랭킹 칭호 코드: 만들기 · 해석 · 잘못된 값 거부', ON.titleCode('r34', 2) === 'r34:2' && ON.titleCode('', 1) === '' && ON.parseTitleCode('ch10:3').lv === 3 && ON.parseTitleCode('<b>:1') === null && ON.parseTitleCode('r1:0') === null && ON.parseTitleCode(5) === null);
+    t('v2.70.0 랭킹 칭호: 탑 랭킹 응답의 칭호 읽기 (잘못된 값은 비움)', ON.parseRanking({ a: { nick: 'A', floor: 3, ttl: 'r5:1' }, b: { nick: 'B', floor: 2, ttl: '<script>' } }).map(e => e.ttl).join('|') === 'r5:1|');
+    t('v2.70.0 플레이어 삭제 시 공개 칭호도 삭제', ON.deletePathsOf('U', 'N')['titles/U'] === null);
+  t('v2.70.0 문법 검사: src/*.js 모두 통과 (브라우저 전용 파일 포함)', readdirSync(new URL('../src/', import.meta.url)).filter(f => f.endsWith('.js')).every(f => spawnSync(process.execPath, ['--check', new URL(`../src/${f}`, import.meta.url).pathname]).status === 0));
+  t('칭호 이름 200종 중복 없음', new Set(META.RANDOM_TITLES.map(t2 => t2.name)).size === 200); }
   t('운영자 지급: 모르는 칭호 · 범위 밖 거부', !ON.validGrant({ titles: { hack: 1 } }).ok && !ON.validGrant({ titles: { gm: 11 } }).ok && !ON.validGrant({ titles: { gm: 0 } }).ok);
 
 }
@@ -1408,7 +1413,7 @@ for (const c of CHAPTERS) {
   const rr = R.raidRewards(0);
   t('보상 조회: 레이드 단계 💰 = 기본 ×1/2/3/4 · 시즌 출석 3단계', rr.tiers[0].gold === rr.base && rr.tiers[3].gold === rr.base * 4 && rr.tiers[4].gold > rr.tiers[3].gold && rr.season.length === 3 && rr.season[2].boxes === 1);
   const N = await import('../src/notes.js');
-  t('업데이트 노트: v2.61.0 운영자 항목은 플레이어에게 안 보임', !N.NOTES.some(n => n.admin || /운영자 페이지/.test(n.title)) && /^v2\.6[1-9]/.test(N.LATEST_NOTE));
+  t('업데이트 노트: v2.61.0 운영자 항목은 플레이어에게 안 보임', !N.NOTES.some(n => n.admin || /운영자 페이지/.test(n.title)) && /^v2\.(6[1-9]|[7-9]\d)/.test(N.LATEST_NOTE));
 }
 // v2.60.1 운영자 관련 업데이트 노트는 플레이어에게 숨김
 {

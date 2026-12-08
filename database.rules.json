@@ -167,6 +167,13 @@
         ".validate": "newData.hasChildren(['at', 'nick']) && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.child('nick').isString() && newData.child('nick').val().length <= 12"
       }
     },
+    "titles": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['t', 'nick']) && newData.child('t').isString() && newData.child('t').val().matches(/^[a-z0-9]{1,6}:[0-9]{1,2}$/) && newData.child('nick').val() === root.child('users').child($uid).child('nick').val()"
+      }
+    },
     "seasonResult": {
       ".read": true,
       "$sid": {

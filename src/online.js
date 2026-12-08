@@ -49,7 +49,7 @@ export function parseRanking(obj) {
   if (!obj || typeof obj !== 'object') return [];
   return Object.entries(obj)
     .filter(([, v]) => v && typeof v.floor === 'number' && typeof v.nick === 'string')
-    .map(([uid, v]) => ({ uid, nick: v.nick, floor: v.floor, at: v.at || 0, stones: typeof v.stones === 'number' && v.stones > 0 ? Math.floor(v.stones) : 0, score: typeof v.score === 'number' ? v.score : rankScore(v.floor, v.at || 0) }))
+    .map(([uid, v]) => ({ uid, nick: v.nick, ttl: TITLE_CODE_RE.test(v.ttl || '') ? v.ttl : '', floor: v.floor, at: v.at || 0, stones: typeof v.stones === 'number' && v.stones > 0 ? Math.floor(v.stones) : 0, score: typeof v.score === 'number' ? v.score : rankScore(v.floor, v.at || 0) }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -149,7 +149,7 @@ export async function freshToken(acc) {
 
 // 탑 최고 층 등록 (서버 기록보다 높을 때만) · 현자의 돌 개수도 함께 (v2.19.0)
 const stonesOk = v => Math.max(0, Math.min(999, Math.floor(+v || 0)));
-export async function submitFloor(acc, floor, stones = 0) {
+export async function submitFloor(acc, floor, stones = 0, ttl = '') {
   if (!acc || !(floor >= 1)) return { ok: false, msg: '등록할 기록이 없습니다.' };
   if (floor <= (acc.submitted || 0)) return { ok: true, account: acc, skipped: true };
   const t = await freshToken(acc); if (!t.ok) return t;
@@ -157,6 +157,7 @@ export async function submitFloor(acc, floor, stones = 0) {
   const cur = await req(dbUrl(`ranking/${a.uid}`));
   if (cur.ok && typeof cur.body?.floor === 'number' && cur.body.floor >= floor) return { ok: true, account: { ...a, submitted: cur.body.floor }, skipped: true };
   const body = { nick: a.nick, floor: Math.floor(floor), at: { '.sv': 'timestamp' }, score: rankScore(Math.floor(floor), Date.now()) };
+  if (TITLE_CODE_RE.test(ttl)) body.ttl = ttl;   // v2.70.0 칭호 (titles/ 규칙 게시 전 대비)
   let w = await req(dbUrl(`ranking/${a.uid}`, a.idToken), json('PUT', { ...body, stones: stonesOk(stones) }));
   if (!w.ok && w.status !== 0) w = await req(dbUrl(`ranking/${a.uid}`, a.idToken), json('PUT', body));   // 규칙 게시 전 안전장치: 돌 없이 재시도
   if (!w.ok) return { ok: false, msg: dbErr(w), account: a };
@@ -219,20 +220,20 @@ export async function loadCloud(acc) {
 // 서버 구조: raid/{king|giant|glutton}/{uid} = { nick, sec(처치 시간 1~180초, 더 빠를 때만 갱신), at }
 export const RAID_BOSSES = ['king', 'giant', 'glutton'];
 export const DELETED_NOTICE = '운영자에 의해 삭제된 계정입니다.';
-export async function submitRaid(acc, boss, sec) {
+export async function submitRaid(acc, boss, sec, ttl = '') {
   if (!acc || !RAID_BOSSES.includes(boss) || !(sec >= 1 && sec <= 180)) return { ok: false, msg: '등록할 기록이 없습니다.' };
   const t = await freshToken(acc); if (!t.ok) return t;
   const a = t.account, path = `raid/${boss}/${a.uid}`;
   const cur = await req(dbUrl(path));
   if (cur.ok && typeof cur.body?.sec === 'number' && cur.body.sec <= sec) return { ok: true, account: a, skipped: true };
-  const w = await req(dbUrl(path, a.idToken), json('PUT', { nick: a.nick, sec: Math.round(sec), at: { '.sv': 'timestamp' } }));
+  const w = await req(dbUrl(path, a.idToken), json('PUT', { nick: a.nick, sec: Math.round(sec), at: { '.sv': 'timestamp' }, ...(TITLE_CODE_RE.test(ttl) ? { ttl } : {}) }));
   return { ok: w.ok, account: a, msg: w.ok ? `🏆 레이드 랭킹 등록: ${Math.round(sec)}초` : dbErr(w) };
 }
 export async function fetchRaidRanking(boss, limit = 20) {
   if (!RAID_BOSSES.includes(boss)) return { ok: false, msg: '없는 보스입니다.' };
   const r = await req(dbUrl(`raid/${boss}`, null, `orderBy=${encodeURIComponent('"sec"')}&limitToFirst=${limit}`));
   if (!r.ok) return { ok: false, msg: dbErr(r) };
-  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), sec: +v?.sec || 999 }))
+  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), ttl: TITLE_CODE_RE.test(v?.ttl || '') ? v.ttl : '', sec: +v?.sec || 999 }))
     .filter(v => v.sec >= 1 && v.sec <= 180).sort((a, b) => a.sec - b.sec);
   return { ok: true, list };
 }
@@ -345,7 +346,7 @@ export async function countSaves(acc) {
 export async function fetchTowerAll() {
   const r = await req(dbUrl('ranking', null, `orderBy=${encodeURIComponent('"score"')}&limitToLast=500`));
   if (!r.ok) return { ok: false, msg: dbErr(r) };
-  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), floor: +v?.floor || 0, stones: +v?.stones || 0, at: +v?.at || 0, score: +v?.score || 0 })).sort((a, b) => b.score - a.score);
+  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), ttl: TITLE_CODE_RE.test(v?.ttl || '') ? v.ttl : '', floor: +v?.floor || 0, stones: +v?.stones || 0, at: +v?.at || 0, score: +v?.score || 0 })).sort((a, b) => b.score - a.score);
   return { ok: true, list };
 }
 export const deleteRankEntry = (acc, kind, uid) => adminPut(acc, kind === 'tower' ? `ranking/${uid}` : `raid/${kind}/${uid}`, null, 'DELETE');
@@ -354,7 +355,7 @@ export const deleteRankEntry = (acc, kind, uid) => adminPut(acc, kind === 'tower
 // season/{sid}/{boss}/{uid} = { nick, score(주간 누적), n(판 수), days(요일 비트), best(최단 처치 초, 0=없음), att(누적 접속일), at }
 //   규칙: 본인만 · 판마다 n +1 · 점수 증가는 판당 160 이하 · 운영자는 삭제만
 // seasonResult/{sid} = 정산 결과 (누구나 읽기 · 운영자만 쓰기)
-export async function submitSeason(acc, sid, boss, run) {
+export async function submitSeason(acc, sid, boss, run, ttl = '') {
   if (!acc || !RAID_BOSSES.includes(boss) || !(sid > 0)) return { ok: false, msg: '등록할 수 없습니다.' };
   const add = Math.max(0, Math.min(160, Math.round(+run.score || 0)));
   const t = await freshToken(acc); if (!t.ok) return t;
@@ -362,6 +363,7 @@ export async function submitSeason(acc, sid, boss, run) {
   const cur = await req(dbUrl(path)); const c = cur.ok && cur.body ? cur.body : {};
   const best = run.killed ? (c.best ? Math.min(+c.best, Math.round(run.sec)) : Math.round(run.sec)) : (+c.best || 0);
   const next = { nick: a.nick, score: (+c.score || 0) + add, n: (+c.n || 0) + 1, days: ((+c.days || 0) | (run.dayBit || 0)) & 127, best, att: Math.max(0, Math.min(100000, run.att | 0)), at: { '.sv': 'timestamp' } };
+  if (TITLE_CODE_RE.test(ttl)) next.ttl = ttl;
   const w = await req(dbUrl(path, a.idToken), json('PUT', next));
   return { ok: w.ok, account: a, entry: next, msg: w.ok ? '' : dbErr(w) };
 }
@@ -369,7 +371,7 @@ export async function fetchSeason(sid, boss, limit = 50) {
   if (!RAID_BOSSES.includes(boss)) return { ok: false, msg: '없는 보스입니다.' };
   const r = await req(dbUrl(`season/${sid}/${boss}`, null, `orderBy=${encodeURIComponent('"score"')}&limitToLast=${limit}`));
   if (!r.ok) return { ok: false, msg: dbErr(r) };
-  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), score: +v?.score || 0, n: +v?.n || 0, best: +v?.best || 0, days: +v?.days || 0, at: +v?.at || 0 }))
+  const list = Object.entries(r.body || {}).map(([uid, v]) => ({ uid, nick: String(v?.nick || '?').slice(0, 12), ttl: TITLE_CODE_RE.test(v?.ttl || '') ? v.ttl : '', score: +v?.score || 0, n: +v?.n || 0, best: +v?.best || 0, days: +v?.days || 0, at: +v?.at || 0 }))
     .sort((a, b) => b.score - a.score || a.at - b.at);
   return { ok: true, list };
 }
@@ -541,10 +543,33 @@ export async function listPlayers(acc) {
   const list = Object.entries(r.body || {}).map(([uid, u]) => ({ uid, nick: u?.nick || '?', joined: u?.joined || 0, stats: u?.stats || null, grant: u?.grant || null }));
   return { ok: true, list, account: t.account };
 }
+// v2.70.0 👑 랭킹 칭호: titles/{uid} = { t: '칭호id:단계', nick } · 누구나 읽기 · 본인만 쓰기 (모든 랭킹판 아이디 옆 표시)
+export const TITLE_CODE_RE = /^[a-z0-9]{1,6}:[0-9]{1,2}$/;
+export const titleCode = (id, lv) => (id && lv > 0 ? `${id}:${Math.min(99, lv | 0)}` : '');
+export function parseTitleCode(c) { if (typeof c !== 'string' || !TITLE_CODE_RE.test(c)) return null; const [id, lv] = c.split(':'); return +lv > 0 ? { id, lv: +lv } : null; }
+export async function syncTitle(acc, code) {
+  if (!acc) return { ok: false };
+  if (acc.ttlSent === code) return { ok: true, account: acc, skipped: true };
+  if (code && !TITLE_CODE_RE.test(code)) return { ok: false, msg: 'bad title' };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const a = t.account, w = await req(dbUrl(`titles/${a.uid}`, a.idToken), code ? json('PUT', { t: code, nick: a.nick }) : { method: 'DELETE' });
+  if (w.ok) titleMem = null;
+  return { ok: w.ok, account: w.ok ? { ...a, ttlSent: code } : a };
+}
+let titleMem = null;   // 60초 캐시
+export async function fetchTitles(force = false) {
+  if (!force && titleMem && Date.now() - titleMem.at < RANK_CACHE_MS) return titleMem;
+  const r = await req(dbUrl('titles'));
+  const byUid = {}, byNick = {};
+  if (r.ok && r.body && typeof r.body === 'object') for (const [uid, v] of Object.entries(r.body)) { if (!v || !TITLE_CODE_RE.test(v.t || '')) continue; byUid[uid] = v.t; if (typeof v.nick === 'string') byNick[v.nick] = v.t; }
+  titleMem = { at: Date.now(), ok: r.ok, byUid, byNick };
+  return titleMem;
+}
+
 // v2.45.0 플레이어 삭제 (운영자): 계정 정보 · ☁ 저장 · 닉네임 · 랭킹 · 레이드 · 시즌 기록 · 접속 기록을 한 번에 지우고 삭제 표시(deleted)를 남김
 //   ※ Firebase 로그인 계정(Authentication) 자체는 브라우저에서 지울 수 없어서, 삭제 표시로 로그인을 막는다.
 export function deletePathsOf(uid, nick, sids = [], days = []) {
-  const m = { [`users/${uid}`]: null, [`presence/${uid}`]: null, [`saves/${uid}`]: null, [`nicknames/${nickKey(nick)}`]: null, [`ranking/${uid}`]: null };
+  const m = { [`users/${uid}`]: null, [`presence/${uid}`]: null, [`saves/${uid}`]: null, [`nicknames/${nickKey(nick)}`]: null, [`ranking/${uid}`]: null, [`titles/${uid}`]: null };
   for (const b of RAID_BOSSES) { m[`raid/${b}/${uid}`] = null; for (const sid of sids) m[`season/${sid}/${b}/${uid}`] = null; }
   for (const d of days) m[`activity/${d}/${uid}`] = null;
   m[`deleted/${uid}`] = { at: { '.sv': 'timestamp' }, nick: String(nick).slice(0, 12) };

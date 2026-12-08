@@ -688,3 +688,8 @@ details.raidmore > summary::-webkit-details-marker { display: none; }
 .ttlgot { background: #3a2f12; border: 1px solid #8a6d1f; border-radius: 10px; padding: 6px 10px; margin: 0 0 8px; color: #ffd76a; }
 .ttlrow.new { border-color: #6fe0a0; box-shadow: 0 0 0 2px #6fe0a055; }
 #chestFx .cf-symbol img.cf-img { width: 1em; height: auto; image-rendering: pixelated; vertical-align: middle; }   /* v2.69.0 에메랄드 */
+/* v2.70.0 👑 랭킹 칭호 (아이디 옆) */
+.ttl.rk { font-size: 10px; padding: 0 6px; margin-left: 5px; vertical-align: 1px; max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+.rank .nm, .rrow .nm, .hero1 .hn b { min-width: 0; }
+.hero1 .hn .ttl.rk { display: table; margin: 2px 0 1px; max-width: 100%; }
+.hero1 .hn small { display: block; }

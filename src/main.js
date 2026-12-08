@@ -7,7 +7,7 @@ import {
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, SEASON_ATT_TIERS, SEASON_ATT_DAYS, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
@@ -49,6 +49,14 @@ function chDebuffText(id) {
 }
 const EM_IMG = '<img class="emi" src="assets/emerald.png" alt="에메랄드">';   // v2.69.0 💚 에메랄드 (칭호 교환용)
 // v2.68.0 👑 칭호 (에메랄드 대체): 칭호 1개(단계 1) = 메가 공격 · 체력 +5% (합산 최대 +30%)
+const myTitleCode = () => titleCode(PROF.titleOn, titleLv(PROF, PROF.titleOn));
+// v2.70.0 👑 랭킹 칭호: titles/{uid} → 없으면 기록에 함께 저장된 칭호 · 내 줄은 지금 장착한 칭호
+let TTLS = { byUid: {}, byNick: {} };
+const loadTitles = async () => { try { TTLS = await fetchTitles(); } catch { /* 칭호 없이 표시 */ } return TTLS; };
+function rankTtl(e) {
+  const code = ACC && e.uid === ACC.uid ? myTitleCode() : (e.uid && TTLS.byUid[e.uid]) || TTLS.byNick[e.nick] || e.ttl, t = parseTitleCode(code);
+  const nm = t ? titleName(t.id, t.lv) : ''; return nm ? `<span class="ttl rk">${escHtml(nm)}</span>` : '';
+}
 const titleTag = () => (PROF.titleOn && titleLv(PROF, PROF.titleOn) ? `<span class="ttl">${escHtml(titleName(PROF.titleOn, titleLv(PROF, PROF.titleOn)))}</span>` : '');
 const TOWER_ID = CHAPTERS.length + 1;
 // ---------- 성장 프로필 (골드·결정·현자의 돌·강화·연구·덱) ----------
@@ -69,7 +77,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.69.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.70.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -987,7 +995,7 @@ async function syncFloor(force = false) {
     if (PROF.stones !== ACC.stonesSent) { const st = await submitStones(ACC, PROF.stones); if (st.account) setAcc({ ...ACC, ...st.account }); }
     return null;
   }
-  const r = await submitFloor(ACC, PROF.towerBest, PROF.stones);
+  const r = await submitFloor(ACC, PROF.towerBest, PROF.stones, myTitleCode());
   if (r.account) setAcc(r.account);
   if (r.expired) setAcc(null);
   if (r.msg && !r.skipped) { ui.msg = r.ok ? r.msg : `랭킹 등록 실패: ${r.msg}`; }
@@ -1004,6 +1012,7 @@ async function pushStats(force = false) {
   if (!ACC) return;
   pushCloud(force);                                    // v2.32.0: 진행 데이터도 계정에 저장
   syncActivity(ACC, actState(), force).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.34.0 이용 지표
+  syncTitle(ACC, myTitleCode()).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.70.0 👑 랭킹 칭호
   try { const r = await syncStats(ACC, statsExtra(), force); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.expired) setAcc(null); } catch { /* 무시 */ }
 }
 // ---------- ☁ 클라우드 저장 (v2.32.0) ----------
@@ -1279,7 +1288,7 @@ function showTitles(after = showHome, got = null) {
     <h4 class="ttlh">${EM_IMG} 교환 칭호 <small>${mine.length}/${RANDOM_TITLES.length}</small></h4>
     <div class="ttllist">${mine.length ? mine.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">에메랄드로 무작위 칭호를 뽑아 보세요. 아직 없는 칭호가 먼저 나옵니다.</p>'}</div>
     <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
-  document.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { PROF.titleOn = b.dataset.ttl; saveProf(true); pushCloud(true); closeModal(); showTitles(after); }; });
+  document.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { PROF.titleOn = b.dataset.ttl; saveProf(true); pushStats(true); closeModal(); showTitles(after); }; });   // pushStats → ☁ 저장 + 👑 랭킹 칭호
   $('tTrade').onclick = () => {
     const r = tradeEmerald(PROF, secureRnd);
     if (!r.ok) { ui.msg = r.msg; ui.msgAt = performance.now(); return; }
@@ -1367,11 +1376,11 @@ function showTower(force = false) {
   (async () => {
     const adm = ACC ? await checkAdmin() : false;      // 운영자: 랭킹 비공개 (기록을 내리고 목록에서도 제외)
     if (adm || (ACC && (PROF.towerBest > (ACC.submitted || 0) || PROF.stones !== ACC.stonesSent))) await syncFloor();
-    const r0 = await fetchRanking(STORE, force || adm), r = r0.ok && adm ? { ...r0, list: r0.list.filter(e => e.uid !== ACC.uid) } : r0;
+    const [r0] = await Promise.all([fetchRanking(STORE, force || adm), loadTitles()]), r = r0.ok && adm ? { ...r0, list: r0.list.filter(e => e.uid !== ACC.uid) } : r0;
     if (view !== towerView || $('modal').classList.contains('hidden') || !$('tRank')) return;
     if (!r.ok) { $('tRank').innerHTML = `<li class="empty">랭킹을 불러오지 못했습니다. ${escHtml(r.msg)}</li>`; if ($('tMyRank')) $('tMyRank').textContent = '순위 확인 실패'; return; }
     $('tRank').innerHTML = r.list.length
-      ? r.list.map((e, i) => `<li class="${ACC && e.uid === ACC.uid ? 'me' : ''}${i === 0 ? ' r1' : ''}"><span class="n">${i === 0 ? '👑' : i + 1}</span><span class="nm">${escHtml(e.nick)}${e.stones ? `<i class="stn" title="현자의 돌">🔮${e.stones}</i>` : ''}${ACC && e.uid === ACC.uid ? '<small>나</small>' : ''}</span><span class="f">${e.floor}F</span></li>`).join('')
+      ? r.list.map((e, i) => `<li class="${ACC && e.uid === ACC.uid ? 'me' : ''}${i === 0 ? ' r1' : ''}"><span class="n">${i === 0 ? '👑' : i + 1}</span><span class="nm">${escHtml(e.nick)}${rankTtl(e)}${e.stones ? `<i class="stn" title="현자의 돌">🔮${e.stones}</i>` : ''}${ACC && e.uid === ACC.uid ? '<small>나</small>' : ''}</span><span class="f">${e.floor}F</span></li>`).join('')
       : '<li class="empty">아직 등록된 기록이 없습니다. 첫 번째 주인공이 되어 보세요!</li>';
     if ($('tMyRank')) {
       const i = ACC ? r.list.findIndex(e => e.uid === ACC.uid) : -1;
@@ -1654,12 +1663,12 @@ function showRaid(after = showHome) {
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
   document.querySelectorAll('[data-rmt]').forEach(el => { el.onclick = () => { document.querySelectorAll('[data-rmt]').forEach(b => b.classList.toggle('on', b === el)); document.querySelectorAll('[data-rmp]').forEach(p => { p.hidden = p.dataset.rmp !== el.dataset.rmt; }); }; });
   document.querySelectorAll('[data-rrank]').forEach(el => { el.onclick = () => showRaidRank(el.dataset.rrank, after); });
-  fetchSeason(ss.sid, wb, 100).then(r => { const el = $('raidTop'); if (!el) return;
+  Promise.all([fetchSeason(ss.sid, wb, 100), loadTitles()]).then(([r]) => { const el = $('raidTop'); if (!el) return;
     if (!r.ok) { el.innerHTML = '<p class="empty">순위를 불러오지 못했습니다.</p>'; return; }
     const list = r.list.filter(v => !(ACC && isAdminNow() && v.uid === ACC.uid)), medal = ['🥇', '🥈', '🥉'];
     const mine = v => (ACC && v.uid === ACC.uid ? ' me' : ''), myIdx = ACC ? list.findIndex(v => v.uid === ACC.uid) : -1;
-    const hero = v => `<div class="hero1${mine(v)}"><span class="crown">👑</span><div class="hn"><b>${escHtml(v.nick)}</b><small>🥇 1위 · ${(+v.score).toLocaleString()}점</small></div><span class="hrw">💎${RANK_DIA[0]}</span></div>`;
-    const row = (v, i) => `<div class="rrow${mine(v)}"><span class="n">${medal[i] || i + 1}</span><span class="nm">${escHtml(v.nick)}</span><span class="sc">${(+v.score).toLocaleString()}점</span><span class="rw">${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</span></div>`;
+    const hero = v => `<div class="hero1${mine(v)}"><span class="crown">👑</span><div class="hn"><b>${escHtml(v.nick)}</b>${rankTtl(v)}<small>🥇 1위 · ${(+v.score).toLocaleString()}점</small></div><span class="hrw">💎${RANK_DIA[0]}</span></div>`;
+    const row = (v, i) => `<div class="rrow${mine(v)}"><span class="n">${medal[i] || i + 1}</span><span class="nm">${escHtml(v.nick)}${rankTtl(v)}</span><span class="sc">${(+v.score).toLocaleString()}점</span><span class="rw">${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</span></div>`;
     el.innerHTML = list.length ? `${hero(list[0])}${list.slice(1, 5).map((v, i) => row(v, i + 1)).join('')}${myIdx >= 5 ? `<p class="mine">내 순위 ${myIdx + 1}위 / ${list.length}명</p>` : ''}` : '<p class="empty">아직 기록이 없습니다. 첫 기록의 주인공이 되어 보세요!</p>';
   }).catch(() => {});
   for (const b of raidBossesNow()) fetchSeason(ss.sid, b, 100).then(r => { const e = $(`rtop-${b}`); if (!e) return;
@@ -1672,22 +1681,22 @@ async function showRaidRank(boss, after, tab = 'week') {
   const tabs = `<div class="tabs">${[['week', '📊 이번 주 점수'], ['last', '🗓 지난 시즌'], ['best', '⏱ 최단 기록']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-rt="${k}">${l}</button>`).join('')}</div>`;
   showModal(title, `${tabs}<p>불러오는 중…</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) });
   document.querySelectorAll('[data-rt]').forEach(el => { el.onclick = () => showRaidRank(boss, after, el.dataset.rt); });
-  const adm = await checkAdmin(), hideMe = l => (adm && ACC ? l.filter(v => v.uid !== ACC.uid) : l);
+  const [adm] = await Promise.all([checkAdmin(), loadTitles()]), hideMe = l => (adm && ACC ? l.filter(v => v.uid !== ACC.uid) : l);
   const rcls = (v, i) => { const c = [ACC && v.uid === ACC.uid ? 'me' : '', i === 0 ? 'r1' : ''].filter(Boolean).join(' '); return c ? ` class="${c}"` : ''; };   // 내 줄 · 1위 줄
   let html = '';
   if (tab === 'best') {
     const r = await fetchRaidRanking(boss, 20);
     html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !hideMe(r.list).length ? '<p>아직 기록이 없습니다.</p>'
-      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>처치 시간</th></tr>${hideMe(r.list).map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.sec}초</td></tr>`).join('')}</table><p style="color:var(--sub);font-size:12px">명예 기록 (보상 없음)</p>`;
+      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>처치 시간</th></tr>${hideMe(r.list).map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(v.nick)}${rankTtl(v)}</td><td>${v.sec}초</td></tr>`).join('')}</table><p style="color:var(--sub);font-size:12px">명예 기록 (보상 없음)</p>`;
   } else if (tab === 'last') {
     const sid = seasonId() - (raidOpen() ? 1 : 0), r = await fetchSeasonResult(sid);
     const w = r.ok && r.result?.winners?.[boss];
-    html = w && w.length ? `<p>${seasonLabel(sid)} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : v.rank}</td><td>${escHtml(v.nick)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
+    html = w && w.length ? `<p>${seasonLabel(sid)} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : v.rank}</td><td>${escHtml(v.nick)}${rankTtl(v)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
       : `<p>${seasonLabel(sid)} 결과가 아직 없습니다.</p>`;
   } else {
     const r = await fetchSeason(seasonId(), boss, 50), list = r.ok ? hideMe(r.list) : [];
     html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !list.length ? '<p>이번 주 기록이 아직 없습니다. 첫 점수에 도전해 보세요!</p>'
-      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>판</th><th>보상</th></tr>${list.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(v.nick)}</td><td>${v.score.toLocaleString()}</td><td>${v.n}</td><td>${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</td></tr>`).join('')}</table>`;
+      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>판</th><th>보상</th></tr>${list.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(v.nick)}${rankTtl(v)}</td><td>${v.score.toLocaleString()}</td><td>${v.n}</td><td>${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</td></tr>`).join('')}</table>`;
   }
   if ($('mTitle').textContent !== title) return;
   $('mBody').innerHTML = tabs + html;
@@ -1718,8 +1727,8 @@ function raidEnd(g) {
   body += ACC ? '<p id="raidRankMsg" style="color:var(--sub)">주간 점수 등록 중…</p>' : '<p style="color:var(--sub)">로그인하면 주간 순위에 참여할 수 있습니다.</p>';
   if (ACC && sameSeason) checkAdmin().then(async adm => {
     if (adm) return { ok: true, msg: '🛠 운영자 계정은 순위에 등록되지 않습니다.' };
-    const r = await submitSeason(ACC, seasonId(), g.raid, { score: rw.score, killed, sec, dayBit: seasonDayBit(), att: PROF.att | 0 });
-    if (killed) submitRaid(ACC, g.raid, sec).catch(() => {});
+    const r = await submitSeason(ACC, seasonId(), g.raid, { score: rw.score, killed, sec, dayBit: seasonDayBit(), att: PROF.att | 0 }, myTitleCode());
+    if (killed) submitRaid(ACC, g.raid, sec, myTitleCode()).catch(() => {});
     const l = r.ok ? await fetchSeason(seasonId(), g.raid, 100) : null, i = l?.ok ? l.list.findIndex(v => v.uid === ACC.uid) : -1;
     return { ...r, msg: r.ok ? `📊 주간 ${r.entry.score.toLocaleString()}점${i >= 0 ? ` · 현재 ${i + 1}위` : ''}` : r.msg };
   }).then(r => { if (r.account) setAcc({ ...ACC, ...r.account }); const e = $('raidRankMsg'); if (e) e.textContent = r.ok ? r.msg : `순위 등록 실패: ${r.msg || ''}`; }).catch(() => {});
