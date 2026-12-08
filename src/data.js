@@ -168,6 +168,8 @@ export const ELEMENTS = [
   // ---- v2.64.0 신규 원소: 티타늄 (대지 · 경량 장갑: 받는 피해 -20%) ----
   { sym: 'Ti', attr: 'earth', name: '티타늄', color: '#a9b3cf', hp: 55, atk: 3, def: 4, unlock: 5, st: { name: 'slow', every: 3, dur: 1 }, fx: { guard: 0.2 } },
   { sym: 'Ra', attr: 'rad', name: '라듐', color: '#b6ff3a', hp: 30, atk: 6, def: 1, unlock: 7, st: { name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 } },
+  // ---- v2.76.0 신규 원소: 규소 (반도체 · 연쇄) ----
+  { sym: 'Si', attr: 'earth', name: '규소', color: '#819faf', hp: 42, atk: 5, def: 3, unlock: 5, st: { name: 'chain', every: 2, mul: 0.4 } },
 ];
 
 // 화합물 족보 (재료는 원소 슬라임 개수 기준)
@@ -204,6 +206,10 @@ export const RECIPES = [
   { key: 'TIARMOR', label: '방사장갑', name: '방사 장갑', need: { Ti: 1, U: 1 },  hp: 64, atk: 7, def: 5, color: '#9cff3a', st: { name: 'radiate', every: 1, dur: 3, mul: 0.5 }, fx: { auraDef: 0.15 } },
   // ---- v2.63.0 라듐 화학 족보 (st 배열 = 효과 2개) ----
   { key: 'RaCl2', label: 'RaCl₂', name: '염화라듐', need: { Ra: 1, Cl: 2 },        hp: 48, atk: 9, def: 2, color: '#b6ff3a', st: [{ name: 'decay', every: 1, dur: 3, mul: 0.7, cap: 6 }, { name: 'corrode', every: 1, dur: 3, mul: 0.5 }] },
+  // ---- v2.76.0 규소 화학 족보 ----
+  { key: 'SiO2',  label: 'SiO₂',  name: '이산화규소', need: { Si: 1, O: 2 },  hp: 58, atk: 7,  def: 4, color: '#bcdce5', st: [{ name: 'slow', every: 2, dur: 1 }], fx: { thorns: 0.25 } },
+  { key: 'SiC',   label: 'SiC',   name: '탄화규소',   need: { Si: 1, C: 1 },  hp: 55, atk: 10, def: 3, color: '#4e6376', st: [{ name: 'defdown', every: 1, dur: 3, val: 2, cap: 10 }] },
+  { key: 'Si3N4', label: 'Si₃N₄', name: '질화규소',   need: { Si: 3, N: 4 },  hp: 95, atk: 6,  def: 6, color: '#e4f5f9', st: [{ name: 'stun', every: 3, dur: 1 }], fx: { guard: 0.25 } },
 ];
 
 // 비밀 족보: 말도 안 되지만 위트 있는 '화학식'. 정확히 일치하면 화학 족보·속성 합성보다 우선
@@ -268,6 +274,10 @@ export const JOKES = [
   { key: 'RAIL',   label: 'RAIL',   name: '레일',       need: { Ra: 1, Li: 1, I: 1 },           hint: '직선으로 쭉 뻗어나가는 궤도',          color: '#d8f0ff', hp: 40, atk: 11, def: 1, pierce: true, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 }], fx: { rail: 3, railMul: 0.4 }, effect: '관통 · 뒤따르는 고블린 3마리까지 40% 피해 + 붕괴 표식' },
   { key: 'GLOW',   label: '야광시계', name: '야광 시계', need: { Ra: 1, Ca: 1 },                 hint: '불 꺼진 방에서도 혼자 빛나는 바늘',      color: '#c8ff5a', hp: 56, atk: 7,  def: 3, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.5, cap: 5 }], fx: { auraAtk: 0.2, auraDef: 0.1, seeAll: true }, effect: '주변 슬라임 공격 +20% · 받는 피해 -10% · 폭식 고블린에게도 공격 · 붕괴' },
   { key: 'PASTE',  label: '치약',   name: '치약 슬라임', need: { F: 1, Ca: 1, O: 1 },            hint: '식후 3분 이내에 꼭 필요한 하얀 거품',   color: '#cfe8ff', hp: 50, atk: 6,  def: 3, st: [], fx: { auraDef: 0.2, cleanse: true }, effect: '상쾌한 코팅: 상하좌우 슬라임 받는 피해 −20% · 봉인 해제' },
+  // 5) v2.76.0 규소 히든 조합 3종
+  { key: 'SIPU',     label: 'SiPU',     name: '반도체 칩',     need: { Si: 2, ELEC: 1 },              hint: '컴퓨터의 두뇌가 되는 작고 납작한 칩',   color: '#4e6376', hp: 46, atk: 10, def: 2, st: [{ name: 'chain', every: 1, mul: 0.7 }], fx: { auraAtk: 0.15 }, effect: '연산 가속: 강한 연쇄 감전 · 상하좌우 슬라임 공격 +15%' },
+  { key: 'SISOL',    label: 'SiSOL',    name: '태양전지',      need: { Si: 1, FIRE: 1, ELEC: 1 },     hint: '햇빛을 받아 전기를 만드는 파란 판',     color: '#3a6ad8', hp: 50, atk: 7,  def: 3, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.5 }], fx: { roundGold: 3 }, effect: '태양광 발전: 화상 · 라운드(층)를 넘길 때마다 골드' },
+  { key: 'SILICONE', label: 'SiLICONE', name: '실리콘 흡착판', need: { Si: 1, O: 1, C: 1, H: 1 },     hint: '말랑말랑 어디든 착 달라붙는 분홍 고무',  color: '#f5a8d8', hp: 80, atk: 5,  def: 4, st: [{ name: 'slow', every: 1, dur: 3 }], fx: { guard: 0.2 }, effect: '찰싹 흡착: 강한 감속 · 받는 피해 −20%' },
 ];
 
 // 속성 합성 (촉매 1개 + 서로 다른 속성 슬라임 2마리). pair 순서 무관
@@ -304,6 +314,10 @@ export const FUSIONS = [
   { key: 'RAORE',  label: '라듐 광석', needEl: 'Ra', pair: ['rad', 'earth'], color: '#9ad43a', hp: 72, atk: 9,  def: 5, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 }, { name: 'slow', every: 2, dur: 1 }] },
   { key: 'RAMIST', label: '라듐 안개', needEl: 'Ra', pair: ['rad', 'wind'],  color: '#bfe8c8', hp: 40, atk: 8,  def: 1, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.5, cap: 5 }, { name: 'radiate', every: 1, dur: 3, mul: 0.4, aoe: 0.4 }] },
   { key: 'RAHEAT', label: '라듐 열선', needEl: 'Ra', pair: ['rad', 'fire'], alt: ['rad', 'elec'], color: '#ff9d2e', hp: 36, atk: 13, def: 0, pierce: true, st: [{ name: 'decay', every: 1, dur: 2, mul: 0.7, cap: 8 }] },
+  // ---- v2.76.0 규소 전용 속성 합성: 재료 중 하나가 규소(Si)일 때만 (대지 + 불 / 전기 / 독) ----
+  { key: 'Si_FIRE',   label: '용융 규소',   needEl: 'Si', pair: ['earth', 'fire'],   color: '#f2a03a', hp: 50, atk: 11, def: 2, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.8, aoe: 0.3 }, { name: 'slow', every: 2, dur: 1 }] },
+  { key: 'Si_ELEC',   label: '활성 규소',   needEl: 'Si', pair: ['earth', 'elec'],   color: '#3aa8ff', hp: 44, atk: 10, def: 2, st: [{ name: 'chain', every: 1, mul: 0.6 }, { name: 'stun', every: 4, dur: 1 }] },
+  { key: 'Si_POISON', label: '다공성 규소', needEl: 'Si', pair: ['earth', 'poison'], color: '#8fd14f', hp: 48, atk: 8,  def: 2, st: [{ name: 'poison', every: 1, dur: 4, mul: 0.6 }, { name: 'corrode', every: 2, dur: 3, mul: 0.4 }] },
   { key: 'MUTAGEN',   label: '돌연변이', pair: ['poison', 'rad'],   color: '#a64dff', hp: 42, atk: 11, def: 1, decay: true, st: [{ name: 'poison', every: 1, dur: 3, mul: 0.6 }, { name: 'radiate', every: 1, dur: 3, mul: 0.6, aoe: 0.3 }] },
 ];
 

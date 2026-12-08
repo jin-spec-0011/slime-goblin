@@ -1,5 +1,5 @@
 // 앱 셸 캐시. 파일 변경 시 VERSION을 올리면 구버전 캐시가 삭제된다.
-const VERSION = 'esd-v2.75.1';
+const VERSION = 'esd-v2.76.0';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './src/style.css', './src/main.js', './src/engine.js', './src/data.js', './src/meta.js', './src/titles.js', './src/slimetrait.js', './src/codexdata.js', './src/sprites.js', './src/online.js', './src/season.js', './src/notes.js', './src/story.js', './src/sound.js', './src/megafx.js', './src/chestfx.js',
@@ -244,6 +244,19 @@ const ASSETS = [
   './assets/slime_TIPAN.png',
   './assets/slime_TITOOTH.png',
   './assets/slime_Ra.png',
+  './assets/slime_Si.png',
+  './assets/slime_SiO2.png',
+  './assets/slime_SiC.png',
+  './assets/slime_Si3N4.png',
+  './assets/slime_Si_FIRE.png',
+  './assets/slime_Si_ELEC.png',
+  './assets/slime_Si_POISON.png',
+  './assets/slime_SIPU.png',
+  './assets/slime_SISOL.png',
+  './assets/slime_SILICONE.png',
+  './assets/hint/slime_SIPU.png',
+  './assets/hint/slime_SISOL.png',
+  './assets/hint/slime_SILICONE.png',
   './assets/slime_RAORE.png',
   './assets/slime_RAMIST.png',
   './assets/slime_RaCl2.png',

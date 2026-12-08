@@ -41,6 +41,18 @@ put(s, 'WATER', 0, 0, 0); put(s, 'FIRE', 1, 0, 0);
 t('물+불 = 수증기 (온천 레시피 없을 때)', combine(s, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]).ok && getCell(s, 0, 0, 0).key === 'STEAM' && getCell(s, 0, 0, 0).kind === 'fusion');
 put(s, 'H', 2, 0, 0); put(s, 'WATER', 3, 0, 0);
 t('H(불 속성)+물 = 수증기', combine(s, [{ x: 2, y: 0, z: 0 }, { x: 3, y: 0, z: 0 }]).ok && getCell(s, 2, 0, 0).key === 'STEAM');
+{ // v2.76.0 규소(Si) 조합
+  const z = cg(8); z.catalysts = 20; z.knownJokes = ['SIPU', 'SISOL', 'SILICONE'];
+  const C2 = (a, b, y) => { put(z, a, 0, y, 0); put(z, b, 1, y, 0); combine(z, [{ x: 0, y, z: 0 }, { x: 1, y, z: 0 }]); return getCell(z, 0, y, 0)?.key; };
+  t('v2.76.0 규소+불 = 용융 규소 · 규소+전기 = 활성 규소 · 규소+염소(독) = 다공성 규소 · 규소+탄소 = 탄화규소',
+    C2('Si', 'FIRE', 0) === 'Si_FIRE' && C2('Si', 'ELEC', 1) === 'Si_ELEC' && C2('Si', 'Cl', 2) === 'Si_POISON' && C2('Si', 'C', 3) === 'SiC');
+  const z2 = cg(8); z2.catalysts = 20; z2.knownJokes = ['SIPU', 'SISOL', 'SILICONE'];
+  put(z2, 'Si', 0, 0, 0); put(z2, 'Si', 1, 0, 0); put(z2, 'ELEC', 2, 0, 0); combine(z2, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }]);
+  put(z2, 'Si', 0, 1, 0); put(z2, 'O', 1, 1, 0); put(z2, 'O', 2, 1, 0); combine(z2, [{ x: 0, y: 1, z: 0 }, { x: 1, y: 1, z: 0 }, { x: 2, y: 1, z: 0 }]);
+  t('v2.76.0 Si×2+전기 = 반도체 칩(SiPU) · Si+O×2 = 이산화규소', getCell(z2, 0, 0, 0)?.key === 'SIPU' && getCell(z2, 0, 1, 0)?.key === 'SiO2');
+  const z3 = cg(8); z3.catalysts = 20; z3.knownJokes = [];
+  t('v2.76.0 일반 대지+불(탄소+불)은 그대로 용암 (규소 전용 합성 아님)', (put(z3, 'C', 0, 0, 0), put(z3, 'FIRE', 1, 0, 0), combine(z3, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]), getCell(z3, 0, 0, 0)?.key === 'LAVA'));
+}
 put(s, 'ELEC', 0, 1, 0); put(s, 'FIRE', 1, 1, 0);
 t('전기+불 = 플라즈마(관통)', combine(s, [{ x: 0, y: 1, z: 0 }, { x: 1, y: 1, z: 0 }]).ok && getCell(s, 0, 1, 0).pierce === true);
 t('화학 족보가 속성 합성보다 우선(H2O)', (() => { put(s, 'H', 2, 1, 0); put(s, 'H', 3, 1, 0); put(s, 'O', 4, 1, 0); combine(s, [{ x: 2, y: 1, z: 0 }, { x: 3, y: 1, z: 0 }, { x: 4, y: 1, z: 0 }]); return getCell(s, 2, 1, 0).key === 'H2O'; })());
@@ -1148,7 +1160,12 @@ for (const c of CHAPTERS) {
 // v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
 {
   const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
-  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 총 52종 · 그림 파일 있음', JOKES.length === 52 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 총 55종 · 그림 파일 있음', JOKES.length === 55 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  { const SI = ['Si', 'SiO2', 'SiC', 'Si3N4', 'Si_FIRE', 'Si_ELEC', 'Si_POISON', 'SIPU', 'SISOL', 'SILICONE'], HINT = ['SIPU', 'SISOL', 'SILICONE'];
+    t('v2.76.0 규소 10종 그림 + 비밀 족보 3종 실루엣 그림', SI.every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))) && HINT.every(k => existsSync(new URL(`../assets/hint/slime_${k}.png`, import.meta.url))));
+    const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+    t('v2.76.0 규소 그림 오프라인 캐시(sw.js) 등록', SI.every(k => sw.includes(`slime_${k}.png`)) && HINT.every(k => sw.includes(`hint/slime_${k}.png`)));
+    t('v2.76.0 규소: 원소 · 덱 후보 · 화학 족보 3종 · 전용 합성 3종', ELEMENTS.some(e => e.sym === 'Si' && e.attr === 'earth') && ['SiO2', 'SiC', 'Si3N4'].every(k => RECIPES.some(r => r.key === k)) && FUSIONS.filter(f => f.needEl === 'Si').length === 3); }
   const key = n => JSON.stringify(Object.entries(n).sort());
   t('족보끼리 재료 중복 없음', new Set(JOKES.map(j => key(j.need))).size === JOKES.length);
   const attrOf = k => ELEMENTS.find(e => e.sym === k).attr, NEWK = new Set(NEW);

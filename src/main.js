@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.75.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.76.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1014,7 +1014,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
       html: `<article class="cxc cx-lock" style="--c:${CX_COLOR[cat]}"><img src="${hintArt(key)}" alt="" loading="lazy" data-hide-on-error><div class="t"><b>${escHtml(j?.label || '???')}</b><span>${escHtml(j?.name || '')}</span></div><div class="a">🔒 레시피 미보유</div><div class="r">🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES} · 완성하면 재료 · 효과 공개</div></article>` };
     const b = codexSlime(cat, key, {}, lv), sl = codexSlime(cat, key, mods, lv); if (!b || !sl || !r) return null;
     const fu = cat === 'fusion' ? FUSIONS.find(f => f.key === key) : null;
-    const at = fu?.needEl ? `☢라듐(Ra)+${attrTxt(fu.pair[1])}${fu.alt ? '/' + attrTxt(fu.alt[1]) : ''}` : sl.attrs.map(attrTxt).join(' ');
+    const at = fu?.needEl ? `${ATTRS[ELEMENTS.find(e => e.sym === fu.needEl)?.attr]?.icon || ''}${ELEMENTS.find(e => e.sym === fu.needEl)?.name || ''}(${fu.needEl})+${attrTxt(fu.pair[1])}${fu.alt ? '/' + attrTxt(fu.alt[1]) : ''}` : sl.attrs.map(attrTxt).join(' ');
     const sts = (sl.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
     const eff = j?.effect ? j.effect : `${sts}${sl.pierce ? ' · 방어 관통' : ''}${sl.fx ? defFxTxt(sl.fx) : ''}`;
     const recipe = cat === 'joke' ? `${adminAll && secret ? '🛠 ' : '📜 '}${needTxt(j)}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}` : r.recipe;
@@ -1588,7 +1588,7 @@ function showHelp(after = null, backLabel = null) {
   const jokeRows = () => JOKES.map(j => fj.has(j.key)
     ? `<tr><td><b>${j.label}</b> ${j.name}</td><td>${needText(j.need)}</td><td>${j.effect ? j.effect : `${j.st.map(s => STATUS[s.name].label).join('·')}${j.onCreate?.baseHp ? '·거점+' + j.onCreate.baseHp : ''}${j.onCreate?.catalysts ? '·촉매+' + j.onCreate.catalysts : ''}${j.healAura ? '·회복' : ''}`}</td></tr>`
     : `<tr><td>???</td><td>???</td><td>💡 ${j.hint}</td></tr>`).join('');
-  const fus = FUSIONS.map(f => `<tr><td>${f.needEl ? `라듐(${f.needEl}) + ${ATTRS[f.pair[1]].icon}${ATTRS[f.pair[1]].label}${f.alt ? `/${ATTRS[f.alt[1]].icon}${ATTRS[f.alt[1]].label}` : ''}` : `${ATTRS[f.pair[0]].icon}${ATTRS[f.pair[0]].label} + ${ATTRS[f.pair[1]].icon}${ATTRS[f.pair[1]].label}`}</td><td><b>${f.label}</b></td><td>${f.st.map(s => STATUS[s.name].label).join('·')}${f.pierce ? '·관통' : ''}</td></tr>`).join('');
+  const fus = FUSIONS.map(f => `<tr><td>${f.needEl ? `${ELEMENTS.find(e => e.sym === f.needEl)?.name || ''}(${f.needEl}) + ${ATTRS[f.pair[1]].icon}${ATTRS[f.pair[1]].label}${f.alt ? `/${ATTRS[f.alt[1]].icon}${ATTRS[f.alt[1]].label}` : ''}` : `${ATTRS[f.pair[0]].icon}${ATTRS[f.pair[0]].label} + ${ATTRS[f.pair[1]].icon}${ATTRS[f.pair[1]].label}`}</td><td><b>${f.label}</b></td><td>${f.st.map(s => STATUS[s.name].label).join('·')}${f.pierce ? '·관통' : ''}</td></tr>`).join('');
   const atl = arr => arr.map(a => ATTRS[a].icon + ATTRS[a].label).join(' ') || '-';
   const gbs = Object.entries(GOBLINS).map(([k, d]) => `<tr><td><img class="gimg" src="assets/goblin_${k}.png" alt=""> ${d.name}<br><small>${d.desc || ''}</small></td><td>${atl(d.weak || [])}</td><td>${atl(d.resist || [])}</td><td>-${d.leak}</td></tr>`).join('');
   showModal(`게임 방법 · ${APP_VERSION}`, `
