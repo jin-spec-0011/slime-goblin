@@ -2,8 +2,8 @@
 // DOM 의존 없음 (Node 시뮬레이터·테스트에서도 사용). 저장은 호출측이 storage 객체로 넘긴다.
 import { CFG, ELEMENTS, ATTRS } from './data.js';
 import { RANDOM_TITLES } from './titles.js';
-import { rollSlimeTrait, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP } from './slimetrait.js';
-export { rollSlimeTrait, TRAIT_POOL, traitName, SLIME_TR_STEP };
+import { rollSlimeTrait, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor } from './slimetrait.js';
+export { rollSlimeTrait, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor };
 
 export const PROFILE_KEY = 'esd.profile.v1';
 export const DECK_SIZE = 8;                 // 덱 편성 장수
@@ -253,9 +253,11 @@ export function buyMegaUp(p, rnd = Math.random()) {
   const lv = megaUpLv(p), rate = megaUpRate(p);
   p.crystals -= MEGA_UP.cost;
   if (rnd < rate) {
+    const before = megaUpBonus(p);
     p.megaUp = lv + 1; p.megaFail = 0;
     const trait = lv + 1 >= TRAIT_FROM ? rollSlimeTrait(p) : null;
-    return { ok: true, success: true, rate, trait, msg: `✨ 메가 강화 성공! Lv${lv + 1} (메가 +${Math.round(megaUpBonus(p) * 100)}%)${trait ? ` · 🎰 ${trait.name} 고유 특성 +2% (누적 +${trait.pct}%)` : ''}` };
+    return { ok: true, success: true, rate, trait, fromLv: lv, toLv: lv + 1, from: before, to: megaUpBonus(p),
+      msg: `✨ 메가 강화 성공! Lv${lv} → Lv${lv + 1} (메가 +${Math.round(before * 100)}% → +${Math.round(megaUpBonus(p) * 100)}%)${trait ? ` · 🎰 ${trait.name} ${trait.effect} +2% (누적 +${trait.pct}%)` : ''}` };
   }
   if (lv >= MEGA_UP.rates.length) p.megaFail = Math.min(MEGA_UP.pityMax, (p.megaFail | 0) + 1);
   return { ok: true, success: false, rate, msg: `💥 메가 강화 실패 (Lv${lv} 유지 · 다음 성공률 ${Math.round(megaUpRate(p) * 100)}%)` };

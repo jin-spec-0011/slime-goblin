@@ -63,12 +63,19 @@ export function boostFx(fx, n) {
 }
 export const boostHeal = (v, n) => (v > 0 && n > 0 ? v * trMul(n) : v);
 
-// 무작위 1종 +1회 → { key, name, n(누적 횟수), pct(누적 %) }
+// v2.74.1 추첨 대상: 레시피가 없는 비밀 족보는 제외 (p.recipes = 보유 레시피 키)
+export const TRAIT_KIND = { element: '원소', compound: '화학 족보', fusion: '속성 합성', joke: '비밀 족보' };
+export function traitPoolFor(p) {
+  const own = new Set(Array.isArray(p?.recipes) ? p.recipes : []);
+  return TRAIT_POOL.filter(t => t.kind !== 'joke' || own.has(t.key));
+}
+// 무작위 1종 +1회 → { key, name, kind, kindName, effect, n(누적 횟수), pct(누적 %) }
 export function rollSlimeTrait(p, rnd = Math.random) {
-  const t = TRAIT_POOL[Math.min(TRAIT_POOL.length - 1, Math.floor(rnd() * TRAIT_POOL.length))];
+  const pool = traitPoolFor(p);
+  const t = pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))];
   p.slimeTr = p.slimeTr && typeof p.slimeTr === 'object' ? p.slimeTr : {};
   const n = Math.min(999, (p.slimeTr[t.key] | 0) + 1); p.slimeTr[t.key] = n;
-  return { key: t.key, name: t.name, n, pct: Math.round(SLIME_TR_STEP * n * 100) };
+  return { key: t.key, name: t.name, kind: t.kind, kindName: TRAIT_KIND[t.kind], effect: traitEffect(t.key), n, pct: Math.round(SLIME_TR_STEP * n * 100) };
 }
 export function sanitizeSlimeTr(p) {
   const src = p.slimeTr && typeof p.slimeTr === 'object' ? p.slimeTr : {}, out = {};

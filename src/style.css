@@ -745,3 +745,14 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .cxc.cx-new img { filter: grayscale(.6) brightness(.8); }
 .cxc.cx-lock { opacity: .7; } .cxc.cx-lock .a, .cxc.cx-lock .r { color: var(--sub); font-weight: 400; }
 .cx-empty { grid-column: 1 / -1; text-align: center; color: var(--sub); padding: 16px; }
+
+/* v2.74.1 메가 강화 성공 안내 */
+.mures { text-align: center; }
+.mures .lv { font-size: 22px; margin: 4px 0 8px; } .mures .lv b { color: var(--accent); }
+.mures em { font-style: normal; color: var(--ok); }
+.mures .sub { color: var(--sub); font-size: 13px; }
+.mutr { display: flex; gap: 10px; align-items: center; text-align: left; background: #222a3a; border: 2px solid #c9a227; border-radius: 12px; padding: 10px; margin-top: 10px; }
+.mutr img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.mutr div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mutr div > b { font-size: 17px; } .mutr span { color: #8fe3ff; font-weight: 700; } .mutr span b { color: var(--accent); }
+.mutr small { color: var(--sub); font-size: 11px; }

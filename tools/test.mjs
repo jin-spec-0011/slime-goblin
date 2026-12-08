@@ -1121,6 +1121,11 @@ for (const c of CHAPTERS) {
       t('v2.73.2 🎰 도감 설명: 감속 지속 시간', ST.boostedStatusInfo(sl).map(i => i.label + i.what).join() === '감속지속 시간,질식지속 시간'); }
     const fire = ELEMENTS.find(e => e.sym === 'FIRE'), base = ENG.codexSlime('element', 'FIRE', {}, 1), up = ENG.codexSlime('element', 'FIRE', { slimeTr: { FIRE: 10 } }, 1);
     t('v2.73.0 🎰 강화된 슬라임 생성 시 반영 · 원본 데이터 불변', up.status[0].mul && Math.abs(up.status[0].mul / base.status[0].mul - 1.2) < 1e-9 && fire.st.mul === base.status[0].mul);
+    { const ST2 = ST, pj = { recipes: ['SUN'] }, pool = ST2.traitPoolFor(pj), jk = pool.filter(t => t.kind === 'joke').map(t => t.key);
+      t('v2.74.1 🎰 효과 강화: 레시피 없는 비밀 족보 제외 (보유한 것만)', jk.length === 1 && jk[0] === 'SUN' && pool.length === ST2.TRAIT_POOL.filter(t => t.kind !== 'joke').length + 1);
+      let ok = true; const pp = { recipes: [] }; for (let i = 0; i < 300; i++) { const r = ST2.rollSlimeTrait(pp, Math.random); if (r.kind === 'joke') ok = false; } t('v2.74.1 🎰 레시피 0개면 비밀 족보는 절대 안 뽑힘 (300회)', ok);
+      const pm = META.newProfile(); pm.crystals = 100; pm.megaUp = 7; pm.recipes = []; const rr2 = META.buyMegaUp(pm, 0);
+      t('v2.74.1 🌀 성공 결과: Lv · 수치 전후 + 효과 강화 슬라임 · 효과 이름', rr2.success && rr2.fromLv === 7 && rr2.toLv === 8 && rr2.to > rr2.from && rr2.trait && rr2.trait.kindName && typeof rr2.trait.effect === 'string' && rr2.trait.effect.length > 0); }
     const q4 = META.newProfile(); q4.megaUp = 9; q4.megaTr = { atk: 0.05 }; const rr = META.retroSlimeTraits(q4, () => 0.5);
     t('v2.73.0 🎰 기존 Lv9 → 슬라임 특성 4회 소급 · 예전 특성 6종 삭제 (1회만)', rr.length === 4 && !q4.megaTr && Object.values(q4.slimeTr).reduce((a, b) => a + b, 0) === 4 && META.retroSlimeTraits(q4).length === 0);
     const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, slimeTr: { FIRE: 3, HACK: 9, O: -1 }, slimeTrRetro: 1 }) });
