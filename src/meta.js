@@ -257,10 +257,11 @@ export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0
 // 현자의 돌 1개당 골드 획득 보너스 (v2.15.4: 20% → 10% 하향)
 export const STONE_GOLD = 0.1;
 export const STONE_ATK = 0.05;      // 현자의 돌 1개당 슬라임 공격 보너스
+export const STONE_HP = { v: 0 };   // v2.67.0 현자의 돌 1개당 슬라임 체력 보너스 (시뮬 후 결정)
 export function modsOf(p) {
   const u = p.upgrades, stone = 1 + STONE_ATK * p.stones;
   return {
-    atk: (1 + 0.1 * u.atk) * stone, hp: 1 + 0.1 * u.hp,
+    atk: (1 + 0.1 * u.atk) * stone, hp: (1 + 0.1 * u.hp) * (1 + STONE_HP.v * p.stones),
     atkUp: 1 + 0.1 * u.atk, stoneAtk: stone,                     // 출처별 배율 (슬라임 정보에 표시용)
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,

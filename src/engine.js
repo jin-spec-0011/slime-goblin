@@ -610,6 +610,7 @@ export function makeMega(s, list) {
     const star = same.star || 1;
     const r = starMul(star + 1) / starMul(star), mx = Math.round(same.maxhp * r);
     same.atk *= r; same.hp = Math.min(mx, same.hp + (mx - same.maxhp)); same.maxhp = mx; same.star = star + 1;
+    if (CFG.MEGA_STACK_HEAL) same.hp = Math.min(mx, same.hp + (mx - same.hp) * CFG.MEGA_STACK_HEAL);   // v2.67.0 겹치기 회복: 잃은 체력의 일부
     list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
     computeCounts(s); s.fx.push({ k: 'mega' });
     say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)})`);
