@@ -1,6 +1,7 @@
 // 성장(메타) 시스템: 재화·강화·연구·덱·무한의 탑·환생·오프라인 보상
 // DOM 의존 없음 (Node 시뮬레이터·테스트에서도 사용). 저장은 호출측이 storage 객체로 넘긴다.
 import { CFG, ELEMENTS, ATTRS } from './data.js';
+import { RANDOM_TITLES } from './titles.js';
 
 export const PROFILE_KEY = 'esd.profile.v1';
 export const DECK_SIZE = 8;                 // 덱 편성 장수
@@ -39,7 +40,7 @@ export function newProfile() {
     deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'],
     towerBest: 0, totalGold: 0, goldRate: 0, lastSeen: Date.now(),
     codex: [], codexTier: 0,   // v2.65.0 도감 완성도: 만들어 본(필드에 나온) 슬라임 키 · 받은 20% 단계 수
-    titles: {}, titleOn: '', t50Cycle: false, t100Cycle: false,   // v2.68.0 👑 칭호
+    titles: {}, titleOn: '', t50Cycle: false, t100Cycle: false, emStock: 0,   // v2.68.0 👑 칭호 · v2.69.0 💚 보유 에메랄드
   };
 }
 // v2.65.0 도감 완성도 보상: 20%마다 박스 10개 (최대 5단계 = 50개)
@@ -171,21 +172,26 @@ export const EMERALD_STEP = 0.05, EMERALD_MAX = 0.3;
 export const emeraldBonus = p => Math.min(EMERALD_MAX, EMERALD_STEP * Math.max(0, (p?.emerald | 0)));
 // v2.68.0 👑 칭호: 에메랄드를 '수집하는 칭호'로 변경. 칭호 1단계 = 에메랄드 1개 효과(메가 공격 · 체력 +5%, 합계 최대 +30%)
 //   p.titles = { id: 단계 수 } · p.emerald = 단계 합계(효과 계산 · 운영자 통계 호환) · p.titleOn = 장착한 칭호
-export const TITLES = [
+// v2.69.0 💚 에메랄드는 다시 보유 아이템(p.emStock): 박스 0.25% · 운영자 지급 → 1개로 무작위 칭호 1개 교환 (아직 없는 칭호 우선)
+export const FIXED_TITLES = [
   { id: 'ch10', icon: '🗺', name: '챕터 10 정복자', how: '챕터 10 클리어 (환생할 때마다 1회)' },
   { id: 't50', icon: '🗼', name: '탑 50층 돌파자', how: '무한의 탑 50층 도달 (환생할 때마다 1회)' },
   { id: 't100', icon: '🏯', name: '탑 100층 정복자', how: '무한의 탑 100층 도달 (환생할 때마다 1회)' },
-  { id: 'luck', icon: '🍀', name: '행운의 상자', how: '퀘스트 박스에서 0.5% 확률' },
+  { id: 'luck', icon: '🍀', name: '행운의 상자', how: '퀘스트 박스 (v2.68 한정)', hidden: true },   // 받은 사람만 표시
   { id: 'gm', icon: '🎖', name: '운영진의 선물', how: '운영자 지급' },
 ];
+export { RANDOM_TITLES };
+export const TITLES = [...FIXED_TITLES, ...RANDOM_TITLES];
+export const EM_TRADE = 1;   // 칭호 1개 교환에 드는 에메랄드
 export const TITLE_IDS = TITLES.map(t => t.id);
 export const TITLE_MAX_LV = 99;
 const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ'];
 export const titleLv = (p, id) => Math.max(0, Math.min(TITLE_MAX_LV, (p?.titles?.[id] | 0)));
-export const titleCount = p => TITLE_IDS.reduce((a, id) => a + titleLv(p, id), 0);
-export function titleName(id, lv) { const t = TITLES.find(x => x.id === id); if (!t) return ''; return `${t.icon} ${t.name}${lv > 1 ? ' ' + (ROMAN[lv] || lv) : ''}`; }
+export const titleCount = p => { let a = 0; for (const v of Object.values(p?.titles || {})) a += Math.max(0, Math.min(TITLE_MAX_LV, v | 0)); return a; };   // sanitize 후 알려진 id만 남음
+const TITLE_MAP = new Map(TITLES.map(t => [t.id, t]));
+export function titleName(id, lv) { const t = TITLE_MAP.get(id); if (!t) return ''; return `${t.icon} ${t.name}${lv > 1 ? ' ' + (ROMAN[lv] || lv) : ''}`; }
 export function grantTitle(p, id, n = 1) {
-  if (!TITLE_IDS.includes(id) || !(n > 0)) return null;
+  if (!TITLE_MAP.has(id) || !(n > 0)) return null;
   p.titles = p.titles && typeof p.titles === 'object' ? p.titles : {};
   const before = titleLv(p, id);
   p.titles[id] = Math.min(TITLE_MAX_LV, before + Math.floor(n));
@@ -199,8 +205,18 @@ export function sanitizeTitles(p) {
   if (!Object.keys(t).length && (p.emerald | 0) > 0) t.ch10 = Math.min(TITLE_MAX_LV, p.emerald | 0);   // 이전 에메랄드 = 챕터 10 클리어로 받은 것 → 칭호로 이관
   p.titles = t; p.emerald = titleCount(p);
   if (!p.titleOn || !t[p.titleOn]) p.titleOn = TITLE_IDS.find(id => t[id]) || '';
+  p.emStock = Math.max(0, Math.min(9999, Math.floor(+p.emStock || 0)));
   return p;
 }
+// 💚 에메랄드 → 무작위 칭호 (아직 없는 교환 칭호 중에서, 모두 모았으면 아무거나 단계 +1)
+export function tradeEmerald(p, rnd = Math.random) {
+  if ((p.emStock | 0) < EM_TRADE) return { ok: false, msg: '에메랄드가 부족합니다.' };
+  const fresh = RANDOM_TITLES.filter(t => !titleLv(p, t.id)), pool = fresh.length ? fresh : RANDOM_TITLES;
+  const pick = pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))];
+  p.emStock -= EM_TRADE;
+  return { ok: true, ...grantTitle(p, pick.id) };
+}
+export const addEmerald = (p, n) => { p.emStock = Math.max(0, Math.min(9999, (p.emStock | 0) + Math.floor(+n || 0))); return p.emStock; };
 // v2.42.0 💎 메가 강화: 시도 1회 💎20 · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
 //   성공률: Lv0→1 100% · 1→2 80% · 2→3 60% · 3→4 40% · 4→5 20% · Lv5 이후 5% (실패마다 +1%p, 최대 10%, 성공하면 초기화)
 export const MEGA_UP = { cost: 20, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5 };

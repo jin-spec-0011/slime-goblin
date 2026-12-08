@@ -679,3 +679,12 @@ details.raidmore > summary::-webkit-details-marker { display: none; }
 .ttlrow .tx { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .ttlrow .tx small { color: var(--sub); font-size: 12px; }
 .ttlrow .eq { font-size: 12px; color: #ffd76a; white-space: nowrap; }
+/* v2.69.0 💚 에메랄드 교환 */
+.emtrade { display: flex; align-items: center; gap: 6px; background: #13281d; border: 2px solid #2f7a52; border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; font-size: 14px; }
+.emtrade b { color: #6fe0a0; }
+.emtrade .btn { margin-left: auto; }
+.ttlh { margin: 4px 0 6px; font-size: 14px; }
+.ttlh small { color: var(--sub); font-weight: 400; }
+.ttlgot { background: #3a2f12; border: 1px solid #8a6d1f; border-radius: 10px; padding: 6px 10px; margin: 0 0 8px; color: #ffd76a; }
+.ttlrow.new { border-color: #6fe0a0; box-shadow: 0 0 0 2px #6fe0a055; }
+#chestFx .cf-symbol img.cf-img { width: 1em; height: auto; image-rendering: pixelated; vertical-align: middle; }   /* v2.69.0 에메랄드 */

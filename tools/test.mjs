@@ -1084,6 +1084,16 @@ for (const c of CHAPTERS) {
   t('칭호: 불러올 때 모르는 칭호 · 음수 제거, 장착 보정', JSON.stringify(bad.titles) === '{"ch10":2}' && bad.titleOn === 'ch10' && bad.emerald === 2);
   const v = ON.validGrant({ titles: { gm: 2 } });
   t('운영자 지급: 칭호만 보내도 OK', v.ok && v.grant.titles.gm === 2);
+  t('운영자 지급: 💚 에메랄드만 보내도 OK · 범위 밖 거부 (v2.69.0)', ON.validGrant({ emerald: 3 }).ok && ON.validGrant({ emerald: 3 }).grant.emerald === 3 && !ON.validGrant({ emerald: 101 }).ok && !ON.validGrant({ emerald: -1 }).ok);
+  { const q = META.newProfile();
+    t('💚 교환: 에메랄드 없으면 실패', !META.tradeEmerald(q).ok);
+    META.addEmerald(q, 2); const a = META.tradeEmerald(q, () => 0), b = META.tradeEmerald(q, () => 0);
+    t('💚 교환: 1개 = 무작위 칭호 1개 · 아직 없는 칭호 우선 · 메가 +10%', a.ok && b.ok && a.id !== b.id && q.emStock === 0 && META.RANDOM_TITLES.length === 200 && META.titleCount(q) === 2 && Math.abs(META.modsOf(q).megaMul - 1.1) < 1e-9);
+    for (const t2 of META.RANDOM_TITLES) META.grantTitle(q, t2.id); META.addEmerald(q, 1); const c = META.tradeEmerald(q, () => 0);
+    t('💚 교환: 모두 모으면 단계 상승', c.ok && !c.first && c.lv >= 2);
+    const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { r5: 1, ch10: 1 }, emStock: 4, emerald: 2 }) });
+    t('💚 불러오기: 교환 칭호 · 보유 에메랄드 유지 (칭호 단계와 별개)', ld.emStock === 4 && META.titleLv(ld, 'r5') === 1 && ld.emerald === 2);
+    t('칭호 이름 200종 중복 없음', new Set(META.RANDOM_TITLES.map(t2 => t2.name)).size === 200); }
   t('운영자 지급: 모르는 칭호 · 범위 밖 거부', !ON.validGrant({ titles: { hack: 1 } }).ok && !ON.validGrant({ titles: { gm: 11 } }).ok && !ON.validGrant({ titles: { gm: 0 } }).ok);
 
 }
@@ -1425,7 +1435,7 @@ for (const c of CHAPTERS) {
 {
   const S = await import('../src/season.js'), M = META;
   t('박스: 확률 합계 100%', S.BOX_TABLE.reduce((a, r) => a + r.w, 0) === 100);
-  t('박스: 👑 칭호 0.5% · 추첨 시 title 1', S.BOX_TABLE.find(r => r.kind === 'title')?.w === 0.5 && S.rollBox(() => 0.9999).title === 1 && S.rollBox(() => 0).title === 0);   // v2.68.0
+  t('박스: 💚 에메랄드 0.25% · 추첨 시 emerald 1', S.BOX_TABLE.find(r => r.kind === 'emerald')?.w === 0.25 && S.rollBox(() => 0.9999).emerald === 1 && S.rollBox(() => 0).emerald === 0);   // v2.69.0
   let seed = 7; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const N = 200000, cnt = {}; let gold = 0, dia = 0, frag = 0, rp = 0;
   for (let i = 0; i < N; i++) { const b = S.rollBox(rnd, 10000); cnt[b.id] = (cnt[b.id] || 0) + 1; gold += b.gold; dia += b.crystals; frag += b.frag; rp += b.rpiece; }

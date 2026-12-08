@@ -3,7 +3,7 @@ import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKE
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
-  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleName, fragsOf, addFrags,
+  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
@@ -47,6 +47,7 @@ function chDebuffText(id) {
   const d = CHAPTER_DEBUFF[id]; if (!d) return '';
   return [d.drop > 1 && `⏳ 지급 ${pctTxt(d.drop, true)} 느림`, d.slimeHp < 1 && `💔 슬라임 체력 ${pctTxt(d.slimeHp)}`, d.baseHp < 1 && `🏰 거점 ${pctTxt(d.baseHp)}`, d.atk < 1 && `🗡 슬라임 공격 ${pctTxt(d.atk)}`].filter(Boolean).join(' · ');
 }
+const EM_IMG = '<img class="emi" src="assets/emerald.png" alt="에메랄드">';   // v2.69.0 💚 에메랄드 (칭호 교환용)
 // v2.68.0 👑 칭호 (에메랄드 대체): 칭호 1개(단계 1) = 메가 공격 · 체력 +5% (합산 최대 +30%)
 const titleTag = () => (PROF.titleOn && titleLv(PROF, PROF.titleOn) ? `<span class="ttl">${escHtml(titleName(PROF.titleOn, titleLv(PROF, PROF.titleOn)))}</span>` : '');
 const TOWER_ID = CHAPTERS.length + 1;
@@ -68,7 +69,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.68.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.69.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1075,6 +1076,7 @@ async function checkGrant(tries = 0) {
       if (boxes) questState(PROF, envDay()).boxes += boxes;
       if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
       const tGot = [];   // v2.68.0 👑 칭호 지급 { id: 개수 }
+      const emG = Math.max(0, Math.min(100, Math.floor(+g.emerald || 0))); if (emG) { addEmerald(PROF, emG); tGot.push(`${EM_IMG} 에메랄드 ${emG} (칭호 보관함에서 칭호로 교환)`); }   // v2.69.0
       if (g.titles && typeof g.titles === 'object') for (const t of TITLES) { const k = Math.max(0, Math.min(10, Math.floor(+g.titles[t.id] || 0))); if (k) { const r = grantTitle(PROF, t.id, k); if (r) tGot.push(`👑 ${escHtml(r.name)}${k > 1 ? ` (+${k})` : ''}`); } }
       PROF.grantAt = +g.at; saveProf(true);
       const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...tGot].filter(Boolean);
@@ -1169,17 +1171,17 @@ function applyBoxReward(b) {   // 상자 보상 적용 → 안내 줄 목록
     lines.push(got ? `📜 레시피 조각 +${got}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}` : '📜 모든 레시피를 보유해 💎 5로 바뀌었습니다');
     if (!got) { PROF.crystals = (PROF.crystals || 0) + 5; }
   }
-  if (b.title) { const r = grantTitle(PROF, 'luck', b.title); if (r) lines.push(`👑 칭호 <b>${escHtml(r.name)}</b> 획득 → 칭호 보관함`); }   // v2.68.0 🍀 0.5%
+  if (b.emerald) { addEmerald(PROF, b.emerald); lines.push(`${EM_IMG} 에메랄드 +${b.emerald} → 칭호 보관함에서 칭호로 교환`); }   // v2.69.0 💚 0.25%
   return lines;
 }
 // v2.62.0 박스 열기 통일: 하나 열기 · 모두 열기 모두 같은 카드 연출, 맨 아래 안내는 아이템별 합계(골드 · 다이아 · 탑 조각 · 레시피 조각)
 const BOX_BATCH_MAX = 100;
-const BOX_SYM = { gold: '💰', frag: '🧩', rpiece: '📜', crystals: '💎', title: '👑' };
+const BOX_SYM = { gold: '💰', frag: '🧩', rpiece: '📜', crystals: '💎', emerald: EM_IMG };
 async function openBoxes(want = 1) {
   const q = questState(PROF, envDay()), n = Math.min(BOX_BATCH_MAX, want, q.boxes | 0); if (n < 1) { showHome(); return; }
   q.boxes -= n;
   const base = goldBase(PROF.att, boxGoldCfg()), rolls = Array.from({ length: n }, () => rollBox(secureRnd, base));
-  const agg = { gold: 0, crystals: 0, frag: 0, rpiece: 0, title: 0 };
+  const agg = { gold: 0, crystals: 0, frag: 0, rpiece: 0, emerald: 0 };
   for (const b of rolls) for (const k of Object.keys(agg)) agg[k] += +b[k] || 0;
   const g0 = PROF.gold, c0 = PROF.crystals || 0, lines = applyBoxReward(agg);
   saveProf(true); pushCloud(true); pushStats(true);   // 결과를 먼저 저장 (새로고침으로 다시 뽑을 수 없게)
@@ -1199,8 +1201,8 @@ const openQuestBox = () => openBoxes(1);
 const openAllBoxes = () => openBoxes(BOX_BATCH_MAX);
 // 박스 확률표: 종류(묶음) · 내용 · 확률 — 열을 맞춘 표
 function boxOddsHtml() {
-  const KIND = { gold: ['💰', '골드'], frag: ['🧩', '탑 조각'], rpiece: ['📜', '레시피 조각'], crystals: ['💎', '다이아'], title: ['👑', '칭호'] };
-  const detail = r => (r.kind === 'title' ? '🍀 행운의 상자 (단계 +1)' : r.kind === 'gold' ? `${r.mul === 5 ? '소' : r.mul === 10 ? '중' : '대박'} · 기본 ×${r.mul}` : `+${r.n}${r.kind === 'frag' && r.n >= 10 ? ' (환생 기회 1회)' : ''}`);
+  const KIND = { gold: ['💰', '골드'], frag: ['🧩', '탑 조각'], rpiece: ['📜', '레시피 조각'], crystals: ['💎', '다이아'], emerald: [EM_IMG, '에메랄드'] };
+  const detail = r => (r.kind === 'emerald' ? '+1 (칭호 교환)' : r.kind === 'gold' ? `${r.mul === 5 ? '소' : r.mul === 10 ? '중' : '대박'} · 기본 ×${r.mul}` : `+${r.n}${r.kind === 'frag' && r.n >= 10 ? ' (환생 기회 1회)' : ''}`);
   const groups = [...new Set(BOX_TABLE.map(r => r.kind))];
   const rows = groups.map(k => { const rs = BOX_TABLE.filter(r => r.kind === k), sum = rs.reduce((a, r) => a + r.w, 0);
     return rs.map((r, i) => `<tr${i === 0 ? ' class="g1"' : ''}>${i === 0 ? `<th rowspan="${rs.length}" scope="rowgroup"><span>${KIND[k][0]}</span> ${KIND[k][1]}<small>합계 ${sum}%</small></th>` : ''}<td>${detail(r)}</td><td class="p">${r.w}%</td></tr>`).join(''); }).join('');
@@ -1227,7 +1229,7 @@ function showHome() {
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
-  const wallet = `<div class="wallet"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span></div>`;
+  const wallet = `<div class="wallet${PROF.emStock ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span>${PROF.emStock ? `<span id="wEm" class="tap" title="에메랄드 ${PROF.emStock}개 · 누르면 칭호 보관함 (1개 = 무작위 칭호 1개)">${EM_IMG} <b>${PROF.emStock}</b></span>` : ''}</div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}${questCardHtml()}
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
@@ -1255,22 +1257,34 @@ function showHome() {
     const a = document.createElement('a'); a.id = 'hAdmin'; a.className = 'btn adminbtn'; a.href = 'admin.html'; a.textContent = '🛠 운영자 페이지';
     $('hNotes').parentElement.after(a);
   });
-  $('hTitles').onclick = () => { closeModal(); showTitles(showHome); };   // v2.68.0 아이디 → 칭호 보관함
+  $('hTitles').onclick = () => { closeModal(); showTitles(showHome); };
+  if ($('wEm')) $('wEm').onclick = () => { closeModal(); showTitles(showHome); };   // v2.69.0 💚 → 칭호 보관함   // v2.68.0 아이디 → 칭호 보관함
   if ($('hLogin')) $('hLogin').onclick = () => { closeModal(); showAccount('login', showHome); };
   if ($('hLogout')) $('hLogout').onclick = () => { closeModal(); showModal('로그아웃', `<p><b>${escHtml(ACC.nick)}</b> 계정에서 로그아웃할까요?</p><p style="color:var(--sub)">게임 진행 데이터는 이 기기와 계정(☁)에 모두 남습니다.</p>`, { okText: '로그아웃', onOk: () => { setAcc(null); PROF.cloudAt = 0; cloudChecked = false; saveProf(true); ui.msg = '로그아웃했습니다.'; showHome(); }, altText: '취소', onAlt: showHome }); };
 }
 
 // v2.68.0 👑 칭호 보관함: 모은 칭호 · 얻는 방법 · 대표 칭호 장착 (효과는 장착과 무관하게 모은 단계 합계)
-function showTitles(after = showHome) {
-  const cnt = titleCount(PROF), bonus = Math.round(emeraldBonus(PROF) * 100), cap = Math.round(EMERALD_MAX * 100);
-  const rows = TITLES.map(t => {
+function showTitles(after = showHome, got = null) {
+  const cnt = titleCount(PROF), bonus = Math.round(emeraldBonus(PROF) * 100), cap = Math.round(EMERALD_MAX * 100), em = PROF.emStock | 0;
+  const row = t => {
     const lv = titleLv(PROF, t.id), on = PROF.titleOn === t.id;
-    return `<div class="ttlrow${lv ? '' : ' lock'}${on ? ' on' : ''}"><span class="ic">${lv ? t.icon : '🔒'}</span><span class="tx"><b>${escHtml(lv ? titleName(t.id, lv) : t.name)}</b><small>${escHtml(t.how)}${lv ? ` · 단계 ${lv}` : ''}</small></span>${lv ? (on ? '<span class="eq">장착 중</span>' : `<button class="btn sm" data-ttl="${t.id}">장착</button>`) : ''}</div>`;
-  }).join('');
-  showModal('👑 칭호 보관함', `<p class="ttlsum">모은 칭호 <b>${cnt}</b>단계 · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +5%, 최대 +${cap}%)</small></p>
-    <div class="ttllist">${rows}</div>
-    <p style="color:var(--sub);font-size:12px">같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
+    return `<div class="ttlrow${lv ? '' : ' lock'}${on ? ' on' : ''}${got && got.id === t.id ? ' new' : ''}"><span class="ic">${lv ? t.icon : '🔒'}</span><span class="tx"><b>${escHtml(lv ? titleName(t.id, lv) : t.name)}</b><small>${escHtml(t.how)}${lv ? ` · 단계 ${lv}` : ''}</small></span>${lv ? (on ? '<span class="eq">장착 중</span>' : `<button class="btn sm" data-ttl="${t.id}">장착</button>`) : ''}</div>`;
+  };
+  const fixed = FIXED_TITLES.filter(t => !t.hidden || titleLv(PROF, t.id)).map(row).join('');
+  const mine = RANDOM_TITLES.filter(t => titleLv(PROF, t.id));
+  const gotLine = got ? `<p class="ttlgot">🎉 <b>${escHtml(got.name)}</b> ${got.first ? '획득!' : '단계 상승!'}</p>` : '';
+  showModal('👑 칭호 보관함', `${gotLine}<p class="ttlsum">모은 칭호 <b>${cnt}</b>단계 · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +5%, 최대 +${cap}%)</small></p>
+    <div class="emtrade">${EM_IMG} 에메랄드 <b>${em}</b>개<button class="btn sm${em < EM_TRADE ? ' cant' : ''}" id="tTrade"${em < EM_TRADE ? ' disabled' : ''}>칭호 뽑기 (${EM_IMG} ${EM_TRADE})</button></div>
+    <div class="ttllist">${fixed}</div>
+    <h4 class="ttlh">${EM_IMG} 교환 칭호 <small>${mine.length}/${RANDOM_TITLES.length}</small></h4>
+    <div class="ttllist">${mine.length ? mine.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">에메랄드로 무작위 칭호를 뽑아 보세요. 아직 없는 칭호가 먼저 나옵니다.</p>'}</div>
+    <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
   document.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { PROF.titleOn = b.dataset.ttl; saveProf(true); pushCloud(true); closeModal(); showTitles(after); }; });
+  $('tTrade').onclick = () => {
+    const r = tradeEmerald(PROF, secureRnd);
+    if (!r.ok) { ui.msg = r.msg; ui.msgAt = performance.now(); return; }
+    saveProf(true); pushCloud(true); pushStats(true); sfx('win'); closeModal(); showTitles(after, r);
+  };
 }
 
 // 쿠폰: 관리자가 만든 코드를 입력하면 보상 지급 (계정당 1회)

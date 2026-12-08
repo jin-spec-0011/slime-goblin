@@ -18,6 +18,8 @@ function ensure() {
 }
 export const chestTier = w => (w <= 1 ? 3 : w <= 5 ? 2 : w <= 12 ? 1 : 0);
 
+// v2.69.0 이미지 기호(에메랄드 도트)는 고정 경로 <img>만 허용, 나머지는 글자
+const setSym = (el, s) => { const m = /^<img class="emi" src="(assets\/[a-z0-9_]+\.png)"/.exec(s); if (m) { const im = document.createElement('img'); im.src = m[1]; im.alt = ''; im.className = 'cf-img'; el.appendChild(im); } else el.textContent = s; };
 export function playChestEffect({ symbol = '🎁', label = '', w = 20, onReveal = () => {} } = {}) {
   if (busy) return Promise.resolve(false);
   busy = true; ensure();
@@ -55,7 +57,7 @@ export function playChestEffect({ symbol = '🎁', label = '', w = 20, onReveal 
         if (tier >= 2 && q > .35 + bursts * .3 && bursts < (tier === 3 ? 7 : 3)) { burst(cw * (.15 + Math.random() * .7), ch * (.15 + Math.random() * .45), tier === 3 ? 55 : 32, .65); bursts++; }
         if (!shown && q > .42) {
           shown = true; onReveal();
-          const sym = document.createElement('div'); sym.className = 'cf-symbol'; sym.textContent = symbol;
+          const sym = document.createElement('div'); sym.className = 'cf-symbol'; setSym(sym, symbol);
           const b = document.createElement('b'); b.textContent = label;
           const g2 = document.createElement('span'); g2.style.color = color; g2.textContent = `${['보상 획득', '고급 보상', '희귀 보상', '전설 보상'][tier]} · ${w}%`;
           rewardEl.append(sym, b, g2); stage.classList.add('reveal');
@@ -90,7 +92,7 @@ export function playChestBatch(items = [], { onReveal = () => {}, summary = '' }
     el.className = 'cf-card'; el.style.setProperty('--glow', TIER_COLOR[tier]);
     const img = document.createElement('img'); img.src = 'assets/chest.svg'; img.alt = ''; img.className = 'cf-cimg';
     const rw = document.createElement('div'); rw.className = 'cf-creward';
-    const sym = document.createElement('div'); sym.className = 'cf-symbol'; sym.textContent = it.symbol || '🎁';
+    const sym = document.createElement('div'); sym.className = 'cf-symbol'; setSym(sym, it.symbol || '🎁');
     const b = document.createElement('b'); b.textContent = it.label || '';
     const tg = document.createElement('span'); tg.style.color = TIER_COLOR[tier]; tg.textContent = `${TIER_NAME[tier]} · ${it.w}%`;
     rw.append(sym, b, tg); el.append(img, rw); batchEl.append(el);

@@ -279,10 +279,10 @@ export const clearBurn = acc => adminPut(acc, 'config/burn', null, 'DELETE');
 
 // 개별 지원: users/{uid}/grant = { gold, crystals, stones, boxes(📦 박스, v2.57.0), raid(true면 오늘 레이드 횟수 초기화), memo, at } · 운영자 쓰기, 본인은 받은 뒤 삭제만
 export const BOX_GIFT_MAX = 9999;   // v2.61.0 운영자 지원 · 쿠폰 📦 박스 50개 제한 해제 (입력 실수 방지용 상한만)
-export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000, boxes: BOX_GIFT_MAX, titles: 10 };
+export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000, boxes: BOX_GIFT_MAX, titles: 10, emerald: 100 };
 export function validGrant(g) {
-  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), boxes: Math.floor(+g?.boxes || 0), raid: !!g?.raid, memo: String(g?.memo || '').trim().slice(0, 60) };
-  for (const k of ['gold', 'crystals', 'stones', 'boxes']) if (!(out[k] >= 0 && out[k] <= GRANT_MAX[k])) return { ok: false, msg: `${k} 값은 0~${GRANT_MAX[k].toLocaleString()} 사이여야 합니다.` };
+  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), boxes: Math.floor(+g?.boxes || 0), emerald: Math.floor(+g?.emerald || 0), raid: !!g?.raid, memo: String(g?.memo || '').trim().slice(0, 60) };
+  for (const k of ['gold', 'crystals', 'stones', 'boxes', 'emerald']) if (!(out[k] >= 0 && out[k] <= GRANT_MAX[k])) return { ok: false, msg: `${k} 값은 0~${GRANT_MAX[k].toLocaleString()} 사이여야 합니다.` };
   const titles = {};   // v2.68.0 👑 칭호 { id: 단계 수 (1~10) }
   if (g?.titles && typeof g.titles === 'object') for (const [id, v] of Object.entries(g.titles)) {
     const n = Math.floor(+v || 0); if (!n) continue;
@@ -291,7 +291,7 @@ export function validGrant(g) {
     titles[id] = n;
   }
   if (Object.keys(titles).length) out.titles = titles;
-  if (!out.gold && !out.crystals && !out.stones && !out.boxes && !out.raid && !out.titles) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
+  if (!out.gold && !out.crystals && !out.stones && !out.boxes && !out.emerald && !out.raid && !out.titles) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
   return { ok: true, grant: out };
 }
 // 받기 전에 또 보내면 합산 (레이드 초기화는 OR)
@@ -302,7 +302,8 @@ export async function sendGrant(acc, uid, g) {
   const n = v.grant, merged = { gold: Math.min(GRANT_MAX.gold, (+c.gold || 0) + n.gold), crystals: Math.min(GRANT_MAX.crystals, (+c.crystals || 0) + n.crystals), stones: Math.min(GRANT_MAX.stones, (+c.stones || 0) + n.stones), raid: !!c.raid || n.raid, memo: n.memo || String(c.memo || ''), at: { '.sv': 'timestamp' } };
   const bx = Math.min(GRANT_MAX.boxes, (+c.boxes || 0) + n.boxes); if (bx > 0) merged.boxes = bx;   // 0이면 항목 자체를 안 씀
   const tl = {}; for (const id of TITLE_IDS) { const v = Math.min(GRANT_MAX.titles, (Math.floor(+c.titles?.[id]) || 0) + (n.titles?.[id] || 0)); if (v > 0) tl[id] = v; }
-  if (Object.keys(tl).length) merged.titles = tl;   // v2.68.0 👑 칭호 (받기 전 지급과 합산)
+  if (Object.keys(tl).length) merged.titles = tl;
+  const em = Math.min(GRANT_MAX.emerald, (Math.floor(+c.emerald) || 0) + n.emerald); if (em > 0) merged.emerald = em;   // v2.69.0 💚   // v2.68.0 👑 칭호 (받기 전 지급과 합산)
   const w = await req(dbUrl(`users/${uid}/grant`, t.account.idToken), json('PUT', merged));
   return { ok: w.ok, account: t.account, merged: !!cur.body, msg: w.ok ? '' : dbErr(w) };
 }
@@ -502,7 +503,7 @@ export const statsOf = p => ({
   gold: nn(p?.gold), crystals: nn(p?.crystals), stones: nn(p?.stones), towerBest: nn(p?.towerBest),
   // v2.40.0 운영자 페이지용 진행 현황 (main.js statsExtra에서 채움)
   chCleared: nn(p?.chCleared), chOpen: nn(p?.chOpen), recipes: nn(Array.isArray(p?.recipes) ? p.recipes.length : p?.recipes), rpiece: nn(p?.rpiece),
-  emerald: nn(p?.emerald), megaUp: nn(p?.megaUp), prestiges: nn(p?.prestiges), preChance: nn(p?.preChance), frag: nn(p?.frag), att: nn(p?.att),
+  emerald: nn(p?.emerald), emStock: nn(p?.emStock), megaUp: nn(p?.megaUp), prestiges: nn(p?.prestiges), preChance: nn(p?.preChance), frag: nn(p?.frag), att: nn(p?.att),
   upSum: nn(p?.upSum), burn: nn(p?.burn), cloudAt: nn(p?.cloudAt),
   // v2.54.0 오늘의 퀘스트 진척 (운영자 페이지)
   qDay: nn(p?.quest?.day), qRaid: nn(p?.quest?.raid), qChap: nn(p?.quest?.chap), qDone: p?.quest?.done ? 1 : 0, qStamps: nn(p?.quest?.stamps), qBoxes: nn(p?.quest?.boxes),
