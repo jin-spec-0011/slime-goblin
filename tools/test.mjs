@@ -879,7 +879,9 @@ for (const c of CHAPTERS) {
   makeMega(g, three('H', 0)); const m = g.megas[0], a0 = m.atk, h0 = m.maxhp;
   const r2 = makeMega(g, three('H', 1));
   t('메가 ★2: 공격 · 최대 체력 ×1.6, 구역은 그대로 1개', r2.ok && g.megas.length === 1 && m.star === 2 && Math.abs(m.atk - a0 * 1.6) < 1e-6 && m.maxhp === Math.round(h0 * 1.6));
-  makeMega(g, three('H', 2));
+  { const mx = m.maxhp; m.hp = Math.round(mx * 0.2); const mx3 = Math.round(mx * 2.2 / 1.6), hp3 = Math.min(mx3, m.hp + (mx3 - mx)), want = Math.min(mx3, hp3 + (mx3 - hp3) * 0.5);
+    makeMega(g, three('H', 2));
+    t('v2.68.1 메가 겹치기: 잃은 체력의 50% 회복', CFG.MEGA_STACK_HEAL === 0.5 && Math.abs(m.hp - want) < 1e-6 && m.hp < m.maxhp && m.hp > hp3); }
   t('메가 ★3: 공격 ×2.2', m.star === 3 && Math.abs(m.atk - a0 * 2.2) < 1e-6);
   t('v2.31.2: ★ 상한 없음 · ★4 = ×2.8', makeMega(g, three('H', 3)).ok && m.star === 4 && Math.abs(m.atk - a0 * 2.8) < 1e-6);
   g.cells.forEach(f => f.forEach(r => r.fill(null)));

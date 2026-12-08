@@ -613,7 +613,7 @@ export function makeMega(s, list) {
     if (CFG.MEGA_STACK_HEAL) same.hp = Math.min(mx, same.hp + (mx - same.hp) * CFG.MEGA_STACK_HEAL);   // v2.67.0 겹치기 회복: 잃은 체력의 일부
     list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
     computeCounts(s); s.fx.push({ k: 'mega' });
-    say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)})`);
+    say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)}${CFG.MEGA_STACK_HEAL ? ` · 잃은 체력 ${Math.round(CFG.MEGA_STACK_HEAL * 100)}% 회복` : ''})`);
     return ok(`${same.name} ★${same.star}`);
   }
   if (combo && comboMegaCount(s) >= CFG.COMBO_MEGA_MAX) return err(`조합 메가는 동시에 ${CFG.COMBO_MEGA_MAX}마리만 가능합니다. 파괴되면 다시 만들 수 있습니다.`);
