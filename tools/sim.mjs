@@ -1,6 +1,7 @@
 import { createGame, step, placeFromQueue, moveSlime, getCell, slimeCount, makeMega, skipPrep, autoPlay, PATH } from '../src/engine.js';
 import { CFG } from '../src/data.js';
-import { newProfile, modsOf, UPGRADES, adaptiveDiff } from '../src/meta.js';
+import { newProfile, modsOf, UPGRADES, adaptiveDiff, STONE_HP } from '../src/meta.js';
+if (process.env.SHP !== undefined) STONE_HP.v = +process.env.SHP;   // v2.67.0 돌 체력 보너스 비교용
 
 // 단순 AI: 같은 원소에 겹치기 우선, 없으면 경로 앞쪽 칸부터 배치
 // 사용: node tools/sim.mjs <판수> [strong|weak|auto] [챕터] [--speed=3] [--apm=30] [--up=N] [--res=N] [--tower=1]

@@ -1528,4 +1528,20 @@ for (const c of CHAPTERS) {
   { const main = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8'); t('메가 계승: 라운드 골드(연금술 실패작) 메가 포함', main.includes('[...allSlimes(s), ...allMegas(s)].reduce((a, c) => a + (c.fx?.roundGold')); }
   t('v2.66.0 노트: 메가 계승 안내 · 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.66.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
+// v2.67.0 현자의 돌 체력 보너스 (운영자 설정 가능)
+{
+  const M = await import('../src/meta.js');
+  const p = M.newProfile(); p.stones = 10;
+  t('돌 체력: 기본 1개당 2% (10개 → 체력 ×1.2)', M.STONE_HP_DEFAULT === 0.02 && Math.abs(M.modsOf(p).hp - 1.2) < 1e-9);
+  t('돌 체력: 운영자 설정 5% 적용 · 잘못된 값은 기본값', M.setStoneHpConfig(0.05) === 0.05 && Math.abs(M.modsOf(p).hp - 1.5) < 1e-9 && M.setStoneHpConfig(0.5) === 0.02 && M.setStoneHpConfig('x') === 0.02 && M.setStoneHpConfig(undefined) === 0.02);
+  t('돌 체력: 0이면 끔', M.setStoneHpConfig(0) === 0 && Math.abs(M.modsOf(p).hp - 1) < 1e-9); M.setStoneHpConfig(undefined);
+  t('돌 체력: 공격 보너스는 그대로 (1개당 5%)', Math.abs(M.modsOf(p).atk - 1.5) < 1e-9);
+  const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'));
+  t('돌 체력: 보안 규칙 config/stoneHp (운영자만 쓰기 · 0~0.1)', JSON.stringify(rules).includes('"stoneHp"') && JSON.stringify(rules.rules.config.stoneHp).includes('0.1'));
+  const ah = readFileSync(new URL('../admin.html', import.meta.url), 'utf8'), aj = readFileSync(new URL('../src/admin.js', import.meta.url), 'utf8');
+  t('돌 체력: 운영자 페이지 입력 · 저장 · 기본값 버튼', ['shPct', 'shSave', 'shReset', 'shPrev'].every(id => ah.includes(`id="${id}"`)) && aj.includes('loadStoneHp()'));
+  const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  t('돌 체력: 앱 설정 적용 · 환생 탭 표시', mainSrc.includes('setStoneHpConfig(CONF?.stoneHp)') && mainSrc.includes('❤ 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}%'));
+  t('돌 체력: 운영자 노트는 플레이어에게 숨김', NOTES.NOTES_ALL.some(n => n.v === 'v2.67.0-admin' && n.admin) && !NOTES.NOTES.some(n => n.v === 'v2.67.0-admin') && NOTES.NOTES.some(n => n.v === 'v2.67.0'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

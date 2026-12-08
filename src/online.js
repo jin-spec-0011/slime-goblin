@@ -379,6 +379,9 @@ export const clearBoxGold = acc => adminPut(acc, 'config/boxGold', null, 'DELETE
 // v2.43.0 🫧 겹치기 이용권 가격 · 시간
 export const saveMergePass = (acc, c) => adminPut(acc, 'config/mergePass', { price: Math.floor(+c.price), minutes: Math.floor(+c.minutes) });
 export const clearMergePass = acc => adminPut(acc, 'config/mergePass', null, 'DELETE');
+// v2.67.0 현자의 돌 체력 보너스 (1개당 비율, 0~0.1)
+export const saveStoneHp = (acc, v) => adminPut(acc, 'config/stoneHp', Math.round(+v * 10000) / 10000);
+export const clearStoneHp = acc => adminPut(acc, 'config/stoneHp', null, 'DELETE');
 
 // v2.33.2 운영자: 보스별 레이드 랭킹 초기화 (raid/{boss} 통째로 삭제 · 규칙상 운영자만 · 삭제만 가능)
 export async function resetRaid(acc, boss) {

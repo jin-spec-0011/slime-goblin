@@ -1,13 +1,13 @@
 // 운영자 페이지 스크립트 (CSP: 인라인 스크립트 금지 → 별도 파일, v2.60.0)
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, COUPON_BOX_MAX, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
-  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, saveStoneHp, clearStoneHp, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
 import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
 import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
-import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass } from './meta.js';
+import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp } from './meta.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +40,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), ops: () => { loadOps(); loadMergePass(); }, coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), ops: () => { loadOps(); loadMergePass(); loadStoneHp(); }, coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -441,6 +441,29 @@ $('mpReset').onclick = async () => {
   const b = $('mpReset'); if (!confirmTwice(b, '기본값으로 되돌릴까요?')) return;
   b.disabled = true; const r = await clearMergePass(acc); restore(b); if (r.account) keep(r.account);
   msg('mpMsg', r.ok ? '기본값(💎9,000 · 60분)으로 되돌렸습니다.' : r.msg, r.ok); if (r.ok) loadMergePass();
+};
+
+// ---------- 🔮 현자의 돌 체력 보너스 (v2.67.0, config/stoneHp) ----------
+function shPreview() {
+  const pct = +$('shPct').value, v = pct / 100, ok = $('shPct').value !== '' && validStoneHp(v);
+  $('shPrev').innerHTML = [0, 10, 20, 50, 100].map(n => `<tr><td>${n}개</td><td class="num">+${Math.round(STONE_ATK * 100 * n)}%</td><td class="num">${ok ? `+${Math.round(v * 100 * n)}% (×${(1 + v * n).toFixed(2)})` : '-'}</td></tr>`).join('');
+  $('shSave').disabled = !ok;
+}
+async function loadStoneHp() {
+  const c = (await fetchConfig())?.stoneHp, v = validStoneHp(c) ? c : STONE_HP_DEFAULT;
+  $('shPct').value = +(v * 100).toFixed(2); shPreview();
+  $('shState').textContent = validStoneHp(c) ? '서버 설정' : '기본값'; $('shState').className = `pill ${validStoneHp(c) ? 'on' : 'adm'}`;
+}
+$('shPct').addEventListener('input', shPreview);
+$('shSave').onclick = async () => {
+  const b = $('shSave'); if (!confirmTwice(b, '모든 플레이어에게 적용할까요?')) return;
+  b.disabled = true; const r = await saveStoneHp(acc, +$('shPct').value / 100); restore(b); if (r.account) keep(r.account);
+  msg('shMsg', r.ok ? '저장했습니다. 플레이어가 앱을 새로 열거나 설정을 다시 받은 뒤 시작하는 판부터 적용됩니다.' : r.msg, r.ok); if (r.ok) loadStoneHp();
+};
+$('shReset').onclick = async () => {
+  const b = $('shReset'); if (!confirmTwice(b, '기본값으로 되돌릴까요?')) return;
+  b.disabled = true; const r = await clearStoneHp(acc); restore(b); if (r.account) keep(r.account);
+  msg('shMsg', r.ok ? `기본값(1개당 ${STONE_HP_DEFAULT * 100}%)으로 되돌렸습니다.` : r.msg, r.ok); if (r.ok) loadStoneHp();
 };
 
 // ---------- 📢 운영 (공지 · 버닝) ----------

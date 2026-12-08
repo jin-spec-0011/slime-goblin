@@ -3,7 +3,7 @@ import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKE
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
-  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
+  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
@@ -67,7 +67,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.66.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.67.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -767,7 +767,7 @@ function showUpgrades(tab = 'up', after = null) {
       <div class="chancebox"><b>🧩 탑 조각 환생 기회 ${chanceGain(PROF)}회</b><span>환생하면 기회 1회당 🔮 +1 · 탑 기록을 못 넘겨도 환생 가능</span><small>🧩 조각 <b>${PROF.frag | 0}/10</b> · 탑 10층마다 조각 1개 → 조각 10개 = 기회 1회 (남은 조각은 다음 판으로 이어짐)</small></div>
       ${stoneGain(PROF) ? `<p style="font-size:13px;color:var(--sub)">받을 🔮: 탑 기록 <b>+${recordGain(PROF)}</b> · 환생 기회 <b>+${chanceGain(PROF)}</b></p>` : ''}
       <p style="font-size:16px">🔮 보유 ${PROF.stones}개 · 지금 환생하면 <b>+${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 기록을 더 올려야 함'})</span>`}</p>
-      <div class="stonebonus"><span>현재 보너스</span><b>⚔ 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}%</b><b>💰 골드 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%</b>${gain ? `<span>환생 후</span><b class="up">⚔ 공격 +${Math.round(STONE_ATK * 100 * (PROF.stones + gain))}%</b><b class="up">💰 골드 +${Math.round(STONE_GOLD * 100 * (PROF.stones + gain))}%</b>` : ''}</div>
+      <div class="stonebonus"><span>현재 보너스</span><b>⚔ 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}%</b><b>❤ 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}%</b><b>💰 골드 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%</b>${gain ? `<span>환생 후</span><b class="up">⚔ 공격 +${Math.round(STONE_ATK * 100 * (PROF.stones + gain))}%</b><b class="up">❤ 체력 +${Math.round(STONE_HP.v * 100 * (PROF.stones + gain))}%</b><b class="up">💰 골드 +${Math.round(STONE_GOLD * 100 * (PROF.stones + gain))}%</b>` : ''}</div>
       <button class="btn ${gain ? '' : 'cant'}" id="doPrestige" style="width:100%;min-height:48px">🔮 환생하기</button>`;
   }
   showModal('성장', tabs + body, { okText: '닫기', onOk: after });
@@ -1223,7 +1223,7 @@ function showHome() {
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
-  const wallet = `<div class="wallet${PROF.emerald ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">${EM_ICON} <b>${PROF.emerald}</b></span>` : ''}</div>`;
+  const wallet = `<div class="wallet${PROF.emerald ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span>${PROF.emerald ? `<span title="에메랄드 ${PROF.emerald}개: 메가 슬라임 공격 · 체력 +${Math.round(emeraldBonus(PROF) * 100)}% (최대 +${Math.round(EMERALD_MAX * 100)}%)">${EM_ICON} <b>${PROF.emerald}</b></span>` : ''}</div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}${questCardHtml()}
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
@@ -1552,6 +1552,7 @@ function applyConfig(c) {
   CONF = c && typeof c === 'object' ? c : null;
   setBurnConfig(CONF?.burn || null);
   setMergePassConfig(CONF?.mergePass || null);   // v2.43.0 🫧 겹치기 이용권 가격 · 시간
+  setStoneHpConfig(CONF?.stoneHp);   // v2.67.0 현자의 돌 체력 보너스 (다음 판부터 적용)
   const rr = +CONF?.raidReset || 0; if (rr > RAID_RESET) { RAID_RESET = rr; if (PROF.raid) raidState(); }
 }
 try { applyConfig(JSON.parse(lsGet(LS_CONF) || 'null')); } catch { /* 손상 무시 */ }

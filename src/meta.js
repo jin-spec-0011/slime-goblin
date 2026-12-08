@@ -257,7 +257,11 @@ export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0
 // 현자의 돌 1개당 골드 획득 보너스 (v2.15.4: 20% → 10% 하향)
 export const STONE_GOLD = 0.1;
 export const STONE_ATK = 0.05;      // 현자의 돌 1개당 슬라임 공격 보너스
-export const STONE_HP = { v: 0 };   // v2.67.0 현자의 돌 1개당 슬라임 체력 보너스 (시뮬 후 결정)
+// v2.67.0 현자의 돌 1개당 슬라임 체력 보너스: 기본 2% · 운영자 페이지(config/stoneHp)에서 0~10% 조정
+export const STONE_HP_DEFAULT = 0.02, STONE_HP_MAX = 0.1;
+export const validStoneHp = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= STONE_HP_MAX;
+export const STONE_HP = { v: STONE_HP_DEFAULT };
+export function setStoneHpConfig(v) { STONE_HP.v = validStoneHp(v) ? v : STONE_HP_DEFAULT; return STONE_HP.v; }
 export function modsOf(p) {
   const u = p.upgrades, stone = 1 + STONE_ATK * p.stones;
   return {
