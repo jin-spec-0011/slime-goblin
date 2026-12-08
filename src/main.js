@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.75.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.75.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -739,6 +739,7 @@ bindModalBtn('mOk', () => { const f = modalOk; modalOk = null; return f; });
 bindModalBtn('mAlt', () => { const f = modalAlt; modalAlt = null; return f; });
 
 function showModal(title, html, opts = {}) {
+  const same = $('mTitle').textContent === title;   // v2.75.1 (닫았다 바로 다시 그려도 같은 제목이면 유지) 같은 화면 다시 그리기(구매 등)만 스크롤 유지
   $('mTitle').textContent = title; $('mBody').innerHTML = html;
   $('mOk').textContent = opts.okText || '확인';
   $('mAlt').textContent = opts.altText || '';
@@ -748,6 +749,7 @@ function showModal(title, html, opts = {}) {
   document.querySelector('#modal .mbtns').classList.toggle('hidden', opts.noOk === true && !opts.altText); // 버튼이 없으면 하단 줄도 숨김
   modalOk = opts.onOk || null; modalAlt = opts.onAlt || null;
   $('modal').classList.remove('hidden');
+  if (!same) $('mBody').scrollTop = 0;   // 다른 화면을 열면 항상 맨 위부터 (보이게 한 뒤에 적용: 숨김 상태에서는 무시됨)
 }
 
 // ---------- 강화 화면 (강화 / 연구 / 환생) ----------
