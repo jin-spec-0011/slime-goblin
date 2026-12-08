@@ -756,3 +756,6 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .mutr div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mutr div > b { font-size: 17px; } .mutr span { color: #8fe3ff; font-weight: 700; } .mutr span b { color: var(--accent); }
 .mutr small { color: var(--sub); font-size: 11px; }
+
+/* v2.75.0 꾹 누르기 연속 구매: 길게 눌러도 글자 선택 · 메뉴가 뜨지 않게 */
+[data-buy], [data-res], [data-shop] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }

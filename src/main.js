@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.74.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.75.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -895,6 +895,30 @@ function startRaidCountdown() {   // v2.49.0 레이드 상점을 닫으면 준�
   if (ui.g?.raid && ui.g.phase === 'prep') { ui.g.prepLeft = Math.min(ui.g.prepLeft, 5); ui.msg = '⏱ 5초 뒤 레이드가 시작됩니다'; }
   render();
 }
+// v2.75.0 ⏩ 꾹 누르면 연속 구매: 강화(data-buy) · 속성 연구(data-res) · 상점(data-shop)
+//   0.4초 누르고 있으면 반복 시작 → 점점 빨라짐(최소 0.06초 간격) · 손을 떼거나 살 수 없게 되면 멈춤
+//   화면을 다시 그려도 같은 항목 버튼을 다시 찾아 누름 · 반복 뒤 손을 뗄 때 생기는 클릭 1번은 무시(중복 구매 방지)
+const HOLD_SEL = '[data-buy],[data-res],[data-shop]';
+let holdRun = null, holdEat = 0;   // holdEat: 반복이 끝난 시각 (0.4초 안의 실제 클릭 1번만 무시)
+const holdStop = () => { if (holdRun) { clearTimeout(holdRun.t); if (holdRun.fired) holdEat = performance.now(); holdRun = null; } };
+function holdStep() {
+  if (!holdRun) return;
+  const b = document.querySelector(`#modal [data-${holdRun.attr}="${holdRun.val}"]`);
+  if (!b || b.disabled || b.classList.contains('cant')) { holdStop(); return; }
+  holdRun.fired = true; holdRun.n++; b.click();
+  holdRun.t = setTimeout(holdStep, Math.max(60, 180 - holdRun.n * 12));
+}
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest(HOLD_SEL); if (!b || !$('modal').contains(b) || b.disabled || b.classList.contains('cant')) return;
+  holdStop(); holdEat = 0;
+  const attr = ['buy', 'res', 'shop'].find(a => b.dataset[a] !== undefined);
+  holdRun = { attr, val: b.dataset[attr], n: 0, fired: false, t: setTimeout(holdStep, 400) };
+});
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, holdStop);
+window.addEventListener('blur', holdStop);
+document.addEventListener('click', e => { if (holdEat && e.isTrusted && performance.now() - holdEat < 400) { holdEat = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest(HOLD_SEL)) e.preventDefault(); });
+
 function showShop(note = '') {
   const g = ui.g; commitEarnings(0);
   const state = { cat: `보유 촉매 ${g.catalysts}개`, repair: `거점 ${Math.max(0, Math.ceil(g.baseHp))} / ${g.mods.baseHp}`, slime: `필드 ${slimeCount(g)} / ${CFG.CAP}` };
