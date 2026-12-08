@@ -77,7 +77,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.70.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.70.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1227,6 +1227,11 @@ function questCardHtml() {
     <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 (레이드가 열리기 전에는 챕터 3회만)  하루 도장 1개, 도장 5개마다 박스 1개. 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 · 하루가 지나도 도장은 유지됩니다.</p></details></div>`;
 }
 function showHome() {
+  if (PROF.t50Retro > 0 && !PROF.t50RetroSeen) {   // v2.70.1 소급 지급 안내 (한 번)
+    PROF.t50RetroSeen = true; saveProf(true); pushStats(true);
+    showModal('👑 칭호 지급', `<p>무한의 탑 <b>50층 이상</b> 기록을 가진 플레이어에게 칭호를 드립니다.</p><p class="grantlist"><b>🗼 탑 50층 돌파자</b></p><p style="color:var(--sub)">메가 슬라임 공격 · 체력 +5% (칭호 합계 최대 +30%) · 홈 아이디를 누르면 칭호 보관함</p>`, { okText: '받기', onOk: showHome });
+    return;
+  }
   const open = unlocked(), towerOpen = towerUnlocked(), raidOn = raidUnlocked(), cleared = chaptersCleared();
   const chips = CHAPTERS.map(c => {
     const best = +(lsGet(lsBest(c.id)) || 0);

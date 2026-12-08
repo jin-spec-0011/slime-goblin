@@ -206,6 +206,8 @@ export function sanitizeTitles(p) {
   p.titles = t; p.emerald = titleCount(p);
   if (!p.titleOn || !t[p.titleOn]) p.titleOn = TITLE_IDS.find(id => t[id]) || '';
   p.emStock = Math.max(0, Math.min(9999, Math.floor(+p.emStock || 0)));
+  // v2.70.1 소급 지급: 칭호 도입 전에 탑 50층 이상 도달한 플레이어 → 🗼 탑 50층 돌파자 1단계 (계정당 1회, 이미 있으면 지급 안 함)
+  if (!p.t50Retro && (p.towerBest | 0) >= 50) { p.t50Retro = titleLv(p, 't50') ? -1 : Date.now(); if (p.t50Retro > 0) grantTitle(p, 't50'); }
   return p;
 }
 // 💚 에메랄드 → 무작위 칭호 (아직 없는 교환 칭호 중에서, 모두 모았으면 아무거나 단계 +1)

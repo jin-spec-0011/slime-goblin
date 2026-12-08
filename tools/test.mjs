@@ -1098,6 +1098,9 @@ for (const c of CHAPTERS) {
     t('v2.70.0 랭킹 칭호: 탑 랭킹 응답의 칭호 읽기 (잘못된 값은 비움)', ON.parseRanking({ a: { nick: 'A', floor: 3, ttl: 'r5:1' }, b: { nick: 'B', floor: 2, ttl: '<script>' } }).map(e => e.ttl).join('|') === 'r5:1|');
     t('v2.70.0 플레이어 삭제 시 공개 칭호도 삭제', ON.deletePathsOf('U', 'N')['titles/U'] === null);
   t('v2.70.0 문법 검사: src/*.js 모두 통과 (브라우저 전용 파일 포함)', readdirSync(new URL('../src/', import.meta.url)).filter(f => f.endsWith('.js')).every(f => spawnSync(process.execPath, ['--check', new URL(`../src/${f}`, import.meta.url).pathname]).status === 0));
+  { const r1 = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, towerBest: 62 }) }), r2 = META.loadProfile({ getItem: () => JSON.stringify(r1) });
+    const r3 = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, towerBest: 70, titles: { t50: 2 } }) }), r4 = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, towerBest: 49 }) });
+    t('v2.70.1 소급: 50층 이상 기록 → 🗼 50층 칭호 1회 (다시 불러와도 1단계 · 이미 있으면 그대로 · 49층은 없음)', META.titleLv(r1, 't50') === 1 && r1.t50Retro > 0 && META.titleLv(r2, 't50') === 1 && META.titleLv(r3, 't50') === 2 && r3.t50Retro === -1 && META.titleLv(r4, 't50') === 0 && !r4.t50Retro); }
   t('칭호 이름 200종 중복 없음', new Set(META.RANDOM_TITLES.map(t2 => t2.name)).size === 200); }
   t('운영자 지급: 모르는 칭호 · 범위 밖 거부', !ON.validGrant({ titles: { hack: 1 } }).ok && !ON.validGrant({ titles: { gm: 11 } }).ok && !ON.validGrant({ titles: { gm: 0 } }).ok);
 
