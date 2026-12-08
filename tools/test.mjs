@@ -1056,10 +1056,10 @@ for (const c of CHAPTERS) {
   t('챕터 6~10: 뒤로 갈수록 강해짐', CHAPTERS.slice(5).every((c, i, a) => !i || (c.hpMul > a[i - 1].hpMul && c.atkMul > a[i - 1].atkMul)));
   const e = META.newProfile();
   t('에메랄드: 없으면 메가 ×1', META.modsOf(e).megaMul === 1);
-  e.emerald = 3; t('에메랄드: 1개당 +5%', Math.abs(META.modsOf(e).megaMul - 1.15) < 1e-9);
-  e.emerald = 9; t('에메랄드: 최대 +30%', Math.abs(META.modsOf(e).megaMul - 1.3) < 1e-9);
+  e.emerald = 3; t('칭호(에메랄드): 1단계당 +2% (v2.72.0)', Math.abs(META.modsOf(e).megaMul - 1.06) < 1e-9);
+  e.emerald = 20; t('칭호(에메랄드): 최대 +30%', Math.abs(META.modsOf(e).megaMul - 1.3) < 1e-9);
   e.emeraldCycle = true; e.towerBest = 20; META.prestige(e);
-  t('에메랄드: 환생하면 회차 지급 표시만 초기화 (보유 유지)', e.emeraldCycle === false && e.emerald === 9);
+  t('에메랄드: 환생하면 회차 지급 표시만 초기화 (보유 유지)', e.emeraldCycle === false && e.emerald === 20);
   const g = createGame(5, { chapter: 1, mods: { ...META.modsOf(e) } }); g.cells.forEach(f => f.forEach(r => r.fill(null)));
   const cells = [[0, 0], [1, 0], [2, 0]]; for (const [x, y] of cells) { const c = ENG.codexSlime('element', 'H', g.mods, 5); c.id = g.nextId++; g.cells[0][y][x] = c; }
   const e0 = { ...e, emerald: 0 }; const g2 = createGame(5, { chapter: 1, mods: { ...META.modsOf(e0) } }); g2.cells.forEach(f => f.forEach(r => r.fill(null)));
@@ -1071,16 +1071,16 @@ for (const c of CHAPTERS) {
   const p = META.newProfile();
   t('칭호: 새 프로필은 없음 · 메가 ×1', META.titleCount(p) === 0 && p.titleOn === '' && META.modsOf(p).megaMul === 1);
   const r = META.grantTitle(p, 'ch10');
-  t('칭호: 지급 → 단계 1 · 자동 장착 · 메가 +5%', r.first && r.lv === 1 && p.titleOn === 'ch10' && Math.abs(META.modsOf(p).megaMul - 1.05) < 1e-9);
+  t('칭호: 지급 → 단계 1 · 자동 장착 · 메가 +2%', r.first && r.lv === 1 && p.titleOn === 'ch10' && Math.abs(META.modsOf(p).megaMul - 1.02) < 1e-9);
   META.grantTitle(p, 'ch10'); META.grantTitle(p, 't50');
   t('칭호: 같은 칭호 재획득 = 단계 상승 (Ⅱ) · 장착 유지', META.titleLv(p, 'ch10') === 2 && p.titleOn === 'ch10' && META.titleName('ch10', 2).endsWith('Ⅱ') && META.titleCount(p) === 3);
   META.grantTitle(p, 'luck', 5);
-  t('칭호: 효과는 합계 단계 기준 최대 +30%', META.titleCount(p) === 8 && Math.abs(META.modsOf(p).megaMul - 1.3) < 1e-9);
+  t('칭호: 효과는 합계 단계 × 2% (8단계 = +16%)', META.titleCount(p) === 8 && Math.abs(META.modsOf(p).megaMul - 1.16) < 1e-9);
   t('칭호: 잘못된 id · 0개 지급 무시', META.grantTitle(p, 'nope') === null && META.grantTitle(p, 'gm', 0) === null);
   p.emeraldCycle = true; p.t50Cycle = true; p.t100Cycle = true; p.towerBest = 20; META.prestige(p);
   t('칭호: 환생하면 챕터10 · 탑50 · 탑100 회차 지급만 초기화 (칭호 유지)', !p.emeraldCycle && !p.t50Cycle && !p.t100Cycle && META.titleCount(p) === 8);
   const old = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, emerald: 3 }) });
-  t('칭호: 예전 에메랄드 3개 → 챕터 10 정복자 Ⅲ 이관', META.titleLv(old, 'ch10') === 3 && old.titleOn === 'ch10' && Math.abs(META.modsOf(old).megaMul - 1.15) < 1e-9);
+  t('칭호: 예전 에메랄드 3개 → 챕터 10 정복자 Ⅲ 이관', META.titleLv(old, 'ch10') === 3 && old.titleOn === 'ch10' && Math.abs(META.modsOf(old).megaMul - 1.06) < 1e-9);
   const bad = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { ch10: 2, hack: 50, t50: -3 }, titleOn: 'hack' }) });
   t('칭호: 불러올 때 모르는 칭호 · 음수 제거, 장착 보정', JSON.stringify(bad.titles) === '{"ch10":2}' && bad.titleOn === 'ch10' && bad.emerald === 2);
   const v = ON.validGrant({ titles: { gm: 2 } });
@@ -1089,7 +1089,7 @@ for (const c of CHAPTERS) {
   { const q = META.newProfile();
     t('💚 교환: 에메랄드 없으면 실패', !META.tradeEmerald(q).ok);
     META.addEmerald(q, 2); const a = META.tradeEmerald(q, () => 0), b = META.tradeEmerald(q, () => 0);
-    t('💚 교환: 1개 = 무작위 칭호 1개 · 아직 없는 칭호 우선 · 메가 +10%', a.ok && b.ok && a.id !== b.id && q.emStock === 0 && META.RANDOM_TITLES.length === 200 && META.titleCount(q) === 2 && Math.abs(META.modsOf(q).megaMul - 1.1) < 1e-9);
+    t('💚 교환: 1개 = 무작위 칭호 1개 · 아직 없는 칭호 우선 · 메가 +4%', a.ok && b.ok && a.id !== b.id && q.emStock === 0 && META.RANDOM_TITLES.length === 200 && META.titleCount(q) === 2 && Math.abs(META.modsOf(q).megaMul - 1.04) < 1e-9);
     for (const t2 of META.RANDOM_TITLES) META.grantTitle(q, t2.id); META.addEmerald(q, 1); const c = META.tradeEmerald(q, () => 0);
     t('💚 교환: 모두 모으면 단계 상승', c.ok && !c.first && c.lv >= 2);
     const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { r5: 1, ch10: 1 }, emStock: 4, emerald: 2 }) });
@@ -1102,10 +1102,20 @@ for (const c of CHAPTERS) {
     const r3 = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, towerBest: 70, titles: { t50: 2 } }) }), r4 = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, towerBest: 49 }) });
     t('v2.70.1 소급: 50층 이상 기록 → 🗼 50층 칭호 1회 (다시 불러와도 1단계 · 이미 있으면 그대로 · 49층은 없음)', META.titleLv(r1, 't50') === 1 && r1.t50Retro > 0 && META.titleLv(r2, 't50') === 1 && META.titleLv(r3, 't50') === 2 && r3.t50Retro === -1 && META.titleLv(r4, 't50') === 0 && !r4.t50Retro); }
   { const q = META.newProfile(); META.grantTitle(q, 't50', 8);
-    t('v2.71.0 같은 칭호 효과는 5단계까지 (8단계 → 효과 5 · 표시 Ⅷ)', META.titleLv(q, 't50') === 8 && META.titleEffCount(q) === 5 && META.titleCount(q) === 8 && Math.abs(META.modsOf(q).megaMul - 1.25) < 1e-9 && META.titleName('t50', 8).endsWith('Ⅷ'));
-    META.grantTitle(q, 'ch10'); t('v2.71.0 다른 칭호와 합쳐 +30% 상한', Math.abs(META.modsOf(q).megaMul - 1.3) < 1e-9);
-    const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { ch10: 7 }, emerald: 7 }) });
-    t('v2.71.0 불러올 때 효과 단계 재계산 (7 → 5)', ld.emerald === 5 && META.titleLv(ld, 'ch10') === 7); }
+    t('v2.72.0 같은 칭호 중복 제한 없음 (8단계 = +16% · 표시 Ⅷ)', META.titleLv(q, 't50') === 8 && META.titleEffCount(q) === 8 && Math.abs(META.modsOf(q).megaMul - 1.16) < 1e-9 && META.titleName('t50', 8).endsWith('Ⅷ'));
+    META.grantTitle(q, 'ch10', 10); t('v2.72.0 합계 18단계 → +30% 상한', Math.abs(META.modsOf(q).megaMul - 1.3) < 1e-9);
+    const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { ch10: 7 }, emerald: 5 }) });
+    t('v2.72.0 불러올 때 효과 단계 재계산 (7단계 = +14%)', ld.emerald === 7 && Math.abs(META.modsOf(ld).megaMul - 1.14) < 1e-9); }
+  { const q = META.newProfile(); q.megaUp = 5; q.crystals = 1000;
+    const r1 = META.buyMegaUp(q, 0);
+    t('v2.72.0 🎰 Lv6 성공 → 특성 1개 (2~5%) · 기본 +5%도 유지', r1.success && q.megaUp === 6 && r1.trait && r1.trait.add >= 2 && r1.trait.add <= 5 && Math.abs(q.megaTr[r1.trait.key] - r1.trait.add / 100) < 1e-9 && Math.abs(META.megaUpBonus(q) - 0.3) < 1e-9);
+    const q2 = META.newProfile(); q2.megaUp = 3; q2.crystals = 100; t('v2.72.0 🎰 Lv5 이하 성공은 특성 없음', !META.buyMegaUp(q2, 0).trait);
+    const q3 = META.newProfile(); q3.megaTr = { dr: 0.29 }; let ok = true; for (let i = 0; i < 300; i++) META.rollTrait(q3); const tr = META.traitsOf(q3);
+    t('v2.72.0 🎰 특성 상한 (피해 감소 30% · 치명 30% · 보스 50% · 골드 50%)', tr.dr <= 0.3 + 1e-9 && tr.crit <= 0.3 + 1e-9 && tr.boss <= 0.5 + 1e-9 && tr.gold <= 0.5 + 1e-9 && Math.abs(tr.dr - 0.3) < 1e-9);
+    const m = META.modsOf({ ...META.newProfile(), megaTr: { atk: 0.1, hp: 0.05, crit: 0.2 } });
+    t('v2.72.0 🎰 특성 → 메가 배율 (공격 ×1.1 · 체력 ×1.05 · 치명 20%)', Math.abs(m.megaAtkT - 1.1) < 1e-9 && Math.abs(m.megaHpT - 1.05) < 1e-9 && m.megaTr.crit === 0.2);
+    const q4 = META.newProfile(); q4.megaUp = 9; const rr = META.retroTraits(q4, () => 0.5);
+    t('v2.72.0 🎰 기존 Lv9 → 특성 4개 소급 (1회만)', rr.length === 4 && META.retroTraits(q4).length === 0); }
   t('칭호 이름 200종 중복 없음', new Set(META.RANDOM_TITLES.map(t2 => t2.name)).size === 200); }
   t('운영자 지급: 모르는 칭호 · 범위 밖 거부', !ON.validGrant({ titles: { hack: 1 } }).ok && !ON.validGrant({ titles: { gm: 11 } }).ok && !ON.validGrant({ titles: { gm: 0 } }).ok);
 
@@ -1205,7 +1215,7 @@ for (const c of CHAPTERS) {
   for (let i = 0; i < 7; i++) M.buyMegaUp(p, 0.99);
   t('메가 강화: 실패마다 +1%p, 최대 10%', p.megaFail === 5 && Math.abs(M.megaUpRate(p) - 0.10) < 1e-9 && p.megaUp === 5);
   t('메가 강화: 성공하면 실패 누적 초기화', M.buyMegaUp(p, 0.05).success && p.megaUp === 6 && p.megaFail === 0);
-  t('메가 강화: 레벨당 메가 +5% (에메랄드와 합산)', (() => { const q = M.newProfile(); q.megaUp = 4; q.emerald = 2; return Math.abs(M.modsOf(q).megaMul - 1.3) < 1e-9; })());
+  t('메가 강화: 레벨당 메가 +5% (칭호 2%와 합산)', (() => { const q = M.newProfile(); q.megaUp = 4; q.emerald = 2; return Math.abs(M.modsOf(q).megaMul - 1.24) < 1e-9; })());
   t('메가 강화: 다이아 부족이면 실패 · 차감 없음', (() => { const q = M.newProfile(); q.crystals = 19; const r = M.buyMegaUp(q, 0); return !r.ok && q.crystals === 19 && !q.megaUp; })());
   t('메가 강화: 환생해도 유지', (() => { const q = M.newProfile(); q.megaUp = 3; q.towerBest = 60; M.prestige(q); return q.megaUp === 3; })());
 }

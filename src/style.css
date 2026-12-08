@@ -693,3 +693,10 @@ details.raidmore > summary::-webkit-details-marker { display: none; }
 .rank .nm, .rrow .nm, .hero1 .hn b { min-width: 0; }
 .hero1 .hn .ttl.rk { display: table; margin: 2px 0 1px; max-width: 100%; }
 .hero1 .hn small { display: block; }
+/* v2.72.0 🎰 메가 특성 */
+.mtraits { margin: 6px 0 4px; }
+.mtraits > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+.mtraits span { font-size: 11px; background: #1f2636; border: 1px solid var(--line); border-radius: 8px; padding: 3px 5px; opacity: .55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mtraits span.on { opacity: 1; border-color: #c9a227; }
+.mtraits span b { color: var(--accent); }
+@media (max-width: 360px) { .mtraits > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

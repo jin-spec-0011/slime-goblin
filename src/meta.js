@@ -168,7 +168,7 @@ export function addFrags(p, n) {
   return c;
 }
 // v2.36.0 💚 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 · 1개당 메가 +5%, 최대 +30% · 환생해도 유지
-export const EMERALD_STEP = 0.05, EMERALD_MAX = 0.3;
+export const EMERALD_STEP = 0.02, EMERALD_MAX = 0.3;   // v2.72.0 칭호 1단계 +5% → +2% (같은 칭호 중복 제한 없음 · 합계 상한 30% = 15단계)
 export const emeraldBonus = p => Math.min(EMERALD_MAX, EMERALD_STEP * Math.max(0, (p?.emerald | 0)));
 // v2.68.0 👑 칭호: 에메랄드를 '수집하는 칭호'로 변경. 칭호 1단계 = 에메랄드 1개 효과(메가 공격 · 체력 +5%, 합계 최대 +30%)
 //   p.titles = { id: 단계 수 } · p.emerald = 단계 합계(효과 계산 · 운영자 통계 호환) · p.titleOn = 장착한 칭호
@@ -188,7 +188,7 @@ export const TITLE_MAX_LV = 99;
 const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'Ⅺ', 'Ⅻ'];
 export const titleLv = (p, id) => Math.max(0, Math.min(TITLE_MAX_LV, (p?.titles?.[id] | 0)));
 // v2.71.0 같은 칭호는 효과 최대 5단계까지만 (그 이상은 Ⅵ, Ⅶ … 표시만 계속 오름)
-export const TITLE_EFF_MAX = 5;
+export const TITLE_EFF_MAX = 99;   // v2.72.0 중복 제한 없음 (단계 상한 99와 같음)
 export const titleEffCount = p => { let a = 0; for (const v of Object.values(p?.titles || {})) a += Math.max(0, Math.min(TITLE_EFF_MAX, v | 0)); return a; };
 export const titleCount = p => { let a = 0; for (const v of Object.values(p?.titles || {})) a += Math.max(0, Math.min(TITLE_MAX_LV, v | 0)); return a; };   // sanitize 후 알려진 id만 남음
 const TITLE_MAP = new Map(TITLES.map(t => [t.id, t]));
@@ -210,6 +210,8 @@ export function sanitizeTitles(p) {
   if (!p.titleOn || !t[p.titleOn]) p.titleOn = TITLE_IDS.find(id => t[id]) || '';
   p.emStock = Math.max(0, Math.min(9999, Math.floor(+p.emStock || 0)));
   // v2.70.1 소급 지급: 칭호 도입 전에 탑 50층 이상 도달한 플레이어 → 🗼 탑 50층 돌파자 1단계 (계정당 1회, 이미 있으면 지급 안 함)
+  // v2.72.0 🎰 이미 메가 강화 Lv6 이상이면 성공했던 단계만큼 특성 1회 소급 (안내용 목록은 megaTrNew)
+  if (!p.megaTrRetro) { const got = retroTraits(p); if (got.length) p.megaTrNew = got; }
   if (!p.t50Retro && (p.towerBest | 0) >= 50) { p.t50Retro = titleLv(p, 't50') ? -1 : Date.now(); if (p.t50Retro > 0) grantTitle(p, 't50'); }
   return p;
 }
@@ -232,11 +234,42 @@ export function megaUpRate(p) {
   if (lv < MEGA_UP.rates.length) return MEGA_UP.rates[lv];
   return MEGA_UP.high + MEGA_UP.pity * Math.min(MEGA_UP.pityMax, Math.max(0, p?.megaFail | 0));
 }
+// v2.72.0 🎰 메가 특성: Lv6부터 강화에 성공할 때마다 무작위 특성 1개 +2~5%p (기본 메가 +5%는 그대로)
+export const TRAIT_FROM = 6;
+export const MEGA_TRAITS = {
+  atk: { icon: '⚔', name: '메가 공격', desc: '메가 공격력', max: 9 },
+  hp: { icon: '❤', name: '메가 체력', desc: '메가 최대 체력', max: 9 },
+  boss: { icon: '👑', name: '보스 특효', desc: '보스 · 오우거 · 고블린 왕에게 주는 피해', max: 0.5 },
+  dr: { icon: '🛡', name: '피해 감소', desc: '메가가 받는 피해 감소', max: 0.3 },
+  crit: { icon: '🎯', name: '치명타', desc: '공격이 2배 피해가 될 확률', max: 0.3 },
+  gold: { icon: '💰', name: '처치 골드', desc: '메가가 처치한 고블린 골드 추가', max: 0.5 },
+};
+export const TRAIT_KEYS = Object.keys(MEGA_TRAITS);
+export const traitsOf = p => { const t = {}; for (const k of TRAIT_KEYS) t[k] = Math.max(0, Math.min(MEGA_TRAITS[k].max, +(p?.megaTr?.[k]) || 0)); return t; };
+// 상한에 닿은 특성은 빼고 추첨 · 2~5%p 균등 (상한을 넘는 만큼은 잘림)
+export function rollTrait(p, rnd = Math.random) {
+  const cur = traitsOf(p), pool = TRAIT_KEYS.filter(k => cur[k] < MEGA_TRAITS[k].max - 1e-9), keys = pool.length ? pool : ['atk'];
+  const k = keys[Math.min(keys.length - 1, Math.floor(rnd() * keys.length))], v = (2 + Math.min(3, Math.floor(rnd() * 4))) / 100;
+  const nv = Math.min(MEGA_TRAITS[k].max, Math.round((cur[k] + v) * 100) / 100);
+  p.megaTr = { ...cur, [k]: nv };
+  return { key: k, add: Math.round((nv - cur[k]) * 100), total: Math.round(nv * 100) };
+}
+// 이미 Lv6 이상인 플레이어: 성공했던 단계만큼 1회 소급 (megaTrRetro)
+export function retroTraits(p, rnd = Math.random) {
+  if (p.megaTrRetro) return [];
+  p.megaTrRetro = 1; const out = [];
+  for (let l = TRAIT_FROM; l <= megaUpLv(p); l++) out.push(rollTrait(p, rnd));
+  return out;
+}
 export function buyMegaUp(p, rnd = Math.random()) {
   if ((p.crystals | 0) < MEGA_UP.cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${MEGA_UP.cost} 필요)` };
   const lv = megaUpLv(p), rate = megaUpRate(p);
   p.crystals -= MEGA_UP.cost;
-  if (rnd < rate) { p.megaUp = lv + 1; p.megaFail = 0; return { ok: true, success: true, rate, msg: `✨ 메가 강화 성공! Lv${lv + 1} (메가 +${Math.round(megaUpBonus(p) * 100)}%)` }; }
+  if (rnd < rate) {
+    p.megaUp = lv + 1; p.megaFail = 0;
+    const trait = lv + 1 >= TRAIT_FROM ? rollTrait(p) : null;
+    return { ok: true, success: true, rate, trait, msg: `✨ 메가 강화 성공! Lv${lv + 1} (메가 +${Math.round(megaUpBonus(p) * 100)}%)${trait ? ` · 🎰 ${MEGA_TRAITS[trait.key].icon} ${MEGA_TRAITS[trait.key].name} +${trait.add}% (합계 ${trait.total}%)` : ''}` };
+  }
   if (lv >= MEGA_UP.rates.length) p.megaFail = Math.min(MEGA_UP.pityMax, (p.megaFail | 0) + 1);
   return { ok: true, success: false, rate, msg: `💥 메가 강화 실패 (Lv${lv} 유지 · 다음 성공률 ${Math.round(megaUpRate(p) * 100)}%)` };
 }
@@ -326,7 +359,8 @@ export function modsOf(p) {
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
     twin: 0.1 * (u.twin || 0),   // v2.38.0 비밀 조합 감각(jsense) 폐지
-    megaMul: 1 + emeraldBonus(p) + megaUpBonus(p),                  // v2.36.0 💚 에메랄드 + v2.42.0 💎 메가 강화: 메가 공격 · 체력
+    megaMul: 1 + emeraldBonus(p) + megaUpBonus(p),
+    ...(() => { const t = traitsOf(p); return { megaAtkT: 1 + t.atk, megaHpT: 1 + t.hp, megaTr: { boss: t.boss, dr: t.dr, crit: t.crit, gold: t.gold } }; })(),   // v2.72.0 🎰 메가 특성                  // v2.36.0 💚 에메랄드 + v2.42.0 💎 메가 강화: 메가 공격 · 체력
   };
 }
 

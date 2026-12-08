@@ -311,7 +311,7 @@ function applySlimeMods(s, sl) {
 }
 // 게임 중 강화를 사면 즉시 반영 (필드 슬라임 재계산·회복, 거점 체력 증가분 추가)
 // 메가 공격 배율 = 강화 공격(골드×환생) × 속성 연구(메가 속성 평균) · 체력 배율 = 강화 체력
-export const megaAtkMul = (mods, attrs) => (mods.atk || 1) * (mods.megaMul || 1) * (attrs.length ? attrs.reduce((a, k) => a + ((mods.attrAtk || {})[k] || 1), 0) / attrs.length : 1);   // v2.36.0 에메랄드 포함
+export const megaAtkMul = (mods, attrs) => (mods.atk || 1) * (mods.megaMul || 1) * (mods.megaAtkT || 1) * (attrs.length ? attrs.reduce((a, k) => a + ((mods.attrAtk || {})[k] || 1), 0) / attrs.length : 1);   // v2.36.0 에메랄드 포함
 export function allMegas(s) {
   const out = [...s.megas];
   for (const st of s.floorStore || []) if (st) out.push(...st.megas);
@@ -327,7 +327,7 @@ export function setMods(s, mods) {
   // v2.26.9: 이미 만든 메가(쉬는 층 포함)에도 강화 반영. 이전 배율로 나눠 기본값을 구한 뒤 새 배율을 곱함
   // 체력은 받은 피해를 유지한 채 최대 체력 증가분만큼 더함 (줄어들면 현재 체력은 최대치로 제한)
   for (const m of allMegas(s)) {
-    const oa = megaAtkMul(oldMods, m.attrs), na = megaAtkMul(s.mods, m.attrs), oh = (oldMods.hp || 1) * (oldMods.megaMul || 1), nh = (s.mods.hp || 1) * (s.mods.megaMul || 1);
+    const oa = megaAtkMul(oldMods, m.attrs), na = megaAtkMul(s.mods, m.attrs), oh = (oldMods.hp || 1) * (oldMods.megaMul || 1) * (oldMods.megaHpT || 1), nh = (s.mods.hp || 1) * (s.mods.megaMul || 1) * (s.mods.megaHpT || 1);
     if (oa !== na) m.atk = m.atk / oa * na;
     if (oh !== nh) { const mx = Math.max(1, Math.round(m.maxhp / oh * nh)); m.hp = Math.max(1, Math.min(mx, m.hp + (mx - m.maxhp))); m.maxhp = mx; }
   }
@@ -624,7 +624,7 @@ export function makeMega(s, list) {
     const e = EL[src.key];
     mega = {
       id: s.nextId++, kind: 'mega', key: src.key + 'M', label: e.label || src.key, name: `메가 ${e.name}`, els: [src.key], attrs: [e.attr], lv: 6,
-      maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp * (s.mods.megaMul || 1)), atk: e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1) * (s.mods.megaMul || 1),
+      maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp * (s.mods.megaMul || 1) * (s.mods.megaHpT || 1)), atk: e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1) * (s.mods.megaMul || 1) * (s.mods.megaAtkT || 1),
       def: e.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: [e.st], color: e.color, zx, zy, cd: 0, sealed: 0,
       fx: e.fx ? { ...e.fx } : null,   // v2.66.0 원소 고유 효과 (티타늄 피해 감소 등) 계승
     };
@@ -633,7 +633,7 @@ export function makeMega(s, list) {
     const research = src.attrs.reduce((a, at) => a + (s.mods.attrAtk[at] || 1), 0) / src.attrs.length;
     mega = {
       id: s.nextId++, kind: 'mega', combo: true, artKey: src.key, key: src.key + 'M', label: src.label, name: `메가 ${src.name}`, els: src.els, attrs: src.attrs, lv: 6,
-      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1),
+      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1) * (s.mods.megaHpT || 1)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1) * (s.mods.megaAtkT || 1),
       def: b.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: src.status, pierce: !!src.pierce, color: src.color, zx, zy, cd: 0, sealed: 0,
       fx: src.fx ? { ...src.fx } : null, healAura: src.healAura || 0,   // v2.66.0 특수 능력 전부 계승 (자해 패널티는 제외)
     };
@@ -1097,7 +1097,8 @@ function hitSlime(s, g, t, raw, ranged = false) {
   if (f.dodge && s.rng() < f.dodge) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
   const th = (ranged && f.thornsRanged) || f.thorns;
   if (th && !g.dead) hurt(s, g, raw * th);
-  return Math.max(1, Math.round(raw * (1 - (f.guard || 0)) - t.def));
+  const dr = t.kind === 'mega' ? (s.mods.megaTr?.dr || 0) : 0;   // v2.72.0 🎰 메가 특성: 피해 감소
+  return Math.max(1, Math.round(raw * (1 - (f.guard || 0)) * (1 - dr) - t.def));
 }
 const rowSlimes = (s, y) => { const out = []; for (let z = 0; z < CFG.D; z++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x]) out.push(s.cells[z][y][x]); return out; };
 
@@ -1222,7 +1223,7 @@ function actMega(s, m) {
     .sort((a, b) => b.idx - a.idx).slice(0, CFG.MEGA_MAX_TARGETS);
   if (!targets.length || m.sealed > 0) return;
   m.cd++;
-  const fx = m.fx || {};
+  const fx = m.fx || {}, tr = s.mods.megaTr || {};
   let base = 1;
   if (fx.union) base *= 1 + fx.union * distinctKeys(s);
   if (fx.auraJoke && megaJokeNear(s, m)) base *= 1 + fx.auraJoke;
@@ -1238,9 +1239,13 @@ function actMega(s, m) {
       if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];
       if (fx.focus) mul *= 1 + fx.focus * m.focus[g.id];
       if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;
+      if (tr.boss && isBossGob(s, g)) mul *= 1 + tr.boss;                  // v2.72.0 🎰 보스 특효
+      const crit = tr.crit && s.rng() < tr.crit; if (crit) mul *= 2;      // v2.72.0 🎰 치명타
       hurt(s, g, Math.max(1, Math.round(m.atk * aff * mul - (m.pierce ? 0 : effDef(s, g)))), aff);
+      if (crit) s.fx.push({ k: 'crit', idx: g.idx });
       if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) hurt(s, g, g.hp + 1);
       if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);
+      if (g.dead && tr.gold && !g.trGold) { g.trGold = true; s.gold += goldFor(s, (g.leak + 1) * tr.gold); }   // v2.72.0 🎰 처치 골드
     }
     if (g.dead) continue;
     for (const st of m.status) {

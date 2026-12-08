@@ -3,6 +3,7 @@ import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKE
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
+  MEGA_TRAITS, TRAIT_KEYS, TRAIT_FROM, traitsOf, EMERALD_STEP,
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
@@ -48,7 +49,7 @@ function chDebuffText(id) {
   return [d.drop > 1 && `⏳ 지급 ${pctTxt(d.drop, true)} 느림`, d.slimeHp < 1 && `💔 슬라임 체력 ${pctTxt(d.slimeHp)}`, d.baseHp < 1 && `🏰 거점 ${pctTxt(d.baseHp)}`, d.atk < 1 && `🗡 슬라임 공격 ${pctTxt(d.atk)}`].filter(Boolean).join(' · ');
 }
 const EM_IMG = '<img class="emi" src="assets/emerald.png" alt="에메랄드">';   // v2.69.0 💚 에메랄드 (칭호 교환용)
-// v2.68.0 👑 칭호 (에메랄드 대체): 칭호 1개(단계 1) = 메가 공격 · 체력 +5% (합산 최대 +30%)
+// v2.68.0 👑 칭호 (에메랄드 대체): 칭호 1단계 = 메가 공격 · 체력 +2% (v2.72.0, 중복 제한 없음 · 합산 최대 +30%)
 const myTitleCode = () => titleCode(PROF.titleOn, titleLv(PROF, PROF.titleOn));
 // v2.70.0 👑 랭킹 칭호: titles/{uid} → 없으면 기록에 함께 저장된 칭호 · 내 줄은 지금 장착한 칭호
 let TTLS = { byUid: {}, byNick: {} };
@@ -77,7 +78,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.71.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.72.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -763,7 +764,9 @@ function showUpgrades(tab = 'up', after = null) {
         const lv = megaUpLv(PROF), rate = megaUpRate(PROF), hi = lv >= MEGA_UP.rates.length, f = PROF.megaFail | 0;
         return `<div class="megaup"><div class="uprow"><span class="ic">🌀</span><span class="tx"><b>메가 강화 Lv${lv}</b><span>메가 공격 · 체력 +${Math.round(megaUpBonus(PROF) * 100)}%${emeraldBonus(PROF) ? ` <small>(👑 칭호 +${Math.round(emeraldBonus(PROF) * 100)}% 별도)</small>` : ''}</span></span>
           <button class="btn ${PROF.crystals < MEGA_UP.cost ? 'cant' : ''}" id="megaUpBtn">💎 ${MEGA_UP.cost}</button></div>
-          <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%) · <b>성공률 ${Math.round(rate * 100)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +1%p, 최대 ${Math.round((MEGA_UP.high + MEGA_UP.pity * MEGA_UP.pityMax) * 100)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small></div>`;
+          ${(() => { const t = traitsOf(PROF), has = TRAIT_KEYS.filter(k => t[k] > 0);   // v2.72.0 🎰 메가 특성
+            return `<div class="mtraits"><b>🎰 메가 특성</b> <small>Lv${TRAIT_FROM}부터 강화 성공마다 무작위 1개 +2~5%</small><div>${TRAIT_KEYS.map(k => `<span class="${t[k] > 0 ? 'on' : ''}" title="${MEGA_TRAITS[k].desc}${MEGA_TRAITS[k].max < 1 ? ` (최대 ${Math.round(MEGA_TRAITS[k].max * 100)}%)` : ''}">${MEGA_TRAITS[k].icon} ${MEGA_TRAITS[k].name} <b>${Math.round(t[k] * 100)}%</b></span>`).join('')}</div>${has.length ? '' : `<small style="color:var(--sub)">아직 특성이 없습니다.</small>`}</div>`; })()}
+          <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%)${lv + 1 >= TRAIT_FROM ? ' + 🎰 특성 1개' : ''} · <b>성공률 ${Math.round(rate * 100)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +1%p, 최대 ${Math.round((MEGA_UP.high + MEGA_UP.pity * MEGA_UP.pityMax) * 100)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small></div>`;
       })() +
       Object.entries(ATTRS).map(([a, at]) => {
         const lv = PROF.research[a], cost = researchCost(lv);
@@ -1227,9 +1230,14 @@ function questCardHtml() {
     <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 (레이드가 열리기 전에는 챕터 3회만)  하루 도장 1개, 도장 5개마다 박스 1개. 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 · 하루가 지나도 도장은 유지됩니다.</p></details></div>`;
 }
 function showHome() {
+  if (Array.isArray(PROF.megaTrNew) && PROF.megaTrNew.length) {   // v2.72.0 🎰 메가 특성 소급 안내 (한 번)
+    const got = PROF.megaTrNew; delete PROF.megaTrNew; saveProf(true); pushStats(true);
+    showModal('🎰 메가 특성 지급', `<p>메가 강화 <b>Lv${TRAIT_FROM} 이상</b>에 성공했던 단계만큼 특성을 드립니다.</p><p class="grantlist"><b>${got.map(g => `${MEGA_TRAITS[g.key].icon} ${MEGA_TRAITS[g.key].name} +${g.add}%`).join('<br>')}</b></p><p style="color:var(--sub)">⬆ 강화 → 연구 탭 메가 강화에서 확인할 수 있습니다.</p>`, { okText: '받기', onOk: showHome });
+    return;
+  }
   if (PROF.t50Retro > 0 && !PROF.t50RetroSeen) {   // v2.70.1 소급 지급 안내 (한 번)
     PROF.t50RetroSeen = true; saveProf(true); pushStats(true);
-    showModal('👑 칭호 지급', `<p>무한의 탑 <b>50층 이상</b> 기록을 가진 플레이어에게 칭호를 드립니다.</p><p class="grantlist"><b>🗼 탑 50층 돌파자</b></p><p style="color:var(--sub)">메가 슬라임 공격 · 체력 +5% (칭호 합계 최대 +30%) · 홈 아이디를 누르면 칭호 보관함</p>`, { okText: '받기', onOk: showHome });
+    showModal('👑 칭호 지급', `<p>무한의 탑 <b>50층 이상</b> 기록을 가진 플레이어에게 칭호를 드립니다.</p><p class="grantlist"><b>🗼 탑 50층 돌파자</b></p><p style="color:var(--sub)">메가 슬라임 공격 · 체력 +${Math.round(EMERALD_STEP * 100)}% (칭호 합계 최대 +30%) · 홈 아이디를 누르면 칭호 보관함</p>`, { okText: '받기', onOk: showHome });
     return;
   }
   const open = unlocked(), towerOpen = towerUnlocked(), raidOn = raidUnlocked(), cleared = chaptersCleared();
@@ -1287,12 +1295,12 @@ function showTitles(after = showHome, got = null) {
   const fixed = FIXED_TITLES.filter(t => !t.hidden || titleLv(PROF, t.id)).map(row).join('');
   const mine = RANDOM_TITLES.filter(t => titleLv(PROF, t.id));
   const gotLine = got ? `<p class="ttlgot">🎉 <b>${escHtml(got.name)}</b> ${got.first ? '획득!' : '단계 상승!'}</p>` : '';
-  showModal('👑 칭호 보관함', `${gotLine}<p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +5% · 같은 칭호는 ${TITLE_EFF_MAX}단계까지 · 최대 +${cap}%)</small></p>
+  showModal('👑 칭호 보관함', `${gotLine}<p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호도 계속 쌓임 · 최대 +${cap}%)</small></p>
     <div class="emtrade">${EM_IMG} 에메랄드 <b>${em}</b>개<button class="btn sm${em < EM_TRADE ? ' cant' : ''}" id="tTrade"${em < EM_TRADE ? ' disabled' : ''}>칭호 뽑기 (${EM_IMG} ${EM_TRADE})</button></div>
     <div class="ttllist">${fixed}</div>
     <h4 class="ttlh">${EM_IMG} 교환 칭호 <small>${mine.length}/${RANDOM_TITLES.length}</small></h4>
     <div class="ttllist">${mine.length ? mine.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">에메랄드로 무작위 칭호를 뽑아 보세요. 아직 없는 칭호가 먼저 나옵니다.</p>'}</div>
-    <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 효과는 칭호마다 ${TITLE_EFF_MAX}단계까지, 단계 표시는 계속 오릅니다. 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
+    <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 같은 칭호도 단계마다 효과가 쌓입니다 (합계 최대 +${cap}%). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
   document.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { PROF.titleOn = b.dataset.ttl; saveProf(true); pushStats(true); closeModal(); showTitles(after); }; });   // pushStats → ☁ 저장 + 👑 랭킹 칭호
   $('tTrade').onclick = () => {
     const r = tradeEmerald(PROF, secureRnd);
@@ -1561,6 +1569,7 @@ function collectFx() {
     if (f.k === 'stomp') ui.floats.push({ idx: f.idx, text: '쿵!', col: '#e0b07a', t0: now, dx: -14 });
     if (f.k === 'decay') { ui.floats.push({ idx: f.idx, text: '☢붕괴!', col: '#b6ff3a', t0: now, dx: 10 }); ui.puffs.push({ idx: f.idx, t0: now, seed: Math.random() * 6 }); }
     if (f.k === 'block') ui.floats.push({ idx: f.idx, text: '🛡막음', col: '#c9d4f0', t0: now, dx: 8 });
+    if (f.k === 'crit') ui.floats.push({ idx: f.idx, text: '💥치명', col: '#ffb347', t0: now, dx: -8 });   // v2.72.0 🎰 메가 특성 치명타
     if (f.k === 'rail') ui.floats.push({ idx: f.idx, text: '⇢관통', col: '#d8f0ff', t0: now, dx: -10 });
     if (f.k === 'slimeHit') { const i = PATH_IDX.get(`${f.x},${f.y}`); if (i !== undefined) ui.floats.push({ idx: i, text: '▼' + f.v, col: '#ff9a5a', t0: now, dx: (Math.random() - 0.5) * 14 }); }
   }
