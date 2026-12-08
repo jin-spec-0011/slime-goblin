@@ -709,3 +709,13 @@ details.raidmore > summary::-webkit-details-marker { display: none; }
 .mtmore summary { font-size: 12px; color: var(--sub); cursor: pointer; padding: 4px 0; }
 .mtmore > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 @media (max-width: 360px) { .mtmore > div, .mtraits > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* v2.73.4 연구 탭 설명 · 효과 접기 */
+.resintro { display: flex; flex-direction: column; gap: 2px; margin: 0 0 6px; }
+.resintro small { color: var(--sub); font-size: 12px; }
+.ressec { margin: 12px 0 4px; font-size: 15px; color: var(--accent); }
+.resdesc { margin: 0 0 8px; padding-left: 18px; font-size: 12px; color: var(--sub); line-height: 1.55; }
+.resdesc b { color: var(--text); }
+details.mtraits { margin-top: 8px; }
+details.mtraits > summary { cursor: pointer; font-weight: 800; font-size: 13px; padding: 6px 0; list-style-position: inside; }
+details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-left: 4px; }

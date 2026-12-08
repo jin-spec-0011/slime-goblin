@@ -79,7 +79,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.73.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.73.4'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -750,6 +750,8 @@ function showModal(title, html, opts = {}) {
 }
 
 // ---------- 강화 화면 (강화 / 연구 / 환생) ----------
+// v2.73.4 강화된 효과 접기 상태 (기기별 기억)
+const mtOpen = () => { try { return localStorage.getItem('esd-mtfold') !== '0'; } catch { return true; } };
 function showUpgrades(tab = 'up', after = null) {
   const tabs = `<div class="tabs">${[['up', '⬆ 강화'], ['res', '💎 연구'], ['pre', '🔮 환생']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
   let body = '';
@@ -760,16 +762,28 @@ function showUpgrades(tab = 'up', after = null) {
         <button class="btn ${max || lk || PROF.gold < cost ? 'cant' : ''}" data-buy="${k}">${max ? '최대' : lk ? '🔒' : `💰 ${fmt(cost)}`}</button></div>`;
     }).join('');
   } else if (tab === 'res') {
-    body = `<p style="color:var(--sub)">💎 ${fmt(PROF.crystals)} 보유 · 속성 연구 1레벨당 그 속성 슬라임 공격 +${Math.round(RESEARCH_PER * 100)}%. 원소 결정은 챕터 클리어, 탑 5층마다, 비밀 족보 첫 발견으로 얻습니다.</p>` +
-      (() => {   // v2.42.0 💎 메가 강화 (확률)
+    // v2.73.4 연구 탭 정리: ① 메가 강화 + 효과 강화 ② 속성 강화 (설명 · 강화된 효과 접기)
+    const resTxt = Object.entries(ATTRS).map(([, at]) => at.icon + at.label).join(' ');
+    body = `<div class="resintro"><b>💎 ${fmt(PROF.crystals)} 보유</b><small>원소 결정은 챕터 클리어, 탑 5층마다, 비밀 족보 첫 발견으로 얻습니다.</small></div>` +
+      (() => {   // v2.42.0 💎 메가 강화 (확률) + v2.73.0 🎰 효과 강화
         const lv = megaUpLv(PROF), rate = megaUpRate(PROF), hi = lv >= MEGA_UP.rates.length, f = PROF.megaFail | 0;
-        return `<div class="megaup"><div class="uprow"><span class="ic">🌀</span><span class="tx"><b>메가 강화 Lv${lv}</b><span>메가 공격 · 체력 +${Math.round(megaUpBonus(PROF) * 100)}%${emeraldBonus(PROF) ? ` <small>(👑 칭호 +${Math.round(emeraldBonus(PROF) * 100)}% 별도)</small>` : ''}</span></span>
+        const tr = Object.entries(PROF.slimeTr || {}).sort((x, y) => y[1] - x[1]), tot = tr.reduce((x, [, n]) => x + n, 0);
+        const chip = ([k, n]) => `<span class="on" title="${escHtml(traitName(k))} ${escHtml(traitEffect(k))} +${Math.round(SLIME_TR_STEP * n * 100)}%"><i>${escHtml(traitName(k))} <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></i><em>${escHtml(traitEffect(k) || '고유 능력')}</em></span>`;
+        return `<h4 class="ressec">🌀 메가 강화 + 🎰 효과 강화</h4>
+          <ul class="resdesc"><li>💎 ${MEGA_UP.cost}개로 도전 · 성공하면 <b>메가 공격 · 체력 +${Math.round(MEGA_UP.step * 100)}%</b></li>
+          <li><b>Lv${TRAIT_FROM}부터</b> 성공할 때마다 전체 슬라임 ${TRAIT_POOL.length}종 중 <b>무작위 1종의 효과 +${Math.round(SLIME_TR_STEP * 100)}%</b> (같은 슬라임이 또 뽑히면 계속 쌓임)</li>
+          <li>화상 · 독 · 연쇄 · 폭발 → <b>피해</b> · 감속 · 질식 · 빙결 · 기절 → <b>지속 시간</b> · 방깎 → <b>효과량</b> · 회피 · 피해 감소 · 회복 등 → <b>특수 능력</b></li>
+          <li>강화된 효과는 그 슬라임과 그 슬라임의 메가에 적용됩니다. (재료 슬라임에는 적용 안 됨)</li></ul>
+          <div class="megaup"><div class="uprow"><span class="ic">🌀</span><span class="tx"><b>메가 강화 Lv${lv}</b><span>메가 공격 · 체력 +${Math.round(megaUpBonus(PROF) * 100)}%${emeraldBonus(PROF) ? ` <small>(👑 칭호 +${Math.round(emeraldBonus(PROF) * 100)}% 별도)</small>` : ''}</span></span>
           <button class="btn ${PROF.crystals < MEGA_UP.cost ? 'cant' : ''}" id="megaUpBtn">💎 ${MEGA_UP.cost}</button></div>
-          ${(() => { const tr = Object.entries(PROF.slimeTr || {}).sort((a, b) => b[1] - a[1]), tot = tr.reduce((a, [, n]) => a + n, 0);   // v2.73.0 🎰 슬라임 고유 특성
-            return `<div class="mtraits"><b>🎰 슬라임 특성 강화</b> <small>Lv${TRAIT_FROM}부터 강화 성공마다 전체 ${TRAIT_POOL.length}종 중 무작위 1종 고유 능력 +${Math.round(SLIME_TR_STEP * 100)}%</small>${tr.length ? (() => { const chip = ([k, n]) => `<span class="on" title="${escHtml(traitName(k))} ${escHtml(traitEffect(k))} +${Math.round(SLIME_TR_STEP * n * 100)}%"><i>${escHtml(traitName(k))} <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></i><em>${escHtml(traitEffect(k) || '고유 능력')}</em></span>`;   // v2.73.3 무엇이 강해졌는지 표시
-              return `<div>${tr.slice(0, 9).map(chip).join('')}</div>${tr.length > 9 ? `<details class="mtmore"><summary>외 ${tr.length - 9}종 더 보기 · 총 ${tot}회</summary><div>${tr.slice(9).map(chip).join('')}</div></details>` : `<small style="color:var(--sub)">총 ${tot}회</small>`}`; })() : `<small style="color:var(--sub);display:block">아직 강화된 슬라임이 없습니다.</small>`}</div>`; })()}
-          <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%)${lv + 1 >= TRAIT_FROM ? ' + 🎰 특성 1개' : ''} · <b>성공률 ${Math.round(rate * 100)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +1%p, 최대 ${Math.round((MEGA_UP.high + MEGA_UP.pity * MEGA_UP.pityMax) * 100)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small></div>`;
+          <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%)${lv + 1 >= TRAIT_FROM ? ' + 🎰 효과 1종' : ''} · <b>성공률 ${Math.round(rate * 100)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +1%p, 최대 ${Math.round((MEGA_UP.high + MEGA_UP.pity * MEGA_UP.pityMax) * 100)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small>
+          <details class="mtraits" id="mtFold"${mtOpen() ? ' open' : ''}><summary>🎰 강화된 효과 보기 <small>${tr.length}종 · 총 ${tot}회</small></summary>
+          ${tr.length ? `<div>${tr.map(chip).join('')}</div>` : `<small style="color:var(--sub);display:block">아직 강화된 효과가 없습니다. 메가 강화 Lv${TRAIT_FROM}부터 성공하면 생깁니다.</small>`}</details></div>`;
       })() +
+      `<h4 class="ressec">⚔ 속성 강화 (속성 연구)</h4>
+      <ul class="resdesc"><li>1레벨당 그 속성 슬라임 <b>공격 +${Math.round(RESEARCH_PER * 100)}%</b> · 비용 💎 (현재 레벨 + 1)개 · 성공률 100%</li>
+      <li>속성 8종: ${resTxt}</li>
+      <li>조합 슬라임은 가진 속성들의 연구 레벨 <b>평균</b>이 적용됩니다. (효과 강화가 아니라 공격력 강화)</li></ul>` +
       Object.entries(ATTRS).map(([a, at]) => {
         const lv = PROF.research[a], cost = researchCost(lv);
         return `<div class="uprow"><span class="ic">${at.icon}</span><span class="tx"><b>${at.label} 연구 Lv${lv}</b><span>공격 +${Math.round(lv * RESEARCH_PER * 100)}%</span></span>
@@ -790,6 +804,7 @@ function showUpgrades(tab = 'up', after = null) {
   const reopen = (r, t2) => { ui.msg = r.msg; if (r.ok) { saveProf(true); setMods(ui.g, modsOf(PROF)); } closeModal(); showUpgrades(t2, after); };
   for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => reopen(buyUpgrade(PROF, b.dataset.buy), 'up');
   for (const b of document.querySelectorAll('[data-res]')) b.onclick = () => reopen(buyResearch(PROF, b.dataset.res), 'res');
+  const mtf = document.getElementById('mtFold'); if (mtf) mtf.addEventListener('toggle', () => { try { localStorage.setItem('esd-mtfold', mtf.open ? '1' : '0'); } catch { /* 저장 불가: 무시 */ } });
   const mub = document.getElementById('megaUpBtn');
   if (mub) mub.onclick = async () => {   // v2.49.0 결과는 먼저 확정 · 저장하고, 연출을 보여 준 뒤 화면을 갱신 (설정 '이펙트 넘기기'로 생략 가능)
     if (mub.disabled) return; mub.disabled = true;
