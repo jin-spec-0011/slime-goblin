@@ -76,7 +76,7 @@ export const PART_DAYS = 3, PART_MUL = 10;
 //   전투력과 무관한 확률이라 하위 플레이어도 큰 보상을 노릴 수 있고, 기대값은 작게 잡아 밸런스를 지킨다.
 //   골드는 💰 기본(누적 접속일 반영)의 배수 · 탑 조각 10개 = 환생 기회 1회 · 레시피 조각은 아직 없는 레시피 중 무작위
 export const BOX_TABLE = [   // w = 확률(%) — 합계 100
-  { id: 'gold1', w: 18, kind: 'gold', mul: 5, label: '💰 골드 소' },
+  { id: 'gold1', w: 17.5, kind: 'gold', mul: 5, label: '💰 골드 소' },   // v2.68.0 18 → 17.5 (칭호 0.5%)
   { id: 'gold2', w: 12, kind: 'gold', mul: 10, label: '💰 골드 중' },
   { id: 'gold3', w: 5, kind: 'gold', mul: 30, label: '💰 골드 대박' },
   { id: 'frag3', w: 12, kind: 'frag', n: 3, label: '🧩 탑 조각 +3' },
@@ -87,12 +87,13 @@ export const BOX_TABLE = [   // w = 확률(%) — 합계 100
   { id: 'dia5', w: 9, kind: 'crystals', n: 5, label: '💎 다이아 +5' },
   { id: 'dia10', w: 5, kind: 'crystals', n: 10, label: '💎 다이아 +10' },
   { id: 'dia20', w: 1, kind: 'crystals', n: 20, label: '💎 다이아 +20' },
+  { id: 'title', w: 0.5, kind: 'title', n: 1, label: '👑 칭호: 행운의 상자' },   // v2.68.0
 ];
 // rnd: 0~1 난수 함수 · base: 💰 기본 (goldBase) → { id, label, gold, crystals, rpiece, frag }
 export function rollBox(rnd = Math.random, base = 10000) {
   let x = rnd() * BOX_TABLE.reduce((a, r) => a + r.w, 0), pick = BOX_TABLE[BOX_TABLE.length - 1];
   for (const r of BOX_TABLE) { if (x < r.w) { pick = r; break; } x -= r.w; }
-  const out = { id: pick.id, label: pick.label, gold: 0, crystals: 0, rpiece: 0, frag: 0 };
+  const out = { id: pick.id, label: pick.label, gold: 0, crystals: 0, rpiece: 0, frag: 0, title: 0 };
   if (pick.kind === 'gold') { out.gold = Math.round(base * pick.mul); out.label = `${pick.label} ${out.gold.toLocaleString()}`; }
   else out[pick.kind] = pick.n;
   return out;

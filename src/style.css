@@ -665,3 +665,17 @@ details.raidmore > summary::-webkit-details-marker { display: none; }
 .cx-card .cx-badge { position: absolute; top: 4px; right: 6px; font-style: normal; font-size: 10px; color: var(--sub); }
 .cx-card.cx-made .cx-badge { color: #6be08a; }
 .cx-card.cx-new .cx-img { filter: grayscale(.6) brightness(.8); }
+/* v2.68.0 👑 칭호 */
+.acct .who { background: none; border: 0; color: inherit; font: inherit; padding: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; text-align: left; cursor: pointer; min-width: 0; }
+.acct .who:active { opacity: .7; }
+.ttl { display: inline-block; font-size: 11px; font-weight: 700; color: #ffd76a; background: #3a2f12; border: 1px solid #8a6d1f; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.ttlsum { margin: 0 0 8px; }
+.ttlsum b { color: var(--accent); }
+.ttllist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.ttlrow { display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.ttlrow.on { border-color: #c9a227; }
+.ttlrow.lock { opacity: .55; }
+.ttlrow .ic { font-size: 22px; width: 28px; text-align: center; }
+.ttlrow .tx { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.ttlrow .tx small { color: var(--sub); font-size: 12px; }
+.ttlrow .eq { font-size: 12px; color: #ffd76a; white-space: nowrap; }

@@ -7,7 +7,7 @@ import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
-import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp } from './meta.js';
+import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, TITLES } from './meta.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -170,7 +170,7 @@ function progressRows(p) {
   const a = act7[p.uid], g = p.grant;
   const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.boxes && `📦${g.boxes}`, g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
   return `<span>🗺 챕터 <b>${d(s.chCleared)}/10</b>${s.chOpen ? ` <small>(열림 ${s.chOpen})</small>` : ''}</span><span>📜 레시피 <b>${d(s.recipes)}/39</b> <small>조각 ${d(s.rpiece)}개</small></span>
-    <span>💚 <b>${d(s.emerald)}</b> · 🌀 메가 <b>Lv${d(s.megaUp)}</b> · 🔁 환생 <b>${d(s.prestiges)}</b></span><span>🧩 기회 <b>${d(s.preChance)}</b> <small>조각 ${d(s.frag)}/10</small></span>
+    <span>👑 칭호 <b>${d(s.emerald)}</b>단계 · 🌀 메가 <b>Lv${d(s.megaUp)}</b> · 🔁 환생 <b>${d(s.prestiges)}</b></span><span>🧩 기회 <b>${d(s.preChance)}</b> <small>조각 ${d(s.frag)}/10</small></span>
     <span>📅 접속 <b>${d(s.att)}일</b></span><span>⬆ 강화 <b>${d(s.upSum)}</b> · 🔥 <b>${d(s.burn)}</b></span>
     <span>⏱ 7일 <b>${a ? mins(a.sec) : '-'}</b> · ⚔ <b>${a ? a.raid : 0}회</b></span><span>☁ 저장 <b>${s.cloudAt ? fmtTime(s.cloudAt) : '-'}</b></span>
     <span class="full">${questText(s, has)}</span><span class="full">${gtxt}</span>`;
@@ -193,6 +193,7 @@ function renderPlayers() {
       <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button><button class="sm warn" data-act="del" type="button">🗑 삭제</button></div>
       <div class="gpanel hidden">
         <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>📦 박스<input data-f="boxes" type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="0"></label></div>
+        <div class="g3 gt"><label>👑 칭호<select data-f="title"><option value="">지급 안 함</option>${TITLES.map(t => `<option value="${t.id}"${t.id === 'gm' ? ' selected' : ''}>${t.icon} ${esc(t.name)}</option>`).join('')}</select></label><label>👑 단계 수<input data-f="titleN" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="0"></label></div>
         <label class="chk"><input data-f="raid" type="checkbox"> ⚔ 오늘 레이드 도전 3회 다시 채우기</label>
         <label>메시지 <small>플레이어에게 표시 · 60자</small><input data-f="memo" maxlength="60" placeholder="예: 오류 보상입니다"></label>
         <div class="row"><button class="go sm" data-act="send" type="button">보내기</button><button class="sm" data-act="close" type="button">닫기</button></div>
@@ -240,13 +241,14 @@ $('pList').addEventListener('click', async e => {
   if (b.dataset.act === 'close') { panel.classList.add('hidden'); return; }
   const f = k => card.querySelector(`[data-f="${k}"]`);
   const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, boxes: +f('boxes').value || 0, raid: f('raid').checked, memo: f('memo').value };
+  const tid = f('title').value, tn = Math.floor(+f('titleN').value || 0); if (tid && tn) g.titles = { [tid]: tn };   // v2.68.0 👑 칭호 (1단계 = 메가 +5%, 합산 최대 +30%)
   const nick = players.find(p => p.uid === card.dataset.uid)?.nick || '';
   if (!confirmTwice(b, `${nick}에게 보낼까요?`)) return;
   b.disabled = true; out.textContent = '보내는 중…'; out.classList.add('ok');
   const r = await sendGrant(acc, card.dataset.uid, g); if (r.account) keep(r.account); restore(b);
   out.classList.toggle('ok', !!r.ok);
   out.textContent = r.ok ? `보냈습니다${r.merged ? ' (받기 전 지급과 합산)' : ''}. 플레이어가 홈 화면에서 받습니다.` : r.msg;
-  if (r.ok) card.querySelectorAll('.gpanel input').forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = ''; });
+  if (r.ok) card.querySelectorAll('.gpanel input').forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = ''; });   // 칭호 선택(select)은 유지
 });
 $('pReload').onclick = () => loadPlayers(true);
 $('pSearch').addEventListener('input', renderPlayers);
@@ -395,7 +397,7 @@ async function showRewards() {
       <tr><td>클리어 💎</td><td class="num">${c.crystals} (직접 지휘 ${c.crystalsManual})</td></tr>
       <tr><td>오우거 · 폭식 처치</td><td class="num">💎1씩 + 처치 💰×20</td></tr>
       <tr><td>📜 레시피 조각 (승리 시)</td><td class="num">${c.recipePct}%</td></tr>
-      ${c.emerald ? `<tr><td>💚 에메랄드 (환생 주기당 첫 클리어)</td><td class="num">메가 +${c.emerald.step * 100}% (최대 ${c.emerald.max * 100}%)</td></tr>` : ''}
+      ${c.emerald ? `<tr><td>👑 칭호 '챕터 10 정복자' (환생 주기당 첫 클리어)</td><td class="num">메가 +${c.emerald.step * 100}% (최대 ${c.emerald.max * 100}%)</td></tr>` : ''}
       </tbody></table>
       <div class="scroll" style="margin-top:8px"><table><thead><tr><th>라운드</th>${c.rounds.map(r => `<th class="num">${r.round}</th>`).join('')}</tr></thead><tbody><tr><td>클리어 💰</td>${c.rounds.map(r => `<td class="num">${r.gold.toLocaleString()}</td>`).join('')}</tr></tbody></table></div>`;
   } else if (k === 'tower') {

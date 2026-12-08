@@ -1064,6 +1064,27 @@ for (const c of CHAPTERS) {
   makeMega(g, cells.map(([x, y]) => ({ x, y, z: 0 }))); makeMega(g2, cells.map(([x, y]) => ({ x, y, z: 0 })));
   t('에메랄드: 메가 공격 · 체력 ×1.3 반영', g.megas[0] && g2.megas[0] && Math.abs(g.megas[0].atk / g2.megas[0].atk - 1.3) < 0.01 && Math.abs(g.megas[0].maxhp / g2.megas[0].maxhp - 1.3) < 0.02);
 }
+{ // v2.68.0 👑 칭호 (에메랄드 대체)
+  const p = META.newProfile();
+  t('칭호: 새 프로필은 없음 · 메가 ×1', META.titleCount(p) === 0 && p.titleOn === '' && META.modsOf(p).megaMul === 1);
+  const r = META.grantTitle(p, 'ch10');
+  t('칭호: 지급 → 단계 1 · 자동 장착 · 메가 +5%', r.first && r.lv === 1 && p.titleOn === 'ch10' && Math.abs(META.modsOf(p).megaMul - 1.05) < 1e-9);
+  META.grantTitle(p, 'ch10'); META.grantTitle(p, 't50');
+  t('칭호: 같은 칭호 재획득 = 단계 상승 (Ⅱ) · 장착 유지', META.titleLv(p, 'ch10') === 2 && p.titleOn === 'ch10' && META.titleName('ch10', 2).endsWith('Ⅱ') && META.titleCount(p) === 3);
+  META.grantTitle(p, 'luck', 5);
+  t('칭호: 효과는 합계 단계 기준 최대 +30%', META.titleCount(p) === 8 && Math.abs(META.modsOf(p).megaMul - 1.3) < 1e-9);
+  t('칭호: 잘못된 id · 0개 지급 무시', META.grantTitle(p, 'nope') === null && META.grantTitle(p, 'gm', 0) === null);
+  p.emeraldCycle = true; p.t50Cycle = true; p.t100Cycle = true; p.towerBest = 20; META.prestige(p);
+  t('칭호: 환생하면 챕터10 · 탑50 · 탑100 회차 지급만 초기화 (칭호 유지)', !p.emeraldCycle && !p.t50Cycle && !p.t100Cycle && META.titleCount(p) === 8);
+  const old = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, emerald: 3 }) });
+  t('칭호: 예전 에메랄드 3개 → 챕터 10 정복자 Ⅲ 이관', META.titleLv(old, 'ch10') === 3 && old.titleOn === 'ch10' && Math.abs(META.modsOf(old).megaMul - 1.15) < 1e-9);
+  const bad = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { ch10: 2, hack: 50, t50: -3 }, titleOn: 'hack' }) });
+  t('칭호: 불러올 때 모르는 칭호 · 음수 제거, 장착 보정', JSON.stringify(bad.titles) === '{"ch10":2}' && bad.titleOn === 'ch10' && bad.emerald === 2);
+  const v = ON.validGrant({ titles: { gm: 2 } });
+  t('운영자 지급: 칭호만 보내도 OK', v.ok && v.grant.titles.gm === 2);
+  t('운영자 지급: 모르는 칭호 · 범위 밖 거부', !ON.validGrant({ titles: { hack: 1 } }).ok && !ON.validGrant({ titles: { gm: 11 } }).ok && !ON.validGrant({ titles: { gm: 0 } }).ok);
+
+}
 // v2.37.0 챕터 디버프: 1 → 10 점진 · 탑 · 레이드 제외 · 게임 중 강화 후에도 유지
 {
   const { CHAPTER_DEBUFF } = await import('../src/data.js');
@@ -1402,6 +1423,7 @@ for (const c of CHAPTERS) {
 {
   const S = await import('../src/season.js'), M = META;
   t('박스: 확률 합계 100%', S.BOX_TABLE.reduce((a, r) => a + r.w, 0) === 100);
+  t('박스: 👑 칭호 0.5% · 추첨 시 title 1', S.BOX_TABLE.find(r => r.kind === 'title')?.w === 0.5 && S.rollBox(() => 0.9999).title === 1 && S.rollBox(() => 0).title === 0);   // v2.68.0
   let seed = 7; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const N = 200000, cnt = {}; let gold = 0, dia = 0, frag = 0, rp = 0;
   for (let i = 0; i < N; i++) { const b = S.rollBox(rnd, 10000); cnt[b.id] = (cnt[b.id] || 0) + 1; gold += b.gold; dia += b.crystals; frag += b.frag; rp += b.rpiece; }

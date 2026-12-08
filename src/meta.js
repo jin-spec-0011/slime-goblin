@@ -39,6 +39,7 @@ export function newProfile() {
     deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'],
     towerBest: 0, totalGold: 0, goldRate: 0, lastSeen: Date.now(),
     codex: [], codexTier: 0,   // v2.65.0 도감 완성도: 만들어 본(필드에 나온) 슬라임 키 · 받은 20% 단계 수
+    titles: {}, titleOn: '', t50Cycle: false, t100Cycle: false,   // v2.68.0 👑 칭호
   };
 }
 // v2.65.0 도감 완성도 보상: 20%마다 박스 10개 (최대 5단계 = 50개)
@@ -71,6 +72,7 @@ export function loadProfile(storage) {
     for (const sym of DECK_POOL) { if (out.deck.length >= DECK_SIZE) break; if (!out.deck.includes(sym)) out.deck.push(sym); } // 항상 8종
     out.codex = Array.isArray(out.codex) ? [...new Set(out.codex.filter(k => typeof k === 'string'))] : [];
     out.codexTier = Math.max(0, Math.min(5, out.codexTier | 0));
+    sanitizeTitles(out);   // v2.68.0 칭호
     return out;
   } catch { return newProfile(); }
 }
@@ -144,7 +146,7 @@ export function prestige(p) {
   const rec = recordGain(p), ch = chanceGain(p), g = rec + ch;
   if (g <= 0) return { ok: false, msg: p.towerBest < PRESTIGE_MIN_FLOOR ? `무한의 탑 ${PRESTIGE_MIN_FLOOR}층 이상 도달하거나 🧩 환생 기회가 있어야 합니다.` : '탑 최고 기록을 더 올리거나 🧩 환생 기회(탑 조각 10개)를 모으세요.' };
   p.stones += g; p.prestiges++; p.gold = 0; p.stonesFromBest = (p.stonesFromBest || 0) + rec; p.preChance = 0;
-  p.emeraldCycle = false;   // v2.36.0 새 회차: 챕터 10을 다시 깨면 에메랄드 1개 더
+  p.emeraldCycle = false; p.t50Cycle = false; p.t100Cycle = false;   // 새 회차: 챕터 10 · 탑 50층 · 100층 칭호를 다시 받을 수 있음
   for (const k of Object.keys(p.upgrades)) p.upgrades[k] = 0;
   return { ok: true, msg: `환생! 현자의 돌 +${g}`, gain: g };
 }
@@ -167,6 +169,38 @@ export function addFrags(p, n) {
 // v2.36.0 💚 에메랄드: 챕터 10 클리어 시 환생 회차마다 1개 · 1개당 메가 +5%, 최대 +30% · 환생해도 유지
 export const EMERALD_STEP = 0.05, EMERALD_MAX = 0.3;
 export const emeraldBonus = p => Math.min(EMERALD_MAX, EMERALD_STEP * Math.max(0, (p?.emerald | 0)));
+// v2.68.0 👑 칭호: 에메랄드를 '수집하는 칭호'로 변경. 칭호 1단계 = 에메랄드 1개 효과(메가 공격 · 체력 +5%, 합계 최대 +30%)
+//   p.titles = { id: 단계 수 } · p.emerald = 단계 합계(효과 계산 · 운영자 통계 호환) · p.titleOn = 장착한 칭호
+export const TITLES = [
+  { id: 'ch10', icon: '🗺', name: '챕터 10 정복자', how: '챕터 10 클리어 (환생할 때마다 1회)' },
+  { id: 't50', icon: '🗼', name: '탑 50층 돌파자', how: '무한의 탑 50층 도달 (환생할 때마다 1회)' },
+  { id: 't100', icon: '🏯', name: '탑 100층 정복자', how: '무한의 탑 100층 도달 (환생할 때마다 1회)' },
+  { id: 'luck', icon: '🍀', name: '행운의 상자', how: '퀘스트 박스에서 0.5% 확률' },
+  { id: 'gm', icon: '🎖', name: '운영진의 선물', how: '운영자 지급' },
+];
+export const TITLE_IDS = TITLES.map(t => t.id);
+export const TITLE_MAX_LV = 99;
+const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ'];
+export const titleLv = (p, id) => Math.max(0, Math.min(TITLE_MAX_LV, (p?.titles?.[id] | 0)));
+export const titleCount = p => TITLE_IDS.reduce((a, id) => a + titleLv(p, id), 0);
+export function titleName(id, lv) { const t = TITLES.find(x => x.id === id); if (!t) return ''; return `${t.icon} ${t.name}${lv > 1 ? ' ' + (ROMAN[lv] || lv) : ''}`; }
+export function grantTitle(p, id, n = 1) {
+  if (!TITLE_IDS.includes(id) || !(n > 0)) return null;
+  p.titles = p.titles && typeof p.titles === 'object' ? p.titles : {};
+  const before = titleLv(p, id);
+  p.titles[id] = Math.min(TITLE_MAX_LV, before + Math.floor(n));
+  p.emerald = titleCount(p);
+  if (!p.titleOn || !titleLv(p, p.titleOn)) p.titleOn = id;
+  return { id, lv: p.titles[id], first: before === 0, name: titleName(id, p.titles[id]) };
+}
+export function sanitizeTitles(p) {
+  const src = p.titles && typeof p.titles === 'object' ? p.titles : null, t = {};
+  if (src) for (const id of TITLE_IDS) { const v = Math.max(0, Math.min(TITLE_MAX_LV, src[id] | 0)); if (v) t[id] = v; }
+  if (!Object.keys(t).length && (p.emerald | 0) > 0) t.ch10 = Math.min(TITLE_MAX_LV, p.emerald | 0);   // 이전 에메랄드 = 챕터 10 클리어로 받은 것 → 칭호로 이관
+  p.titles = t; p.emerald = titleCount(p);
+  if (!p.titleOn || !t[p.titleOn]) p.titleOn = TITLE_IDS.find(id => t[id]) || '';
+  return p;
+}
 // v2.42.0 💎 메가 강화: 시도 1회 💎20 · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
 //   성공률: Lv0→1 100% · 1→2 80% · 2→3 60% · 3→4 40% · 4→5 20% · Lv5 이후 5% (실패마다 +1%p, 최대 10%, 성공하면 초기화)
 export const MEGA_UP = { cost: 20, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5 };

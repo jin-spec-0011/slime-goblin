@@ -130,6 +130,7 @@
   .gpanel { border-top: 1px dashed var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
   .gpanel .g3 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   @media (max-width: 420px) { .gpanel .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .gpanel .g3.gt { grid-template-columns: 2fr 1fr; }
   .gpanel input { font-size: 15px; padding: 7px 8px; }
   /* 랭킹 탭 */
   .seg { display: inline-flex; background: #171d2b; border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
