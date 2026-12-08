@@ -3,7 +3,7 @@ import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKE
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
-  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleName, fragsOf, addFrags,
+  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
@@ -77,7 +77,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.70.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.71.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1279,20 +1279,20 @@ function showHome() {
 
 // v2.68.0 👑 칭호 보관함: 모은 칭호 · 얻는 방법 · 대표 칭호 장착 (효과는 장착과 무관하게 모은 단계 합계)
 function showTitles(after = showHome, got = null) {
-  const cnt = titleCount(PROF), bonus = Math.round(emeraldBonus(PROF) * 100), cap = Math.round(EMERALD_MAX * 100), em = PROF.emStock | 0;
+  const cnt = titleEffCount(PROF), raw = titleCount(PROF), bonus = Math.round(emeraldBonus(PROF) * 100), cap = Math.round(EMERALD_MAX * 100), em = PROF.emStock | 0;
   const row = t => {
     const lv = titleLv(PROF, t.id), on = PROF.titleOn === t.id;
-    return `<div class="ttlrow${lv ? '' : ' lock'}${on ? ' on' : ''}${got && got.id === t.id ? ' new' : ''}"><span class="ic">${lv ? t.icon : '🔒'}</span><span class="tx"><b>${escHtml(lv ? titleName(t.id, lv) : t.name)}</b><small>${escHtml(t.how)}${lv ? ` · 단계 ${lv}` : ''}</small></span>${lv ? (on ? '<span class="eq">장착 중</span>' : `<button class="btn sm" data-ttl="${t.id}">장착</button>`) : ''}</div>`;
+    return `<div class="ttlrow${lv ? '' : ' lock'}${on ? ' on' : ''}${got && got.id === t.id ? ' new' : ''}"><span class="ic">${lv ? t.icon : '🔒'}</span><span class="tx"><b>${escHtml(lv ? titleName(t.id, lv) : t.name)}</b><small>${escHtml(t.how)}${lv ? ` · 단계 ${lv}${lv > TITLE_EFF_MAX ? ` (효과 ${TITLE_EFF_MAX})` : ''}` : ''}</small></span>${lv ? (on ? '<span class="eq">장착 중</span>' : `<button class="btn sm" data-ttl="${t.id}">장착</button>`) : ''}</div>`;
   };
   const fixed = FIXED_TITLES.filter(t => !t.hidden || titleLv(PROF, t.id)).map(row).join('');
   const mine = RANDOM_TITLES.filter(t => titleLv(PROF, t.id));
   const gotLine = got ? `<p class="ttlgot">🎉 <b>${escHtml(got.name)}</b> ${got.first ? '획득!' : '단계 상승!'}</p>` : '';
-  showModal('👑 칭호 보관함', `${gotLine}<p class="ttlsum">모은 칭호 <b>${cnt}</b>단계 · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +5%, 최대 +${cap}%)</small></p>
+  showModal('👑 칭호 보관함', `${gotLine}<p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +5% · 같은 칭호는 ${TITLE_EFF_MAX}단계까지 · 최대 +${cap}%)</small></p>
     <div class="emtrade">${EM_IMG} 에메랄드 <b>${em}</b>개<button class="btn sm${em < EM_TRADE ? ' cant' : ''}" id="tTrade"${em < EM_TRADE ? ' disabled' : ''}>칭호 뽑기 (${EM_IMG} ${EM_TRADE})</button></div>
     <div class="ttllist">${fixed}</div>
     <h4 class="ttlh">${EM_IMG} 교환 칭호 <small>${mine.length}/${RANDOM_TITLES.length}</small></h4>
     <div class="ttllist">${mine.length ? mine.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">에메랄드로 무작위 칭호를 뽑아 보세요. 아직 없는 칭호가 먼저 나옵니다.</p>'}</div>
-    <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
+    <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 효과는 칭호마다 ${TITLE_EFF_MAX}단계까지, 단계 표시는 계속 오릅니다. 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
   document.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { PROF.titleOn = b.dataset.ttl; saveProf(true); pushStats(true); closeModal(); showTitles(after); }; });   // pushStats → ☁ 저장 + 👑 랭킹 칭호
   $('tTrade').onclick = () => {
     const r = tradeEmerald(PROF, secureRnd);

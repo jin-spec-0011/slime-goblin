@@ -185,8 +185,11 @@ export const TITLES = [...FIXED_TITLES, ...RANDOM_TITLES];
 export const EM_TRADE = 1;   // 칭호 1개 교환에 드는 에메랄드
 export const TITLE_IDS = TITLES.map(t => t.id);
 export const TITLE_MAX_LV = 99;
-const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ'];
+const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'Ⅺ', 'Ⅻ'];
 export const titleLv = (p, id) => Math.max(0, Math.min(TITLE_MAX_LV, (p?.titles?.[id] | 0)));
+// v2.71.0 같은 칭호는 효과 최대 5단계까지만 (그 이상은 Ⅵ, Ⅶ … 표시만 계속 오름)
+export const TITLE_EFF_MAX = 5;
+export const titleEffCount = p => { let a = 0; for (const v of Object.values(p?.titles || {})) a += Math.max(0, Math.min(TITLE_EFF_MAX, v | 0)); return a; };
 export const titleCount = p => { let a = 0; for (const v of Object.values(p?.titles || {})) a += Math.max(0, Math.min(TITLE_MAX_LV, v | 0)); return a; };   // sanitize 후 알려진 id만 남음
 const TITLE_MAP = new Map(TITLES.map(t => [t.id, t]));
 export function titleName(id, lv) { const t = TITLE_MAP.get(id); if (!t) return ''; return `${t.icon} ${t.name}${lv > 1 ? ' ' + (ROMAN[lv] || lv) : ''}`; }
@@ -195,7 +198,7 @@ export function grantTitle(p, id, n = 1) {
   p.titles = p.titles && typeof p.titles === 'object' ? p.titles : {};
   const before = titleLv(p, id);
   p.titles[id] = Math.min(TITLE_MAX_LV, before + Math.floor(n));
-  p.emerald = titleCount(p);
+  p.emerald = titleEffCount(p);   // 효과 계산용 (같은 칭호 5단계까지)
   if (!p.titleOn || !titleLv(p, p.titleOn)) p.titleOn = id;
   return { id, lv: p.titles[id], first: before === 0, name: titleName(id, p.titles[id]) };
 }
@@ -203,7 +206,7 @@ export function sanitizeTitles(p) {
   const src = p.titles && typeof p.titles === 'object' ? p.titles : null, t = {};
   if (src) for (const id of TITLE_IDS) { const v = Math.max(0, Math.min(TITLE_MAX_LV, src[id] | 0)); if (v) t[id] = v; }
   if (!Object.keys(t).length && (p.emerald | 0) > 0) t.ch10 = Math.min(TITLE_MAX_LV, p.emerald | 0);   // 이전 에메랄드 = 챕터 10 클리어로 받은 것 → 칭호로 이관
-  p.titles = t; p.emerald = titleCount(p);
+  p.titles = t; p.emerald = titleEffCount(p);
   if (!p.titleOn || !t[p.titleOn]) p.titleOn = TITLE_IDS.find(id => t[id]) || '';
   p.emStock = Math.max(0, Math.min(9999, Math.floor(+p.emStock || 0)));
   // v2.70.1 소급 지급: 칭호 도입 전에 탑 50층 이상 도달한 플레이어 → 🗼 탑 50층 돌파자 1단계 (계정당 1회, 이미 있으면 지급 안 함)

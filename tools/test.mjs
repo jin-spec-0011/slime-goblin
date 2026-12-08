@@ -1101,6 +1101,11 @@ for (const c of CHAPTERS) {
   { const r1 = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, towerBest: 62 }) }), r2 = META.loadProfile({ getItem: () => JSON.stringify(r1) });
     const r3 = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, towerBest: 70, titles: { t50: 2 } }) }), r4 = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, towerBest: 49 }) });
     t('v2.70.1 소급: 50층 이상 기록 → 🗼 50층 칭호 1회 (다시 불러와도 1단계 · 이미 있으면 그대로 · 49층은 없음)', META.titleLv(r1, 't50') === 1 && r1.t50Retro > 0 && META.titleLv(r2, 't50') === 1 && META.titleLv(r3, 't50') === 2 && r3.t50Retro === -1 && META.titleLv(r4, 't50') === 0 && !r4.t50Retro); }
+  { const q = META.newProfile(); META.grantTitle(q, 't50', 8);
+    t('v2.71.0 같은 칭호 효과는 5단계까지 (8단계 → 효과 5 · 표시 Ⅷ)', META.titleLv(q, 't50') === 8 && META.titleEffCount(q) === 5 && META.titleCount(q) === 8 && Math.abs(META.modsOf(q).megaMul - 1.25) < 1e-9 && META.titleName('t50', 8).endsWith('Ⅷ'));
+    META.grantTitle(q, 'ch10'); t('v2.71.0 다른 칭호와 합쳐 +30% 상한', Math.abs(META.modsOf(q).megaMul - 1.3) < 1e-9);
+    const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { ch10: 7 }, emerald: 7 }) });
+    t('v2.71.0 불러올 때 효과 단계 재계산 (7 → 5)', ld.emerald === 5 && META.titleLv(ld, 'ch10') === 7); }
   t('칭호 이름 200종 중복 없음', new Set(META.RANDOM_TITLES.map(t2 => t2.name)).size === 200); }
   t('운영자 지급: 모르는 칭호 · 범위 밖 거부', !ON.validGrant({ titles: { hack: 1 } }).ok && !ON.validGrant({ titles: { gm: 11 } }).ok && !ON.validGrant({ titles: { gm: 0 } }).ok);
 
