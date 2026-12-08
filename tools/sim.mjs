@@ -27,7 +27,7 @@ function profileMods() {
   for (const k of Object.keys(p.research)) p.research[k] = RES;
   p.stones = opt('stones', 0); p.megaUp = opt('mega', 0);
   p.emerald = opt('em', 0);   // v2.72.0 칭호 단계 (EMERALD_STEP 반영)
-  if (process.env.TR) p.megaTr = JSON.parse(process.env.TR);   // v2.72.0 🎰 메가 특성 {atk,hp,boss,dr,crit,gold}
+  if (process.env.STR) p.slimeTr = JSON.parse(process.env.STR);   // v2.73.0 🎰 슬라임 고유 특성 강화 {키: 횟수}
   return modsOf(p);
 }
 if (process.env.ATK_EXP) CFG.TOWER_ATK_EXP = +process.env.ATK_EXP;

@@ -1,0 +1,63 @@
+// v2.73.0 🎰 슬라임 고유 특성 강화
+// 메가 강화 Lv6부터 성공할 때마다 전체 슬라임(원소 · 화학 족보 · 속성 합성 · 비밀 족보) 중 무작위 1종의 고유 능력 +2%
+//   p.slimeTr = { 슬라임 키: 강화 횟수 } · 능력 배율 = 1 + 0.02 × 횟수
+//   강해지는 값: 상태 이상 피해 배율(mul) · 방어 감소량(val) · 특수 능력 수치(피해 감소 · 회피 · 가시 · 오라 · 회복 · 처치 골드 …)
+//   지속 시간(정수)은 누적 +50%마다 +1초 · 회피 · 피해 감소 · 처형은 상한 있음 · 발동 주기(every)는 그대로
+import { ELEMENTS, RECIPES, FUSIONS, JOKES } from './data.js';
+
+export const SLIME_TR_STEP = 0.02;
+const FX_SCALE = ['guard', 'auraAtk', 'thorns', 'thornsRanged', 'auraDef', 'killGold', 'dodge', 'roundGold', 'regen', 'railMul', 'eliteDmg', 'execute', 'focus', 'union', 'auraJoke'];
+const FX_CAP = { dodge: 0.6, guard: 0.8, execute: 0.5 };
+const ST_SCALE = ['mul', 'val'];
+
+const stList = st => (Array.isArray(st) ? st : st ? [st] : []).filter(x => x && x.name);
+const boostable = d => stList(d.st).some(x => ST_SCALE.some(k => typeof x[k] === 'number') || typeof x.dur === 'number')
+  || (d.fx && (FX_SCALE.some(k => typeof d.fx[k] === 'number') || d.fx.rage || d.fx.crowd)) || (d.healAura > 0);
+
+// 추첨 대상: 강해질 능력이 있는 모든 슬라임 { key, name, kind }
+export const TRAIT_POOL = [
+  ...ELEMENTS.filter(boostable).map(e => ({ key: e.sym, name: (e.label || e.sym) !== e.name ? `${e.name}(${e.label || e.sym})` : e.name, kind: 'element' })),
+  ...RECIPES.filter(boostable).map(r => ({ key: r.key, name: r.name, kind: 'compound' })),
+  ...FUSIONS.filter(boostable).map(f => ({ key: f.key, name: f.label, kind: 'fusion' })),
+  ...JOKES.filter(boostable).map(j => ({ key: j.key, name: j.name, kind: 'joke' })),
+];
+const POOL_MAP = new Map(TRAIT_POOL.map(t => [t.key, t]));
+export const traitName = key => POOL_MAP.get(key)?.name || key;
+
+export const trMul = n => 1 + SLIME_TR_STEP * Math.max(0, n | 0);
+const durAdd = n => Math.floor((SLIME_TR_STEP * Math.max(0, n | 0)) / 0.5);
+
+// 상태 이상 목록 · 특수 능력 · 회복 오라를 강화 횟수 n만큼 키운 복사본 (원본 데이터는 건드리지 않음)
+export function boostStatus(status, n) {
+  if (!(n > 0) || !Array.isArray(status)) return status;
+  const f = trMul(n), d = durAdd(n);
+  return status.map(x => {
+    if (!x || !x.name) return x;
+    const o = { ...x };
+    for (const k of ST_SCALE) if (typeof o[k] === 'number') o[k] = o[k] * f;
+    if (d && typeof o.dur === 'number') o.dur += d;
+    return o;
+  });
+}
+export function boostFx(fx, n) {
+  if (!(n > 0) || !fx) return fx;
+  const f = trMul(n), o = { ...fx };
+  for (const k of FX_SCALE) if (typeof o[k] === 'number') o[k] = FX_CAP[k] ? Math.min(FX_CAP[k], o[k] * f) : o[k] * f;
+  if (o.rage) o.rage = { ...o.rage, step: o.rage.step * f, max: o.rage.max * f };
+  if (o.crowd) o.crowd = { ...o.crowd, mul: 1 + (o.crowd.mul - 1) * f };
+  return o;
+}
+export const boostHeal = (v, n) => (v > 0 && n > 0 ? v * trMul(n) : v);
+
+// 무작위 1종 +1회 → { key, name, n(누적 횟수), pct(누적 %) }
+export function rollSlimeTrait(p, rnd = Math.random) {
+  const t = TRAIT_POOL[Math.min(TRAIT_POOL.length - 1, Math.floor(rnd() * TRAIT_POOL.length))];
+  p.slimeTr = p.slimeTr && typeof p.slimeTr === 'object' ? p.slimeTr : {};
+  const n = Math.min(999, (p.slimeTr[t.key] | 0) + 1); p.slimeTr[t.key] = n;
+  return { key: t.key, name: t.name, n, pct: Math.round(SLIME_TR_STEP * n * 100) };
+}
+export function sanitizeSlimeTr(p) {
+  const src = p.slimeTr && typeof p.slimeTr === 'object' ? p.slimeTr : {}, out = {};
+  for (const [k, v] of Object.entries(src)) { const n = Math.min(999, Math.max(0, Math.floor(+v || 0))); if (n && POOL_MAP.has(k)) out[k] = n; }
+  p.slimeTr = out; return p;
+}

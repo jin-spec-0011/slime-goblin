@@ -1106,16 +1106,21 @@ for (const c of CHAPTERS) {
     META.grantTitle(q, 'ch10', 10); t('v2.72.0 합계 18단계 → +30% 상한', Math.abs(META.modsOf(q).megaMul - 1.3) < 1e-9);
     const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { ch10: 7 }, emerald: 5 }) });
     t('v2.72.0 불러올 때 효과 단계 재계산 (7단계 = +14%)', ld.emerald === 7 && Math.abs(META.modsOf(ld).megaMul - 1.14) < 1e-9); }
-  { const q = META.newProfile(); q.megaUp = 5; q.crystals = 1000;
+  { const ST = await import('../src/slimetrait.js');
+    const q = META.newProfile(); q.megaUp = 5; q.crystals = 1000;
     const r1 = META.buyMegaUp(q, 0);
-    t('v2.72.0 🎰 Lv6 성공 → 특성 1개 (2~5%) · 기본 +5%도 유지', r1.success && q.megaUp === 6 && r1.trait && r1.trait.add >= 2 && r1.trait.add <= 5 && Math.abs(q.megaTr[r1.trait.key] - r1.trait.add / 100) < 1e-9 && Math.abs(META.megaUpBonus(q) - 0.3) < 1e-9);
-    const q2 = META.newProfile(); q2.megaUp = 3; q2.crystals = 100; t('v2.72.0 🎰 Lv5 이하 성공은 특성 없음', !META.buyMegaUp(q2, 0).trait);
-    const q3 = META.newProfile(); q3.megaTr = { dr: 0.29 }; let ok = true; for (let i = 0; i < 300; i++) META.rollTrait(q3); const tr = META.traitsOf(q3);
-    t('v2.72.0 🎰 특성 상한 (피해 감소 30% · 치명 30% · 보스 50% · 골드 50%)', tr.dr <= 0.3 + 1e-9 && tr.crit <= 0.3 + 1e-9 && tr.boss <= 0.5 + 1e-9 && tr.gold <= 0.5 + 1e-9 && Math.abs(tr.dr - 0.3) < 1e-9);
-    const m = META.modsOf({ ...META.newProfile(), megaTr: { atk: 0.1, hp: 0.05, crit: 0.2 } });
-    t('v2.72.0 🎰 특성 → 메가 배율 (공격 ×1.1 · 체력 ×1.05 · 치명 20%)', Math.abs(m.megaAtkT - 1.1) < 1e-9 && Math.abs(m.megaHpT - 1.05) < 1e-9 && m.megaTr.crit === 0.2);
-    const q4 = META.newProfile(); q4.megaUp = 9; const rr = META.retroTraits(q4, () => 0.5);
-    t('v2.72.0 🎰 기존 Lv9 → 특성 4개 소급 (1회만)', rr.length === 4 && META.retroTraits(q4).length === 0); }
+    t('v2.73.0 🎰 Lv6 성공 → 무작위 슬라임 1종 고유 특성 +2% · 기본 메가 +5% 유지', r1.success && q.megaUp === 6 && r1.trait && q.slimeTr[r1.trait.key] === 1 && r1.trait.pct === 2 && Math.abs(META.megaUpBonus(q) - 0.3) < 1e-9);
+    const q2 = META.newProfile(); q2.megaUp = 3; q2.crystals = 100; t('v2.73.0 🎰 Lv5 이하 성공은 특성 없음', !META.buyMegaUp(q2, 0).trait);
+    t('v2.73.0 🎰 추첨 대상: 능력 있는 전체 슬라임 (원소 · 화학 · 합성 · 비밀 족보)', ST.TRAIT_POOL.length > 100 && ['element', 'compound', 'fusion', 'joke'].every(k => ST.TRAIT_POOL.some(x => x.kind === k)));
+    const bs = ST.boostStatus([{ name: 'burn', every: 2, dur: 3, mul: 0.5 }], 5), bf = ST.boostFx({ dodge: 0.55, guard: 0.3, rage: { step: 0.1, max: 1 }, knock: 3 }, 10);
+    t('v2.73.0 🎰 강화 계산: 피해 배율 ×1.1 (5회) · 회피 상한 60% · 발동 주기 그대로', Math.abs(bs[0].mul - 0.55) < 1e-9 && bs[0].every === 2 && bs[0].dur === 3 && bf.dodge === 0.6 && Math.abs(bf.guard - 0.36) < 1e-9 && bf.knock === 3 && Math.abs(bf.rage.max - 1.2) < 1e-9);
+    t('v2.73.0 🎰 지속 시간: 누적 +50%마다 +1초', ST.boostStatus([{ name: 'stun', every: 3, dur: 2 }], 25)[0].dur === 3 && ST.boostStatus([{ name: 'stun', every: 3, dur: 2 }], 24)[0].dur === 2);
+    const fire = ELEMENTS.find(e => e.sym === 'FIRE'), base = ENG.codexSlime('element', 'FIRE', {}, 1), up = ENG.codexSlime('element', 'FIRE', { slimeTr: { FIRE: 10 } }, 1);
+    t('v2.73.0 🎰 강화된 슬라임 생성 시 반영 · 원본 데이터 불변', up.status[0].mul && Math.abs(up.status[0].mul / base.status[0].mul - 1.2) < 1e-9 && fire.st.mul === base.status[0].mul);
+    const q4 = META.newProfile(); q4.megaUp = 9; q4.megaTr = { atk: 0.05 }; const rr = META.retroSlimeTraits(q4, () => 0.5);
+    t('v2.73.0 🎰 기존 Lv9 → 슬라임 특성 4회 소급 · 예전 특성 6종 삭제 (1회만)', rr.length === 4 && !q4.megaTr && Object.values(q4.slimeTr).reduce((a, b) => a + b, 0) === 4 && META.retroSlimeTraits(q4).length === 0);
+    const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, slimeTr: { FIRE: 3, HACK: 9, O: -1 }, slimeTrRetro: 1 }) });
+    t('v2.73.0 🎰 불러올 때 잘못된 슬라임 키 · 음수 제거', JSON.stringify(ld.slimeTr) === '{"FIRE":3}' && META.modsOf(ld).slimeTr.FIRE === 3); }
   t('칭호 이름 200종 중복 없음', new Set(META.RANDOM_TITLES.map(t2 => t2.name)).size === 200); }
   t('운영자 지급: 모르는 칭호 · 범위 밖 거부', !ON.validGrant({ titles: { hack: 1 } }).ok && !ON.validGrant({ titles: { gm: 11 } }).ok && !ON.validGrant({ titles: { gm: 0 } }).ok);
 

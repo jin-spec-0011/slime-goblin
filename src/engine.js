@@ -1,5 +1,6 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
 import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF } from './data.js';
+import { boostStatus, boostFx, boostHeal } from './slimetrait.js';   // v2.73.0 🎰 슬라임 고유 특성 강화
 
 // 경로는 챕터마다 바뀐다. 다른 모듈이 같은 배열을 참조하므로 내용만 교체한다
 export const PATH = buildPath('rows');
@@ -226,12 +227,13 @@ function recalc(s) {
   s.hp = s.maxhp;
 }
 
+const trN = (s, key) => (s.mods?.slimeTr?.[key] | 0);   // v2.73.0 이 슬라임의 고유 특성 강화 횟수
 function makeElement(s, sym, lv = 1) {
   const e = EL[sym];
   const sl = {
     id: s.nextId++, kind: 'element', key: sym, label: e.label || sym, name: e.name, els: [sym], attrs: [e.attr], lv,
-    base: { hp: e.hp, atk: e.atk, def: e.def }, status: [e.st], kindMul: 1,
-    color: e.color, color2: null, cd: 0, sealed: 0, ...(e.fx ? { fx: e.fx } : {}),
+    base: { hp: e.hp, atk: e.atk, def: e.def }, status: boostStatus([e.st], trN(s, sym)), kindMul: 1,
+    color: e.color, color2: null, cd: 0, sealed: 0, ...(e.fx ? { fx: boostFx(e.fx, trN(s, sym)) } : {}),
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
 }
@@ -240,8 +242,8 @@ function makeCompound(s, rec, lv) {
   const sl = {
     id: s.nextId++, kind: 'compound', key: rec.key, label: rec.label, name: rec.name, els: Object.keys(rec.need),
     attrs: rec.attr ? [rec.attr] : [...new Set(Object.keys(rec.need).map(k => EL[k].attr))], lv,
-    base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: Array.isArray(rec.st) ? rec.st : [rec.st], kindMul: CFG.COMPOUND_MUL,
-    color: rec.color, color2: null, cd: 0, sealed: 0, ...(rec.fx ? { fx: rec.fx } : {}),
+    base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: boostStatus(Array.isArray(rec.st) ? rec.st : [rec.st], trN(s, rec.key)), kindMul: CFG.COMPOUND_MUL,
+    color: rec.color, color2: null, cd: 0, sealed: 0, ...(rec.fx ? { fx: boostFx(rec.fx, trN(s, rec.key)) } : {}),
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
 }
@@ -267,7 +269,7 @@ function makeMixture(s, counts, lv) {
 function makeFusion(s, fu, lv) {
   const sl = {
     id: s.nextId++, kind: 'fusion', key: fu.key, label: fu.label, name: fu.label, els: [], attrs: [...fu.pair], lv,
-    base: { hp: fu.hp, atk: fu.atk, def: fu.def }, status: fu.st, kindMul: CFG.FUSION_MUL,
+    base: { hp: fu.hp, atk: fu.atk, def: fu.def }, status: boostStatus(fu.st, trN(s, fu.key)), kindMul: CFG.FUSION_MUL,
     pierce: !!fu.pierce, decay: !!fu.decay, color: fu.color, color2: ATTRS[fu.pair[1]].color, cd: 0, sealed: 0,
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
@@ -277,9 +279,9 @@ function makeJoke(s, j, lv) {
   const sl = {
     id: s.nextId++, kind: 'joke', key: j.key, label: j.label, name: j.name, els: syms,
     attrs: [...new Set(syms.map(k => EL[k].attr))], lv,
-    base: { hp: j.hp, atk: j.atk * CFG.JOKE_ATK_BUFF, def: j.def * CFG.JOKE_DEF_BUFF }, status: j.st, kindMul: CFG.JOKE_MUL,
-    healAura: j.healAura || 0, color: j.color, color2: null, cd: 0, sealed: 0,
-    ...(j.fx ? { fx: j.fx } : {}), ...(j.pierce ? { pierce: true } : {}), ...(j.decay ? { decay: true } : {}),   // v2.39.0 신규 비밀 족보 특수 효과
+    base: { hp: j.hp, atk: j.atk * CFG.JOKE_ATK_BUFF, def: j.def * CFG.JOKE_DEF_BUFF }, status: boostStatus(j.st, trN(s, j.key)), kindMul: CFG.JOKE_MUL,
+    healAura: boostHeal(j.healAura || 0, trN(s, j.key)), color: j.color, color2: null, cd: 0, sealed: 0,
+    ...(j.fx ? { fx: boostFx(j.fx, trN(s, j.key)) } : {}), ...(j.pierce ? { pierce: true } : {}), ...(j.decay ? { decay: true } : {}),   // v2.39.0 신규 비밀 족보 특수 효과
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
 }
@@ -311,7 +313,7 @@ function applySlimeMods(s, sl) {
 }
 // 게임 중 강화를 사면 즉시 반영 (필드 슬라임 재계산·회복, 거점 체력 증가분 추가)
 // 메가 공격 배율 = 강화 공격(골드×환생) × 속성 연구(메가 속성 평균) · 체력 배율 = 강화 체력
-export const megaAtkMul = (mods, attrs) => (mods.atk || 1) * (mods.megaMul || 1) * (mods.megaAtkT || 1) * (attrs.length ? attrs.reduce((a, k) => a + ((mods.attrAtk || {})[k] || 1), 0) / attrs.length : 1);   // v2.36.0 에메랄드 포함
+export const megaAtkMul = (mods, attrs) => (mods.atk || 1) * (mods.megaMul || 1) * (attrs.length ? attrs.reduce((a, k) => a + ((mods.attrAtk || {})[k] || 1), 0) / attrs.length : 1);   // v2.36.0 에메랄드 포함
 export function allMegas(s) {
   const out = [...s.megas];
   for (const st of s.floorStore || []) if (st) out.push(...st.megas);
@@ -327,7 +329,7 @@ export function setMods(s, mods) {
   // v2.26.9: 이미 만든 메가(쉬는 층 포함)에도 강화 반영. 이전 배율로 나눠 기본값을 구한 뒤 새 배율을 곱함
   // 체력은 받은 피해를 유지한 채 최대 체력 증가분만큼 더함 (줄어들면 현재 체력은 최대치로 제한)
   for (const m of allMegas(s)) {
-    const oa = megaAtkMul(oldMods, m.attrs), na = megaAtkMul(s.mods, m.attrs), oh = (oldMods.hp || 1) * (oldMods.megaMul || 1) * (oldMods.megaHpT || 1), nh = (s.mods.hp || 1) * (s.mods.megaMul || 1) * (s.mods.megaHpT || 1);
+    const oa = megaAtkMul(oldMods, m.attrs), na = megaAtkMul(s.mods, m.attrs), oh = (oldMods.hp || 1) * (oldMods.megaMul || 1), nh = (s.mods.hp || 1) * (s.mods.megaMul || 1);
     if (oa !== na) m.atk = m.atk / oa * na;
     if (oh !== nh) { const mx = Math.max(1, Math.round(m.maxhp / oh * nh)); m.hp = Math.max(1, Math.min(mx, m.hp + (mx - m.maxhp))); m.maxhp = mx; }
   }
@@ -624,16 +626,16 @@ export function makeMega(s, list) {
     const e = EL[src.key];
     mega = {
       id: s.nextId++, kind: 'mega', key: src.key + 'M', label: e.label || src.key, name: `메가 ${e.name}`, els: [src.key], attrs: [e.attr], lv: 6,
-      maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp * (s.mods.megaMul || 1) * (s.mods.megaHpT || 1)), atk: e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1) * (s.mods.megaMul || 1) * (s.mods.megaAtkT || 1),
-      def: e.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: [e.st], color: e.color, zx, zy, cd: 0, sealed: 0,
-      fx: e.fx ? { ...e.fx } : null,   // v2.66.0 원소 고유 효과 (티타늄 피해 감소 등) 계승
+      maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp * (s.mods.megaMul || 1)), atk: e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1) * (s.mods.megaMul || 1),
+      def: e.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: boostStatus([e.st], trN(s, src.key)), color: e.color, zx, zy, cd: 0, sealed: 0,
+      fx: e.fx ? { ...boostFx(e.fx, trN(s, src.key)) } : null,   // v2.66.0 원소 고유 효과 (티타늄 피해 감소 등) 계승
     };
   } else {
     const b = src.base, km = src.kindMul || 1;
     const research = src.attrs.reduce((a, at) => a + (s.mods.attrAtk[at] || 1), 0) / src.attrs.length;
     mega = {
       id: s.nextId++, kind: 'mega', combo: true, artKey: src.key, key: src.key + 'M', label: src.label, name: `메가 ${src.name}`, els: src.els, attrs: src.attrs, lv: 6,
-      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1) * (s.mods.megaHpT || 1)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1) * (s.mods.megaAtkT || 1),
+      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1),
       def: b.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: src.status, pierce: !!src.pierce, color: src.color, zx, zy, cd: 0, sealed: 0,
       fx: src.fx ? { ...src.fx } : null, healAura: src.healAura || 0,   // v2.66.0 특수 능력 전부 계승 (자해 패널티는 제외)
     };
@@ -1097,8 +1099,7 @@ function hitSlime(s, g, t, raw, ranged = false) {
   if (f.dodge && s.rng() < f.dodge) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
   const th = (ranged && f.thornsRanged) || f.thorns;
   if (th && !g.dead) hurt(s, g, raw * th);
-  const dr = t.kind === 'mega' ? (s.mods.megaTr?.dr || 0) : 0;   // v2.72.0 🎰 메가 특성: 피해 감소
-  return Math.max(1, Math.round(raw * (1 - (f.guard || 0)) * (1 - dr) - t.def));
+  return Math.max(1, Math.round(raw * (1 - (f.guard || 0)) - t.def));
 }
 const rowSlimes = (s, y) => { const out = []; for (let z = 0; z < CFG.D; z++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x]) out.push(s.cells[z][y][x]); return out; };
 
@@ -1223,7 +1224,7 @@ function actMega(s, m) {
     .sort((a, b) => b.idx - a.idx).slice(0, CFG.MEGA_MAX_TARGETS);
   if (!targets.length || m.sealed > 0) return;
   m.cd++;
-  const fx = m.fx || {}, tr = s.mods.megaTr || {};
+  const fx = m.fx || {};
   let base = 1;
   if (fx.union) base *= 1 + fx.union * distinctKeys(s);
   if (fx.auraJoke && megaJokeNear(s, m)) base *= 1 + fx.auraJoke;
@@ -1239,13 +1240,9 @@ function actMega(s, m) {
       if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];
       if (fx.focus) mul *= 1 + fx.focus * m.focus[g.id];
       if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;
-      if (tr.boss && isBossGob(s, g)) mul *= 1 + tr.boss;                  // v2.72.0 🎰 보스 특효
-      const crit = tr.crit && s.rng() < tr.crit; if (crit) mul *= 2;      // v2.72.0 🎰 치명타
       hurt(s, g, Math.max(1, Math.round(m.atk * aff * mul - (m.pierce ? 0 : effDef(s, g)))), aff);
-      if (crit) s.fx.push({ k: 'crit', idx: g.idx });
       if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) hurt(s, g, g.hp + 1);
       if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);
-      if (g.dead && tr.gold && !g.trGold) { g.trGold = true; s.gold += goldFor(s, (g.leak + 1) * tr.gold); }   // v2.72.0 🎰 처치 골드
     }
     if (g.dead) continue;
     for (const st of m.status) {
