@@ -719,3 +719,29 @@ details.raidmore > summary::-webkit-details-marker { display: none; }
 details.mtraits { margin-top: 8px; }
 details.mtraits > summary { cursor: pointer; font-weight: 800; font-size: 13px; padding: 6px 0; list-style-position: inside; }
 details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-left: 4px; }
+
+/* v2.74.0 📚 플레이어 도감: 분류 색상 막대 · 검색 · 카드 (운영자 도감과 같은 모양) */
+.cxstrip { display: flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); margin: 6px 0 8px; }
+.cxstrip button { border: 0; border-radius: 0; padding: 8px 6px; color: #141a2b; font: inherit; font-weight: 800; font-size: 13px; text-align: left; display: flex; flex-direction: column; cursor: pointer; min-width: 0; touch-action: manipulation; }
+.cxstrip button small { font-size: 11px; opacity: .75; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cxstrip button.off { filter: saturate(.25) brightness(.55); }
+.cxctl { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.cxctl input { flex: 1 1 auto; min-width: 0; background: #1f2636; color: var(--text); border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 16px; }
+.cxcnt { font-size: 12px; color: var(--sub); white-space: nowrap; }
+.cxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.cxc { background: #222a3a; border-radius: 10px; padding: 8px; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 1px 8px; align-content: start; border-top: 4px solid var(--c); font-size: 12px; }
+.cxc img { width: 64px; height: 56px; object-fit: contain; grid-row: span 3; image-rendering: pixelated; }
+.cxc .t { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.cxc .t b { font-size: 15px; } .cxc .t span { color: var(--sub); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cxc .t .bd { margin-left: auto; font-style: normal; font-size: 10px; color: var(--sub); white-space: nowrap; } .cxc .t .bd.ok { color: var(--ok); }
+.cxc .a { font-size: 11px; color: var(--sub); }
+.cxc .r { font-size: 11px; color: var(--c); font-weight: 700; overflow-wrap: anywhere; }
+.cxc .s { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 5px; }
+.cxc .s div { background: #2b3447; border-radius: 7px; padding: 3px 6px; font-size: 10px; color: var(--sub); white-space: nowrap; overflow: hidden; }
+.cxc .s div b { display: block; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.cxc .s div em { font-style: normal; color: var(--ok); font-size: 10px; margin-left: 2px; }
+.cxc .e { grid-column: 1 / -1; margin-top: 4px; overflow-wrap: anywhere; }
+.cxc .tr { grid-column: 1 / -1; color: #6fe0a0; font-weight: 700; font-size: 11px; margin-top: 2px; }
+.cxc.cx-new img { filter: grayscale(.6) brightness(.8); }
+.cxc.cx-lock { opacity: .7; } .cxc.cx-lock .a, .cxc.cx-lock .r { color: var(--sub); font-weight: 400; }
+.cx-empty { grid-column: 1 / -1; text-align: center; color: var(--sub); padding: 16px; }

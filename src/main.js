@@ -1,5 +1,6 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
 import { boostedStatusInfo, traitEffect } from './slimetrait.js';
+import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
@@ -79,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.73.4'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.74.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -917,14 +918,18 @@ $('bCodex').onclick = () => showCodex();
 
 // ---------- 📚 도감 (v2.27.0): 슬라임별 기본 능력치 + 내 강화 버프 적용 수치 ----------
 // 원소 · 속성 합성 · 화학 족보 · 비밀 족보(발견한 것만). Lv1/Lv5 전환. 강화 출처: 💰골드 · 💎다이아 연구 · 🔮환생
-const CODEX_TABS = [['element', '원소'], ['fusion', '속성 합성'], ['compound', '화학 족보'], ['joke', '비밀 족보'], ['recipe', '📜 레시피'], ['help', '❓ 도움말']];
+const CODEX_TABS = [['slime', '🧪 슬라임'], ['recipe', '📜 레시피'], ['help', '❓ 도움말']];   // v2.74.0 원소 · 화학 · 합성 · 비밀을 한 화면으로 (분류 색상 · 검색)
+const CX_CATS = [['element', '원소'], ['compound', '화학 족보'], ['fusion', '속성 합성'], ['joke', '비밀 족보']];
+const CX_COLOR = { element: '#6fc3ff', compound: '#ffd34d', fusion: '#ff9de2', joke: '#9be36a' };
+const cxSt = { on: new Set(CX_CATS.map(c => c[0])), q: '' };   // 도감 필터 상태 (화면을 다시 그려도 유지)
 function codexList(kind) {
   if (kind === 'element') return ELEMENTS.filter(e => !e.noDrop).map(e => e.sym);   // 물은 H₂O(화학 족보)로 대체
   if (kind === 'fusion') return FUSIONS.map(f => f.key);
   if (kind === 'compound') return RECIPES.map(r => r.key);
   return JOKES.map(j => j.key);
 }
-function showCodex(after, tab = 'element', lv = 1) {
+function showCodex(after, tab = 'slime', lv = 1) {
+  if (CX_COLOR[tab]) { cxSt.on = new Set([tab]); tab = 'slime'; }   // 예전 탭 이름(원소 등)으로 열면 그 분류만
   const mods = modsOf(PROF), found = foundJokes(), owned = ownedJokes();   // v2.38.0 보유 레시피 = 받은 레시피 + 직접 만든 족보
   // 운영자 계정(김진세 등 admins 등록 계정)은 비밀 족보 전체 공개 + 조합법 표시 (v2.27.3). 확인 전이면 확인 후 다시 그림
   const adminAll = !!(ACC && adminCache && adminCache.uid === ACC.uid && adminCache.ok);
@@ -937,7 +942,8 @@ function showCodex(after, tab = 'element', lv = 1) {
     <div class="cx-bar"><i style="width:${cxPct}%"></i>${[1, 2, 3, 4].map(i => `<s style="left:${i * CODEX_STEP}%"></s>`).join('')}</div>
     <small>${cxPct >= 100 ? '🎉 도감 완성! 보상을 모두 받았습니다.' : `다음 보상: <b>${nextT}%</b> 달성 시 📦 박스 ${CODEX_BOX}개 · 받은 보상 ${(PROF.codexTier | 0) * CODEX_BOX}개 / ${100 / CODEX_STEP * CODEX_BOX}개`} · 실제 판에서 필드에 나오면 기록</small></div>`;
   const head = prog + `<div class="cx-buff"><b>내 강화 버프</b> 💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)} · 🔮환생 공격 ${pct(stone)}<br>💎다이아 연구 ${res || '없음'}</div>`;
-  const tabCnt = k => (['element', 'compound', 'fusion', 'joke'].includes(k) ? ` <small>${codexList(k).filter(x => made.has(x)).length}/${codexList(k).length}</small>` : '');
+  const allKeys = CX_CATS.flatMap(([k]) => codexList(k));
+  const tabCnt = k => (k === 'slime' ? ` <small>${allKeys.filter(x => made.has(x)).length}/${allKeys.length}</small>` : '');
   const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}${tabCnt(k)}</button>`).join('')}
     ${tab === 'recipe' || tab === 'help' ? '' : `<span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span>`}</div>`;
   if (tab === 'help') {   // v2.46.0 ❓ 도움말 (필드의 ? 버튼을 옮김)
@@ -960,24 +966,49 @@ function showCodex(after, tab = 'element', lv = 1) {
     const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각은 아직 없는 레시피 중 무작위 하나의 조각 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성</small></div>`;
     showModal('📚 도감', head + tabs + pieces + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
-    document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, 'joke', +el.dataset.cxlv); });
+    document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, 'slime', +el.dataset.cxlv); });
     return;
   }
-  const cards = codexList(tab).map(key => {
-    const secret = tab === 'joke' && !owned.has(key);
-    if (secret && !adminAll) return `<div class="cx-card locked"><img class="cx-img" src="${hintArt(key)}" alt="" data-hide-on-error><b>${escHtml(JOKES.find(j => j.key === key)?.label || '???')}</b><small>레시피 미보유 · 🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES}</small></div>`;
-    const b = codexSlime(tab, key, {}, lv), s = codexSlime(tab, key, mods, lv); if (!b || !s) return '';
-    const fu = tab === 'fusion' ? FUSIONS.find(f => f.key === key) : null;
-    const at = fu?.needEl ? `☢라듐(Ra)+${attrTxt(fu.pair[1])}${fu.alt ? '/' + attrTxt(fu.alt[1]) : ''}` : s.attrs.map(attrTxt).join('+'), sts = (s.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
-    const up = (a, c, d = 0) => c > a + 1e-9 ? `${d ? a.toFixed(d) : Math.round(a)} → <b>${d ? c.toFixed(d) : Math.round(c)}</b> <em>+${d ? (c - a).toFixed(d) : Math.round(c - a)}</em>` : `<b>${d ? a.toFixed(d) : Math.round(a)}</b>`;
-    return `<div class="cx-card${made.has(key) ? ' cx-made' : ' cx-new'}"><img class="cx-img" src="assets/slime_${key}.png" alt="" data-hide-on-error>
-      <em class="cx-badge">${made.has(key) ? '✅ 획득' : '미획득'}</em><b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
-      <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span>${s.fx?.guard ? `<span>🛡 받는 피해 <b>−${Math.round(s.fx.guard * 100)}%</b></span>` : ''}<small>효과: ${tab === 'joke' && JOKES.find(j => j.key === key)?.effect ? escHtml(JOKES.find(j => j.key === key).effect) : `${sts}${s.pierce ? ' · 방어 관통' : ''}${tab !== 'joke' && s.fx ? defFxTxt(s.fx) : ''}`}</small>
-      ${(PROF.slimeTr || {})[key] ? `<small class="cx-tr">🎰 고유 특성 강화 +${Math.round(SLIME_TR_STEP * 100 * PROF.slimeTr[key])}% · ${[...boostedStatusInfo(s.status).map(i => `${i.label} ${i.what}`), ...(s.fx || s.healAura ? ['특수 능력'] : [])].join(' · ') || '고유 능력'}</small>` : ''}
-      ${tab === 'joke' && (adminAll || owned.has(key)) ? `<small class="cx-admin">${adminAll && secret ? '🛠' : '📜'} 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}</small>` : ''}</div>`;
-  }).join('');
-  const jokeNote = tab === 'joke' ? `<p class="cx-note">📜 레시피 보유 ${owned.size}/${JOKES.length} · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '챕터 승리 시 챕터별 확률(4~26%)로 아직 없는 레시피 중 하나의 조각을 받고, 같은 레시피 조각 4개면 완성됩니다. 레시피가 없으면 같은 재료로 조합해도 혼합물이 됩니다.'}</p>` : '';
-  showModal('📚 도감', head + tabs + jokeNote + `<div class="cx-grid">${cards}</div>`, { okText: '닫기', onOk: after || null });
+  // v2.74.0 🧪 슬라임 도감: 분류 색상 막대(누르면 필터) · 검색 · 내 강화 반영 수치 · 미보유 비밀 족보는 실루엣
+  const rowMap = new Map(codexRows().map(r => [r.key, r]));
+  const items = CX_CATS.flatMap(([cat]) => codexList(cat).map(key => {
+    const r = rowMap.get(key), secret = cat === 'joke' && !owned.has(key), lock = secret && !adminAll, j = cat === 'joke' ? JOKES.find(x => x.key === key) : null;
+    if (lock) return { cat, key, lock, text: `${j?.label || ''} ${j?.name || ''}`.toLowerCase(),
+      html: `<article class="cxc cx-lock" style="--c:${CX_COLOR[cat]}"><img src="${hintArt(key)}" alt="" loading="lazy" data-hide-on-error><div class="t"><b>${escHtml(j?.label || '???')}</b><span>${escHtml(j?.name || '')}</span></div><div class="a">🔒 레시피 미보유</div><div class="r">🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES} · 완성하면 재료 · 효과 공개</div></article>` };
+    const b = codexSlime(cat, key, {}, lv), sl = codexSlime(cat, key, mods, lv); if (!b || !sl || !r) return null;
+    const fu = cat === 'fusion' ? FUSIONS.find(f => f.key === key) : null;
+    const at = fu?.needEl ? `☢라듐(Ra)+${attrTxt(fu.pair[1])}${fu.alt ? '/' + attrTxt(fu.alt[1]) : ''}` : sl.attrs.map(attrTxt).join(' ');
+    const sts = (sl.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
+    const eff = j?.effect ? j.effect : `${sts}${sl.pierce ? ' · 방어 관통' : ''}${sl.fx ? defFxTxt(sl.fx) : ''}`;
+    const recipe = cat === 'joke' ? `${adminAll && secret ? '🛠 ' : '📜 '}${needTxt(j)}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}` : r.recipe;
+    const stat = (n, a, c, d = 0) => { const f = v => (d ? v.toFixed(d) : String(Math.round(v))); return `<div>${n}<b>${f(c)}</b>${c > a + 1e-9 ? `<em>+${f(c - a)}</em>` : ''}</div>`; };
+    const trN = (PROF.slimeTr || {})[key] | 0;
+    const tr = trN ? `<div class="tr">🎰 효과 강화 +${Math.round(SLIME_TR_STEP * 100 * trN)}% · ${[...boostedStatusInfo(sl.status).map(i => `${i.label} ${i.what}`), ...(sl.fx || sl.healAura ? ['특수 능력'] : [])].join(' · ') || '고유 능력'}</div>` : '';
+    const isMade = made.has(key);
+    return { cat, key, lock: false, text: [key, sl.label, sl.name, at, recipe, eff, trN ? '효과 강화 특성' : ''].join(' ').toLowerCase(),
+      html: `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
+        <div class="t"><b>${escHtml(sl.label)}</b><span>${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
+        <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp)}${stat('⚔ 공격', b.atk, sl.atk, 1)}${stat('🛡 방어', b.def, sl.def, 1)}</div>
+        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${tr}</article>` };
+  })).filter(Boolean);
+  const madeIn = cat => codexList(cat).filter(k => made.has(k)).length;
+  const strip = `<div class="cxstrip" id="cxCats">${CX_CATS.map(([k, n]) => `<button data-k="${k}" style="flex:${codexList(k).length} 1 0;background:${CX_COLOR[k]}">${n}<small>${madeIn(k)}/${codexList(k).length}</small></button>`).join('')}</div>`;
+  const ctl = `<div class="cxctl"><input id="cxQ" type="search" placeholder="이름 · 기호 · 속성 · 재료 · 효과 검색 (예: 화상, Fe, 감속)" aria-label="도감 검색" value="${escHtml(cxSt.q)}"><span class="cxcnt" id="cxCnt"></span></div>`;
+  const jokeNote = `<p class="cx-note">📜 비밀 레시피 ${owned.size}/${JOKES.length} 보유 · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '레시피가 없는 비밀 족보는 실루엣으로 보입니다 (📜 레시피 탭에서 조각 확인)'}</p>`;
+  showModal('📚 도감', head + tabs + strip + ctl + jokeNote + '<div class="cxgrid" id="cxGrid"></div>', { okText: '닫기', onOk: after || null });
+  const render = () => {
+    for (const bt of $('cxCats').children) bt.classList.toggle('off', !cxSt.on.has(bt.dataset.k));
+    const q = cxSt.q.trim().toLowerCase();
+    const list = items.filter(it => cxSt.on.has(it.cat) && (!q || it.text.includes(q)));
+    $('cxGrid').innerHTML = list.length ? list.map(it => it.html).join('') : '<div class="cx-empty">조건에 맞는 슬라임이 없습니다.</div>';
+    $('cxCnt').textContent = `${list.length}종 표시`;
+  };
+  // 분류 막대: 전체 상태에서 누르면 그 분류만 · 하나만 켜진 것을 다시 누르면 전체 · 그 외에는 켜고 끄기 (운영자 도감과 같음)
+  $('cxCats').onclick = e => { const bt = e.target.closest('button[data-k]'); if (!bt) return; const k = bt.dataset.k, all = CX_CATS.length;
+    if (cxSt.on.size === all) cxSt.on = new Set([k]); else if (cxSt.on.has(k) && cxSt.on.size === 1) cxSt.on = new Set(CX_CATS.map(c => c[0])); else if (cxSt.on.has(k)) cxSt.on.delete(k); else cxSt.on.add(k);
+    render(); };
+  $('cxQ').oninput = e => { cxSt.q = e.target.value; render(); };
+  render();
   document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
   document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, tab, +el.dataset.cxlv); });
 }
