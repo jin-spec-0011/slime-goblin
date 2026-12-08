@@ -689,7 +689,9 @@ details.raidmore > summary::-webkit-details-marker { display: none; }
 .ttlrow.new { border-color: #6fe0a0; box-shadow: 0 0 0 2px #6fe0a055; }
 #chestFx .cf-symbol img.cf-img { width: 1em; height: auto; image-rendering: pixelated; vertical-align: middle; }   /* v2.69.0 에메랄드 */
 /* v2.70.0 👑 랭킹 칭호 (아이디 옆) */
-.ttl.rk { font-size: 10px; padding: 0 6px; margin-left: 5px; vertical-align: 1px; max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+.ttl.rk { font-size: 10px; line-height: 15px; padding: 0 6px; margin-left: 5px; vertical-align: middle; position: relative; top: -1px; max-width: 11em; overflow: hidden; text-overflow: ellipsis; }   /* v2.73.1 overflow:hidden 인라인블록 기준선 = 아래 끝 → 위로 뜨던 문제: middle 정렬 */
+.rank .nm .stn, .rank li .nm small { vertical-align: middle; }
+.cx-card .cx-tr { color: #6fe0a0; font-weight: 700; }
 .rank .nm, .rrow .nm, .hero1 .hn b { min-width: 0; }
 .hero1 .hn .ttl.rk { display: table; margin: 2px 0 1px; max-width: 100%; }
 .hero1 .hn small { display: block; }
