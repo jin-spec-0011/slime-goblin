@@ -1,4 +1,5 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
+import { boostedStatusInfo } from './slimetrait.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
@@ -78,7 +79,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.73.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.73.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -956,7 +957,7 @@ function showCodex(after, tab = 'element', lv = 1) {
     return `<div class="cx-card${made.has(key) ? ' cx-made' : ' cx-new'}"><img class="cx-img" src="assets/slime_${key}.png" alt="" data-hide-on-error>
       <em class="cx-badge">${made.has(key) ? '✅ 획득' : '미획득'}</em><b>${escHtml(s.label)}</b><small>${escHtml(s.name)} · ${at}</small>
       <span>❤ HP ${up(b.maxhp, s.maxhp)}</span><span>⚔ 공격 ${up(b.atk, s.atk, 1)}</span><span>🛡 방어 ${s.def.toFixed(1)}</span>${s.fx?.guard ? `<span>🛡 받는 피해 <b>−${Math.round(s.fx.guard * 100)}%</b></span>` : ''}<small>효과: ${tab === 'joke' && JOKES.find(j => j.key === key)?.effect ? escHtml(JOKES.find(j => j.key === key).effect) : `${sts}${s.pierce ? ' · 방어 관통' : ''}${tab !== 'joke' && s.fx ? defFxTxt(s.fx) : ''}`}</small>
-      ${(PROF.slimeTr || {})[key] ? `<small class="cx-tr">🎰 고유 특성 강화 +${Math.round(SLIME_TR_STEP * 100 * PROF.slimeTr[key])}%${sts !== '-' ? ` (${sts})` : ''} · 효과 수치·지속 반영</small>` : ''}
+      ${(PROF.slimeTr || {})[key] ? `<small class="cx-tr">🎰 고유 특성 강화 +${Math.round(SLIME_TR_STEP * 100 * PROF.slimeTr[key])}% · ${[...boostedStatusInfo(s.status).map(i => `${i.label} ${i.what}`), ...(s.fx || s.healAura ? ['특수 능력'] : [])].join(' · ') || '고유 능력'}</small>` : ''}
       ${tab === 'joke' && (adminAll || owned.has(key)) ? `<small class="cx-admin">${adminAll && secret ? '🛠' : '📜'} 조합: ${needTxt(JOKES.find(j => j.key === key))}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}</small>` : ''}</div>`;
   }).join('');
   const jokeNote = tab === 'joke' ? `<p class="cx-note">📜 레시피 보유 ${owned.size}/${JOKES.length} · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '챕터 승리 시 챕터별 확률(4~26%)로 아직 없는 레시피 중 하나의 조각을 받고, 같은 레시피 조각 4개면 완성됩니다. 레시피가 없으면 같은 재료로 조합해도 혼합물이 됩니다.'}</p>` : '';

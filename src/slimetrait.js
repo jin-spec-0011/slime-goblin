@@ -2,8 +2,9 @@
 // 메가 강화 Lv6부터 성공할 때마다 전체 슬라임(원소 · 화학 족보 · 속성 합성 · 비밀 족보) 중 무작위 1종의 고유 능력 +2%
 //   p.slimeTr = { 슬라임 키: 강화 횟수 } · 능력 배율 = 1 + 0.02 × 횟수
 //   강해지는 값: 상태 이상 피해 배율(mul) · 방어 감소량(val) · 특수 능력 수치(피해 감소 · 회피 · 가시 · 오라 · 회복 · 처치 골드 …)
-//   지속 시간(정수)은 누적 +50%마다 +1초 · 회피 · 피해 감소 · 처형은 상한 있음 · 발동 주기(every)는 그대로
-import { ELEMENTS, RECIPES, FUSIONS, JOKES } from './data.js';
+//   v2.73.2 수치가 없는 상태 이상(감속 · 질식 · 빙결 · 기절 · 부양)은 지속 시간 ×배율 (소수점은 적용마다 누적 → 평균이 정확히 +2%씩)
+//   회피 · 피해 감소 · 처형은 상한 있음 · 발동 주기(every)는 그대로 · 붕괴(decay) 폭발 대기시간은 늘리지 않음
+import { ELEMENTS, RECIPES, FUSIONS, JOKES, STATUS } from './data.js';
 
 export const SLIME_TR_STEP = 0.02;
 const FX_SCALE = ['guard', 'auraAtk', 'thorns', 'thornsRanged', 'auraDef', 'killGold', 'dodge', 'roundGold', 'regen', 'railMul', 'eliteDmg', 'execute', 'focus', 'union', 'auraJoke'];
@@ -25,17 +26,17 @@ const POOL_MAP = new Map(TRAIT_POOL.map(t => [t.key, t]));
 export const traitName = key => POOL_MAP.get(key)?.name || key;
 
 export const trMul = n => 1 + SLIME_TR_STEP * Math.max(0, n | 0);
-const durAdd = n => Math.floor((SLIME_TR_STEP * Math.max(0, n | 0)) / 0.5);
 
 // 상태 이상 목록 · 특수 능력 · 회복 오라를 강화 횟수 n만큼 키운 복사본 (원본 데이터는 건드리지 않음)
 export function boostStatus(status, n) {
   if (!(n > 0) || !Array.isArray(status)) return status;
-  const f = trMul(n), d = durAdd(n);
+  const f = trMul(n);
   return status.map(x => {
     if (!x || !x.name) return x;
     const o = { ...x };
-    for (const k of ST_SCALE) if (typeof o[k] === 'number') o[k] = o[k] * f;
-    if (d && typeof o.dur === 'number') o.dur += d;
+    let hit = false;
+    for (const k of ST_SCALE) if (typeof o[k] === 'number') { o[k] = o[k] * f; hit = true; }
+    if (!hit && STATUS[o.name]?.kind !== 'decay') o.durMul = f;   // 감속 · 질식 · 빙결 · 기절 · 부양 → 지속 시간 강화
     return o;
   });
 }
@@ -60,4 +61,12 @@ export function sanitizeSlimeTr(p) {
   const src = p.slimeTr && typeof p.slimeTr === 'object' ? p.slimeTr : {}, out = {};
   for (const [k, v] of Object.entries(src)) { const n = Math.min(999, Math.max(0, Math.floor(+v || 0))); if (n && POOL_MAP.has(k)) out[k] = n; }
   p.slimeTr = out; return p;
+}
+
+// 도감 표시용: 강화된 상태 이상별 설명 [{ label, what, pct }]
+export function boostedStatusInfo(status) {
+  return stList(status).filter(x => x.durMul > 1 || ST_SCALE.some(k => typeof x[k] === 'number')).map(x => ({
+    label: STATUS[x.name]?.label || x.name,
+    what: x.durMul > 1 ? '지속 시간' : typeof x.mul === 'number' ? (STATUS[x.name]?.kind === 'dot' ? '지속 피해' : '추가 피해') : '효과량',
+  }));
 }

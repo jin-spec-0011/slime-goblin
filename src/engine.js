@@ -928,7 +928,9 @@ function applyStatus(g, st, owner) {
   if (g.immune && g.immune.includes(st.name)) return; // 방독: 독·질식 면역
   const e = g.st[st.name] || (g.st[st.name] = { t: 0, v: 0, fresh: false });
   const m = lvMult(owner.lv > CFG.MAX_LV ? CFG.MAX_LV : owner.lv);
-  if (def.kind !== 'decay') { e.t = Math.max(e.t, st.dur || 1); e.fresh = true; }
+  let dur = st.dur || 1;
+  if (st.durMul > 1) { e.c = (e.c || 0) + dur * (st.durMul - 1); const add = Math.floor(e.c + 1e-9); e.c -= add; dur += add; }   // v2.73.2 특성 강화: 지속 시간 소수점 누적
+  if (def.kind !== 'decay') { e.t = Math.max(e.t, dur); e.fresh = true; }
   if (def.kind === 'dot') e.v = Math.max(e.v, owner.atk * (st.mul || 0.5) * stResOf(g, st.name));
   else if (def.kind === 'decay') {
     // v2.63.0 라듐 붕괴: 표식(n)이 쌓이고, 첫 표식 후 dur초 뒤 터진다 (다시 맞아도 시간은 갱신되지 않음)

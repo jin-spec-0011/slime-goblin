@@ -1114,7 +1114,11 @@ for (const c of CHAPTERS) {
     t('v2.73.0 🎰 추첨 대상: 능력 있는 전체 슬라임 (원소 · 화학 · 합성 · 비밀 족보)', ST.TRAIT_POOL.length > 100 && ['element', 'compound', 'fusion', 'joke'].every(k => ST.TRAIT_POOL.some(x => x.kind === k)));
     const bs = ST.boostStatus([{ name: 'burn', every: 2, dur: 3, mul: 0.5 }], 5), bf = ST.boostFx({ dodge: 0.55, guard: 0.3, rage: { step: 0.1, max: 1 }, knock: 3 }, 10);
     t('v2.73.0 🎰 강화 계산: 피해 배율 ×1.1 (5회) · 회피 상한 60% · 발동 주기 그대로', Math.abs(bs[0].mul - 0.55) < 1e-9 && bs[0].every === 2 && bs[0].dur === 3 && bf.dodge === 0.6 && Math.abs(bf.guard - 0.36) < 1e-9 && bf.knock === 3 && Math.abs(bf.rage.max - 1.2) < 1e-9);
-    t('v2.73.0 🎰 지속 시간: 누적 +50%마다 +1초', ST.boostStatus([{ name: 'stun', every: 3, dur: 2 }], 25)[0].dur === 3 && ST.boostStatus([{ name: 'stun', every: 3, dur: 2 }], 24)[0].dur === 2);
+    { const sl = ST.boostStatus([{ name: 'slow', every: 1, dur: 2 }, { name: 'suffocate', every: 1, dur: 2 }], 1), bu = ST.boostStatus([{ name: 'burn', every: 1, dur: 3, mul: 0.7 }], 1)[0], dc = ST.boostStatus([{ name: 'decay', every: 1, dur: 3, mul: 0.6 }], 5)[0];
+      t('v2.73.2 🎰 감속 · 질식: 1회부터 지속 시간 ×1.02 (정수 지속값은 그대로)', sl.every(x => Math.abs(x.durMul - 1.02) < 1e-9 && x.dur === 2));
+      t('v2.73.2 🎰 화상: 피해 배율만 ×1.02 · 지속 그대로', Math.abs(bu.mul - 0.714) < 1e-9 && bu.dur === 3 && !bu.durMul);
+      t('v2.73.2 🎰 붕괴: 폭발 대기시간 늘리지 않음', dc.dur === 3 && !dc.durMul && Math.abs(dc.mul - 0.66) < 1e-9);
+      t('v2.73.2 🎰 도감 설명: 감속 지속 시간', ST.boostedStatusInfo(sl).map(i => i.label + i.what).join() === '감속지속 시간,질식지속 시간'); }
     const fire = ELEMENTS.find(e => e.sym === 'FIRE'), base = ENG.codexSlime('element', 'FIRE', {}, 1), up = ENG.codexSlime('element', 'FIRE', { slimeTr: { FIRE: 10 } }, 1);
     t('v2.73.0 🎰 강화된 슬라임 생성 시 반영 · 원본 데이터 불변', up.status[0].mul && Math.abs(up.status[0].mul / base.status[0].mul - 1.2) < 1e-9 && fire.st.mul === base.status[0].mul);
     const q4 = META.newProfile(); q4.megaUp = 9; q4.megaTr = { atk: 0.05 }; const rr = META.retroSlimeTraits(q4, () => 0.5);
