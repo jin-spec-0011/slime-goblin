@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.jinspec0011.slimedefense",
+      "sha256_cert_fingerprints": [
+        "FE:BF:B6:5C:71:82:B7:47:8A:DB:A7:2B:A3:98:0C:9C:E3:BD:DC:E6:1E:5D:29:73:7A:81:34:F8:0D:26:27:44",
+        "6F:53:D0:FD:DF:CA:C8:65:6B:62:FB:A4:68:05:BD:4B:9C:EA:27:CF:5A:45:C2:72:9A:08:1E:EC:FE:D6:1F:C1"
+      ]
+    }
+  }
+]
