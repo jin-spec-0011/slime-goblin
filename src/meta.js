@@ -39,7 +39,7 @@ export function newProfile() {
     v: 1, gold: 0, crystals: 0, stones: 0, prestiges: 0, recipes: null,   // recipes: 보유 비밀 레시피 키 (v2.38.0, null = 아직 이전 전)
     upgrades: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])),
     research: Object.fromEntries(Object.keys(ATTRS).map(k => [k, 0])),
-    deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'],
+    deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'], deckSlots: [null, null, null, null, null], cxFav: [],
     towerBest: 0, totalGold: 0, goldRate: 0, lastSeen: Date.now(),
     codex: [], codexTier: 0,   // v2.65.0 도감 완성도: 만들어 본(필드에 나온) 슬라임 키 · 받은 20% 단계 수
     titles: {}, titleOn: '', t50Cycle: false, t100Cycle: false, emStock: 0,   // v2.68.0 👑 칭호 · v2.69.0 💚 보유 에메랄드
@@ -76,6 +76,7 @@ export function loadProfile(storage) {
     out.codex = Array.isArray(out.codex) ? [...new Set(out.codex.filter(k => typeof k === 'string'))] : [];
     out.codexTier = Math.max(0, Math.min(5, out.codexTier | 0));
     sanitizeTitles(out);   // v2.68.0 칭호
+    sanitizeDeckSlots(out); sanitizeCxFav(out);   // v2.77.0 덱 슬롯 · 도감 즐겨찾기
     return out;
   } catch { return newProfile(); }
 }
@@ -124,6 +125,36 @@ export function toggleDeck(p, sym) {
   p.deck.push(sym); return { ok: true };
 }
 export const deckReady = deck => Array.isArray(deck) && deck.length === DECK_SIZE && new Set(deck).size === DECK_SIZE && deck.every(x => DECK_POOL.includes(x));
+// v2.77.0 ⭐ 덱 즐겨찾기 슬롯 1~5: p.deckSlots = [ { n: 이름, d: [8종] } | null ] × 5
+export const DECK_SLOTS = 5, DECK_SLOT_NAME_MAX = 10;
+export function sanitizeDeckSlots(p) {
+  const src = Array.isArray(p.deckSlots) ? p.deckSlots : [];
+  p.deckSlots = Array.from({ length: DECK_SLOTS }, (_, i) => {
+    const v = src[i]; if (!v || !deckReady(v.d)) return null;
+    const n = String(v.n || '').replace(/[<>]/g, '').trim().slice(0, DECK_SLOT_NAME_MAX);
+    return { n: n || `덱 ${i + 1}`, d: v.d.slice() };
+  });
+  return p;
+}
+export function saveDeckSlot(p, i, deck, name) {
+  if (!(i >= 0 && i < DECK_SLOTS)) return { ok: false, msg: '슬롯 번호가 올바르지 않습니다.' };
+  if (!deckReady(deck)) return { ok: false, msg: `정확히 ${DECK_SIZE}종을 골라야 저장할 수 있습니다.` };
+  sanitizeDeckSlots(p);
+  const n = String(name || '').replace(/[<>]/g, '').trim().slice(0, DECK_SLOT_NAME_MAX) || `덱 ${i + 1}`;
+  p.deckSlots[i] = { n, d: deck.slice() };
+  return { ok: true, msg: `⭐${i + 1} '${n}'에 저장했습니다.` };
+}
+// v2.77.0 ⭐ 도감 즐겨찾기: p.cxFav = [슬라임 키]
+export function sanitizeCxFav(p) {
+  p.cxFav = [...new Set((Array.isArray(p.cxFav) ? p.cxFav : []).filter(k => typeof k === 'string' && /^[A-Za-z0-9_]{1,16}$/.test(k)))].slice(0, 300);
+  return p;
+}
+export function toggleCxFav(p, key) {
+  sanitizeCxFav(p);
+  const i = p.cxFav.indexOf(key);
+  if (i >= 0) p.cxFav.splice(i, 1); else p.cxFav.push(key);
+  return i < 0;
+}
 
 // 환생: 골드·골드 강화 초기화, 현자의 돌 획득(영구 배율). 연구·덱·결정·탑 최고 기록은 유지
 // 현자의 돌 = (탑 최고 층 / 5)^1.5 (예: 20층 8개, 40층 22개). 이미 받은 만큼은 빼고 지급

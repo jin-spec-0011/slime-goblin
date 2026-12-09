@@ -690,12 +690,14 @@ function bestAutoAction(s) {
     if (a === b || a.idx > b.idx || a.sl.key !== b.sl.key || a.sl.lv + b.sl.lv > CFG.MAX_LV) continue;
     if (!['element', 'compound', 'fusion', 'joke'].includes(a.sl.kind)) continue;
     const g0 = V(levelUp(a.sl, b.sl.lv), a.idx) - V(a.sl, a.idx) - V(b.sl, b.idx) + refillValue(s) * posW(b.idx);
-    offer(s.autoMergeOnly ? Math.max(g0, 1) : g0,   // v2.42.3 겹치기 전용: 같은 슬라임은 항상 겹침
+    const mergeFirst = s.autoMergeOnly || s.autoNoMega || s.autoNoCombo;   // v2.77.0 메가 · 조합 중 하나라도 끄면 겹치기 최우선
+    offer(mergeFirst ? Math.max(g0, 1) : g0,   // v2.42.3 겹치기 전용: 같은 슬라임은 항상 겹침
       () => moveSlime(s, b, a), `${a.sl.label} 겹치기 Lv${a.sl.lv + b.sl.lv}`);
   }
-  if (s.autoMergeOnly) return best;   // v2.42.3 겹치기 전용 자동: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
+  if (s.autoMergeOnly || (s.autoNoMega && s.autoNoCombo)) return best;   // 겹치기만: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
+  if ((s.autoNoMega || s.autoNoCombo) && best) return best;   // v2.77.0 메가만 / 조합만: 배치 · 겹치기를 먼저 끝낸 뒤
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
-  if (s.catalysts > 0) {
+  if (s.catalysts > 0 && !s.autoNoCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
     const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
     const tryList = list => {
       list.sort((p, q) => p.idx - q.idx);
@@ -723,7 +725,7 @@ function bestAutoAction(s) {
   }
   // 4) 메가: Lv5 같은 원소 3개 (가장 앞쪽 3개), 조합 슬라임은 동시에 1마리까지
   //    메가 우선(s.megaFirst): 만들 수 있으면 다른 행동보다 먼저
-  if (s.round >= CFG.MEGA_ROUND || s.tower) {
+  if ((s.round >= CFG.MEGA_ROUND || s.tower) && !s.autoNoMega) {   // v2.77.0 자동 설정: 메가 끔이면 건너뜀
     if (s.megaFirst) { const m = megaCandidate(s, filled); if (m) return { gain: 1e9, run: () => makeMega(s, m.list), msg: `메가 우선: ${m.key}` }; }
     const by = {};
     for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || isComboMegaable(c.sl)) && megaAllowed(s, c.sl.key, c.sl.kind !== 'element')) (by[c.sl.key] ||= []).push(c);

@@ -1632,4 +1632,36 @@ for (const c of CHAPTERS) {
   t('돌 체력: 앱 설정 적용 · 환생 탭 표시', mainSrc.includes('setStoneHpConfig(CONF?.stoneHp)') && mainSrc.includes('❤ 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}%'));
   t('돌 체력: 운영자 노트는 플레이어에게 숨김', NOTES.NOTES_ALL.some(n => n.v === 'v2.67.0-admin' && n.admin) && !NOTES.NOTES.some(n => n.v === 'v2.67.0-admin') && NOTES.NOTES.some(n => n.v === 'v2.67.0'));
 }
+// v2.77.0 자동 세부 설정 (메가 · 조합) · 덱 슬롯 · 도감 즐겨찾기
+{
+  const mk = () => { const s = createGame(41, { chapter: 2 }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 12; s.catalysts = 9; s.knownJokes = [];
+    const put = (k, sym, lv) => { const [x, y] = PATH[k]; s.queue.unshift({ id: Math.random(), sym }); placeFromQueue(s, 0, x, y, 0); getCell(s, x, y, 0).lv = lv; };
+    put(0, 'H', 2); put(1, 'H', 2); put(2, 'O', 2); put(3, 'Fe', 5); put(4, 'Fe', 5); put(5, 'Fe', 5); put(6, 'C', 1); put(7, 'C', 1); s.queue = []; return s; };
+  const cells = s => PATH.map(([x, y]) => getCell(s, x, y, 0)).filter(Boolean);
+  { const s = mk(); s.autoNoCombo = true; const r = autoPlay(s, 4);
+    t('자동·메가: 겹치기 먼저 → 메가 (행동 순서)', r.length === 3 && /Lv/.test(r[0].msg) && /Lv/.test(r[1].msg) && /메가/.test(r[2].msg));
+    for (let i = 0; i < 8; i++) autoPlay(s, 4);
+    t('자동·메가: 조합 안 함 (촉매 그대로) · 메가는 만듦', s.catalysts === 9 && s.megas.length === 1); }
+  { const s = mk(); s.autoNoMega = true; const r = autoPlay(s, 4);
+    t('자동·조합: 겹치기가 조합보다 먼저', r.length >= 2 && /Lv/.test(r[0].msg) && r.findIndex(v => !/Lv/.test(v.msg)) !== 0);
+    for (let i = 0; i < 8; i++) autoPlay(s, 4);
+    t('자동·조합: 메가 안 함 · 조합은 함', s.megas.length === 0 && s.catalysts < 9); }
+  { const s = mk(); s.autoNoMega = true; s.autoNoCombo = true; for (let i = 0; i < 8; i++) autoPlay(s, 4);
+    t('자동·겹치기(둘 다 끔): 조합 · 메가 안 함', s.catalysts === 9 && s.megas.length === 0 && cells(s).every(c => c.kind === 'element')); }
+  const M = META, p = M.newProfile();
+  t('덱 슬롯: 새 프로필 5칸 비어 있음 · 즐겨찾기 빈 목록', p.deckSlots.length === 5 && p.deckSlots.every(v => v === null) && Array.isArray(p.cxFav) && !p.cxFav.length);
+  const deck = ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'];
+  t('덱 슬롯: 8종 아니면 저장 거부', !M.saveDeckSlot(p, 0, deck.slice(0, 7), 'x').ok && p.deckSlots[0] === null);
+  t('덱 슬롯: 저장 · 이름 10자 제한 · 태그 제거', M.saveDeckSlot(p, 2, deck, '<b>불전기산소수소탄소질소</b>').ok && p.deckSlots[2].n.length <= 10 && !/[<>]/.test(p.deckSlots[2].n) && p.deckSlots[2].d.join() === deck.join());
+  t('덱 슬롯: 이름 비우면 "덱 N" · 범위 밖 슬롯 거부', M.saveDeckSlot(p, 4, deck, '  ').ok && p.deckSlots[4].n === '덱 5' && !M.saveDeckSlot(p, 5, deck, 'x').ok);
+  const q = { deckSlots: [{ n: 'a', d: deck }, { n: 'b', d: ['FIRE'] }, 'x', null, { n: 'c', d: deck }, { n: 'z', d: deck }] }; M.sanitizeDeckSlots(q);
+  t('덱 슬롯: 정리 = 5칸 · 잘못된 덱 제거', q.deckSlots.length === 5 && q.deckSlots[0].n === 'a' && q.deckSlots[1] === null && q.deckSlots[2] === null && q.deckSlots[4].n === 'c');
+  t('도감 즐겨찾기: 추가 → 제외 토글', M.toggleCxFav(p, 'Si') === true && p.cxFav.includes('Si') && M.toggleCxFav(p, 'Si') === false && !p.cxFav.includes('Si'));
+  const f = { cxFav: ['Fe', 'Fe', '<x>', 3, 'SiO2'] }; M.sanitizeCxFav(f);
+  t('도감 즐겨찾기: 정리 = 중복 · 잘못된 키 제거', f.cxFav.join() === 'Fe,SiO2');
+  const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), ah = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  t('v2.77.0: 겹치기 이용권 상점 행 제거 · 운영자 카드 숨김', mainSrc.includes("const passRow = '';") && /<section class="card" hidden>[\s\S]{0,400}겹치기 이용권/.test(ah));
+  t('v2.77.0: 자동 길게 누르기 설정 · 덱 슬롯 · 도감 즐겨찾기 탭', mainSrc.includes('showAutoSettings') && mainSrc.includes('id="dSlots"') && mainSrc.includes("['fav', '⭐ 즐겨찾기']"));
+  t('v2.77.0 노트: 승률 언급 없음 · 운영 노트 숨김', NOTES.NOTES.some(n => n.v === 'v2.77.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))) && !NOTES.NOTES.some(n => n.v === 'v2.77.0-admin'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

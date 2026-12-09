@@ -4,7 +4,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
+  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.76.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.77.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -465,14 +465,14 @@ function renderHud() {
   $('bStart').disabled = g.phase !== 'prep';
   $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
   $('rbShop').disabled = g.phase === 'over' || g.phase === 'won';   // v2.62.0 레이드 중 상점
-  // v2.46.0 조합 버튼 하나로 조합 · 메가 (메가는 Lv5 같은 슬라임 3개 선택 시 자동 판별) · 자동(전부) 중에는 '메가우선' 켜기/끄기
-  $('bCombo').textContent = fullAuto() ? '메가우선' : ui.combo ? '조합 실행' : '조합';
-  $('bCombo').classList.toggle('on', fullAuto() ? !!g.megaFirst : ui.combo);
+  // v2.46.0 조합 버튼 하나로 조합 · 메가 (메가는 Lv5 같은 슬라임 3개 선택 시 자동 판별)
+  $('bCombo').textContent = ui.combo ? '조합 실행' : '조합';
+  $('bCombo').classList.toggle('on', ui.combo);
   $('bSpeed').textContent = `×${ui.speed}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
-  $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').classList.toggle('merge', ui.auto === 2); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
-  $('bAuto').textContent = ui.auto === 2 ? '겹치기' : '자동';   // v2.42.3 끔 → 자동 → 겹치기 전용 → 끔
+  $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').classList.toggle('merge', !!ui.auto && !ui.autoCfg.mega && !ui.autoCfg.combo); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
+  $('bAuto').textContent = autoLabel();   // v2.77.0 자동 · 자동·메가 · 자동·조합 · 자동·겹치기
 }
 
 function setInfo(html) {
@@ -655,8 +655,7 @@ function megaOfList(g, list) {
   return { key: sl[0].key, name: sl[0].name, label: sl[0].label };
 }
 $('bCombo').onclick = () => {
-  // 자동(전부) 중에는 '메가 우선' 켜기/끄기 (조합보다 메가를 먼저 만듦)
-  if (fullAuto()) { ui.g.megaFirst = !ui.g.megaFirst; ui.msg = ui.g.megaFirst ? '🤖 메가 우선 ON: Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다' : '🤖 메가 우선 OFF'; render(); return; }
+  // v2.77.0 조합 버튼은 자동 중에도 원래 조합 기능 (메가 우선은 🤖 자동 설정으로 옮김)
   if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; ui.msg = ''; render(); return; }
   const list = ui.comboList.slice(), finish = () => { ui.combo = false; ui.comboList = []; ui.megaMode = false; render(); };
   if (!list.length) { finish(); return; }
@@ -673,29 +672,34 @@ $('bCombo').onclick = () => {
   if (mk) doMega(); else doCombine();
 };
 // ---------- 자동 조합 모드 (방치형): 끄기 전까지 매 틱 최적 행동 실행 ----------
-// v2.42.3 ui.auto: 0 끔 · 1 자동(전부) · 2 겹치기 전용 (배치 · 같은 슬라임 겹치기만, 조합 · 메가는 직접)
-// v2.43.0 겹치기 전용은 🫧 겹치기 이용권(💎, 상점)이 남아 있을 때만
-ui.auto = ({ '1': 1, '2': 2 })[lsGet('esd.auto')] || 0;
-const fullAuto = () => ui.auto === 1;
-const passOn = () => isAdminNow() && mergePassLeft(PROF) > 0;
-// v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 자동 / 겹치기) — 새 판을 시작하거나 이어할 때 적용
-const SPEED_CHOICES = [1, 2, 3], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '자동'], ['2', '겹치기']];
-const autoChoices = () => AUTO_CHOICES.filter(([k]) => k !== '2' || isAdminNow());
+// v2.77.0 🤖 자동 세부 설정: ui.auto 0 끔 · 1 켬 / ui.autoCfg { mega, combo } (배치 · 겹치기는 항상)
+//   둘 다 켬 = 예전 자동(전부) · 하나만 켬 = 겹치기 최우선 + 그것만 · 둘 다 끔 = 겹치기만 (예전 💎 겹치기 이용권 기능, 이제 무료)
+const AUTO_CFG_KEY = 'esd.autocfg';
+const loadAutoCfg = () => { try { const c = JSON.parse(lsGet(AUTO_CFG_KEY) || 'null'); if (c && typeof c === 'object') return { mega: c.mega !== false, combo: c.combo !== false }; } catch { /* 무시 */ } return { mega: true, combo: true }; };
+ui.autoCfg = loadAutoCfg();
+{ const a0 = lsGet('esd.auto'); if (a0 === '2') { ui.autoCfg = { mega: false, combo: false }; lsSet(AUTO_CFG_KEY, JSON.stringify(ui.autoCfg)); lsSet('esd.auto', '1'); } }   // 예전 겹치기 전용 → 겹치기만 설정
+ui.auto = lsGet('esd.auto') === '1' ? 1 : 0;
+const fullAuto = () => ui.auto === 1 && ui.autoCfg.mega && ui.autoCfg.combo;
+const autoName = (c = ui.autoCfg) => (c.mega && c.combo ? '전부' : c.mega ? '메가' : c.combo ? '조합' : '겹치기');
+const autoLabel = () => (ui.auto ? (ui.autoCfg.mega && ui.autoCfg.combo ? '자동' : `자동·${autoName()}`) : '자동');
+function applyAutoCfg(g = ui.g) {
+  if (!g) return;
+  g.megaFirst = false; g.autoNoMega = !ui.autoCfg.mega; g.autoNoCombo = !ui.autoCfg.combo; g.autoMergeOnly = !ui.autoCfg.mega && !ui.autoCfg.combo;
+}
+// v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 켬) — 새 판을 시작하거나 이어할 때 적용
+const SPEED_CHOICES = [1, 2, 3], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '켬']];
+const autoChoices = () => AUTO_CHOICES;
 const skipFx = () => lsGet('esd.skipFx') === '1';   // v2.49.0 ⚙ 설정: 이펙트 넘기기
 const defSpeed = () => { const v = +lsGet('esd.defSpeed'); return SPEED_CHOICES.includes(v) ? v : 1; };
-const defAuto = () => { const v = lsGet('esd.defAuto'); return autoChoices().some(([k]) => k === v) ? v : 'keep'; };
+const defAuto = () => { const v = lsGet('esd.defAuto') === '2' ? '1' : lsGet('esd.defAuto'); return autoChoices().some(([k]) => k === v) ? v : 'keep'; };
 function applyPlayDefaults() {
   ui.speed = defSpeed();
+  applyAutoCfg();
   const da = defAuto(); if (da === 'keep') return;                    // 유지: 마지막으로 쓴 자동 상태 그대로
-  let a = +da, note = '';
-  if (a === 2 && !passOn()) { a = 0; note = '🫧 겹치기 이용권이 없어 기본 자동을 끔으로 시작합니다. (🛒 상점에서 구매)'; }
-  ui.auto = a; ui.g.megaFirst = false; ui.g.autoMergeOnly = a === 2; if (!a) ui.g.autoMode = false;
-  if (note) ui.msg = note;
+  ui.auto = +da; if (!ui.auto && ui.g) ui.g.autoMode = false;
 }
-const leftText = ms => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
 function runAuto() {
-  if (ui.auto === 2 && !passOn()) { ui.auto = 0; lsSet('esd.auto', '0'); ui.g.autoMergeOnly = false; ui.g.autoMode = false; ui.msg = '🫧 겹치기 이용권 시간이 끝났습니다. (🛒 상점에서 연장)'; return 0; }
-  ui.g.autoMergeOnly = ui.auto === 2;
+  applyAutoCfg();
   const done = autoPlay(ui.g);
   for (const d of done) {
     ui.msg = `🤖 ${d.msg}`;
@@ -703,17 +707,41 @@ function runAuto() {
   }
   return done.length;
 }
-$('bAuto').onclick = () => {
-  ui.auto = (ui.auto + 1) % 3; if (ui.auto === 2 && !passOn()) ui.auto = 0; lsSet('esd.auto', String(ui.auto));   // 끔 → 자동 → 겹치기 전용(이용권) → 끔
-  if (!fullAuto()) ui.g.megaFirst = false;
-  if (!ui.auto) ui.g.autoMode = false;
-  ui.g.autoMergeOnly = ui.auto === 2;
+const autoDesc = (c = ui.autoCfg) => (c.mega && c.combo ? '배치 · 겹치기 · 조합 · 메가를 모두 자동으로' : c.mega ? '겹치기 먼저 → 메가 (조합은 직접)' : c.combo ? '겹치기 먼저 → 조합 (메가는 직접)' : '배치 · 겹치기만 (조합 · 메가는 직접)');
+function setAuto(on) {
+  ui.auto = on ? 1 : 0; lsSet('esd.auto', String(ui.auto));
+  applyAutoCfg(); if (!ui.auto && ui.g) ui.g.autoMode = false;
   ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
-  ui.msg = ui.auto === 1 ? (ui.g.megaFirst ? '🤖 자동 ON · 메가 우선: 조합보다 메가를 먼저 만듭니다' : '🤖 자동 ON: 배치 · 겹치기 · 조합 · 메가를 모두 자동으로 (한 번 더 누르면 겹치기 전용)')
-    : ui.auto === 2 ? `🫧 겹치기 전용 (이용권 ${leftText(mergePassLeft(PROF))} 남음): 배치 · 겹치기만 자동, 조합 · 메가는 직접` : `자동 OFF${passOn() ? '' : ' · 🫧 겹치기 전용은 🛒 상점 이용권 필요'}`;
+  ui.msg = ui.auto ? `🤖 자동 ON (${autoName()}): ${autoDesc()} · 버튼을 길게 누르면 자동 설정` : '자동 OFF · 버튼을 길게 누르면 자동 설정';
   if (ui.auto) runAuto();
   render();
-};
+}
+// v2.77.0 🤖 자동 설정 창: 메가 · 조합 켜고 끄기 (배치 · 겹치기는 항상)
+function showAutoSettings(after = null) {
+  const c = { ...ui.autoCfg };
+  const row = (k, ic, name, desc) => `<button type="button" class="aopt${c[k] ? ' on' : ''}" data-ak="${k}"><span class="ck">${c[k] ? '✓' : ''}</span><span class="ic">${ic}</span><span><b>${name}</b><small>${desc}</small></span></button>`;
+  const body = () => `<p class="asec">항상 켜짐</p>
+    <div class="aopt fix"><span class="ck">✓</span><span class="ic">🫧</span><span><b>배치 · 겹치기</b><small>최우선 · 같은 슬라임은 먼저 겹쳐 레벨업</small></span></div>
+    <p class="asec">선택 (자동이 직접 할 일)</p>
+    ${row('mega', '🌀', '메가', 'Lv5 같은 슬라임 3개 → 메가 · 같은 메가 겹치기(★)')}
+    ${row('combo', '⚗', '조합', '화학 족보 · 속성 합성 · 비밀 족보')}
+    <div class="ares">현재 설정: <b>${autoName(c) === '전부' ? '🫧 겹치기 · 🌀 메가 · ⚗ 조합 (전부)' : `🫧 겹치기${c.mega ? ' → 🌀 메가' : ''}${c.combo ? ' → ⚗ 조합' : ''}`}</b><br>${autoDesc(c)}${c.mega && !c.combo ? '<br>Lv5 슬라임은 메가 재료로 남겨 둡니다.' : ''}</div>
+    <p class="anote">💡 게임 화면의 <b>[자동]</b> 버튼을 <b>길게 누르면</b> 이 창이 열립니다. 비밀 족보를 자동으로 처음 만들면 💎 1개 (직접 만들면 2개).</p>`;
+  const draw = () => {
+    showModal('🤖 자동 설정', body(), { okText: '저장 · 자동 ON', onOk: () => { ui.autoCfg = { ...c }; lsSet(AUTO_CFG_KEY, JSON.stringify(ui.autoCfg)); setAuto(true); if (after) after(); },
+      altText: '닫기', onAlt: after || null });
+    document.querySelectorAll('[data-ak]').forEach(b => { b.onclick = () => { c[b.dataset.ak] = !c[b.dataset.ak]; sfx('click'); draw(); }; });
+  };
+  draw();
+}
+// 자동 버튼: 누르면 켜기/끄기 · 길게 누르면(0.5초) 자동 설정
+{ let t = null, long = false;
+  const cancel = () => { clearTimeout(t); t = null; };
+  $('bAuto').addEventListener('pointerdown', () => { long = false; cancel(); t = setTimeout(() => { long = true; t = null; sfx('click'); showAutoSettings(); }, 500); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('bAuto').addEventListener(ev, cancel);
+  $('bAuto').addEventListener('contextmenu', e => e.preventDefault());
+  $('bAuto').onclick = () => { if (long) { long = false; return; } setAuto(!ui.auto); };
+}
 // 팝업 버튼은 열 때마다 동작을 지정한다 (ok: 확인 버튼, alt: 보조 버튼)
 let modalOk = null, modalAlt = null;
 const closeModal = () => $('modal').classList.add('hidden');
@@ -845,10 +873,16 @@ function showDeck(opts = {}) {
     const e = ELEMENTS.find(x => x.sym === sym), on = draft.includes(sym);
     return `<button class="deckcard ${on ? 'on' : ''}" data-sym="${sym}"><img src="assets/slime_${sym}.png" alt="">${e.label || e.name}<small>${ATTRS[e.attr].icon}${ATTRS[e.attr].label}</small></button>`;
   }).join('');
-  const stateHtml = () => deckReady(draft) ? `<p class="dstate ok">✅ ${DECK_SIZE}종 선택 완료</p>`
+  const stateHtml = () => deckReady(draft) ? `<p class="dstate ok">✅ ${DECK_SIZE}종 선택 완료${(() => { const i = (PROF.deckSlots || []).findIndex(v => v && v.d.length === draft.length && v.d.every(x => draft.includes(x))); return i >= 0 ? ` · ⭐${i + 1} '${escHtml(PROF.deckSlots[i].n)}'과 같음` : ''; })()}</p>`
     : `<p class="dstate">⚠ 정확히 ${DECK_SIZE}종을 골라야 입장할 수 있습니다. (${draft.length}/${DECK_SIZE}${draft.length < DECK_SIZE ? ` · ${DECK_SIZE - draft.length}종 더` : ''})</p>`;
   const okTxt = () => deckReady(draft) ? (opts.okText || '저장') : `${draft.length}/${DECK_SIZE} 선택`;
-  showModal(`🃏 덱 편성 (${draft.length}/${DECK_SIZE})`, `${opts.note ? `<p class="dnote">${opts.note}</p>` : ''}<p style="color:var(--sub);margin:0 0 6px">지급받을 슬라임 ${DECK_SIZE}종을 고르세요. 도전할 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p><div id="dState">${stateHtml()}</div><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
+  // v2.77.0 ⭐ 덱 즐겨찾기 슬롯 1~5: 누르면 불러오기 · 💾 저장으로 지금 덱을 그 슬롯에
+  sanitizeDeckSlots(PROF);
+  let slot = Math.min(DECK_SLOTS - 1, Math.max(0, +(lsGet('esd.deckSlot') || 0) | 0));
+  const sameDeck = (a, b) => !!a && !!b && a.length === b.length && a.every(x => b.includes(x));
+  const slotsHtml = () => PROF.deckSlots.map((v, i) => `<button type="button" class="dslot${i === slot ? ' on' : ''}${v ? '' : ' empty'}${v && sameDeck(v.d, draft) ? ' same' : ''}" data-slot="${i}"><b>${i + 1}</b><span>${v ? escHtml(v.n) : '비어 있음'}</span></button>`).join('');
+  const slotInfo = () => { const v = PROF.deckSlots[slot]; return `<span class="dsn">⭐${slot + 1}</span><input id="dName" maxlength="${DECK_SLOT_NAME_MAX}" placeholder="덱 ${slot + 1}" value="${escHtml(v ? v.n : '')}" aria-label="슬롯 이름"><button type="button" class="btn sm" id="dSave">💾 저장</button>`; };
+  showModal(`🃏 덱 편성 (${draft.length}/${DECK_SIZE})`, `${opts.note ? `<p class="dnote">${opts.note}</p>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 ${DECK_SIZE}종을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div><p style="color:var(--sub);margin:6px 0">지급받을 슬라임 ${DECK_SIZE}종을 고르세요. 도전할 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p><div id="dState">${stateHtml()}</div><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
     { okText: okTxt(), okDisabled: !deckReady(draft),
       onOk: () => { PROF.deck = draft.slice(); saveProf(true); if (ui.g) ui.g.deck = PROF.deck.slice(); if (opts.onConfirm) opts.onConfirm(); },
       altText: opts.cancelText || '취소', onAlt: opts.onCancel || null });
@@ -857,7 +891,19 @@ function showDeck(opts = {}) {
     $('dState').innerHTML = stateHtml();
     for (const b of document.querySelectorAll('#dGrid [data-sym]')) b.classList.toggle('on', draft.includes(b.dataset.sym));
     $('mOk').textContent = okTxt(); $('mOk').disabled = !deckReady(draft);
+    $('dSlots').innerHTML = slotsHtml(); bindSlots();
   };
+  const bindSlots = () => document.querySelectorAll('#dSlots [data-slot]').forEach(b => { b.onclick = () => {
+    slot = +b.dataset.slot; lsSet('esd.deckSlot', String(slot)); sfx('click');
+    const v = PROF.deckSlots[slot]; if (v) draft = v.d.filter(x => DECK_POOL.includes(x));
+    $('dSInfo').innerHTML = slotInfo(); bindSave(); refresh();
+    if (v) $('mTitle').textContent = `⭐${slot + 1} '${v.n}' 덱을 불러왔습니다`;
+  }; });
+  const bindSave = () => { $('dSave').onclick = () => {
+    const r = saveDeckSlot(PROF, slot, draft, $('dName').value); $('mTitle').textContent = r.msg;
+    if (r.ok) { saveProf(true); sfx('buy'); $('dSlots').innerHTML = slotsHtml(); bindSlots(); }
+  }; };
+  bindSlots(); bindSave();
   for (const b of document.querySelectorAll('#dGrid [data-sym]')) b.onclick = () => {
     const tmp = { deck: draft.slice() }, r = toggleDeck(tmp, b.dataset.sym);
     if (!r.ok) { $('mTitle').textContent = r.msg; return; }
@@ -930,16 +976,12 @@ function showShop(note = '') {
     return `<div class="uprow"><span class="ic">${it.icon}</span><span class="tx"><b>${it.name}</b><span>${it.desc} · ${state[k]}${bought ? ` · 이번 판 ${bought}회 구매` : ''}</span>${why ? `<span class="why">${why}</span>` : ''}</span>
       <button class="btn ${can ? '' : 'cant'}" data-shop="${k}" ${can ? '' : 'disabled'}>💰 ${price.toLocaleString()}</button></div>`;
   }).join('');
-  const mp = mergePassConfig(), left = mergePassLeft(PROF), canMp = PROF.crystals >= mp.price;   // v2.43.0 🫧 겹치기 이용권 (💎) · v2.47.1 운영자 계정에만 표시
   if (ACC && !(adminCache && adminCache.uid === ACC.uid)) checkAdmin().then(ok => { if (ok && $('mTitle').textContent === '🛒 상점') showShop(note); }).catch(() => {});
-  const passRow = !isAdminNow() ? '' : `<div class="uprow passrow"><span class="ic">🫧</span><span class="tx"><b>겹치기 이용권 ${mp.minutes >= 60 && mp.minutes % 60 === 0 ? `${mp.minutes / 60}시간` : `${mp.minutes}분`}</b><span>자동 버튼 <b>겹치기</b> 모드: 배치 · 같은 슬라임 겹치기만 자동, 조합 · 메가는 직접${left ? ` · <b>남은 시간 ${leftText(left)}</b> (사면 이어서 연장)` : ''}</span>${canMp ? '' : `<span class="why">💎 부족 (보유 ${PROF.crystals.toLocaleString()})</span>`}</span>
-      <button class="btn ${canMp ? '' : 'cant'}" id="buyPass" ${canMp ? '' : 'disabled'}>💎 ${mp.price.toLocaleString()}</button></div>`;
+  const passRow = '';   // v2.77.0 🫧 겹치기 이용권 폐지: 겹치기만 자동은 🤖 자동 설정에서 무료
   const pre = !!ui.raidPre;   // 레이드 시작 전 상점: 닫으면 5초 뒤 시작
   const live = !!(g.raid && !pre && g.phase !== 'prep');   // v2.62.0 레이드 진행 중 상점: 시간이 멈추지 않음 (일시정지 악용 방지)
   ui.liveShop = live;
   showModal('🛒 상점', `${live ? '<p class="shopnote live">⏱ 레이드 중에는 상점을 열어도 <b>시간이 멈추지 않습니다</b></p>' : ''}${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화)${live ? '' : ' · 상점이 열려 있는 동안 시간이 멈춥니다.'}</p>${rows}${passRow}`, pre ? { okText: '▶ 닫고 5초 뒤 시작', onOk: startRaidCountdown } : { okText: '닫기' });
-  const bp = document.getElementById('buyPass');
-  if (bp) bp.onclick = () => { bp.disabled = true; const r = buyMergePass(PROF); if (r.ok) { saveProf(true); sfx('buy'); ui.auto = 2; lsSet('esd.auto', '2'); ui.g.megaFirst = false; ui.g.autoMergeOnly = true; } render(); showShop(r.ok ? `${r.msg} · 겹치기 모드를 켰습니다` : r.msg); };
   for (const b of document.querySelectorAll('[data-shop]')) b.onclick = () => {
     const k = b.dataset.shop, price = shopPrice(ui.g, k);
     if (PROF.gold < price) { showShop('골드가 부족합니다.'); return; }
@@ -955,7 +997,7 @@ $('bCodex').onclick = () => showCodex();
 
 // ---------- 📚 도감 (v2.27.0): 슬라임별 기본 능력치 + 내 강화 버프 적용 수치 ----------
 // 원소 · 속성 합성 · 화학 족보 · 비밀 족보(발견한 것만). Lv1/Lv5 전환. 강화 출처: 💰골드 · 💎다이아 연구 · 🔮환생
-const CODEX_TABS = [['slime', '🧪 슬라임'], ['recipe', '📜 레시피'], ['help', '❓ 도움말']];   // v2.74.0 원소 · 화학 · 합성 · 비밀을 한 화면으로 (분류 색상 · 검색)
+const CODEX_TABS = [['slime', '🧪 슬라임'], ['fav', '⭐ 즐겨찾기'], ['recipe', '📜 레시피'], ['help', '❓ 도움말']];   // v2.74.0 원소 · 화학 · 합성 · 비밀을 한 화면으로 (분류 색상 · 검색)
 const CX_CATS = [['element', '원소'], ['compound', '화학 족보'], ['fusion', '속성 합성'], ['joke', '비밀 족보']];
 const CX_COLOR = { element: '#6fc3ff', compound: '#ffd34d', fusion: '#ff9de2', joke: '#9be36a' };
 const cxSt = { on: new Set(CX_CATS.map(c => c[0])), q: '' };   // 도감 필터 상태 (화면을 다시 그려도 유지)
@@ -980,7 +1022,8 @@ function showCodex(after, tab = 'slime', lv = 1) {
     <small>${cxPct >= 100 ? '🎉 도감 완성! 보상을 모두 받았습니다.' : `다음 보상: <b>${nextT}%</b> 달성 시 📦 박스 ${CODEX_BOX}개 · 받은 보상 ${(PROF.codexTier | 0) * CODEX_BOX}개 / ${100 / CODEX_STEP * CODEX_BOX}개`} · 실제 판에서 필드에 나오면 기록</small></div>`;
   const head = prog + `<div class="cx-buff"><b>내 강화 버프</b> 💰골드 공격 ${pct(gAtk)} · HP ${pct(hpMul)} · 🔮환생 공격 ${pct(stone)}<br>💎다이아 연구 ${res || '없음'}</div>`;
   const allKeys = CX_CATS.flatMap(([k]) => codexList(k));
-  const tabCnt = k => (k === 'slime' ? ` <small>${allKeys.filter(x => made.has(x)).length}/${allKeys.length}</small>` : '');
+  sanitizeCxFav(PROF); const fav = new Set(PROF.cxFav);   // v2.77.0 ⭐ 도감 즐겨찾기
+  const tabCnt = k => (k === 'slime' ? ` <small>${allKeys.filter(x => made.has(x)).length}/${allKeys.length}</small>` : k === 'fav' ? ` <small id="cxFavN">${fav.size}</small>` : '');
   const tabs = `<div class="cx-tabs">${CODEX_TABS.map(([k, n]) => `<button class="btn sm ${k === tab ? 'on' : ''}" data-cx="${k}">${n}${tabCnt(k)}</button>`).join('')}
     ${tab === 'recipe' || tab === 'help' ? '' : `<span class="cx-lv">${[1, 5].map(v => `<button class="btn sm ${v === lv ? 'on' : ''}" data-cxlv="${v}">Lv${v}</button>`).join('')}</span>`}</div>`;
   if (tab === 'help') {   // v2.46.0 ❓ 도움말 (필드의 ? 버튼을 옮김)
@@ -988,7 +1031,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
     showModal('📚 도감', head + tabs + `<p style="margin:10px 0 6px"><b>기본 규칙</b></p>
       <ul class="helpul"><li>같은 슬라임을 겹치면 레벨이 오릅니다 (최대 Lv5). 슬라임을 두 번 탭하면 가장 가까운 같은 슬라임에 겹칩니다.</li>
       <li><b>조합</b> 버튼: 서로 다른 슬라임을 골라 조합하고(촉매 1개), <b>Lv5 같은 슬라임 3개</b>를 고르면 <b>메가</b>를 만듭니다. 추천 조합 버튼으로 바로 만들 수도 있습니다.</li>
-      <li><b>자동</b> 버튼: 끔 ↔ 자동(전부). 자동 중에는 조합 버튼이 <b>메가우선</b> 켜기/끄기입니다. 자동 중에도 슬라임을 두 번 탭하면 같은 슬라임에 겹칩니다.</li></ul>
+      <li><b>자동</b> 버튼: 누르면 켜기/끄기, <b>길게 누르면 자동 설정</b>(메가 · 조합 각각 켜고 끄기 · 둘 다 끄면 겹치기만). 어떤 설정이든 겹치기가 먼저입니다. 자동 중에도 슬라임을 두 번 탭하면 같은 슬라임에 겹칩니다.</li></ul>
       <div class="hrow" style="margin-top:10px"><button class="btn" id="hpComic">📖 6컷 만화로 보기</button><button class="btn" id="hpGuide">📋 자세한 설명 · 표</button></div>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
     $('hpComic').onclick = () => showComic(back, '◀ 도감');
@@ -1011,7 +1054,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
   const items = CX_CATS.flatMap(([cat]) => codexList(cat).map(key => {
     const r = rowMap.get(key), secret = cat === 'joke' && !owned.has(key), lock = secret && !adminAll, j = cat === 'joke' ? JOKES.find(x => x.key === key) : null;
     if (lock) return { cat, key, lock, text: `${j?.label || ''} ${j?.name || ''}`.toLowerCase(),
-      html: `<article class="cxc cx-lock" style="--c:${CX_COLOR[cat]}"><img src="${hintArt(key)}" alt="" loading="lazy" data-hide-on-error><div class="t"><b>${escHtml(j?.label || '???')}</b><span>${escHtml(j?.name || '')}</span></div><div class="a">🔒 레시피 미보유</div><div class="r">🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES} · 완성하면 재료 · 효과 공개</div></article>` };
+      html: () => `<article class="cxc cx-lock" style="--c:${CX_COLOR[cat]}"><img src="${hintArt(key)}" alt="" loading="lazy" data-hide-on-error><div class="t"><b>${escHtml(j?.label || '???')}</b><span>${escHtml(j?.name || '')}</span></div><div class="a">🔒 레시피 미보유</div><div class="r">🧩 조각 ${(PROF.rpieces || {})[key] | 0}/${RECIPE_PIECES} · 완성하면 재료 · 효과 공개</div></article>` };
     const b = codexSlime(cat, key, {}, lv), sl = codexSlime(cat, key, mods, lv); if (!b || !sl || !r) return null;
     const fu = cat === 'fusion' ? FUSIONS.find(f => f.key === key) : null;
     const at = fu?.needEl ? `${ATTRS[ELEMENTS.find(e => e.sym === fu.needEl)?.attr]?.icon || ''}${ELEMENTS.find(e => e.sym === fu.needEl)?.name || ''}(${fu.needEl})+${attrTxt(fu.pair[1])}${fu.alt ? '/' + attrTxt(fu.alt[1]) : ''}` : sl.attrs.map(attrTxt).join(' ');
@@ -1023,7 +1066,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const tr = trN ? `<div class="tr">🎰 효과 강화 +${Math.round(SLIME_TR_STEP * 100 * trN)}% · ${[...boostedStatusInfo(sl.status).map(i => `${i.label} ${i.what}`), ...(sl.fx || sl.healAura ? ['특수 능력'] : [])].join(' · ') || '고유 능력'}</div>` : '';
     const isMade = made.has(key);
     return { cat, key, lock: false, text: [key, sl.label, sl.name, at, recipe, eff, trN ? '효과 강화 특성' : ''].join(' ').toLowerCase(),
-      html: `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
+      html: () => `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><button type="button" class="cxfav${fav.has(key) ? ' on' : ''}" data-fav="${key}" aria-label="즐겨찾기">${fav.has(key) ? '⭐' : '☆'}</button><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
         <div class="t"><b>${escHtml(sl.label)}</b><span>${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
         <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp)}${stat('⚔ 공격', b.atk, sl.atk, 1)}${stat('🛡 방어', b.def, sl.def, 1)}</div>
         <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${tr}</article>` };
@@ -1032,12 +1075,13 @@ function showCodex(after, tab = 'slime', lv = 1) {
   const strip = `<div class="cxstrip" id="cxCats">${CX_CATS.map(([k, n]) => `<button data-k="${k}" style="flex:${codexList(k).length} 1 0;background:${CX_COLOR[k]}">${n}<small>${madeIn(k)}/${codexList(k).length}</small></button>`).join('')}</div>`;
   const ctl = `<div class="cxctl"><input id="cxQ" type="search" placeholder="이름 · 기호 · 속성 · 재료 · 효과 검색 (예: 화상, Fe, 감속)" aria-label="도감 검색" value="${escHtml(cxSt.q)}"><span class="cxcnt" id="cxCnt"></span></div>`;
   const jokeNote = `<p class="cx-note">📜 비밀 레시피 ${owned.size}/${JOKES.length} 보유 · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '레시피가 없는 비밀 족보는 실루엣으로 보입니다 (📜 레시피 탭에서 조각 확인)'}</p>`;
-  showModal('📚 도감', head + tabs + strip + ctl + jokeNote + '<div class="cxgrid" id="cxGrid"></div>', { okText: '닫기', onOk: after || null });
+  const favNote = `<p class="cx-note">⭐ 카드 오른쪽 위 ☆를 누르면 즐겨찾기에 추가 · 다시 누르면 제외 (레시피 없는 실루엣은 추가 불가)</p>`;
+  showModal('📚 도감', head + tabs + strip + ctl + (tab === 'fav' ? favNote : jokeNote) + '<div class="cxgrid" id="cxGrid"></div>', { okText: '닫기', onOk: after || null });
   const render = () => {
     for (const bt of $('cxCats').children) bt.classList.toggle('off', !cxSt.on.has(bt.dataset.k));
     const q = cxSt.q.trim().toLowerCase();
-    const list = items.filter(it => cxSt.on.has(it.cat) && (!q || it.text.includes(q)));
-    $('cxGrid').innerHTML = list.length ? list.map(it => it.html).join('') : '<div class="cx-empty">조건에 맞는 슬라임이 없습니다.</div>';
+    const list = items.filter(it => cxSt.on.has(it.cat) && (!q || it.text.includes(q)) && (tab !== 'fav' || (!it.lock && fav.has(it.key))));
+    $('cxGrid').innerHTML = list.length ? list.map(it => it.html()).join('') : `<div class="cx-empty">${tab === 'fav' && !fav.size ? '즐겨찾기한 슬라임이 없습니다. 🧪 슬라임 탭에서 카드의 ☆를 눌러 추가하세요.' : '조건에 맞는 슬라임이 없습니다.'}</div>`;
     $('cxCnt').textContent = `${list.length}종 표시`;
   };
   // 분류 막대: 전체 상태에서 누르면 그 분류만 · 하나만 켜진 것을 다시 누르면 전체 · 그 외에는 켜고 끄기 (운영자 도감과 같음)
@@ -1045,6 +1089,11 @@ function showCodex(after, tab = 'slime', lv = 1) {
     if (cxSt.on.size === all) cxSt.on = new Set([k]); else if (cxSt.on.has(k) && cxSt.on.size === 1) cxSt.on = new Set(CX_CATS.map(c => c[0])); else if (cxSt.on.has(k)) cxSt.on.delete(k); else cxSt.on.add(k);
     render(); };
   $('cxQ').oninput = e => { cxSt.q = e.target.value; render(); };
+  // ⭐ 즐겨찾기 추가/제외: 스크롤 유지 (슬라임 탭은 별만 바꾸고, 즐겨찾기 탭은 목록을 다시 그림)
+  $('cxGrid').onclick = e => { const bt = e.target.closest('[data-fav]'); if (!bt) return; e.stopPropagation();
+    const k = bt.dataset.fav, on = toggleCxFav(PROF, k); if (on) fav.add(k); else fav.delete(k); saveProf(true); sfx('click');
+    if ($('cxFavN')) $('cxFavN').textContent = fav.size;
+    if (tab === 'fav') render(); else { bt.classList.toggle('on', on); bt.textContent = on ? '⭐' : '☆'; } };
   render();
   document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
   document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, tab, +el.dataset.cxlv); });
@@ -1203,7 +1252,9 @@ function showSettings(after = showHome) {
     <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
     <div class="setchips" id="sAuto">${autoChoices().map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
-    <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.${isAdminNow() ? ` <b>겹치기</b>는 🛒 상점의 겹치기 이용권이 있을 때만 켜지고, 없으면 끔으로 시작합니다.${passOn() ? ` (이용권 ${leftText(mergePassLeft(PROF))} 남음)` : ''}` : ''}</p>
+    <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.</p>
+    <div class="sndrow" style="margin-top:6px"><button class="btn sm" id="sAutoCfg">🤖 자동 세부 설정 (지금: ${autoName()})</button></div>
+    <p style="color:var(--sub);font-size:12px;margin:4px 0 0">메가 · 조합을 자동이 할지 고릅니다. 게임 화면의 [자동] 버튼을 길게 눌러도 열립니다.</p>
     ${ACC ? `<h4 style="margin:16px 0 8px">🗑 계정</h4>
     <div class="sndrow"><button class="btn sm" id="sDelAcc">🗑 계정 삭제</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0"><b>${escHtml(ACC.nick)}</b> 계정과 서버 기록(닉네임 · 랭킹 · ☁ 저장 · 레이드 · 시즌 · 접속 기록)을 지웁니다.</p>` : ''}`, { okText: '◀ 홈', onOk: after });
@@ -1212,6 +1263,7 @@ function showSettings(after = showHome) {
   $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
   chips('sSpeed', 'esd.defSpeed');
   chips('sAuto', 'esd.defAuto');
+  $('sAutoCfg').onclick = () => { sfx('click'); showAutoSettings(() => showSettings(after)); };
   $('sSnd').onclick = () => { setSound(!soundOn()); $('sSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('sVol').disabled = !soundOn(); sfx('click'); };
   $('sVol').oninput = () => setSound(true, +$('sVol').value / 100);
   $('sVol').onchange = () => sfx('merge');
@@ -1950,7 +2002,7 @@ function renderTut() {
     b.innerHTML = mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
       : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`;
     b.onclick = () => {
-      if (fullAuto()) { ui.msg = '자동 중에는 추천 조합을 쓸 수 없습니다. (겹치기 전용 모드에서는 가능)'; render(); return; }
+      if (ui.auto && ui.autoCfg.combo) { ui.msg = '자동 조합 중에는 추천 조합을 쓸 수 없습니다. (🤖 자동 설정에서 조합을 끄면 가능)'; render(); return; }
       ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
       const r = mega ? makeMega(ui.g, c.list) : combine(ui.g, c.list); flash(r);
       if (r.ok && r.joke) discoverJoke(r.joke);
@@ -2012,7 +2064,7 @@ function frame(t) {
     ui.acc += dt * ui.speed;
     while (ui.acc >= CFG.TICK_MS) {
       ui.acc -= CFG.TICK_MS; step(g); collectFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
-      if (ui.auto) runAuto();
+      if (ui.auto && !ui.combo) runAuto();   // v2.77.0 직접 조합을 고르는 동안은 자동 잠시 멈춤
       if (ui.sel?.t === 'q' && !g.queue.some(q => q.id === ui.sel.id)) ui.sel = null;
       if (ui.sel?.t === 'c' && !getCell(g, ui.sel.x, ui.sel.y, ui.sel.z)) ui.sel = null;
       ui.comboList = ui.comboList.filter(p => getCell(g, p.x, p.y, p.z));

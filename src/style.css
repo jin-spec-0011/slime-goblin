@@ -759,3 +759,33 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 
 /* v2.75.0 꾹 누르기 연속 구매: 길게 눌러도 글자 선택 · 메뉴가 뜨지 않게 */
 [data-buy], [data-res], [data-shop] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+
+/* v2.77.0 🤖 자동 설정 */
+.asec { font-size: 13px; color: var(--sub); margin: 10px 0 6px; }
+.aopt { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #222a3a; border: 2px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 6px; color: var(--text); font: inherit; cursor: pointer; touch-action: manipulation; }
+.aopt.on { border-color: #6be08a; }
+.aopt .ck { width: 26px; height: 26px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 900; flex: none; }
+.aopt.on .ck { background: #6be08a; border-color: #6be08a; color: #13301c; }
+.aopt .ic { font-size: 24px; flex: none; } .aopt b { display: block; font-size: 15px; } .aopt small { color: var(--sub); font-size: 12px; }
+.aopt.fix { opacity: .75; cursor: default; } .aopt.fix .ck { background: #46536f; color: #cfd8ea; }
+.ares { background: #1f2636; border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.6; margin-top: 8px; } .ares b { color: var(--accent); }
+.anote { font-size: 12px; color: var(--sub); margin: 8px 0 0; line-height: 1.5; }
+#bAuto { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* v2.77.0 ⭐ 덱 즐겨찾기 슬롯 */
+.dslh { margin: 0 0 6px; font-size: 13px; } .dslh small { color: var(--sub); font-size: 11px; display: block; }
+.dslots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
+.dslot { background: #222a3a; border: 2px solid var(--line); border-radius: 10px; padding: 5px 2px; text-align: center; color: var(--sub); font: inherit; font-size: 11px; cursor: pointer; min-width: 0; touch-action: manipulation; }
+.dslot b { display: block; font-size: 16px; color: var(--text); }
+.dslot span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dslot.on { border-color: var(--accent); background: #3a3420; color: #ffe9a0; }
+.dslot.same::after { content: '✓'; color: #6be08a; font-weight: 900; font-size: 11px; }
+.dslot.empty b { color: var(--sub); }
+.dsinfo { display: flex; align-items: center; gap: 6px; background: #222a3a; border-radius: 10px; padding: 6px 8px; }
+.dsinfo .dsn { font-weight: 800; white-space: nowrap; }
+.dsinfo input { flex: 1; min-width: 0; background: #1f2636; border: 2px solid var(--line); border-radius: 8px; color: var(--text); padding: 6px 8px; font: inherit; font-size: 16px; }
+/* v2.77.0 ⭐ 도감 즐겨찾기 */
+.cxc { position: relative; }
+.cxfav { position: absolute; top: 4px; right: 4px; z-index: 2; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(0,0,0,.35); color: #ccc; font-size: 18px; line-height: 34px; padding: 0; cursor: pointer; touch-action: manipulation; }
+.cxc .t { padding-right: 34px; }
+.cxfav.on { background: rgba(255,211,77,.22); }
