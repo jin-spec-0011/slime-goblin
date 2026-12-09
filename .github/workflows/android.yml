@@ -80,8 +80,10 @@ jobs:
           if [ -z "$V" ]; then echo "::error::src/main.js에서 APP_VERSION을 찾지 못했습니다."; exit 1; fi
           read -r MA MI PA <<< "$V"
           if [ "$MI" -ge 1000 ] || [ "$PA" -ge 1000 ]; then echo "::error::minor/patch는 999 이하여야 합니다."; exit 1; fi
-          # versionCode = major*1,000,000 + minor*1,000 + patch (v2.27.0 → 2027000). 버전을 올리면 항상 증가.
-          echo "code=$((MA*1000000 + MI*1000 + PA))" >> "$GITHUB_OUTPUT"
+          # versionCode = (major*1,000,000 + minor*1,000 + patch) * 10 + 빌드 보정(0~9)  (v2.76.0 → 20760000)
+          #   게임 버전을 올리면 항상 증가. 같은 게임 버전으로 스토어에 다시 올려야 하면 android/build-rev.txt 의 숫자(0~9)만 올린다.
+          REV=0; if [ -f android/build-rev.txt ]; then REV=$(tr -dc '0-9' < android/build-rev.txt | head -c 1); REV=${REV:-0}; fi
+          echo "code=$(( (MA*1000000 + MI*1000 + PA) * 10 + REV ))" >> "$GITHUB_OUTPUT"
           echo "name=$MA.$MI.$PA" >> "$GITHUB_OUTPUT"
       - name: Decrypt upload key
         id: key

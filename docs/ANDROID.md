@@ -8,7 +8,7 @@ GitHub Pages의 PWA(`https://jin-spec-0011.github.io/slime-goblin/`)를 크롬 �
 |---|---|
 | 패키지 ID | `io.github.jinspec0011.slimedefense` (출시 후 변경 불가) |
 | 시작 URL | `/slime-goblin/index.html` |
-| versionCode | `src/main.js` APP_VERSION 자동 변환 (v2.27.0 → 2027000) |
+| versionCode | `src/main.js` APP_VERSION 자동 변환 × 10 + 빌드 보정 (v2.76.0 → 20760000). 같은 게임 버전으로 다시 올려야 하면 `android/build-rev.txt`의 숫자(0~9)를 올린다 |
 | minSdk / targetSdk | 24 / 36 (targetSdk: 2026-08 이후 신규 앱 요건 · minSdk 24: Play 자동 보호 사용 조건, Android 7.0+) |
 | 프로젝트 | `android/` (Bubblewrap 생성, `android/twa-manifest.json`) |
 | 빌드 | `.github/workflows/android.yml` |
@@ -59,4 +59,4 @@ TWA는 `https://jin-spec-0011.github.io/.well-known/assetlinks.json`(도메인 �
 
 ## 출시 후 운영
 - 게임 수정: 기존대로 `main` push (앱 자동 반영)
-- 앱 재업로드가 필요한 경우: `android/` 설정 변경 시. APP_VERSION을 올린 뒤 빌드해야 versionCode가 증가한다
+- 앱 재업로드가 필요한 경우: `android/` 설정 변경 시. APP_VERSION을 올리거나 `android/build-rev.txt`를 올려야 versionCode가 증가한다 (스토어는 같은 코드를 거부하며, 거부된 업로드도 코드를 소모할 수 있다)
