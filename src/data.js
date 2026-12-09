@@ -170,6 +170,8 @@ export const ELEMENTS = [
   { sym: 'Ra', attr: 'rad', name: '라듐', color: '#b6ff3a', hp: 30, atk: 6, def: 1, unlock: 7, st: { name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 } },
   // ---- v2.76.0 신규 원소: 규소 (반도체 · 연쇄) ----
   { sym: 'Si', attr: 'earth', name: '규소', color: '#819faf', hp: 42, atk: 5, def: 3, unlock: 5, st: { name: 'chain', every: 2, mul: 0.4 } },
+  // ---- v2.78.0 신규 원소: 마그네슘 (경량 장갑 · 백색 섬광) ----
+  { sym: 'Mg', attr: 'earth', name: '마그네슘', color: '#c9d3df', hp: 38, atk: 4, def: 2, unlock: 5, st: { name: 'burn', every: 3, dur: 2, mul: 0.4 }, fx: { guard: 0.1 } },
 ];
 
 // 화합물 족보 (재료는 원소 슬라임 개수 기준)
@@ -210,6 +212,10 @@ export const RECIPES = [
   { key: 'SiO2',  label: 'SiO₂',  name: '이산화규소', need: { Si: 1, O: 2 },  hp: 58, atk: 7,  def: 4, color: '#bcdce5', st: [{ name: 'slow', every: 2, dur: 1 }], fx: { thorns: 0.25 } },
   { key: 'SiC',   label: 'SiC',   name: '탄화규소',   need: { Si: 1, C: 1 },  hp: 55, atk: 10, def: 3, color: '#4e6376', st: [{ name: 'defdown', every: 1, dur: 3, val: 2, cap: 10 }] },
   { key: 'Si3N4', label: 'Si₃N₄', name: '질화규소',   need: { Si: 3, N: 4 },  hp: 95, atk: 6,  def: 6, color: '#e4f5f9', st: [{ name: 'stun', every: 3, dur: 1 }], fx: { guard: 0.25 } },
+  // ---- v2.78.0 마그네슘 화학 족보 ----
+  { key: 'MgO',   label: 'MgO',   name: '산화마그네슘', need: { Mg: 1, O: 1 },  hp: 45, atk: 9,  def: 3, color: '#e8ecef', st: [{ name: 'burn', every: 2, dur: 2, mul: 0.5 }], fx: { guard: 0.2 } },
+  { key: 'MgCl2', label: 'MgCl₂', name: '염화마그네슘', need: { Mg: 1, Cl: 2 }, hp: 43, atk: 10, def: 2, color: '#b8e6a0', st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.5 }, { name: 'slow', every: 2, dur: 1 }] },
+  { key: 'MgS',   label: 'MgS',   name: '황화마그네슘', need: { Mg: 1, S: 1 },  hp: 44, atk: 10, def: 2, color: '#f2d21b', st: [{ name: 'burn', every: 3, dur: 3, mul: 0.8, aoe: 0.4 }, { name: 'defdown', every: 1, dur: 3, val: 2, cap: 10 }] },
 ];
 
 // 비밀 족보: 말도 안 되지만 위트 있는 '화학식'. 정확히 일치하면 화학 족보·속성 합성보다 우선
@@ -278,6 +284,10 @@ export const JOKES = [
   { key: 'SIPU',     label: 'SiPU',     name: '반도체 칩',     need: { Si: 2, ELEC: 1 },              hint: '컴퓨터의 두뇌가 되는 작고 납작한 칩',   color: '#4e6376', hp: 46, atk: 10, def: 2, st: [{ name: 'chain', every: 1, mul: 0.7 }], fx: { auraAtk: 0.15 }, effect: '연산 가속: 강한 연쇄 감전 · 상하좌우 슬라임 공격 +15%' },
   { key: 'SISOL',    label: 'SiSOL',    name: '태양전지',      need: { Si: 1, FIRE: 1, ELEC: 1 },     hint: '햇빛을 받아 전기를 만드는 파란 판',     color: '#3a6ad8', hp: 50, atk: 7,  def: 3, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.5 }], fx: { roundGold: 3 }, effect: '태양광 발전: 화상 · 라운드(층)를 넘길 때마다 골드' },
   { key: 'SILICONE', label: 'SiLICONE', name: '실리콘 흡착판', need: { Si: 1, O: 1, C: 1, H: 1 },     hint: '말랑말랑 어디든 착 달라붙는 분홍 고무',  color: '#f5a8d8', hp: 80, atk: 5,  def: 4, st: [{ name: 'slow', every: 1, dur: 3 }], fx: { guard: 0.2 }, effect: '찰싹 흡착: 강한 감속 · 받는 피해 −20%' },
+  // 6) v2.78.0 마그네슘 히든 조합 3종
+  { key: 'MGSHUT',  label: 'Mg셔터',  name: '마그네슘 셔터', need: { Mg: 1, FIRE: 1, ELEC: 1 },        hint: '찰칵 순간 눈부신 빛을 터뜨리는 렌즈',   color: '#cfd6de', hp: 44, atk: 10, def: 1, st: [{ name: 'burn', every: 2, dur: 2, mul: 0.5 }], fx: { flash: { every: 5, range: 2, dur: 1 } }, effect: '플래시 셔터: 5초마다 주변 2칸 고블린 기절 · 화상' },
+  { key: 'MGBIKE',  label: 'Mg바이크', name: '마그네슘 바이크', need: { Mg: 1, Ti: 1, He: 1 },          hint: '깃털처럼 가볍게 달리는 두 바퀴',        color: '#9fd6e0', hp: 54, atk: 8,  def: 3, st: [{ name: 'slow', every: 2, dur: 1 }], fx: { auraHaste: 1, auraAtk: 0.1 }, effect: '초경량 프레임: 상하좌우 슬라임 효과 발동 주기 -1 · 공격 +10%' },
+  { key: 'MGTORCH', label: 'Mg횃불',  name: '마그네슘 횃불', need: { Mg: 1, FIRE: 1, U: 1 },          hint: '어둠을 걷어내는 눈부신 구조 신호',      color: '#ff9d2e', hp: 46, atk: 11, def: 1, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.7, aoe: 0.3 }], fx: { seeAll: true }, effect: '조명탄 신호: 회피 · 무시 효과를 꿰뚫고 범위 화상' },
 ];
 
 // 속성 합성 (촉매 1개 + 서로 다른 속성 슬라임 2마리). pair 순서 무관
@@ -318,6 +328,10 @@ export const FUSIONS = [
   { key: 'Si_FIRE',   label: '용융 규소',   needEl: 'Si', pair: ['earth', 'fire'],   color: '#f2a03a', hp: 50, atk: 11, def: 2, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.8, aoe: 0.3 }, { name: 'slow', every: 2, dur: 1 }] },
   { key: 'Si_ELEC',   label: '활성 규소',   needEl: 'Si', pair: ['earth', 'elec'],   color: '#3aa8ff', hp: 44, atk: 10, def: 2, st: [{ name: 'chain', every: 1, mul: 0.6 }, { name: 'stun', every: 4, dur: 1 }] },
   { key: 'Si_POISON', label: '다공성 규소', needEl: 'Si', pair: ['earth', 'poison'], color: '#8fd14f', hp: 48, atk: 8,  def: 2, st: [{ name: 'poison', every: 1, dur: 4, mul: 0.6 }, { name: 'corrode', every: 2, dur: 3, mul: 0.4 }] },
+  // ---- v2.78.0 마그네슘 전용 속성 합성: 재료 중 하나가 마그네슘(Mg)일 때만 (대지 + 불 / 물 / 얼음) ----
+  { key: 'Mg_FIRE',  label: '백열 마그네슘', needEl: 'Mg', pair: ['earth', 'fire'],  color: '#fff1c8', hp: 46, atk: 12, def: 1, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.8, aoe: 0.4 }] },
+  { key: 'Mg_WATER', label: '기포 마그네슘', needEl: 'Mg', pair: ['earth', 'water'], color: '#cfe3f2', hp: 57, atk: 9,  def: 2, st: [{ name: 'slow', every: 1, dur: 2 }], fx: { knock: 4 } },
+  { key: 'Mg_ICE',   label: '서리 마그네슘', needEl: 'Mg', pair: ['earth', 'ice'],   color: '#9fe3ff', hp: 55, atk: 10, def: 3, st: [{ name: 'freeze', every: 3, dur: 1 }], fx: { thorns: 0.2 } },
   { key: 'MUTAGEN',   label: '돌연변이', pair: ['poison', 'rad'],   color: '#a64dff', hp: 42, atk: 11, def: 1, decay: true, st: [{ name: 'poison', every: 1, dur: 3, mul: 0.6 }, { name: 'radiate', every: 1, dur: 3, mul: 0.6, aoe: 0.3 }] },
 ];
 

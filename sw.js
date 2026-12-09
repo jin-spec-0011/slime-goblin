@@ -1,5 +1,5 @@
 // 앱 셸 캐시. 파일 변경 시 VERSION을 올리면 구버전 캐시가 삭제된다.
-const VERSION = 'esd-v2.77.0';
+const VERSION = 'esd-v2.78.0';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './src/style.css', './src/main.js', './src/engine.js', './src/data.js', './src/meta.js', './src/titles.js', './src/slimetrait.js', './src/codexdata.js', './src/sprites.js', './src/online.js', './src/season.js', './src/notes.js', './src/story.js', './src/sound.js', './src/megafx.js', './src/chestfx.js',
@@ -257,6 +257,19 @@ const ASSETS = [
   './assets/hint/slime_SIPU.png',
   './assets/hint/slime_SISOL.png',
   './assets/hint/slime_SILICONE.png',
+  './assets/slime_Mg.png',
+  './assets/slime_MgO.png',
+  './assets/slime_MgCl2.png',
+  './assets/slime_MgS.png',
+  './assets/slime_Mg_FIRE.png',
+  './assets/slime_Mg_WATER.png',
+  './assets/slime_Mg_ICE.png',
+  './assets/slime_MGSHUT.png',
+  './assets/slime_MGBIKE.png',
+  './assets/slime_MGTORCH.png',
+  './assets/hint/slime_MGSHUT.png',
+  './assets/hint/slime_MGBIKE.png',
+  './assets/hint/slime_MGTORCH.png',
   './assets/slime_RAORE.png',
   './assets/slime_RAMIST.png',
   './assets/slime_RaCl2.png',

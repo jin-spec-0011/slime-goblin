@@ -271,6 +271,7 @@ function makeFusion(s, fu, lv) {
     id: s.nextId++, kind: 'fusion', key: fu.key, label: fu.label, name: fu.label, els: [], attrs: [...fu.pair], lv,
     base: { hp: fu.hp, atk: fu.atk, def: fu.def }, status: boostStatus(fu.st, trN(s, fu.key)), kindMul: CFG.FUSION_MUL,
     pierce: !!fu.pierce, decay: !!fu.decay, color: fu.color, color2: ATTRS[fu.pair[1]].color, cd: 0, sealed: 0,
+    ...(fu.fx ? { fx: boostFx(fu.fx, trN(s, fu.key)) } : {}),   // v2.78.0 속성 합성 특수 효과 (기포 넉백 · 서리 반사)
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
 }

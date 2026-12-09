@@ -1160,7 +1160,7 @@ for (const c of CHAPTERS) {
 // v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
 {
   const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
-  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 총 55종 · 그림 파일 있음', JOKES.length === 55 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 58종 · 그림 파일 있음', JOKES.length === 58 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
   { const SI = ['Si', 'SiO2', 'SiC', 'Si3N4', 'Si_FIRE', 'Si_ELEC', 'Si_POISON', 'SIPU', 'SISOL', 'SILICONE'], HINT = ['SIPU', 'SISOL', 'SILICONE'];
     t('v2.76.0 규소 10종 그림 + 비밀 족보 3종 실루엣 그림', SI.every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))) && HINT.every(k => existsSync(new URL(`../assets/hint/slime_${k}.png`, import.meta.url))));
     const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
@@ -1663,5 +1663,20 @@ for (const c of CHAPTERS) {
   t('v2.77.0: 겹치기 이용권 상점 행 제거 · 운영자 카드 숨김', mainSrc.includes("const passRow = '';") && /<section class="card" hidden>[\s\S]{0,400}겹치기 이용권/.test(ah));
   t('v2.77.0: 자동 길게 누르기 설정 · 덱 슬롯 · 도감 즐겨찾기 탭', mainSrc.includes('showAutoSettings') && mainSrc.includes('id="dSlots"') && mainSrc.includes("['fav', '⭐ 즐겨찾기']"));
   t('v2.77.0 노트: 승률 언급 없음 · 운영 노트 숨김', NOTES.NOTES.some(n => n.v === 'v2.77.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))) && !NOTES.NOTES.some(n => n.v === 'v2.77.0-admin'));
+}
+// v2.78.0 마그네슘(Mg) 10종
+{
+  const MG = ['Mg', 'MgO', 'MgCl2', 'MgS', 'Mg_FIRE', 'Mg_WATER', 'Mg_ICE', 'MGSHUT', 'MGBIKE', 'MGTORCH'], HINT = ['MGSHUT', 'MGBIKE', 'MGTORCH'];
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  t('v2.78.0 마그네슘 10종 그림 + 실루엣 3종 · 오프라인 캐시 등록', MG.every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url)) && sw.includes(`slime_${k}.png`)) && HINT.every(k => existsSync(new URL(`../assets/hint/slime_${k}.png`, import.meta.url)) && sw.includes(`hint/slime_${k}.png`)));
+  t('v2.78.0 마그네슘: 원소(대지) · 화학 족보 3종 · 전용 합성 3종 · 비밀 족보 3종', ELEMENTS.some(e => e.sym === 'Mg' && e.attr === 'earth') && ['MgO', 'MgCl2', 'MgS'].every(k => RECIPES.some(r => r.key === k)) && FUSIONS.filter(f => f.needEl === 'Mg').length === 3 && HINT.every(k => JOKES.some(j => j.key === k)));
+  const z = createGame(8, { chapter: 1 }); z.cells.forEach(f => f.forEach(r => r.fill(null))); z.queue = []; z.catalysts = 30; z.knownJokes = HINT;
+  const put = (sym, x, y) => { z.queue.unshift({ id: Math.random(), sym }); placeFromQueue(z, 0, x, y, 0); };
+  const C = (syms, y) => { z.cells.forEach(f => f.forEach(r => r.fill(null))); syms.forEach((m, i) => put(m, i, y)); combine(z, syms.map((_, i) => ({ x: i, y, z: 0 }))); return getCell(z, 0, y, 0)?.key; };
+  t('v2.78.0 Mg+O = MgO · Mg+Cl×2 = MgCl₂ · Mg+S = MgS', C(['Mg', 'O'], 0) === 'MgO' && C(['Mg', 'Cl', 'Cl'], 1) === 'MgCl2' && C(['Mg', 'S'], 2) === 'MgS');
+  t('v2.78.0 Mg+불 = 백열 · Mg+N(얼음) = 서리', C(['Mg', 'FIRE'], 3) === 'Mg_FIRE' && C(['Mg', 'N'], 0) === 'Mg_ICE');
+  { const w = getCell(z, 0, 0, 0); t('v2.78.0 서리 마그네슘: 반사(thorns) 특수 효과 적용', w?.fx?.thorns === 0.2); }
+  t('v2.78.0 Mg+불+전기 = 셔터 · Mg+Ti+He = 바이크 · Mg+불+U = 횃불', C(['Mg', 'FIRE', 'ELEC'], 1) === 'MGSHUT' && C(['Mg', 'Ti', 'He'], 2) === 'MGBIKE' && C(['Mg', 'FIRE', 'U'], 3) === 'MGTORCH');
+  t('v2.78.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.78.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
