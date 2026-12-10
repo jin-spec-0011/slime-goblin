@@ -1495,16 +1495,16 @@ for (const c of CHAPTERS) {
   for (let i = 0; i < N; i++) { const b = S.rollBox(rnd, 10000); cnt[b.id] = (cnt[b.id] || 0) + 1; gold += b.gold; dia += b.crystals; frag += b.frag; rp += b.rpiece; }
   t('박스: 실제 추첨 비율이 표와 ±1%p 이내', S.BOX_TABLE.every(r => Math.abs(cnt[r.id] / N * 100 - r.w) < 1), JSON.stringify(cnt));
   t(`박스: 기대값 (💰 기본의 ${(gold / N / 10000).toFixed(1)}배 · 💎 ${(dia / N).toFixed(2)} · 🧩 ${(frag / N).toFixed(2)} · 📜 ${(rp / N).toFixed(2)})`, gold / N / 10000 < 5 && dia / N < 2 && frag / N < 2 && rp / N < 0.5);
-  const p = M.newProfile(); const D = 20000;
+  const p = M.newProfile(); const D = 20003;   // 월요일 (v2.84.0 주 단위)
   M.questProgress(p, D, 'raid'); M.questProgress(p, D, 'raid'); M.questProgress(p, D, 'chap');
   t('퀘스트: 한쪽만 채우면 도장 없음', p.quest.stamps === 0 && !p.quest.done);
   M.questProgress(p, D, 'raid'); M.questProgress(p, D, 'chap');
   const r3 = M.questProgress(p, D, 'chap'), r4 = M.questProgress(p, D, 'chap');
-  t('퀘스트: 레이드 3 + 챕터 3 → 도장 1개 (같은 날 추가 진행은 도장 없음)', r3.stamped && p.quest.stamps === 1 && p.quest.done && !r4.stamped && p.quest.chap === 3);
+  t('퀘스트: 레이드 3 + 챕터 3 → 별 1개 + 박스 1개 (같은 날 추가 진행은 없음)', r3.stamped && r3.box && p.quest.stamps === 1 && p.quest.boxes === 1 && p.quest.done && !r4.stamped && p.quest.chap === 3);
   for (let d = 1; d <= 4; d++) { for (let i = 0; i < 3; i++) { M.questProgress(p, D + d, 'raid'); M.questProgress(p, D + d, 'chap'); } }
-  t('퀘스트: 도장 5개 = 박스 1개 (도장은 하루가 지나도 유지, 진행은 초기화)', p.quest.boxes === 1 && p.quest.stamps === 0 && p.quest.total === 5);
+  t('퀘스트: 별 5개 = 박스 5개 (같은 주 안에서 누적, 진행은 매일 초기화)', p.quest.boxes === 5 && p.quest.stamps === 5 && p.quest.total === 5);
   M.questProgress(p, D + 9, 'raid');
-  t('퀘스트: 새 하루가 되면 진행 · 완료만 초기화', p.quest.raid === 1 && p.quest.chap === 0 && !p.quest.done && p.quest.boxes === 1);
+  t('퀘스트: 새 하루가 되면 진행 · 완료만 초기화 (박스 유지)', p.quest.raid === 1 && p.quest.chap === 0 && !p.quest.done && p.quest.boxes === 5);
 }
 // v2.52.0 접속 신호(presence)
 {
@@ -1764,5 +1764,19 @@ for (const c of CHAPTERS) {
     t('v2.83.0 입문 저장 · 복원: 같은 판과 경로로 이어짐', r.intro === 3 && PATH.length === 12 && r.ch.name === g.ch.name);
     const c = createGame(5, { chapter: 1 }); t('v2.83.0 입문 뒤 일반 챕터는 원래 25칸 경로', PATH.length === 25 && !c.intro && ENG.onPath(0, 0) && c.catalysts === CFG.CATALYST_START); }
   t('v2.83.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.83.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+}
+{
+  // v2.84.0 별 1개 = 박스 1개 · 주 5개
+  const M = META, p = M.newProfile(), mon = (() => { let d = 25000; while ((d + 3) % 7 !== 0) d++; return d; })();   // 월요일인 envDay
+  const done = (d) => { let r; for (let i = 0; i < 3; i++) M.questProgress(p, d, 'raid'); for (let i = 0; i < 3; i++) r = M.questProgress(p, d, 'chap'); return r; };
+  const rs = []; for (let i = 0; i < 7; i++) rs.push(done(mon + i));
+  t('v2.84.0 한 주에 별 5개 · 박스 5개까지 (6번째 · 7번째 날은 박스 없음)', p.quest.stamps === 5 && p.quest.boxes === 5 && rs.slice(0, 5).every(r => r.box) && rs[5].stamped && !rs[5].box && rs[5].capped && rs[6].capped && p.quest.total === 7);
+  const r8 = done(mon + 7);
+  t('v2.84.0 월요일에 별 초기화 · 박스는 유지 · 다시 1개 받음', r8.box && p.quest.stamps === 1 && p.quest.boxes === 6);
+  t('v2.84.0 일요일(주 마지막 날)과 월요일은 다른 주', M.questWeek(mon - 1) !== M.questWeek(mon) && M.questWeek(mon) === M.questWeek(mon + 6));
+  const old = M.newProfile(); old.quest = { day: mon, raid: 0, chap: 0, done: false, stamps: 3, boxes: 1, total: 8 };
+  const q = M.questState(old, mon);
+  t('v2.84.0 이전 도장은 1개당 박스 1개로 전환 (한 번만)', q.boxes === 4 && q.stamps === 0 && M.questState(old, mon).boxes === 4);
+  t('v2.84.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.84.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

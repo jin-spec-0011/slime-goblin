@@ -309,8 +309,10 @@ export function buyMergePass(p, now = Date.now()) {
   return { ok: true, msg: `🫧 겹치기 이용권 +${c.minutes}분 (💎${c.price.toLocaleString()})` };
 }
 // v2.51.0 🎯 일일 퀘스트: 하루(08:00 한국 시간 기준 envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(같은 챕터 반복 가능)를 모두 하면 출석 도장 1개.
-//   도장 5개마다 📦 박스 1개 (열면 보상 무작위). 도장 · 박스는 하루가 지나도 유지된다.
-export const QUEST = { raid: 3, chap: 3, stamps: 5 };
+//   v2.84.0: 별(도장) 1개 = 📦 박스 1개 · 한 주(월요일 08:00 한국 시간 시작)에 별 5개(박스 5개)까지. 별은 주가 바뀌면 0으로, 박스는 열 때까지 유지된다.
+export const QUEST = { raid: 3, chap: 3, stamps: 5 };   // stamps = 이번 주에 받을 수 있는 별(박스) 수
+// 주 번호: envDay(08:00 KST 기준 날짜) 0 = 1970-01-01(목) → 월요일마다 +1
+export const questWeek = day => Math.floor((day + 3) / 7);
 // v2.62.0 무한의 탑 박스: 층을 클리어할 때마다 3% 확률로 📦 1개 (하루 최대 3개 · 같은 날 envDay 기준). 받은 박스는 퀘스트 박스에 더해진다
 export const TOWER_BOX = { p: 0.03, perDay: 3 };
 export function towerBoxRoll(p, day, rnd = Math.random()) {
@@ -321,20 +323,24 @@ export function towerBoxRoll(p, day, rnd = Math.random()) {
 }
 export function questState(p, day) {
   const q = p.quest && typeof p.quest === 'object' ? p.quest : (p.quest = { day, raid: 0, chap: 0, done: false, stamps: 0, boxes: 0, total: 0 });
-  if (q.day !== day) { q.day = day; q.raid = 0; q.chap = 0; q.done = false; }   // 새 하루: 진행만 초기화, 도장 · 박스는 유지
+  if (q.day !== day) { q.day = day; q.raid = 0; q.chap = 0; q.done = false; }   // 새 하루: 진행만 초기화 (박스는 유지)
   q.stamps |= 0; q.boxes |= 0; q.total |= 0; q.raid |= 0; q.chap |= 0;
+  const wk = questWeek(day);
+  if (q.ver !== 2) { q.boxes += q.stamps; q.stamps = 0; q.ver = 2; q.wk = wk; q.migrated = (q.migrated | 0) + 1; }   // v2.84.0 이전에 모아 둔 도장은 1개당 박스 1개로 바꿔 지급
+  else if (q.wk !== wk) { q.wk = wk; q.stamps = 0; }                                                                   // 새 주: 별 초기화
   return q;
 }
 // kind: 'raid' | 'chap' → { stamped(오늘 처음 완료), box(박스 획득) }
 // needRaid=false: 보스 레이드가 아직 잠긴 플레이어(챕터 3 미클리어)는 챕터 3회 클리어만으로 완료
 export function questProgress(p, day, kind, needRaid = true) {
-  const q = questState(p, day), cap = QUEST[kind]; let stamped = false, box = false;
+  const q = questState(p, day), cap = QUEST[kind]; let stamped = false, box = false, capped = false;
   if (q[kind] < cap) q[kind]++;
   if (!q.done && (q.raid >= QUEST.raid || !needRaid) && q.chap >= QUEST.chap) {
-    q.done = true; stamped = true; q.stamps++; q.total++;
-    if (q.stamps >= QUEST.stamps) { q.stamps -= QUEST.stamps; q.boxes++; box = true; }
+    q.done = true; stamped = true; q.total++;
+    if (q.stamps < QUEST.stamps) { q.stamps++; q.boxes++; box = true; }   // v2.84.0 별 1개 = 박스 1개 (주 5개까지)
+    else capped = true;
   }
-  return { stamped, box, q };
+  return { stamped, box, capped, q };
 }
 // 게임 엔진에 넘길 보정값
 // 챕터 골드 버닝 (v2.18.0): 챕터를 이기면 +1단계, 지면 -1단계 (0~5) · 챕터 골드에만 적용
