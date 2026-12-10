@@ -1280,7 +1280,8 @@ function megaSupport(s) {
   for (const m of s.megas) {
     const fx = m.fx || {};
     const ring = [];
-    if (fx.cleanse || m.healAura) for (let y = Math.max(0, m.zy - 1); y <= Math.min(CFG.H - 1, m.zy + 3); y++) for (let x = Math.max(0, m.zx - 1); x <= Math.min(CFG.W - 1, m.zx + 3); x++) if (nearMega(m, x, y)) ring.push(...columnSlimes(s, x, y));
+    // v2.80.0 회복 오라 · 정화 범위 = 메가 구역 3×3 안 (버프와 같음)
+    if (fx.cleanse || m.healAura) for (let y = m.zy; y < m.zy + 3; y++) for (let x = m.zx; x < m.zx + 3; x++) ring.push(...columnSlimes(s, x, y));
     if (fx.cleanse) { m.sealed = 0; for (const o of ring) if (o.sealed > 0) o.sealed = 0; }
     const fl = fx.flash;
     if (fl && s.phase === 'run' && !(m.sealed > 0) && (m.flashT = (m.flashT || 0) + 1) % fl.every === 0) {

@@ -1606,8 +1606,12 @@ for (const c of CHAPTERS) {
     for (const x of [a, b]) { x.m.atk = 0; x.m.status = []; x.m.def = 0; x.g.goblins = [gob(x.g, 12, 50, 'fighter')]; run(x.g, 3); }
     t('메가 계승: 피해 감소(guard)로 메가가 덜 맞음', a.m.maxhp - a.m.hp < b.m.maxhp - b.m.hp); }
   // 회복: 메가 자신 절반 · 주변 감쇄
-  { const { g, m } = mk('COOKER'); m.hp = m.maxhp * 0.5; const sl = ENG.codexSlime('element', 'Fe', g.mods, 5); sl.id = g.nextId++; sl.hp = sl.maxhp * 0.5; g.cells[0][1][4] = sl; run(g, 1);
-    t('메가 회복 오라: 메가 자신 ×0.5 · 주변 슬라임 ×' + CFG.MEGA_HEAL_RING, Math.abs(m.hp - m.maxhp * (0.5 + m.healAura * CFG.MEGA_SELF_HEAL)) < 1e-6 && Math.abs(sl.hp - sl.maxhp * (0.5 + m.healAura * CFG.MEGA_HEAL_RING)) < 1e-6); }
+  { const { g, m } = mk('COOKER'); m.hp = m.maxhp * 0.5; const mkFe = () => { const sl = ENG.codexSlime('element', 'Fe', g.mods, 5); sl.id = g.nextId++; sl.hp = sl.maxhp * 0.5; return sl; };
+    const sl = mkFe(), out = mkFe(); g.cells[0][1][3] = sl; g.cells[0][1][4] = out; run(g, 1);
+    t('메가 회복 오라: 메가 자신 ×0.5 · 구역 안 슬라임 ×' + CFG.MEGA_HEAL_RING, Math.abs(m.hp - m.maxhp * (0.5 + m.healAura * CFG.MEGA_SELF_HEAL)) < 1e-6 && Math.abs(sl.hp - sl.maxhp * (0.5 + m.healAura * CFG.MEGA_HEAL_RING)) < 1e-6);
+    t('v2.80.0 메가 회복 오라: 구역 바깥 테두리 슬라임은 회복 없음', Math.abs(out.hp - out.maxhp * 0.5) < 1e-6); }
+  { const { g } = mk('CHEF'); const inS = ENG.codexSlime('element', 'Fe', g.mods, 5), outS = ENG.codexSlime('element', 'Fe', g.mods, 5); inS.id = g.nextId++; outS.id = g.nextId++; inS.sealed = outS.sealed = 5; g.cells[0][1][3] = inS; g.cells[0][1][4] = outS; run(g, 1);
+    t('v2.80.0 메가 정화: 구역 안 슬라임만 봉인 해제', inS.sealed === 0 && outS.sealed > 0); }
   // 정화: 메가 봉인 해제
   { const { g, m } = mk('CHEF'); m.sealed = 3; run(g, 1); t('메가 계승: 정화는 메가 봉인 즉시 해제', m.sealed === 0); }
   // 이전 저장 메가: 복원 시 특수 능력 채움
