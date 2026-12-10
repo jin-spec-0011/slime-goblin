@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.85.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.85.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -396,6 +396,13 @@ function drawBoard() {
   }
   for (const [sl, X, Y] of badges) elemBadge(ctx, sl, X, Y, cw);
   drawMergeFx(ctx, cw, ch, now);
+  if (g.intro && ui.coach?.cells?.length && g.phase !== 'won' && g.phase !== 'over') {   // v2.85.1 입문: 지금 눌러야 할 칸 깜빡임
+    const a = 0.45 + 0.4 * Math.sin(now / 160);
+    ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = `rgba(255,214,77,${a})`; ctx.fillStyle = `rgba(255,214,77,${a * 0.2})`;
+    for (const c of ui.coach.cells) { roundRect(ctx, c.x * cw + 3, c.y * ch + 3, cw - 6, ch - 6, 8); ctx.fill(); ctx.stroke(); }
+    if (ui.coach.cells.length === 2) { const [p, q] = ui.coach.cells; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(p.x * cw + cw / 2, p.y * ch + ch / 2); ctx.lineTo(q.x * cw + cw / 2, q.y * ch + ch / 2); ctx.stroke(); }
+    ctx.restore();
+  }
   drawFloats(ctx, cw, ch);
   ctx.restore();
 }
@@ -2173,13 +2180,38 @@ function fieldLine(g) {
 }
 const recAttrs = r => (r.attr ? [r.attr] : [...new Set(Object.keys(r.need).map(k => EL[k]?.attr).filter(Boolean))]);
 const needTxt = r => Object.entries(r.need).map(([k, n]) => `${k === 'WATER' ? 'H₂O' : k}${n > 1 ? '×' + n : ''}`).join('+');
+// v2.85.1 입문 코치: 지금 해야 할 동작 한 가지만 짧게 + 깜빡이는 칸/버튼으로 보여줌
+function introCoach(g) {
+  const ch = g.ch, k = ch.goal[0][0], need = ch.goal[0][1], have = Math.min(need, g.ip[k] || 0), cells = [], all = [];
+  for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) { const c = getCell(g, x, y, 0); if (c) all.push({ x, y, c }); }
+  let text = '', btn = '';
+  if (k === 'merge') {
+    let best = null;
+    for (const a of all) for (const b of all) if (a !== b && a.c.key === b.c.key && a.c.lv === b.c.lv && a.c.kind === 'element' && (!best || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < best[2])) best = [a, b, Math.abs(a.x - b.x) + Math.abs(a.y - b.y)];
+    if (best) { cells.push({ x: best[0].x, y: best[0].y }, { x: best[1].x, y: best[1].y }); text = '👆 깜빡이는 한 마리를 끌어 다른 한 마리 위에 놓으세요 (두 번 탭도 OK)'; }
+    else text = '⏳ 같은 슬라임 두 마리가 나올 때까지 잠깐 기다리세요';
+  } else if (k === 'combo') {
+    const L = craftable(g).filter(c => c.type !== 'mega');
+    if (g.catalysts < 1) { text = '🛒 상점을 눌러 촉매를 받으세요 (무료)'; btn = 'bShop'; }
+    else if (L.length) { text = `🧪 깜빡이는 슬라임이 재료입니다 · 아래 추천 조합 "${L[0].recipe.label}" 버튼을 누르세요`; L[0].list.forEach(p => cells.push({ x: p.x, y: p.y })); btn = 'recos'; }
+    else text = '⏳ 서로 다른 슬라임이 모이면 추천 조합이 나타납니다';
+  } else {
+    const l5 = all.filter(a => a.c.lv >= CFG.MAX_LV && a.c.kind === 'element');
+    if (l5.length < 3) { text = `🛒 상점에서 Lv5 슬라임을 사세요 (${l5.length}/3 · 무료)`; btn = 'bShop'; }
+    else if (!ui.combo) { text = '🌀 [조합] 버튼을 누르세요'; btn = 'bCombo'; }
+    else if (ui.comboList.length < 3) { text = `👆 깜빡이는 Lv5 슬라임을 탭하세요 (${ui.comboList.length}/3)`; l5.filter(a => !ui.comboList.some(p => p.x === a.x && p.y === a.y)).forEach(a => cells.push({ x: a.x, y: a.y })); }
+    else { text = '🌀 [조합] 버튼을 다시 누르면 메가 완성!'; btn = 'bCombo'; }
+  }
+  return { title: `${ch.name} · ${ch.goalText[0]} (${have}/${need})`, pct: Math.round(have / need * 100), text, cells, btn };
+}
 function introGuide(g) {
-  const ch = g.ch, k = ch.goal[0][0], need = ch.goal[0][1], have = Math.min(need, g.ip[k] || 0);
-  const lines = ch.how.map((t, i) => `<li>${t}</li>`).join('');
-  return `<div class="iguide"><b>🎯 ${escHtml(ch.name)} · ${escHtml(ch.goalText[0])} (${have}/${need})</b><div class="ibar"><i style="width:${Math.round(have / need * 100)}%"></i></div><ol>${lines}</ol><small>🆓 골드 · 촉매 무제한: 🛒 상점이 전부 무료입니다.</small></div>`;
+  const c = ui.coach = introCoach(g);
+  for (const id of ['bShop', 'bCombo', 'recos']) $(id)?.classList.toggle('coachbtn', c.btn === id);
+  return `<div class="iguide"><b>🎯 ${escHtml(c.title)}</b><div class="ibar"><i style="width:${c.pct}%"></i></div><div class="istep">${escHtml(c.text)}</div></div>`;
 }
 function renderTut() {
   const g = ui.g, html = g.intro ? introGuide(g) : `<div class="aff">${fieldLine(g)}</div>`;
+  if (!g.intro && ui.coach) { ui.coach = null; for (const id of ['bShop', 'bCombo', 'recos']) $(id)?.classList.remove('coachbtn'); }
   if (ui.tutSig !== html) { $('tut').innerHTML = html; ui.tutSig = html; }   // (v2.26.12: 화면에서는 숨김, 판 위에 약화만 표시)
   const list = craftable(g), noCat = g.catalysts < 1, over = g.phase === 'over' || g.phase === 'won';
   const sig = list.map(c => c.type + c.recipe.key + c.list.map(p => `${p.x},${p.y}`).join(';')).join('|') + `#${noCat}${over}`;

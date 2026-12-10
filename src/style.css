@@ -823,3 +823,6 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .att.fut { opacity: .35; }
 .att.now { outline: 2px solid var(--accent); }
 #tut:has(.iguide) { display: flex; }
+.tut .istep { font-size: 14px; font-weight: 700; color: #ffd34d; margin-top: 2px; }
+.coachbtn { animation: coachpulse 1s ease-in-out infinite; outline: 3px solid #ffd34d; }
+@keyframes coachpulse { 50% { box-shadow: 0 0 14px 4px rgba(255,211,77,.8); } }
