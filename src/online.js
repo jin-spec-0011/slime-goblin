@@ -331,6 +331,14 @@ export async function syncActivity(acc, act, force = false) {
   if (w.ok) lastAct = { key, at: now };
   return { ok: w.ok, account: t.account };
 }
+// v2.85.0 내 출석: 내 activity/{day}/{uid} 만 읽음 (규칙: 본인 읽기 허용) → { ok, days: 기록이 있는 day 배열 }
+export async function fetchMyAttendance(acc, days) {
+  const t = await freshToken(acc); if (!t.ok) return { ok: false, days: [] };
+  const rs = await Promise.all(days.map(d => req(dbUrl(`activity/${d}/${t.account.uid}`, t.account.idToken))));
+  if (rs.some(r => r.status === 401 || r.status === 403)) return { ok: false, days: [], denied: true };
+  if (rs.every(r => !r.ok)) return { ok: false, days: [] };
+  return { ok: true, days: days.filter((d, i) => rs[i].ok && rs[i].body && typeof rs[i].body === 'object') };
+}
 export async function fetchActivity(acc, fromDay) {
   const t = await freshToken(acc); if (!t.ok) return t;
   const r = await req(dbUrl('activity', t.account.idToken, `orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${fromDay}"`)}`));

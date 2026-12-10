@@ -10,15 +10,15 @@ import {
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
-import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, SEASON_ATT_TIERS, SEASON_ATT_DAYS, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, fetchMyAttendance, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { seasonAttDays, seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, SEASON_ATT_TIERS, SEASON_ATT_DAYS, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
-  autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
+  introDoneSteps, autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes,
 } from './engine.js';
 
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.84.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.85.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -987,10 +987,10 @@ function showShop(note = '') {
   const g = ui.g; commitEarnings(0);
   const state = { cat: `보유 촉매 ${g.catalysts}개`, repair: `거점 ${Math.max(0, Math.ceil(g.baseHp))} / ${g.mods.baseHp}`, slime: `필드 ${slimeCount(g)} / ${CFG.CAP}` };
   const rows = Object.entries(SHOP).map(([k, it]) => {
-    const price = shopPrice(g, k), chk = shopCheck(g, k), can = chk.ok && PROF.gold >= price, bought = (g.shop && g.shop[k]) || 0;
-    const why = !chk.ok ? chk.msg : PROF.gold < price ? '골드 부족' : '';
+    const price = shopPrice(g, k), chk = shopCheck(g, k), can = chk.ok && (g.intro || PROF.gold >= price), bought = (g.shop && g.shop[k]) || 0;
+    const why = !chk.ok ? chk.msg : !g.intro && PROF.gold < price ? '골드 부족' : '';
     return `<div class="uprow"><span class="ic">${it.icon}</span><span class="tx"><b>${it.name}</b><span>${it.desc} · ${state[k]}${bought ? ` · 이번 판 ${bought}회 구매` : ''}</span>${why ? `<span class="why">${why}</span>` : ''}</span>
-      <button class="btn ${can ? '' : 'cant'}" data-shop="${k}" ${can ? '' : 'disabled'}>💰 ${price.toLocaleString()}</button></div>`;
+      <button class="btn ${can ? '' : 'cant'}" data-shop="${k}" ${can ? '' : 'disabled'}>${g.intro ? '🆓 무료' : `💰 ${price.toLocaleString()}`}</button></div>`;
   }).join('');
   if (ACC && !(adminCache && adminCache.uid === ACC.uid)) checkAdmin().then(ok => { if (ok && $('mTitle').textContent === '🛒 상점') showShop(note); }).catch(() => {});
   const passRow = '';   // v2.77.0 🫧 겹치기 이용권 폐지: 겹치기만 자동은 🤖 자동 설정에서 무료
@@ -1000,9 +1000,9 @@ function showShop(note = '') {
   showModal('🛒 상점', `${live ? '<p class="shopnote live">⏱ 레이드 중에는 상점을 열어도 <b>시간이 멈추지 않습니다</b></p>' : ''}${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화)${live ? '' : ' · 상점이 열려 있는 동안 시간이 멈춥니다.'}</p>${rows}${passRow}`, pre ? { okText: '▶ 닫고 5초 뒤 시작', onOk: startRaidCountdown } : { okText: '닫기' });
   for (const b of document.querySelectorAll('[data-shop]')) b.onclick = () => {
     const k = b.dataset.shop, price = shopPrice(ui.g, k);
-    if (PROF.gold < price) { showShop('골드가 부족합니다.'); return; }
+    if (!ui.g.intro && PROF.gold < price) { showShop('골드가 부족합니다.'); return; }
     const r = shopApply(ui.g, k);
-    if (r.ok) { PROF.gold -= price; saveProf(true); sfx('buy'); }
+    if (r.ok) { if (!ui.g.intro) { PROF.gold -= price; saveProf(true); } sfx('buy'); }
     render(); showShop(r.ok ? `${r.msg} (💰${price.toLocaleString()})` : r.msg);
   };
 }
@@ -1166,7 +1166,7 @@ function statsExtra() {
 async function pushStats(force = false) {
   if (!ACC) return;
   pushCloud(force);                                    // v2.32.0: 진행 데이터도 계정에 저장
-  syncActivity(ACC, actState(), force).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.34.0 이용 지표
+  syncActivity(ACC, actState(), force).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); if (r?.ok) logAtt(actState().day); }).catch(() => {});   // v2.34.0 이용 지표
   syncTitle(ACC, myTitleCode()).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.70.0 👑 랭킹 칭호
   try { const r = await syncStats(ACC, statsExtra(), force); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.expired) setAcc(null); } catch { /* 무시 */ }
 }
@@ -1511,8 +1511,8 @@ function showNotes(after = showHome) {
 const introDone = () => Math.min(INTRO_STAGES.length, Math.max(0, +(lsGet('esd.introDone') || 0)));
 function showIntro(after = showHome) {
   const done = introDone();
-  const rows = INTRO_STAGES.map(c => `<button class="bigbtn introrow${c.n <= done ? ' ok' : ''}" data-intro="${c.n}"><span class="tag">${c.n <= done ? '✅' : c.n === done + 1 ? '▶ 추천' : ''}</span><b>${escHtml(c.name)}</b><span>${escHtml(c.pathLabel)} · ${INTRO_ROUNDS}라운드</span><span class="sub">${escHtml(c.learn)}</span></button>`).join('');
-  showModal('🌱 입문 코스', `<p style="color:var(--sub)">5×5 판의 일부만 쓰는 연습 판입니다. 기본 능력치로 진행하며 골드 · 💎 · 챕터 기록에는 영향이 없습니다.</p>${rows}`, { okText: '◀ 홈', onOk: after });
+  const rows = INTRO_STAGES.map(c => `<button class="bigbtn introrow${c.n <= done ? ' ok' : ''}" data-intro="${c.n}"><span class="tag">${c.n <= done ? '✅' : c.n === done + 1 ? '▶ 추천' : ''}</span><b>${escHtml(c.name)}</b><span>${escHtml(c.pathLabel)} · 목표 ${escHtml(c.goalText.join(' · '))}</span><span class="sub">${escHtml(c.learn)}</span></button>`).join('');
+  showModal('🌱 입문 코스', `<p style="color:var(--sub)">5×5 판의 일부만 쓰는 연습 판입니다. 골드 · 촉매는 <b>무제한 무료</b>이며 챕터 기록에는 영향이 없습니다. 3단계를 클리어하면 <b>히든 슬라임</b>을 드립니다.</p>${rows}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-intro]').forEach(b => { b.onclick = () => { closeModal(); newIntro(+b.dataset.intro); }; });
 }
 function newIntro(n) {
@@ -1525,7 +1525,13 @@ function newIntro(n) {
 function introEnd(g) {
   const won = g.phase === 'won', n = g.intro, nxt = INTRO_STAGES[n];
   if (won && introDone() < n) lsSet('esd.introDone', String(n));
-  const body = won ? `<p>🎉 <b>${escHtml(g.ch.name)}</b> 클리어! 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>${nxt ? `<p style="color:var(--sub)">다음: ${escHtml(nxt.name)} — ${escHtml(nxt.learn)}</p>` : '<p>입문 코스를 모두 마쳤습니다. 이제 ⚔ 챕터에 도전해 보세요!</p>'}`
+  let rewardHtml = '';
+  if (won && n === INTRO_STAGES.length && !PROF.introReward) {   // v2.85.0 3단계 클리어: 히든 슬라임 (계정당 1회)
+    const j = grantRecipe();
+    PROF.introReward = j ? j.key : 'none'; saveProf(true);
+    rewardHtml = j ? `<div class="rw-card"><div class="rw-tile gold"><div class="rw-ic"><img src="assets/slime_${j.key}.png" alt=""></div><b>🎁 히든 슬라임 ${escHtml(j.label)}</b><small>${escHtml(j.name)} · 도감에 등록되었습니다</small></div></div>` : '<p>🎁 이미 모든 히든 슬라임을 보유하고 있습니다.</p>';
+  } else if (won && n === INTRO_STAGES.length && PROF.introReward && PROF.introReward !== 'none') rewardHtml = '<p style="color:var(--sub)">🎁 히든 슬라임 보상은 이미 받았습니다.</p>';
+  const body = won ? `<p>🎉 <b>${escHtml(g.ch.name)}</b> 클리어! 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>${rewardHtml}${nxt ? `<p style="color:var(--sub)">다음: ${escHtml(nxt.name)} — ${escHtml(nxt.learn)}</p>` : '<p>입문 코스를 모두 마쳤습니다. 이제 ⚔ 챕터에 도전해 보세요!</p>'}`
     : `<p>거점이 함락되었습니다. 입문 코스는 몇 번이든 다시 해도 괜찮아요.</p><p style="color:var(--sub)">${escHtml(g.ch.learn)}</p>`;
   showModal(won ? '입문 클리어!' : '다시 해볼까요?', body,
     { okText: won && nxt ? `다음 · ${nxt.name}` : won ? '🏠 홈' : '🔁 다시 시도', onOk: () => { if (won && nxt) newIntro(n + 1); else if (won) showHome(); else newIntro(n); }, altText: won ? '🔁 다시 하기' : '🏠 홈', onAlt: () => { if (won) newIntro(n); else showHome(); } });
@@ -1880,6 +1886,33 @@ const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${
 // v2.33.3: 오늘 도전 시각(ts)을 남기고, 운영자가 횟수를 초기화하면(RAID_RESET = 서버 시각) 그 이전 도전은 세지 않는다
 let RAID_RESET = 0;
 // v2.34.0 이용 지표: 오늘(08:00 기준) 플레이 시간 · 레이드 도전 수 — 로그인 시 activity/{day}/{uid} 로 보냄
+// v2.85.0 내 출석 기록: 이 기기에서 서버에 접속 기록을 남긴 날 (서버 읽기가 막혀 있어도 표시용)
+function logAtt(day) {
+  const a = Array.isArray(PROF.attLog) ? PROF.attLog : [];
+  if (a.includes(day)) return;
+  PROF.attLog = [...a, day].sort((x, y) => x - y).slice(-60); saveProf();
+}
+const attDate = d => { const t = new Date(d * 86400000); return `${t.getUTCMonth() + 1}/${t.getUTCDate()}`; };
+const attWeek = d => '일월화수목금토'[new Date(d * 86400000).getUTCDay()];
+function attTableHtml(have, note = '') {
+  const sid = seasonId(), days = seasonAttDays(sid), today = envDay();
+  const got = days.filter(d => have.has(d)).length, next = SEASON_ATT_TIERS.find(t => got < t.days);
+  const cells = days.map(d => { const on = have.has(d), cls = on ? 'on' : d > today ? 'fut' : d === today ? 'today' : 'miss';
+    return `<div class="att ${cls}${d === today ? ' now' : ''}"><small>${attDate(d)}(${attWeek(d)})</small><b>${on ? '✅' : d > today ? '·' : d === today ? '⏳' : '✖'}</b></div>`; }).join('');
+  const left = Math.max(0, days.filter(d => d >= today).length);
+  return `<p class="tiernote"><b>내 출석 ${got}/${SEASON_ATT_DAYS}일</b> · ${next ? `다음 보상(${next.days}일)까지 ${next.days - got}일 더${next.days - got > left ? ' (남은 날 부족)' : ''}` : '최고 등급 달성!'}</p>
+    <div class="attgrid">${cells}</div>${note ? `<p class="tiernote">${note}</p>` : ''}`;
+}
+async function fillAtt() {
+  const box = document.getElementById('attBox'); if (!box) return;
+  const days = seasonAttDays(seasonId()), local = new Set(Array.isArray(PROF.attLog) ? PROF.attLog : []);
+  if (!ACC) { box.innerHTML = attTableHtml(local, '🔐 로그인하면 접속 기록이 서버에 남아 시즌 보상에 반영됩니다.'); return; }
+  box.innerHTML = attTableHtml(local, '서버 기록을 불러오는 중…');
+  let r = { ok: false }; try { r = await fetchMyAttendance(ACC, days); } catch { /* 로컬 기록으로 표시 */ }
+  if (!document.getElementById('attBox')) return;
+  if (r.ok) { for (const d of r.days) local.add(d); box.innerHTML = attTableHtml(local, '서버에 기록된 출석입니다. 정산은 3주차 토 17:00.'); }
+  else box.innerHTML = attTableHtml(local, '⚠ 서버 기록을 읽지 못해 이 기기의 기록만 표시합니다. (이전 기록은 서버에만 있을 수 있음)');
+}
 function actState() { const day = envDay(); if (!PROF.act || PROF.act.day !== day) PROF.act = { day, sec: 0, raid: 0, ms: 0 }; return PROF.act; }
 function actTick(dt) { const a = actState(); a.ms = (a.ms || 0) + dt; if (a.ms >= 1000) { a.sec += Math.floor(a.ms / 1000); a.ms %= 1000; } }
 function raidState() {
@@ -1951,6 +1984,7 @@ function showRaid(after = showHome) {
       <tr><td>${TIERS[1]}% 이상 (하루 첫 달성)</td><td>1</td></tr><tr><td>${TIERS[2]}% 이상 · 처치 (판마다)</td><td>1</td></tr>
       <tr><td>하루 최대</td><td>${DIA_PER_DAY} (오늘 ${st.dia}/${DIA_PER_DAY})</td></tr><tr><td>주간 순위 1·2·3위 (토 17:00)</td><td>${RANK_DIA.join(' · ')}</td></tr>
       <tr><td>참가상 (${PART_DAYS}일 이상 도전)</td><td>💰 ${(base * PART_MUL).toLocaleString()}</td></tr></table>`],
+    ['att', '내 출석', '<div id="attBox"></div>'],
     ['season', '시즌 보상', `<table class="tiers"><tr><th>3주 출석 (${SEASON_ATT_DAYS}일 중)</th><th>보상</th></tr>
       ${SEASON_ATT_TIERS.map(t => `<tr><td>${t.days}일</td><td>💰 ${(base * t.mul).toLocaleString()}${t.dia ? ` · 💎${t.dia}` : ''}${t.boxes ? ` · ${CHEST_IMG} ${t.boxes}` : ''}</td></tr>`).join('')}</table>
       <p class="tiernote">레이드 참여와 무관 · 3주차 토 17:00 정산 때 지급</p>`],
@@ -1963,7 +1997,7 @@ function showRaid(after = showHome) {
     ${lockedRaid ? `<p class="tnote">🔒 챕터 ${RAID_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 순위는 지금도 볼 수 있어요.</p>` : ''}<p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
-  document.querySelectorAll('[data-rmt]').forEach(el => { el.onclick = () => { document.querySelectorAll('[data-rmt]').forEach(b => b.classList.toggle('on', b === el)); document.querySelectorAll('[data-rmp]').forEach(p => { p.hidden = p.dataset.rmp !== el.dataset.rmt; }); }; });
+  document.querySelectorAll('[data-rmt]').forEach(el => { el.onclick = () => { if (el.dataset.rmt === 'att') fillAtt(); document.querySelectorAll('[data-rmt]').forEach(b => b.classList.toggle('on', b === el)); document.querySelectorAll('[data-rmp]').forEach(p => { p.hidden = p.dataset.rmp !== el.dataset.rmt; }); }; });
   document.querySelectorAll('[data-rrank]').forEach(el => { el.onclick = () => showRaidRank(el.dataset.rrank, after); });
   Promise.all([fetchSeason(ss.sid, wb, 100), loadTitles()]).then(([r]) => { const el = $('raidTop'); if (!el) return;
     if (!r.ok) { el.innerHTML = '<p class="empty">순위를 불러오지 못했습니다.</p>'; return; }
@@ -2118,7 +2152,7 @@ const defFxTxt = f => [f.dodge && `공격 회피 ${Math.round(f.dodge * 100)}%`,
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 // 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
 function bossSched(g) {
-  if (g.intro) return { text: `🌱 ${g.round}/${INTRO_ROUNDS} 라운드`, alert: false };   // v2.83.0
+  if (g.intro) return { text: `🌱 목표 ${introDoneSteps(g)}/${g.ch.goal.length}`, alert: false };   // v2.83.0
   if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; const rage = g.goblins.find(o => o.type === g.raid)?.rage || 0; return { text: `⚔ 레이드: ${b.name}${rage ? ` 😡${'!'.repeat(rage)} 분노 ${rage}단계` : ` · 깎은 체력 ${g.raidPct || 0}%`} · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event], tb = BOSS_INFO[towerBossOf(nextBoss)];
   if (g.tower) { const fr = fragsOf(g.fragFrom ?? g.round + 1, g.round), ft = fr ? ` · 🔮조각 +${fr}` : '';   // v2.36.0 이번 판 적립 예정 조각
@@ -2139,8 +2173,13 @@ function fieldLine(g) {
 }
 const recAttrs = r => (r.attr ? [r.attr] : [...new Set(Object.keys(r.need).map(k => EL[k]?.attr).filter(Boolean))]);
 const needTxt = r => Object.entries(r.need).map(([k, n]) => `${k === 'WATER' ? 'H₂O' : k}${n > 1 ? '×' + n : ''}`).join('+');
+function introGuide(g) {
+  const ch = g.ch, k = ch.goal[0][0], need = ch.goal[0][1], have = Math.min(need, g.ip[k] || 0);
+  const lines = ch.how.map((t, i) => `<li>${t}</li>`).join('');
+  return `<div class="iguide"><b>🎯 ${escHtml(ch.name)} · ${escHtml(ch.goalText[0])} (${have}/${need})</b><div class="ibar"><i style="width:${Math.round(have / need * 100)}%"></i></div><ol>${lines}</ol><small>🆓 골드 · 촉매 무제한: 🛒 상점이 전부 무료입니다.</small></div>`;
+}
 function renderTut() {
-  const g = ui.g, html = `<div class="aff">${fieldLine(g)}</div>`;
+  const g = ui.g, html = g.intro ? introGuide(g) : `<div class="aff">${fieldLine(g)}</div>`;
   if (ui.tutSig !== html) { $('tut').innerHTML = html; ui.tutSig = html; }   // (v2.26.12: 화면에서는 숨김, 판 위에 약화만 표시)
   const list = craftable(g), noCat = g.catalysts < 1, over = g.phase === 'over' || g.phase === 'won';
   const sig = list.map(c => c.type + c.recipe.key + c.list.map(p => `${p.x},${p.y}`).join(';')).join('|') + `#${noCat}${over}`;

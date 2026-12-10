@@ -1754,7 +1754,17 @@ for (const c of CHAPTERS) {
     t('v2.83.0 입문: 자동 지급 슬라임은 길 위에만 놓임', cells.length > 0 && cells.every(([x, y]) => ENG.onPath(x, y)));
     const a = cells[0]; t('v2.83.0 입문: 슬라임을 길 밖 칸으로 옮길 수 없음', !moveSlime(g, { x: a[0], y: a[1], z: 0 }, { x: offX, y: 0, z: 0 }).ok); }
   { const gs = INTRO_STAGES.map(st => createGame(4, { intro: st.n }));
-    t('v2.83.0 입문: 촉매는 3단계만 지급 · 메가 불가 · 보스 · 이벤트 없음', gs.map(g => g.catalysts).join() === '0,0,3' && gs.every(g => !makeMega(g, []).ok && !g.boss && !g.event)); }
+    t('v2.83.0 입문: 단계 촉매 0/5/0 · 보스 · 이벤트 없음', gs.map(g => g.catalysts).join() === '0,5,0' && gs.every(g => !g.boss && !g.event)); }
+  { const g = createGame(6, { intro: 3 }); const free = ['slime', 'slime', 'slime'].map(() => ENG.shopPrice(g, 'slime')); const ps = [];
+    for (let i = 0; i < 3; i++) ENG.shopApply(g, 'slime');
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { const c = g.cells[0][y][x]; if (c && c.lv === 5) ps.push({ x, y, z: 0 }); }
+    t('v2.85.0 입문 상점은 전부 무료 · Lv5 슬라임 3마리', free.every(v => v === 0) && ps.length === 3 && ENG.shopPrice(g, 'cat') === 0);
+    t('v2.85.0 입문 3단계: 메가 생성 → 목표 달성 즉시 클리어', makeMega(g, ps).ok && g.ip.mega === 1 && g.phase === 'won' && ENG.introDoneSteps(g) === 1); }
+  { const g = createGame(7, { intro: 1 }); for (let i = 0; i < 300 && g.phase !== 'won'; i++) { step(g); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (g.cells[0][y][x]) ENG.mergeToNearest(g, { x, y, z: 0 }); }
+    t('v2.85.0 입문 1단계: 레벨업 3번이면 클리어', g.phase === 'won' && g.ip.merge >= 3); }
+  { const g = createGame(8, { intro: 2 }); for (let i = 0; i < 400 && g.phase !== 'won'; i++) { step(g); const L = ENG.craftable(g).filter(c => c.type !== 'mega'); if (L.length) ENG.combine(g, L[0].list); }
+    t('v2.85.0 입문 2단계: 조합 2번이면 클리어 (촉매 5개로 충분)', g.phase === 'won' && g.ip.combo >= 2); }
+  { const g = createGame(9, { intro: 1 }); g.round = 9; t('v2.85.0 입문: 라운드 목록을 넘어도 다음 라운드가 계속 나옴 (보스 클리어 없음)', ENG.rollRound(g) === undefined && g.phase !== 'won'); }
   { let wins = 0, gold = 0, crys = 0, n = 0;
     for (const st of INTRO_STAGES) for (let seed = 1; seed <= 8; seed++) { const g = createGame(seed, { intro: st.n }); n++;
       for (let i = 0; i < 4000 && g.phase !== 'won' && g.phase !== 'over'; i++) { step(g); autoPlay(g); }
@@ -1764,6 +1774,7 @@ for (const c of CHAPTERS) {
     t('v2.83.0 입문 저장 · 복원: 같은 판과 경로로 이어짐', r.intro === 3 && PATH.length === 12 && r.ch.name === g.ch.name);
     const c = createGame(5, { chapter: 1 }); t('v2.83.0 입문 뒤 일반 챕터는 원래 25칸 경로', PATH.length === 25 && !c.intro && ENG.onPath(0, 0) && c.catalysts === CFG.CATALYST_START); }
   t('v2.83.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.83.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.85.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.85.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
 {
   // v2.84.0 별 1개 = 박스 1개 · 주 5개

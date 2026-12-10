@@ -45,9 +45,9 @@ export function createGame(seed = Date.now(), opts = {}) {
     floorCd: 0, floorStore: emptyStore(), chd,
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
     ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
-    intro,
+    intro, ip: { merge: 0, combo: 0, mega: 0 },
   };
-  if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: ch.catalysts ? 1 : 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
+  if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
   if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME;
@@ -162,7 +162,7 @@ export const SHOP = {
 export const SHOP_GROWTH = 1.5, SHOP_REPAIR = 0.2;
 // v2.31.2: 슬라임은 챕터 · 탑 모두 Lv5 · 탑 가격은 층에 비례 (💰5,000 × 층/10, 최소 💰5,000)
 export const shopBase = (s, k) => (k === 'slime' ? (s.tower ? Math.max(SHOP.slime.baseChapter, Math.round(SHOP.slime.baseChapter * s.round / 10)) : SHOP.slime.baseChapter) : SHOP[k].base);
-export const shopPrice = (s, k) => Math.round(shopBase(s, k) * Math.pow(SHOP_GROWTH, (s.shop && s.shop[k]) || 0));   // 챕터 Lv5 슬라임은 💰5,000부터 (v2.24.1)
+export const shopPrice = (s, k) => s.intro ? 0 : Math.round(shopBase(s, k) * Math.pow(SHOP_GROWTH, (s.shop && s.shop[k]) || 0));   // 챕터 Lv5 슬라임은 💰5,000부터 (v2.24.1)
 // 살 수 있는지 (골드 제외): { ok, msg }
 export function shopCheck(s, k) {
   if (!SHOP[k]) return err('없는 상품입니다.');
@@ -179,6 +179,15 @@ function shopLv5Cell(s) {
   return null;
 }
 // 효과 적용 (골드 차감은 호출하는 쪽에서). 성공하면 구매 횟수 +1 → 다음 가격 상승
+// v2.85.0 입문 코스: 단계 목표 달성 (레벨업 · 조합 · 메가 횟수) → 모두 채우면 즉시 클리어
+export const introDoneSteps = s => (s.intro ? s.ch.goal : []).filter(([k, n]) => (s.ip?.[k] || 0) >= n).length;
+function ipBump(s, k) {
+  if (!s.intro || !s.ip) return;
+  s.ip[k] = (s.ip[k] || 0) + 1;
+  if (s.phase !== 'won' && s.phase !== 'over' && introDoneSteps(s) >= s.ch.goal.length) {
+    s.spawnList = []; s.goblins = []; s.phase = 'won'; say(s, `🎉 ${s.ch.name} 목표 달성!`);
+  }
+}
 export function shopApply(s, k) {
   const c = shopCheck(s, k); if (!c.ok) return c;
   if (k === 'cat') s.catalysts += 1;
@@ -462,7 +471,7 @@ export function placeFromQueue(s, qi, x, y, z) {
   if (cur) {
     if (cur.kind !== 'element' || cur.key !== q.sym) return err('같은 슬라임에만 겹칠 수 있습니다.');
     if (cur.lv >= CFG.MAX_LV) return err('이미 최대 레벨입니다.');
-    cur.lv += 1; recalc(cur); s.queue.splice(qi, 1); s.fx.push({ k: 'merge', x, y, lv: cur.lv });
+    cur.lv += 1; recalc(cur); s.queue.splice(qi, 1); s.fx.push({ k: 'merge', x, y, lv: cur.lv }); ipBump(s, 'merge');
     return ok(`${cur.label} Lv${cur.lv}`);
   }
   if (slimeCount(s) >= CFG.CAP) return err(`배치 상한(${CFG.CAP})입니다.`);
@@ -480,7 +489,7 @@ export function moveSlime(s, a, b) {
   const stackable = A.key === B.key && (A.kind === 'element' || A.kind === 'compound' || A.kind === 'fusion' || A.kind === 'joke');
   if (stackable) {
     if (A.lv + B.lv > CFG.MAX_LV) return err('합치면 Lv5를 초과합니다.');
-    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge', x: b.x, y: b.y, lv: B.lv, from: { x: a.x, y: a.y } });
+    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge', x: b.x, y: b.y, lv: B.lv, from: { x: a.x, y: a.y } }); ipBump(s, 'merge');
     return ok(`${B.label} Lv${B.lv}`);
   }
   s.cells[b.z][b.y][b.x] = A; s.cells[a.z][a.y][a.x] = B; return ok('위치 교환');
@@ -592,7 +601,7 @@ export function combine(s, list) {
   if (oc?.catalysts) { s.catalysts += oc.catalysts; say(s, `${res.name}: 선물로 촉매 +${oc.catalysts}`); }
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
   const p0 = list[0]; s.cells[p0.z][p0.y][p0.x] = res;
-  s.catalysts--; computeCounts(s); s.fx.push({ k: 'combo', x: p0.x, y: p0.y, list: list.map(({ x, y }) => ({ x, y })), joke: h.state === 'joke' });
+  s.catalysts--; computeCounts(s); s.fx.push({ k: 'combo', x: p0.x, y: p0.y, list: list.map(({ x, y }) => ({ x, y })), joke: h.state === 'joke' }); ipBump(s, 'combo');
   if (h.state === 'joke') return { ok: true, msg: `🎉 비밀 족보 발견! ${res.label} ${res.name}`, joke: h.joke.key };
   return ok(h.state === 'match' ? `${res.label} 합성 성공!` : h.state === 'fusion' ? `속성 합성: ${res.label}!` : `혼합물 ${res.label} 생성`);
 }
@@ -612,8 +621,7 @@ export function megaAllowed(s, key, combo) {
 //  - 원소(순수 속성 포함): 제한 없음
 //  - 조합(화학 족보·비밀 족보·속성 합성): 동시에 COMBO_MEGA_MAX마리까지, 파괴되면 다시 만들 수 있음
 export function makeMega(s, list) {
-  if (s.intro) return err('입문 코스에서는 메가 슬라임을 쓸 수 없습니다.');
-  if (s.round < CFG.MEGA_ROUND && !s.tower) return err(`메가 슬라임은 ${CFG.MEGA_ROUND}라운드부터 사용 가능합니다.`);
+  if (s.round < CFG.MEGA_ROUND && !s.tower && !s.intro) return err(`메가 슬라임은 ${CFG.MEGA_ROUND}라운드부터 사용 가능합니다.`);
   if (list.length !== 3) return err('Lv5 같은 슬라임 3개를 선택하세요.');
   const sl = list.map(p => getCell(s, p.x, p.y, p.z));
   if (sl.some(c => !c || (c.kind !== 'element' && !isComboMegaable(c)))) return err('원소 또는 조합 슬라임만 메가가 됩니다 (혼합물 불가).');
@@ -628,7 +636,7 @@ export function makeMega(s, list) {
     same.atk *= r; same.hp = Math.min(mx, same.hp + (mx - same.maxhp)); same.maxhp = mx; same.star = star + 1;
     if (CFG.MEGA_STACK_HEAL) same.hp = Math.min(mx, same.hp + (mx - same.hp) * CFG.MEGA_STACK_HEAL);   // v2.67.0 겹치기 회복: 잃은 체력의 일부
     list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
-    computeCounts(s); s.fx.push({ k: 'mega', x: same.zx + 1, y: same.zy + 1, zx: same.zx, zy: same.zy, up: true });
+    computeCounts(s); s.fx.push({ k: 'mega', x: same.zx + 1, y: same.zy + 1, zx: same.zx, zy: same.zy, up: true }); ipBump(s, 'mega');
     say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)}${CFG.MEGA_STACK_HEAL ? ` · 잃은 체력 ${Math.round(CFG.MEGA_STACK_HEAL * 100)}% 회복` : ''})`);
     return ok(`${same.name} ★${same.star}`);
   }
@@ -656,7 +664,7 @@ export function makeMega(s, list) {
   }
   mega.hp = mega.maxhp;
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
-  s.megas.push(mega); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy });
+  s.megas.push(mega); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy }); ipBump(s, 'mega');
   say(s, `${mega.name} 슬라임 가동! (구역 ${zx + 1},${zy + 1} 기준 3×3)`);
   return ok(combo ? `조합 메가 생성: ${mega.name}` : '메가 슬라임 생성');
 }
@@ -670,7 +678,7 @@ export function makeMega(s, list) {
 const pathIdxOf = (x, y) => PATH.findIndex(p => p[0] === x && p[1] === y);
 const posW = idx => 1.6 - (idx / Math.max(1, PATH.length - 1)) * 1.1;      // 앞 1.6 -> 뒤 0.5
 function roundFoes(s) {                                                     // 이번(또는 다음) 라운드 고블린 구성
-  const r = s.ch.rounds[Math.min(CFG.ROUNDS, s.round) - 1] || [];
+  const r = s.ch.rounds[Math.min(s.intro ? s.ch.rounds.length : CFG.ROUNDS, s.round) - 1] || [];
   return r.map(([type, n]) => ({ n, weak: GOBLINS[type].weak || [], resist: GOBLINS[type].resist || [] }));
 }
 function slimeValue(s, sl, foes) {
@@ -841,7 +849,7 @@ export const surfaceCap = s => (feat(s).horde ? CFG.SURFACE_CAP : 1);
 const spawnPerTick = s => (feat(s).horde ? CFG.SPAWN_PER_TICK : 1);
 function buildSpawn(s, round) {
   if (s.raid) return [s.raid];                        // 레이드: 보스 1마리만
-  const f = feat(s), base = s.tower ? towerRound(round) : s.ch.rounds[round - 1];
+  const f = feat(s), base = s.tower ? towerRound(round) : s.ch.rounds[(s.intro ? Math.min(round, s.ch.rounds.length) : round) - 1];
   // 편성표의 오우거는 빼고 폭식은 같은 수의 일반 고블린으로 (보스는 아래에서 해당 라운드에만 1마리)
   const table = base.filter(([t]) => t !== 'giant').map(([t, n]) => [t === 'glutton' ? 'normal' : t, n]);
   // 보스(고블린 왕·오우거·폭식)나 군단이 나오는 라운드는 미니언(일반 무리)을 절반으로 (v2.16.0: 동시에 몰리면 막을 수 없음)
@@ -1469,7 +1477,7 @@ export function step(s) {
   }
   if (!s.spawnList.length && !s.goblins.length) {
     // 라운드 보상: 골드, 보스(10라운드)를 자동 없이 직접 깨면 1.5배
-    const boss = !s.tower && s.round >= (s.intro ? INTRO_ROUNDS : CFG.ROUNDS), manual = boss && !s.intro && !s.autoRounds.has(s.round);
+    const boss = !s.tower && !s.intro && s.round >= CFG.ROUNDS, manual = boss && !s.intro && !s.autoRounds.has(s.round);
     const g0 = Math.round(goldFor(s, 6 * s.round) * (manual ? 1.5 : 1));
     s.gold += g0;
     { const rg = [...allSlimes(s), ...allMegas(s)].reduce((a, c) => a + (c.fx?.roundGold || 0), 0); if (rg) { const v = goldFor(s, rg); s.gold += v; say(s, `🧪 연금술 실패작: 의문의 황금 💰${v}`); } }   // v2.39.0

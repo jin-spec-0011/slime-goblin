@@ -503,7 +503,10 @@ export const ULT_ASSIGN = {
 // 5×5 판의 일부 칸만 쓰는 연습 판. 보상 · 진행도 · 강화 효과 없이 기본 능력치로 진행 (챕터 · 탑 기록에 영향 없음)
 export const INTRO_ROUNDS = 3;
 export const INTRO_STAGES = [
-  { n: 1, name: '입문 1 · ㅡ자', pathLabel: 'ㅡ자 5칸', path: 'in1', learn: '슬라임은 자동으로 나옵니다. 같은 슬라임끼리 끌어다 겹쳐 레벨을 올려 보세요', catalysts: 0, deck: ['H', 'O', 'C'], rounds: [[['normal', 4]], [['normal', 6]], [['normal', 8]]] },
-  { n: 2, name: '입문 2 · ㄷ자', pathLabel: 'ㄷ자 7칸', path: 'in2', learn: '길이 꺾이는 곳 앞쪽에 높은 레벨 슬라임을 두면 고블린을 먼저 막습니다', catalysts: 0, deck: ['H', 'O', 'C', 'Fe'], rounds: [[['normal', 6]], [['normal', 8], ['gasmask', 1]], [['normal', 8], ['fighter', 3]]] },
-  { n: 3, name: '입문 3 · ㄹ자', pathLabel: '작은 ㄹ자 12칸', path: 'in3', learn: '촉매로 서로 다른 슬라임을 조합해 보세요 (예: Fe + O)', catalysts: 3, deck: ['H', 'O', 'C', 'Fe', 'Na'], rounds: [[['normal', 8]], [['normal', 8], ['fighter', 4]], [['normal', 8], ['fighter', 6], ['gasmask', 2]]] },
+  { n: 1, name: '입문 1 · 레벨업', pathLabel: 'ㅡ자 5칸', path: 'in1', learn: '같은 슬라임 두 마리를 합쳐 레벨을 올립니다 (레벨업 3번)', catalysts: 0, deck: ['H', 'O', 'C'], goal: [['merge', 3]],
+    goalText: ['🔼 레벨업 3번'], how: ['판 위에서 <b>같은 슬라임 두 마리</b>(같은 그림 · 같은 글자)를 찾습니다. 슬라임은 자동으로 칸에 나옵니다.', '한 마리를 <b>손가락으로 끌어</b> 다른 한 마리 위에 놓으면 합쳐져 <b>Lv이 1 오릅니다</b>.', '또는 슬라임을 <b>두 번 연속 탭</b>하면 가장 가까운 같은 슬라임과 자동으로 합쳐집니다.', '레벨업을 <b>3번</b> 하면 클리어! 고블린이 와도 괜찮습니다 (거점은 튼튼하게 설정).'], rounds: [[['normal', 4]], [['normal', 6]], [['normal', 8]]] },
+  { n: 2, name: '입문 2 · 조합', pathLabel: 'ㄷ자 7칸', path: 'in2', learn: '촉매로 서로 다른 슬라임을 조합합니다 (조합 2번, 촉매 무제한)', catalysts: 5, deck: ['H', 'O', 'C', 'Fe'], goal: [['combo', 2]],
+    goalText: ['🧪 조합 2번'], how: ['아래쪽 <b>[추천 조합]</b> 칸에 지금 만들 수 있는 조합이 뜹니다. 누르면 바로 조합됩니다 (촉매 1개 사용).', '직접 만들려면 <b>[조합]</b> 버튼을 누르고 → 서로 다른 슬라임(예: <b>Fe + O</b>)을 차례로 탭해 고른 뒤 → 다시 <b>[조합]</b> 버튼을 누릅니다.', '촉매가 모자라면 <b>🛒 상점</b>에서 무료로 받으세요. 입문 코스에서는 골드 · 촉매가 무제한입니다.', '조합을 <b>2번</b> 하면 클리어!'], rounds: [[['normal', 6]], [['normal', 8], ['gasmask', 1]], [['normal', 8], ['fighter', 3]]] },
+  { n: 3, name: '입문 3 · 메가', pathLabel: '작은 ㄹ자 12칸', path: 'in3', learn: 'Lv5 같은 슬라임 3마리로 메가 슬라임을 만듭니다 (🛒 상점 Lv5 슬라임 무료)', catalysts: 0, deck: ['Fe'], goal: [['mega', 1]],
+    goalText: ['🌀 메가 슬라임 1마리'], how: ['<b>🛒 상점</b>을 열어 <b>Lv5 슬라임</b>을 <b>3번</b> 구매합니다 (입문에서는 무료, 같은 슬라임 Fe가 나옵니다).', '<b>[조합]</b> 버튼을 누르고 → Lv5 슬라임 <b>3마리를 차례로 탭</b>해 고른 뒤 → 다시 <b>[조합]</b> 버튼을 누르면 메가가 됩니다.', '메가 슬라임은 <b>3×3 구역</b>을 지키며 훨씬 강합니다. 아래 [추천 조합]의 🌀 버튼으로도 만들 수 있어요.', '메가를 <b>1마리</b> 만들면 클리어! 클리어 보상으로 <b>히든 슬라임</b>을 드립니다.'], rounds: [[['normal', 8]], [['normal', 8], ['fighter', 4]], [['normal', 8], ['fighter', 6], ['gasmask', 2]]] },
 ].map(c => ({ ...c, id: 0, hpMul: 4, atkMul: 1.6, boost: {}, goldMul: 0, unlockAll: true, color: '#2f3a50', intro: true }));
