@@ -80,13 +80,14 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.80.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.81.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
   sel: null,            // {t:'q', id} | {t:'c', x,y,z}
   combo: false, comboList: [],
   floats: [],           // 데미지 숫자 표시
+  mfx: [], pops: new Map(), shake: null, chain: { n: 0, t: 0 },   // v2.81.0 합체·조합 이펙트: 효과 목록 · 칸 팝(찌그러짐) · 흔들림 · 연속 조합
   anim: new Map(),      // 고블린 id -> {from, to, t0, flip} 칸 이동 보간
   hpPrev: new Map(),    // 고블린 id -> 직전 HP (피격 번쩍임 판정)
   hitUntil: new Map(),  // 고블린 id -> 번쩍임 끝 시각
@@ -222,6 +223,7 @@ function drawBoard() {
       if (i === 7 && ms.length > 8) pixelText(ctx, `+${ms.length - 8}`, x + 40, y, 11, '#a9b6d0', 'left');
     }); }
   ctx.save(); ctx.translate(0, pad); // 이하 좌표는 판(5x5) 기준
+  { const sk = ui.shake, nowS = performance.now(); if (sk && nowS - sk.t0 < sk.dur) { const k = 1 - (nowS - sk.t0) / sk.dur; ctx.translate(Math.sin(nowS / 16) * sk.amp * k, Math.cos(nowS / 13) * sk.amp * k * 0.7); } else if (sk) ui.shake = null; }   // v2.81.0 화려: 짧은 흔들림
   // 칸 이동 보간: 틱마다 바뀐 경로 위치(idx)를 짧은 시간 동안 부드럽게 이동
   // 일반: 틱의 60% 동안 이동. 느린 고블린(spd<1, 초대형): 다음 이동까지 쉬지 않고 천천히 걷도록 1/spd 틱에 걸쳐 이동
   const now = performance.now(), tickMs = CFG.TICK_MS / ui.speed;
@@ -330,12 +332,15 @@ function drawBoard() {
       goblinStatus(ctx, gb, sx + sw - 7, sy + 2);
       ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 2.5; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.stroke();
     } else if (sl) {
+      const pk = popScale(x, y, now);
+      if (pk !== 1) { ctx.save(); ctx.translate(X + cw / 2, Y + ch - 8); ctx.scale(1 / pk, pk); ctx.translate(-(X + cw / 2), -(Y + ch - 8)); }   // v2.81.0 합체 팝: 아래를 고정하고 늘어났다 찌그러짐
       const art = drawSlimeArt(ctx, sl, X + cw / 2, Y + ch - 10, cw * 0.94, ch - 18);
       if (art.label) pixelText(ctx, art.label, X + cw / 2, art.rect.y + art.rect.h * 0.86, Math.round(Math.min(cw, ch) * (art.label.length > 3 ? 0.15 : art.label.length > 2 ? 0.17 : 0.21)), '#ffffff');
       lvTag(ctx, sl, X, Y);
       attrIcons(ctx, sl, X, Y, cw);
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + 14, 10, '#c27bff', 'right');
       hpBar(ctx, X + 8, Y + ch - 8, cw - 16, sl.hp / sl.maxhp, '#6be08a');
+      if (pk !== 1) ctx.restore();
     } else if (trapped.length) {
       // 메가 구역 안에 갇힌 고블린
       for (const gb of trapped) {
@@ -388,6 +393,7 @@ function drawBoard() {
     ctx.globalAlpha = 1;
   }
   for (const [sl, X, Y] of badges) elemBadge(ctx, sl, X, Y, cw);
+  drawMergeFx(ctx, cw, ch, now);
   drawFloats(ctx, cw, ch);
   ctx.restore();
 }
@@ -689,6 +695,8 @@ function applyAutoCfg(g = ui.g) {
 // v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 켬) — 새 판을 시작하거나 이어할 때 적용
 const SPEED_CHOICES = [1, 2, 3], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '켬']];
 const autoChoices = () => AUTO_CHOICES;
+const fxFancy = () => lsGet('esd.fxMode') === 'fancy' && ui.speed < 3 && !ui.auto;   // v2.81.0 ⚙ 화려 이펙트 (기본 꺼짐 · ×3 배속 · 자동 모드에서는 보통으로)
+const fxModeTxt = () => (lsGet('esd.fxMode') === 'fancy' ? '✨ 합체 이펙트: 화려' : '🙂 합체 이펙트: 보통');
 const skipFx = () => lsGet('esd.skipFx') === '1';   // v2.49.0 ⚙ 설정: 이펙트 넘기기
 const defSpeed = () => { const v = +lsGet('esd.defSpeed'); return SPEED_CHOICES.includes(v) ? v : 1; };
 const defAuto = () => { const v = lsGet('esd.defAuto') === '2' ? '1' : lsGet('esd.defAuto'); return autoChoices().some(([k]) => k === v) ? v : 'keep'; };
@@ -1248,6 +1256,8 @@ function showSettings(after = showHome) {
     <h4 style="margin:16px 0 8px">✨ 연출</h4>
     <div class="sndrow"><button class="btn sm" id="sFx">${skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'}</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">켜면 🌀 메가 강화의 성공 · 실패 연출을 건너뛰고 결과만 바로 보여 줍니다.</p>
+    <div class="sndrow" style="margin-top:8px"><button class="btn sm" id="sFxMode">${fxModeTxt()}</button></div>
+    <p style="color:var(--sub);font-size:12px;margin:4px 0 0">합체 · 조합 이펙트의 강도입니다. <b>화려</b>는 입자 · 번쩍임 · 흔들림이 더해지며, ×3 배속과 자동 모드에서는 자동으로 보통이 됩니다.</p>
     <h4 style="margin:16px 0 8px">⏩ 기본 배속</h4>
     <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
@@ -1260,6 +1270,7 @@ function showSettings(after = showHome) {
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0"><b>${escHtml(ACC.nick)}</b> 계정과 서버 기록(닉네임 · 랭킹 · ☁ 저장 · 레이드 · 시즌 · 접속 기록)을 지웁니다.</p>` : ''}`, { okText: '◀ 홈', onOk: after });
   if ($('sDelAcc')) $('sDelAcc').onclick = () => { sfx('click'); showDeleteAccount(after); };
   const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
+  $('sFxMode').onclick = () => { lsSet('esd.fxMode', lsGet('esd.fxMode') === 'fancy' ? 'normal' : 'fancy'); $('sFxMode').textContent = fxModeTxt(); sfx('click'); };
   $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
   chips('sSpeed', 'esd.defSpeed');
   chips('sAuto', 'esd.defAuto');
@@ -1681,14 +1692,93 @@ function bossBanner(t, ev, bt) {
   clearTimeout(ui.bossTimer); ui.bossTimer = setTimeout(() => el.classList.remove('show'), t === 'rest' ? 5000 : t === 'prep' || t === 'event' ? 3500 : t === 'debuff' ? 2200 : 2500);
   if (navigator.vibrate) { try { navigator.vibrate(t === 'enter' ? [60, 40, 60] : 40); } catch { /* 미지원 */ } }
 }
+// ---------- v2.81.0 합체 · 조합 이펙트 (그리기만 담당 · 엔진 상태는 건드리지 않음) ----------
+const MFX_COL = ['#cfe9ff', '#8fe3ff', '#ffe27a', '#ffb066', '#ff7bd5'];
+const MFX_MAX = 24;   // 동시에 그리는 효과 수 상한 (저사양 · 자동 연속 합체 보호)
+function mergeFx(f, now) {
+  if (skipFx() && f.k !== 'mega') { ui.pops.set(`${f.x},${f.y}`, now); return; }
+  const fancy = fxFancy(), lite = ui.auto || ui.speed >= 3;
+  if (ui.mfx.length >= MFX_MAX) ui.mfx.shift();
+  const col = f.k === 'merge' ? MFX_COL[Math.min(MFX_COL.length - 1, Math.max(0, (f.lv || 1) - 1))] : f.joke ? '#ffd34d' : f.k === 'mega' ? '#ffb347' : '#8affc8';
+  ui.mfx.push({ k: f.k, x: f.x, y: f.y, from: lite ? null : f.from, list: lite ? null : f.list, zx: f.zx, zy: f.zy, joke: !!f.joke, up: !!f.up, col, fancy, t0: now, seed: Math.random() * 6 });
+  ui.pops.set(`${f.x},${f.y}`, now + (f.k === 'combo' && !lite ? 220 : 0));
+  if (f.k === 'combo') {
+    ui.chain = now - ui.chain.t < 4000 ? { n: ui.chain.n + 1, t: now } : { n: 1, t: now };
+    const i = PATH_IDX.get(`${f.x},${f.y}`);
+    if (ui.chain.n >= 2 && i !== undefined) ui.floats.push({ idx: i, text: `콤보 ×${ui.chain.n}`, col: '#ffd34d', t0: now, dx: 0 });
+    if (f.joke && i !== undefined) ui.floats.push({ idx: i, text: '🎉 족보!', col: '#ffe27a', t0: now, dx: 0 });
+  }
+  if (fancy && (f.k !== 'merge' || (f.lv || 1) >= 4)) ui.shake = { t0: now, dur: f.k === 'mega' ? 380 : 260, amp: f.k === 'mega' ? 5 : 3 };
+}
+function popScale(x, y, now) {
+  const t0 = ui.pops.get(`${x},${y}`); if (t0 === undefined) return 1;
+  const p = (now - t0) / 280;
+  if (p < 0) return 1;
+  if (p >= 1) { ui.pops.delete(`${x},${y}`); return 1; }
+  return 1 + 0.2 * Math.sin(p * Math.PI * 2) * (1 - p);   // 늘어났다 찌그러졌다 제자리 (뿌요 느낌)
+}
+function sparkles(ctx, cx, cy, r, n, col, a, seed, size) {
+  ctx.fillStyle = col; ctx.globalAlpha = Math.max(0, 1 - a);
+  for (let k = 0; k < n; k++) {
+    const ang = (k / n) * Math.PI * 2 + seed, rr = r * (0.55 + 0.45 * a), sz = size * (1 - a * 0.7);
+    const px = cx + Math.cos(ang) * rr, py = cy + Math.sin(ang) * rr * 0.8;
+    ctx.beginPath(); ctx.moveTo(px, py - sz); ctx.lineTo(px + sz * 0.4, py); ctx.lineTo(px, py + sz); ctx.lineTo(px - sz * 0.4, py); ctx.closePath(); ctx.fill();   // ✦ 모양
+  }
+  ctx.globalAlpha = 1;
+}
+function ring(ctx, cx, cy, r, col, a, lw = 3) {
+  ctx.globalAlpha = Math.max(0, 1 - a); ctx.strokeStyle = col; ctx.lineWidth = lw * (1 - a * 0.6);
+  ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.8, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+}
+function drawMergeFx(ctx, cw, ch, now) {
+  ui.mfx = ui.mfx.filter(e => now - e.t0 < (e.k === 'mega' ? 700 : e.k === 'combo' ? 650 : 420));
+  for (const e of ui.mfx) {
+    const t = now - e.t0, cx = e.x * cw + cw / 2, cy = e.y * ch + ch * 0.58, R = Math.min(cw, ch);
+    if (e.k === 'merge') {
+      if (e.from && t < 160) {   // 끌려오는 잔상 선
+        const fx = e.from.x * cw + cw / 2, fy = e.from.y * ch + ch * 0.58, p = t / 160;
+        ctx.globalAlpha = 1 - p; ctx.strokeStyle = e.col; ctx.lineWidth = 5 * (1 - p); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(fx + (cx - fx) * p * 0.6, fy + (cy - fy) * p * 0.6); ctx.lineTo(cx, cy); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      const a = t / 420;
+      ring(ctx, cx, cy, R * (0.25 + 0.4 * a), e.col, a);
+      sparkles(ctx, cx, cy, R * 0.5, e.fancy ? 12 : 5, e.col, a, e.seed, e.fancy ? 6 : 5);
+      if (e.fancy && t < 120) { ctx.globalAlpha = 0.35 * (1 - t / 120); ctx.fillStyle = '#fff'; ctx.fillRect(e.x * cw + 2, e.y * ch + 2, cw - 4, ch - 4); ctx.globalAlpha = 1; }
+    } else if (e.k === 'combo') {
+      if (e.list && t < 240) {   // 재료 칸 → 결과 칸 연결선 + 빛 알갱이
+        const p = t / 240;
+        for (const q of e.list) {
+          const fx = q.x * cw + cw / 2, fy = q.y * ch + ch * 0.58;
+          ctx.globalAlpha = 0.8 * (1 - p * 0.5); ctx.strokeStyle = e.col; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+          ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(cx, cy); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(fx + (cx - fx) * p, fy + (cy - fy) * p, 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+        }
+      }
+      const tb = Math.max(0, t - (e.list ? 220 : 0)), a = Math.min(1, tb / 420);
+      if (tb > 0) {
+        ring(ctx, cx, cy, R * (0.3 + 0.6 * a), e.col, a, 4);
+        sparkles(ctx, cx, cy, R * 0.6, (e.joke ? 10 : 7) + (e.fancy ? 8 : 0), e.col, a, e.seed, e.joke ? 7 : 6);
+        if (e.fancy) { ring(ctx, cx, cy, R * (0.15 + 1.0 * a), '#fff', a, 2); if (tb < 140) { ctx.globalAlpha = 0.4 * (1 - tb / 140); ctx.fillStyle = e.col; ctx.fillRect(e.x * cw + 2, e.y * ch + 2, cw - 4, ch - 4); ctx.globalAlpha = 1; } }
+      }
+    } else if (e.k === 'mega') {
+      const a = Math.min(1, t / 700), zx = e.zx * cw, zy = e.zy * ch;
+      ctx.globalAlpha = Math.max(0, 1 - a); ctx.strokeStyle = e.col; ctx.lineWidth = 6 * (1 - a * 0.5);
+      ctx.strokeRect(zx + 2, zy + 2, cw * 3 - 4, ch * 3 - 4); ctx.globalAlpha = 1;
+      ring(ctx, cx, cy, R * (0.4 + 1.6 * a), e.col, a, 5);
+      sparkles(ctx, cx, cy, R * 1.0, e.fancy ? 18 : 8, e.col, a, e.seed, e.fancy ? 8 : 6);
+      if (e.fancy) { ring(ctx, cx, cy, R * (0.2 + 2.2 * a), '#fff', a, 3); if (t < 150) { ctx.globalAlpha = 0.3 * (1 - t / 150); ctx.fillStyle = '#fff'; ctx.fillRect(zx, zy, cw * 3, ch * 3); ctx.globalAlpha = 1; } }
+    }
+  }
+}
+function flushFx() { if (ui.g && ui.g.fx.length) { collectFx(); ui.g.fx = []; } }
 function collectFx() {
   const now = performance.now();
   for (const f of ui.g.fx) {
     if (f.k === 'boss') { bossBanner(f.t, null, f.b); if (f.t !== 'near') sfx('boss'); }
     if (f.k === 'kill') sfx('kill');
-    if (f.k === 'merge') sfx('merge');
-    if (f.k === 'combo') sfx('combo');
-    if (f.k === 'mega') sfx('mega');
+    if (f.k === 'merge') { sfx('merge', f.lv); mergeFx(f, now); }
+    if (f.k === 'combo') { sfx('combo'); mergeFx(f, now); }
+    if (f.k === 'mega') { sfx('mega'); mergeFx(f, now); }
     if (f.k === 'bounty') sfx('bounty');
     if (f.k === 'round') sfx('round');
     if (f.k === 'event') { bossBanner('event', f.e); sfx('boss'); }
@@ -2054,6 +2144,7 @@ function render() { renderHud(); renderQueue(); renderTut(); renderFloors(); dra
 function frame(t) {
   const dt = Math.min(250, t - (ui.last || t)); ui.last = t;
   const g = ui.g;
+  flushFx();   // v2.81.0 플레이어 행동(겹치기 · 조합 · 메가)의 이벤트는 틱을 기다리지 않고 바로 연출 (step이 fx를 비우므로 이전엔 소리 · 연출이 빠졌음)
   const anyModal = !$('modal').classList.contains('hidden');
   if (!anyModal || $('mTitle').textContent !== '🛒 상점') ui.liveShop = false;
   // v2.65.0 박스 열기 · 메가 강화 연출 · 스토리 화면도 팝업처럼 시간 정지 (홈에서 열었을 때 뒤에서 판이 돌던 문제)
@@ -2063,7 +2154,7 @@ function frame(t) {
     actTick(dt);                                       // v2.34.0 오늘 플레이 시간 (이용 지표)
     ui.acc += dt * ui.speed;
     while (ui.acc >= CFG.TICK_MS) {
-      ui.acc -= CFG.TICK_MS; step(g); collectFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
+      ui.acc -= CFG.TICK_MS; step(g); flushFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
       if (ui.auto && !ui.combo) runAuto();   // v2.77.0 직접 조합을 고르는 동안은 자동 잠시 멈춤
       if (ui.sel?.t === 'q' && !g.queue.some(q => q.id === ui.sel.id)) ui.sel = null;
       if (ui.sel?.t === 'c' && !getCell(g, ui.sel.x, ui.sel.y, ui.sel.z)) ui.sel = null;
@@ -2131,7 +2222,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   applyPlayDefaults();   // v2.47.0 기본 배속 · 기본 자동 모드
 }
 function resetUi() {
-  rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = [];
+  rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
   $('queue').dataset.ids = '';
   ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
 }

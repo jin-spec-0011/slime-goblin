@@ -1684,4 +1684,18 @@ for (const c of CHAPTERS) {
   t('v2.78.0 Mg+불+전기 = 셔터 · Mg+Ti+He = 바이크 · Mg+불+U = 횃불', C(['Mg', 'FIRE', 'ELEC'], 1) === 'MGSHUT' && C(['Mg', 'Ti', 'He'], 2) === 'MGBIKE' && C(['Mg', 'FIRE', 'U'], 3) === 'MGTORCH');
   t('v2.78.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.78.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
+{
+  // v2.81.0 합체 · 조합 이펙트: 엔진 이벤트에 칸 좌표가 실린다 (그리기 전용 정보 · 상태 불변)
+  const z = createGame(9, { chapter: 1 }); z.cells.forEach(f => f.forEach(r => r.fill(null))); z.queue = []; z.catalysts = 5; z.fx = [];
+  z.queue.push({ id: 1, sym: 'C' }, { id: 2, sym: 'C' }); placeFromQueue(z, 0, 1, 2, 0); z.fx = [];
+  placeFromQueue(z, 0, 1, 2, 0);
+  { const f = z.fx.find(e => e.k === 'merge'); t('v2.81.0 겹치기 이벤트: 칸 좌표 · 레벨 포함', !!f && f.x === 1 && f.y === 2 && f.lv === 2); }
+  z.queue.push({ id: 3, sym: 'C' }); placeFromQueue(z, 0, 3, 2, 0); z.fx = [];
+  moveSlime(z, { x: 3, y: 2, z: 0 }, { x: 1, y: 2, z: 0 });
+  { const f = z.fx.find(e => e.k === 'merge'); t('v2.81.0 끌어서 합치기 이벤트: 도착 칸 · 출발 칸 포함', !!f && f.x === 1 && f.y === 2 && f.from?.x === 3 && f.from?.y === 2 && f.lv === 3); }
+  z.cells.forEach(f => f.forEach(r => r.fill(null))); z.queue.push({ id: 4, sym: 'Fe' }, { id: 5, sym: 'O' }); placeFromQueue(z, 0, 0, 0, 0); placeFromQueue(z, 0, 1, 0, 0); z.fx = [];
+  combine(z, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]);
+  { const f = z.fx.find(e => e.k === 'combo'); t('v2.81.0 조합 이벤트: 결과 칸 · 재료 칸 목록 포함', !!f && f.x === 0 && f.y === 0 && f.list?.length === 2 && f.joke === false); }
+  t('v2.81.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.81.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

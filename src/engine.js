@@ -453,7 +453,7 @@ export function placeFromQueue(s, qi, x, y, z) {
   if (cur) {
     if (cur.kind !== 'element' || cur.key !== q.sym) return err('같은 슬라임에만 겹칠 수 있습니다.');
     if (cur.lv >= CFG.MAX_LV) return err('이미 최대 레벨입니다.');
-    cur.lv += 1; recalc(cur); s.queue.splice(qi, 1); s.fx.push({ k: 'merge' });
+    cur.lv += 1; recalc(cur); s.queue.splice(qi, 1); s.fx.push({ k: 'merge', x, y, lv: cur.lv });
     return ok(`${cur.label} Lv${cur.lv}`);
   }
   if (slimeCount(s) >= CFG.CAP) return err(`배치 상한(${CFG.CAP})입니다.`);
@@ -470,7 +470,7 @@ export function moveSlime(s, a, b) {
   const stackable = A.key === B.key && (A.kind === 'element' || A.kind === 'compound' || A.kind === 'fusion' || A.kind === 'joke');
   if (stackable) {
     if (A.lv + B.lv > CFG.MAX_LV) return err('합치면 Lv5를 초과합니다.');
-    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge' });
+    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge', x: b.x, y: b.y, lv: B.lv, from: { x: a.x, y: a.y } });
     return ok(`${B.label} Lv${B.lv}`);
   }
   s.cells[b.z][b.y][b.x] = A; s.cells[a.z][a.y][a.x] = B; return ok('위치 교환');
@@ -582,7 +582,7 @@ export function combine(s, list) {
   if (oc?.catalysts) { s.catalysts += oc.catalysts; say(s, `${res.name}: 선물로 촉매 +${oc.catalysts}`); }
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
   const p0 = list[0]; s.cells[p0.z][p0.y][p0.x] = res;
-  s.catalysts--; computeCounts(s); s.fx.push({ k: 'combo' });
+  s.catalysts--; computeCounts(s); s.fx.push({ k: 'combo', x: p0.x, y: p0.y, list: list.map(({ x, y }) => ({ x, y })), joke: h.state === 'joke' });
   if (h.state === 'joke') return { ok: true, msg: `🎉 비밀 족보 발견! ${res.label} ${res.name}`, joke: h.joke.key };
   return ok(h.state === 'match' ? `${res.label} 합성 성공!` : h.state === 'fusion' ? `속성 합성: ${res.label}!` : `혼합물 ${res.label} 생성`);
 }
@@ -617,7 +617,7 @@ export function makeMega(s, list) {
     same.atk *= r; same.hp = Math.min(mx, same.hp + (mx - same.maxhp)); same.maxhp = mx; same.star = star + 1;
     if (CFG.MEGA_STACK_HEAL) same.hp = Math.min(mx, same.hp + (mx - same.hp) * CFG.MEGA_STACK_HEAL);   // v2.67.0 겹치기 회복: 잃은 체력의 일부
     list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
-    computeCounts(s); s.fx.push({ k: 'mega' });
+    computeCounts(s); s.fx.push({ k: 'mega', x: same.zx + 1, y: same.zy + 1, zx: same.zx, zy: same.zy, up: true });
     say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)}${CFG.MEGA_STACK_HEAL ? ` · 잃은 체력 ${Math.round(CFG.MEGA_STACK_HEAL * 100)}% 회복` : ''})`);
     return ok(`${same.name} ★${same.star}`);
   }
@@ -645,7 +645,7 @@ export function makeMega(s, list) {
   }
   mega.hp = mega.maxhp;
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
-  s.megas.push(mega); computeCounts(s); s.fx.push({ k: 'mega' });
+  s.megas.push(mega); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy });
   say(s, `${mega.name} 슬라임 가동! (구역 ${zx + 1},${zy + 1} 기준 3×3)`);
   return ok(combo ? `조합 메가 생성: ${mega.name}` : '메가 슬라임 생성');
 }

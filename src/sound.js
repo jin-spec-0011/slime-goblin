@@ -53,7 +53,7 @@ const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);         // MIDI 번호 → �
 // 소리 정의: [최소 간격(ms), 재생 함수]
 const SFX = {
   click: [40, () => tone('square', 1200, 1200, 0.03, 0, 0.08)],
-  merge: [60, () => { tone('triangle', 330, 660, 0.09, 0, 0.3); tone('square', 880, 880, 0.04, 0.07, 0.08); }],
+  merge: [60, lv => { const k = 1 + (Math.min(5, Math.max(1, +lv || 1)) - 1) * 0.12; tone('triangle', 330 * k, 660 * k, 0.09, 0, 0.3); tone('square', 880 * k, 880 * k, 0.04, 0.07, 0.08); }],   // v2.81.0 레벨이 높을수록 높은 음
   combo: [120, () => [72, 76, 79, 84].forEach((n, i) => tone('square', NOTE(n), NOTE(n), 0.07, i * 0.055, 0.14))],
   mega: [300, () => { tone('sine', 140, 45, 0.35, 0, 0.5); noise(0.18, 0, 0.18, 400); [84, 88, 91, 96].forEach((n, i) => tone('triangle', NOTE(n), NOTE(n), 0.08, 0.12 + i * 0.05, 0.12)); }],
   kill: [70, () => { noise(0.05, 0, 0.12, 2200); tone('square', 220, 110, 0.05, 0, 0.06); }],
@@ -67,10 +67,10 @@ const SFX = {
 };
 export const SOUND_NAMES = Object.keys(SFX);
 
-export function sfx(name) {
+export function sfx(name, arg) {
   if (!cfg.on || !SFX[name] || !ensure()) return;
   const now = performance.now(), [gap, fn] = SFX[name];
   if (now - (last[name] || 0) < gap) return;
   last[name] = now;
-  try { fn(); } catch { /* 오디오 오류는 게임에 영향 없이 무시 */ }
+  try { fn(arg); } catch { /* 오디오 오류는 게임에 영향 없이 무시 */ }
 }
