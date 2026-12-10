@@ -1594,9 +1594,10 @@ for (const c of CHAPTERS) {
     t('메가 계승: 넉백은 구역 선두 1마리만', g.goblins[0].idx === 17 && g.goblins[1].idx === 12 && g.goblins[2].idx === 7); }
   // 오라: 구역 + 바깥 1칸
   { const { g, m } = mk('CAFE'); t('메가 오라 범위: 구역 안 · 테두리 1칸 포함, 모서리 대각선 · 2칸 밖 제외', ENG.nearMega(m, 2, 2) && ENG.nearMega(m, 4, 1) && ENG.nearMega(m, 2, 0) && !ENG.nearMega(m, 0, 0) && !ENG.nearMega(m, 4, 4) && m.zx === 1 && m.zy === 1); void g; }
-  { const a = mk('CAFE'), b = mk('CAFE'); b.m.fx = null;
-    for (const x of [a, b]) { const sl = ENG.codexSlime('element', 'Fe', x.g.mods, 5); sl.id = x.g.nextId++; sl.maxhp = sl.hp = 1e9; x.g.cells[0][1][4] = sl; x.g.goblins = [gob(x.g, 5)]; run(x.g, 3); }
-    t('메가 계승: 공격 오라가 테두리 슬라임 공격력 증가', (1e8 - a.g.goblins[0].hp) > (1e8 - b.g.goblins[0].hp) * 1.15); }
+  { const { m } = mk('CAFE'); t('v2.79.0 메가 버프 범위: 구역 3×3 안만 (테두리 · 바깥 제외)', ENG.inMegaZone(m, 1, 1) && ENG.inMegaZone(m, 3, 3) && ENG.inMegaZone(m, 2, 2) && !ENG.inMegaZone(m, 4, 1) && !ENG.inMegaZone(m, 2, 0) && !ENG.inMegaZone(m, 0, 0)); }
+  { const dmg = (cx, cy, idx, aura) => { const x = mk('CAFE'); if (!aura) x.m.fx = null; const sl = ENG.codexSlime('element', 'Fe', x.g.mods, 5); sl.id = x.g.nextId++; sl.maxhp = sl.hp = 1e9; x.g.cells[0][cy][cx] = sl; x.g.megas[0].sealed = 1e9; x.g.goblins = [gob(x.g, idx)]; run(x.g, 3); return 1e8 - x.g.goblins[0].hp; };
+    t('v2.79.0 메가 공격 오라: 구역 안 슬라임 공격 증가', dmg(3, 1, 6, true) > dmg(3, 1, 6, false) * 1.15);
+    t('v2.79.0 메가 공격 오라: 테두리 슬라임은 증가 없음', Math.abs(dmg(4, 1, 5, true) - dmg(4, 1, 5, false)) < 1e-6); }
   // 방어: 무적·감소·반사가 메가 자신에게
   { const a = mk('TIPAN'), b = mk('TIPAN'); b.m.fx = null;
     for (const x of [a, b]) { x.m.atk = 0; x.m.status = []; x.g.goblins = [gob(x.g, 12, 30, 'fighter')]; run(x.g, 3); }

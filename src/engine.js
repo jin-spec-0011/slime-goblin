@@ -390,7 +390,9 @@ export const nearMega = (m, x, y) => {
   const dx = x < m.zx ? m.zx - x : x > m.zx + 2 ? x - m.zx - 2 : 0, dy = y < m.zy ? m.zy - y : y > m.zy + 2 ? y - m.zy - 2 : 0;
   return dx + dy <= 1;
 };
-const megasNear = (s, x, y) => s.megas.filter(m => m.fx && nearMega(m, x, y));
+// v2.79.0 메가 버프(공격 · 받는 피해 · 비밀 족보 · 효과 주기) 범위 = 메가 구역 3×3 안 (테두리 제외)
+export const inMegaZone = (m, x, y) => x != null && x >= m.zx && x < m.zx + 3 && y >= m.zy && y < m.zy + 3;
+const megasNear = (s, x, y) => s.megas.filter(m => m.fx && inMegaZone(m, x, y));
 const trapAt = (s, x, y) => columnSlimes(s, x, y).length > 0 || !!megaAt(s, x, y);
 
 function removeSlime(s, sl) {
@@ -1267,10 +1269,10 @@ function actMega(s, m) {
     if (behind.length) s.fx.push({ k: 'rail', idx: lead.idx });
   }
 }
-// 메가 구역 + 테두리에 비밀 족보 슬라임이 있는지 (오호 등 auraJoke)
+// 메가 구역 안에 비밀 족보 슬라임이 있는지 (오호 등 auraJoke) · v2.79.0 구역 3×3 안만
 function megaJokeNear(s, m) {
-  for (let y = Math.max(0, m.zy - 1); y <= Math.min(CFG.H - 1, m.zy + 3); y++) for (let x = Math.max(0, m.zx - 1); x <= Math.min(CFG.W - 1, m.zx + 3); x++)
-    if (nearMega(m, x, y) && columnSlimes(s, x, y).some(o => o.kind === 'joke')) return true;
+  for (let y = m.zy; y < m.zy + 3; y++) for (let x = m.zx; x < m.zx + 3; x++)
+    if (columnSlimes(s, x, y).some(o => o.kind === 'joke')) return true;
   return false;
 }
 // v2.66.0 메가 보조 능력: 정화 · 플래시 · 회복 오라 · 자가 회복 (매 틱)
