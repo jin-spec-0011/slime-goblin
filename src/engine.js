@@ -1243,8 +1243,8 @@ function tankAct(s, g) {
     if (opts.length) {
       const [nx, ny] = opts[Math.floor(s.rng() * opts.length)]; g.idx = PATH.findIndex(p => p[0] === nx && p[1] === ny);
       const gatk = g.atk * g.atkBuff * (g.atkSpd || 1) * CFG.RAID_TANK_STOMP;
-      for (const t of columnSlimes(s, nx, ny)) { const d = hitSlime(s, g, t, gatk); if (d) { t.hp -= d; s.fx.push({ k: 'slimeHit', x: nx, y: ny, v: d }); } if (t.hp <= 0) { removeSlime(s, t); say(s, `${t.label} 슬라임이 짓밟혔습니다.`); } }
-      s.fx.push({ k: 'stomp', idx: g.idx }); computeCounts(s);
+      if (CFG.RAID_TANK_HARM) for (const t of columnSlimes(s, nx, ny)) { const d = hitSlime(s, g, t, gatk); if (d) { t.hp -= d; s.fx.push({ k: 'slimeHit', x: nx, y: ny, v: d }); } if (t.hp <= 0) { removeSlime(s, t); say(s, `${t.label} 슬라임이 짓밟혔습니다.`); } }
+      if (CFG.RAID_TANK_HARM) s.fx.push({ k: 'stomp', idx: g.idx }); computeCounts(s);
     }
   }
   for (let y = CFG.RAID_TANK_ZY; y < CFG.RAID_TANK_ZY + 3; y++) for (let x = CFG.RAID_TANK_ZX; x < CFG.RAID_TANK_ZX + 3; x++) {
@@ -1261,7 +1261,7 @@ function tankAct(s, g) {
     }
     if (top.key === 'U' || top.decay) top.hp -= Math.ceil(top.maxhp * 0.05);
   }
-  if (s.tick % CFG.RAID_TANK_SLAM_EVERY === 0 && !locked(s, g)) {   // 전장 강타: 슬라임 · 메가 모두 (방어 · 무적 · 회피 적용)
+  if (CFG.RAID_TANK_HARM && s.tick % CFG.RAID_TANK_SLAM_EVERY === 0 && !locked(s, g)) {   // 전장 강타: 슬라임 · 메가 모두 (방어 · 무적 · 회피 적용)
     const gatk = g.atk * g.atkBuff * (g.atkSpd || 1) * CFG.RAID_TANK_SLAM;
     for (let y = CFG.RAID_TANK_ZY; y < CFG.RAID_TANK_ZY + 3; y++) for (let x = CFG.RAID_TANK_ZX; x < CFG.RAID_TANK_ZX + 3; x++)
       for (const t of columnSlimes(s, x, y)) { const d = hitSlime(s, g, t, gatk); if (d) { t.hp -= d; s.fx.push({ k: 'slimeHit', x, y, v: d }); } if (t.hp <= 0) { removeSlime(s, t); say(s, `${t.label} 슬라임이 강타에 쓰러졌습니다.`); } }

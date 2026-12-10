@@ -1794,6 +1794,11 @@ for (const c of CHAPTERS) {
   t('v2.89.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.89.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.90.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.90.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.90.2 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.2' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const g = createGame(77, { chapter: 5, raid: 'shield', mods: {}, deck: ['Fe'] }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.autoField = false;
+    const lv5 = (x, y) => { for (let i = 0; i < 5; i++) put(g, 'Fe', x, y, 0); }; [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]].forEach(([x, y]) => lv5(x, y)); g.prepLeft = 1;
+    const n0 = g.cells.flat(2).filter(Boolean).length; for (let i = 0; i < 120; i++) step(g);
+    t('v2.90.2 철벽 방패는 공격하지 않음: 슬라임이 쓰러지지 않고 피해만 쌓임', !CFG.RAID_TANK_HARM && g.cells.flat(2).filter(Boolean).length === n0 && g.tank.dmg > 0); }
   { const g = createGame(78, { chapter: 5, raid: 'shield', mods: {}, deck: ['Fe'] }); g.autoField = false; g.prepLeft = 1; const seen = new Set(); let ok = true;
     for (let i = 0; i < 120; i++) { step(g); const b = g.goblins.find(o => o.type === 'shield'); if (b) { const [x, y] = ENG.PATH[b.idx]; seen.add(b.idx); if (x < 1 || x > 3 || y < 1 || y > 3) ok = false; } }
     t('v2.90.0 철벽 방패는 3×3 전장 안에서만 돌아다님 (여러 칸 이동)', ok && seen.size >= 4); }
