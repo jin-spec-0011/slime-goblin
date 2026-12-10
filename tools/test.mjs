@@ -1793,6 +1793,7 @@ for (const c of CHAPTERS) {
   t('v2.88.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.88.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.89.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.89.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.90.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.90.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   { const g = createGame(78, { chapter: 5, raid: 'shield', mods: {}, deck: ['Fe'] }); g.autoField = false; g.prepLeft = 1; const seen = new Set(); let ok = true;
     for (let i = 0; i < 120; i++) { step(g); const b = g.goblins.find(o => o.type === 'shield'); if (b) { const [x, y] = ENG.PATH[b.idx]; seen.add(b.idx); if (x < 1 || x > 3 || y < 1 || y > 3) ok = false; } }
     t('v2.90.0 철벽 방패는 3×3 전장 안에서만 돌아다님 (여러 칸 이동)', ok && seen.size >= 4); }

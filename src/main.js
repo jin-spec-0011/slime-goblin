@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.90.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.90.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -242,8 +242,9 @@ function drawBoard() {
     if (!a) { a = { from: gb.idx, to: gb.idx, t0: 0, flip: false }; ui.anim.set(gb.id, a); }
     if (a.to !== gb.idx) { a.from = a.to; a.to = gb.idx; a.t0 = now; }
     const p = a.t0 ? Math.min(1, (now - a.t0) / moveMsOf(gb)) : 1;
+    const tankBoss = !!g.tank && gb.type === g.raid;   // v2.90.1 철벽 방패: 경로 번호가 아닌 칸 좌표로 이동 → 3×3 전장 밖 칸을 스치지 않음
     const pos = a.from + (a.to - a.from) * p;
-    const i0 = Math.floor(pos), i1 = Math.min(PATH.length - 1, Math.ceil(pos)), f = pos - i0;
+    const i0 = tankBoss ? a.from : Math.floor(pos), i1 = tankBoss ? a.to : Math.min(PATH.length - 1, Math.ceil(pos)), f = tankBoss ? p : pos - i0;
     const [x0, y0] = PATH[i0], [x1, y1] = PATH[i1];
     if (x1 !== x0) a.flip = x1 < x0;
     const moving = p < 1;
