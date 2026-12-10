@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.86.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.86.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1454,7 +1454,7 @@ function showHome() {
 
 // v2.68.0 👑 칭호 보관함: 모은 칭호 · 얻는 방법 · 대표 칭호 장착 (효과는 장착과 무관하게 모은 단계 합계)
 // v2.86.0 📅 월간 출석: 접속한 날 기준 (레이드와 무관) · 5일마다 보상 · 매달 1일 초기화
-const ATT_REWARDS = { 5: { boxes: 1 }, 10: { dia: 5 }, 15: { boxes: 1 }, 20: { dia: 10 }, 25: { boxes: 1 }, 30: { dia: 15, boxes: 1 } };
+const ATT_REWARDS = { 5: { boxes: 1 }, 10: { boxes: 1 }, 15: { boxes: 1, dia: 2 }, 20: { boxes: 2 }, 25: { boxes: 1, dia: 3 }, 30: { boxes: 3, dia: 5 } };
 const attDateOf = d => new Date(d * 86400000);
 const attMonthKey = d => attDateOf(d).getUTCFullYear() * 100 + attDateOf(d).getUTCMonth() + 1;
 function attMonth() { const m = attMonthKey(envDay()); if (!PROF.attM || PROF.attM.m !== m) PROF.attM = { m, days: [], claimed: [] }; return PROF.attM; }

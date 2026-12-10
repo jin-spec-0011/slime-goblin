@@ -1776,6 +1776,7 @@ for (const c of CHAPTERS) {
   t('v2.83.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.83.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.85.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.85.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.86.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.86.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
 {
   // v2.84.0 별 1개 = 박스 1개 · 주 5개
