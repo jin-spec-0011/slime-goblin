@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.86.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.87.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -617,6 +617,19 @@ window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghos
 // ---------- 버튼 ----------
 $('bStart').onclick = () => { flash(skipPrep(ui.g)); ui.acc = CFG.TICK_MS; render(); };
 $('bSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1; render(); };
+// v2.87.0 안드로이드 뒤로 가기 (TWA = 브라우저 기록): 게임 중 첫 번째 = 일시정지, 일시정지 창에서 한 번 더 = 홈
+let backArmed = false;
+function armBack() { if (backArmed) return; try { history.pushState({ esd: 1 }, ''); backArmed = true; } catch { /* 미지원 */ } }
+window.addEventListener('popstate', () => {
+  backArmed = false;
+  const g = ui.g;
+  if (!ui.inGame || !g || g.phase === 'over' || g.phase === 'won') return;
+  const open = !$('modal').classList.contains('hidden');
+  if (ui.paused && open && $('mTitle').textContent === '⏸ 일시정지') { $('mAlt').click(); return; }   // 2번째 = 🏠 홈
+  armBack();
+  if (open) { closeModal(); return; }   // 상점 등 열린 창은 먼저 닫기
+  if (!ui.paused) pauseGame();
+});
 // 일시정지: 무료 · 그 상태를 기기에 저장 → 재개(무료) 또는 홈 → 홈에서 ▶ 이어하기 할 때 💰1,000
 const PAUSE_COST = 1000, LS_SAVE = 'esd.savedGame';
 function savedInfo() { try { const d = JSON.parse(lsGet(LS_SAVE) || 'null'); return d && d.v && Array.isArray(d.cells) ? d : null; } catch { return null; } }
@@ -638,11 +651,16 @@ function pauseGame() {
   try { localStorage.setItem(LS_SAVE, serializeGame(g)); } catch { ui.msg = '저장 공간이 부족해 일시정지 상태를 저장하지 못했습니다.'; }
   if (g.tower) g.fragFrom = keepFrom;
   render();
-  const fragWarn = g.tower ? `<p class="fragline">🧩 이번 판 조각 <b>+${pend}</b>개 적립 예정 (보관 ${PROF.frag | 0}/10) · 판이 끝나면(패배) 바로 지급됩니다.<br><b style="color:var(--danger)">🏠 홈으로 나가거나 앱을 끄면 이 조각은 사라집니다.</b></p>` : '';
+  const fragWarn = g.tower ? `<p class="fragline">🧩 이번 판 조각 <b>+${pend}</b>개 적립 예정 (보관 ${PROF.frag | 0}/10) · 판이 끝나면(패배) 바로 지급됩니다.<br><b style="color:var(--danger)">🏠 홈으로 나가면 절반(${Math.floor(pend / 2)}개)만 받고, 앱을 끄면 이 조각은 사라집니다.</b></p>` : '';
   showModal('⏸ 일시정지', `<p><b>${saveLabel(g)}</b> · 거점 ${Math.max(0, Math.ceil(g.baseHp))} · 슬라임 ${slimeCount(g)}마리</p>${fragWarn}
     <p>지금 상태를 저장했습니다. <b>▶ 재개</b>는 무료이고, 홈으로 가면 나중에 <b>▶ 이어하기</b>로 이 상태부터 계속할 수 있습니다.</p>
     <p style="color:var(--sub)">이어하기 비용 💰${PAUSE_COST.toLocaleString()} · 보유 💰${fmt(PROF.gold)}</p>`,
-    { okText: '▶ 재개', onOk: () => { clearSave(); ui.paused = false; ui.acc = 0; render(); }, altText: g.tower && pend ? `🏠 홈 (조각 ${pend}개 소멸)` : '🏠 홈', onAlt: () => { if (g.tower) g.fragFrom = g.round + 1; showHome(); } });
+    { okText: '▶ 재개', onOk: () => { clearSave(); ui.paused = false; ui.acc = 0; render(); }, altText: g.tower && pend ? `🏠 홈 (조각 ${Math.floor(pend / 2)}/${pend}개 지급)` : '🏠 홈', onAlt: () => {
+      if (g.tower) {   // v2.87.0 탑 중간에 홈으로 나가면 이번 판 조각의 절반(내림)만 지급 · 10층은 0개
+        const half = Math.floor(pend / 2), ch = half ? addFrags(PROF, half) : 0; g.fragFrom = g.round + 1;
+        if (half) { saveProf(true); pushCloud(true); ui.msg = `🧩 탑 조각 +${half}${ch ? ` → 환생 기회 +${ch}` : ''} (절반 지급)`; ui.msgAt = performance.now(); }
+      }
+      showHome(); } });
 }
 // v2.26.6 이전에 저장한 판은 mods에 출처별 배율(atkUp·stoneAtk)이 없어 슬라임 정보에 골드 공격 +0%로 보이던 문제 (v2.26.11)
 // 저장된 공격 배율(atk = 골드 × 환생)과 현재 현자의 돌 수로 나눠 채운다. 슬라임 능력치 자체는 바꾸지 않음
@@ -1395,6 +1413,7 @@ function questCardHtml() {
     <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 (레이드가 열리기 전에는 챕터 3회만)  하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 </p></details></div>`;
 }
 function showHome() {
+  ui.inGame = false;
   if (Array.isArray(PROF.slimeTrNew) && PROF.slimeTrNew.length) {   // v2.73.0 🎰 슬라임 특성 소급 안내 (한 번)
     const got = PROF.slimeTrNew; delete PROF.slimeTrNew; saveProf(true); pushStats(true);
     showModal('🎰 슬라임 특성 강화', `<p>메가 강화 <b>Lv${TRAIT_FROM} 이상</b>에 성공했던 단계만큼 슬라임 고유 특성을 강화했습니다.</p><p class="grantlist"><b>${got.map(g => `${escHtml(g.name)} 고유 능력 +${Math.round(SLIME_TR_STEP * 100)}%`).join('<br>')}</b></p><p style="color:var(--sub)">⬆ 강화 → 연구 탭 메가 강화에서 확인할 수 있습니다.</p>`, { okText: '확인', onOk: showHome });
@@ -2357,6 +2376,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   applyPlayDefaults();   // v2.47.0 기본 배속 · 기본 자동 모드
 }
 function resetUi() {
+  ui.inGame = true; armBack();   // v2.87.0 안드로이드 뒤로 가기: 1번 = 일시정지 · 2번 = 홈
   rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
   $('queue').dataset.ids = '';
   ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;

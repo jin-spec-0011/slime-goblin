@@ -629,15 +629,21 @@ export function makeMega(s, list) {
   if (!(sl[0].key === sl[1].key && sl[1].key === sl[2].key)) return err('같은 슬라임 3개여야 합니다.');
   const combo = sl[0].kind !== 'element';
   // v2.31.0: 같은 메가가 이미 있으면 새 구역 대신 ★ 단계 상승 (★3까지)
-  const same = s.megas.find(m => m.key === sl[0].key + 'M');
+  // v2.87.0 같은 메가: 새 구역(3×3)이 기존 구역과 6칸 이상 겹치면 ★ 합체, 적게 겹치면 새 구역 (같은 종류 최대 2구역 · 꽉 차면 가장 많이 겹치는 쪽에 합체)
+  const nzx = Math.min(Math.max(list[0].x - 1, 0), CFG.W - 3), nzy = Math.min(Math.max(list[0].y - 1, 0), CFG.H - 3);
+  const overlapOf = m => Math.max(0, 3 - Math.abs(nzx - m.zx)) * Math.max(0, 3 - Math.abs(nzy - m.zy));
+  const sames = s.megas.filter(m => m.key === sl[0].key + 'M');
+  let same = null, ov = 0;
+  for (const m of sames) { const o = overlapOf(m); if (!same || o > ov) { same = m; ov = o; } }
+  if (same && ov < CFG.MEGA_MERGE_OVERLAP && sames.length < CFG.MEGA_SAME_MAX) same = null;
   if (same) {
     const star = same.star || 1;
     const r = starMul(star + 1) / starMul(star), mx = Math.round(same.maxhp * r);
     same.atk *= r; same.hp = Math.min(mx, same.hp + (mx - same.maxhp)); same.maxhp = mx; same.star = star + 1;
-    if (CFG.MEGA_STACK_HEAL) same.hp = Math.min(mx, same.hp + (mx - same.hp) * CFG.MEGA_STACK_HEAL);   // v2.67.0 겹치기 회복: 잃은 체력의 일부
+    if (CFG.MEGA_STACK_HEAL) same.hp = Math.min(mx, same.hp + (mx - same.hp) * CFG.MEGA_STACK_HEAL * ov / 9);   // v2.87.0 회복은 겹친 칸 수에 비례   // v2.67.0 겹치기 회복: 잃은 체력의 일부
     list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
     computeCounts(s); s.fx.push({ k: 'mega', x: same.zx + 1, y: same.zy + 1, zx: same.zx, zy: same.zy, up: true }); ipBump(s, 'mega');
-    say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)}${CFG.MEGA_STACK_HEAL ? ` · 잃은 체력 ${Math.round(CFG.MEGA_STACK_HEAL * 100)}% 회복` : ''})`);
+    say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)}${CFG.MEGA_STACK_HEAL && ov ? ` · 잃은 체력 ${Math.round(CFG.MEGA_STACK_HEAL * ov / 9 * 100)}% 회복 (겹침 ${ov}/9)` : ''})`);
     return ok(`${same.name} ★${same.star}`);
   }
   if (combo && comboMegaCount(s) >= CFG.COMBO_MEGA_MAX) return err(`조합 메가는 동시에 ${CFG.COMBO_MEGA_MAX}마리만 가능합니다. 파괴되면 다시 만들 수 있습니다.`);

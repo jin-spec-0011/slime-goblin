@@ -892,14 +892,21 @@ for (const c of CHAPTERS) {
   makeMega(g, three('H', 0)); const m = g.megas[0], a0 = m.atk, h0 = m.maxhp;
   const r2 = makeMega(g, three('H', 1));
   t('메가 ★2: 공격 · 최대 체력 ×1.6, 구역은 그대로 1개', r2.ok && g.megas.length === 1 && m.star === 2 && Math.abs(m.atk - a0 * 1.6) < 1e-6 && m.maxhp === Math.round(h0 * 1.6));
-  { const mx = m.maxhp; m.hp = Math.round(mx * 0.2); const mx3 = Math.round(mx * 2.2 / 1.6), hp3 = Math.min(mx3, m.hp + (mx3 - mx)), want = Math.min(mx3, hp3 + (mx3 - hp3) * 0.5);
+  { const mx = m.maxhp; m.hp = Math.round(mx * 0.2); const mx3 = Math.round(mx * 2.2 / 1.6), hp3 = Math.min(mx3, m.hp + (mx3 - mx)), want = Math.min(mx3, hp3 + (mx3 - hp3) * 0.5 * 6 / 9);
     makeMega(g, three('H', 2));
-    t('v2.68.1 메가 겹치기: 잃은 체력의 50% 회복', CFG.MEGA_STACK_HEAL === 0.5 && Math.abs(m.hp - want) < 1e-6 && m.hp < m.maxhp && m.hp > hp3); }
+    t('v2.87.0 메가 겹치기: 회복은 겹친 칸 수에 비례 (6/9 × 50%)', CFG.MEGA_STACK_HEAL === 0.5 && Math.abs(m.hp - want) < 1e-6 && m.hp < m.maxhp && m.hp > hp3); }
   t('메가 ★3: 공격 ×2.2', m.star === 3 && Math.abs(m.atk - a0 * 2.2) < 1e-6);
-  t('v2.31.2: ★ 상한 없음 · ★4 = ×2.8', makeMega(g, three('H', 3)).ok && m.star === 4 && Math.abs(m.atk - a0 * 2.8) < 1e-6);
+  t('v2.31.2: ★ 상한 없음 · ★4 = ×2.8', makeMega(g, three('H', 1)).ok && m.star === 4 && Math.abs(m.atk - a0 * 2.8) < 1e-6);
   g.cells.forEach(f => f.forEach(r => r.fill(null)));
   makeMega(g, three('O', 0));
   t('다른 메가는 두 번째 구역', g.megas.length === 2);
+  { const g2 = cg(931); g2.cells.forEach(f => f.forEach(r => r.fill(null))); g2.queue = []; g2.round = 6;
+    const l5 = (sym, x, y) => { for (let i = 0; i < 5; i++) put(g2, sym, x, y, 0); };
+    const tri = (sym, x0, y) => { for (let i = 0; i < 3; i++) l5(sym, x0 + i, y); return [0, 1, 2].map(i => ({ x: x0 + i, y, z: 0 })); };
+    makeMega(g2, tri('H', 1, 1)); t('v2.87.0 같은 메가 · 구역이 멀리 떨어지면(겹침 0) 새 구역', makeMega(g2, [{ x: 4, y: 4, z: 0 }, ...[0, 1].map(i => ({ x: 4 - i - 1, y: 4, z: 0 }))].map(p => (l5('H', p.x, p.y), p))).ok && g2.megas.length === 2 && g2.megas.every(m => (m.star || 1) === 1));
+    const a = g2.megas[0], b = g2.megas[1]; const ov = (m1, m2) => Math.max(0, 3 - Math.abs(m1.zx - m2.zx)) * Math.max(0, 3 - Math.abs(m1.zy - m2.zy));
+    t('v2.87.0 두 구역은 겹침 6칸 미만', ov(a, b) < 6);
+    makeMega(g2, tri('H', 1, 1)); t('v2.87.0 같은 종류 2구역이 차면 가장 많이 겹치는 구역에 ★ 합체', g2.megas.length === 2 && a.star === 2 && (b.star || 1) === 1); }
   t('v2.31.1: 구역 제한 없음 · 세 번째 종류도 생성 (겹침 허용)', makeMega(g, three('N', 1)).ok && g.megas.length === 3);
   t('자동 후보 판정: 같은 메가는 항상 ★ 가능', ENG.megaAllowed(g, 'O', false) && ENG.megaAllowed(g, 'C', false) && ENG.megaAllowed(g, 'H', false));
 }
@@ -1778,6 +1785,8 @@ for (const c of CHAPTERS) {
   t('v2.86.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.86.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.86.2 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.2' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.87.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.87.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.87.0 탑 조각 절반 규칙: 10층 0 · 20층 1 · 30층 1 · 40층 2', [10, 20, 30, 40].map(f => Math.floor(META.fragsOf(1, f) / 2)).join() === '0,1,1,2');
 }
 {
   // v2.84.0 별 1개 = 박스 1개 · 주 5개
