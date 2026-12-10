@@ -10,8 +10,8 @@ import {
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, fetchMyAttendance, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
-import { seasonAttDays, seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, SEASON_ATT_TIERS, SEASON_ATT_DAYS, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, SEASON_ATT_TIERS, SEASON_ATT_DAYS, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.85.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.86.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1173,7 +1173,7 @@ function statsExtra() {
 async function pushStats(force = false) {
   if (!ACC) return;
   pushCloud(force);                                    // v2.32.0: 진행 데이터도 계정에 저장
-  syncActivity(ACC, actState(), force).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); if (r?.ok) logAtt(actState().day); }).catch(() => {});   // v2.34.0 이용 지표
+  syncActivity(ACC, actState(), force).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.34.0 이용 지표
   syncTitle(ACC, myTitleCode()).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.70.0 👑 랭킹 칭호
   try { const r = await syncStats(ACC, statsExtra(), force); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.expired) setAcc(null); } catch { /* 무시 */ }
 }
@@ -1411,8 +1411,8 @@ function showHome() {
     return `<i class="${best > CFG.ROUNDS ? 'ok' : c.id > open ? 'lock' : ''}">${c.id > open ? '🔒' : c.id}${best > CFG.ROUNDS ? '✓' : ''}</i>`;
   }).join('');
   const acct = ACC
-    ? `<div class="acct"><button class="who" id="hTitles" title="칭호 보관함">👤 <b>${escHtml(ACC.nick)}</b>${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button></div>`
-    : `<div class="acct"><button class="who" id="hTitles" title="칭호 보관함">👤 게스트${titleTag() || ' <small>☁ 로그인하면 기기를 바꿔도 이어서 할 수 있어요</small>'}</button><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
+    ? `<div class="acct"><button class="who" id="hTitles" title="계정 · 출석 · 칭호">👤 <b>${escHtml(ACC.nick)}</b>${attClaimable().length ? '<small>🎁</small>' : ''}${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button></div>`
+    : `<div class="acct"><button class="who" id="hTitles" title="계정 · 출석 · 칭호">👤 게스트${attClaimable().length ? '<small>🎁</small>' : ''}${titleTag() || ' <small>☁ 로그인하면 기기를 바꿔도 이어서 할 수 있어요</small>'}</button><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
@@ -1453,6 +1453,31 @@ function showHome() {
 }
 
 // v2.68.0 👑 칭호 보관함: 모은 칭호 · 얻는 방법 · 대표 칭호 장착 (효과는 장착과 무관하게 모은 단계 합계)
+// v2.86.0 📅 월간 출석: 접속한 날 기준 (레이드와 무관) · 5일마다 보상 · 매달 1일 초기화
+const ATT_REWARDS = { 5: { boxes: 1 }, 10: { dia: 5 }, 15: { boxes: 1 }, 20: { dia: 10 }, 25: { boxes: 1 }, 30: { dia: 15, boxes: 1 } };
+const attDateOf = d => new Date(d * 86400000);
+const attMonthKey = d => attDateOf(d).getUTCFullYear() * 100 + attDateOf(d).getUTCMonth() + 1;
+function attMonth() { const m = attMonthKey(envDay()); if (!PROF.attM || PROF.attM.m !== m) PROF.attM = { m, days: [], claimed: [] }; return PROF.attM; }
+function markAtt() { const a = attMonth(), d = envDay(); if (!a.days.includes(d)) { a.days.push(d); saveProf(true); } }
+const attRewardTxt = r => [r.boxes ? `${CHEST_IMG} ${r.boxes}` : '', r.dia ? `💎 ${r.dia}` : ''].filter(Boolean).join(' · ');
+const attClaimable = () => { const a = attMonth(); return Object.keys(ATT_REWARDS).map(Number).filter(n => a.days.length >= n && !a.claimed.includes(n)); };
+function claimAtt(n) {
+  const a = attMonth(), r = ATT_REWARDS[n];
+  if (!r || a.days.length < n || a.claimed.includes(n)) return false;
+  a.claimed.push(n);
+  if (r.boxes) questState(PROF, envDay()).boxes += r.boxes;
+  if (r.dia) PROF.crystals += r.dia;
+  saveProf(true); pushCloud(true); sfx('win'); return true;
+}
+function attHtml() {
+  const a = attMonth(), today = envDay(), dt = attDateOf(today), dom = dt.getUTCDate(), first = today - (dom - 1);
+  const last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+  const cells = []; for (let i = 0; i < last; i++) { const d = first + i, on = a.days.includes(d);
+    cells.push(`<div class="att ${on ? 'on' : d > today ? 'fut' : d === today ? 'today' : 'miss'}${d === today ? ' now' : ''}"><small>${i + 1}</small><b>${on ? '✅' : d > today ? '·' : d === today ? '⏳' : '–'}</b></div>`); }
+  const chips = Object.keys(ATT_REWARDS).map(Number).map(n => { const r = ATT_REWARDS[n], done = a.claimed.includes(n), can = a.days.length >= n && !done;
+    return `<button type="button" class="attchip${done ? ' done' : can ? ' can' : ''}" data-attclaim="${n}"${can ? '' : ' disabled'}><b>${n}일</b><small>${attRewardTxt(r)}</small><span>${done ? '✔ 받음' : can ? '받기' : `${n - a.days.length}일 남음`}</span></button>`; }).join('');
+  return `<div class="attbox"><h4 class="ttlh">📅 이번 달 출석 <small>${a.days.length}/${last}일 · 5일마다 보상 · 매달 1일 초기화</small></h4><div class="attgrid">${cells.join('')}</div><div class="attchips">${chips}</div></div>`;
+}
 function showTitles(after = showHome, got = null) {
   const cnt = titleEffCount(PROF), raw = titleCount(PROF), bonus = Math.round(emeraldBonus(PROF) * 100), cap = Math.round(EMERALD_MAX * 100), em = PROF.emStock | 0;
   const row = t => {
@@ -1462,12 +1487,13 @@ function showTitles(after = showHome, got = null) {
   const fixed = FIXED_TITLES.filter(t => !t.hidden || titleLv(PROF, t.id)).map(row).join('');
   const mine = RANDOM_TITLES.filter(t => titleLv(PROF, t.id));
   const gotLine = got ? `<p class="ttlgot">🎉 <b>${escHtml(got.name)}</b> ${got.first ? '획득!' : '단계 상승!'}</p>` : '';
-  showModal('👑 칭호 보관함', `${gotLine}<p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호도 계속 쌓임 · 최대 +${cap}%)</small></p>
+  showModal('👑 계정', `${attHtml()}${gotLine}<h4 class="ttlh">👑 칭호 보관함</h4><p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호도 계속 쌓임 · 최대 +${cap}%)</small></p>
     <div class="emtrade">${EM_IMG} 에메랄드 <b>${em}</b>개<button class="btn sm${em < EM_TRADE ? ' cant' : ''}" id="tTrade"${em < EM_TRADE ? ' disabled' : ''}>칭호 뽑기 (${EM_IMG} ${EM_TRADE})</button></div>
     <div class="ttllist">${fixed}</div>
     <h4 class="ttlh">${EM_IMG} 교환 칭호 <small>${mine.length}/${RANDOM_TITLES.length}</small></h4>
     <div class="ttllist">${mine.length ? mine.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">에메랄드로 무작위 칭호를 뽑아 보세요. 아직 없는 칭호가 먼저 나옵니다.</p>'}</div>
     <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 같은 칭호도 단계마다 효과가 쌓입니다 (합계 최대 +${cap}%). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
+  document.querySelectorAll('[data-attclaim]').forEach(b => { b.onclick = () => { const n = +b.dataset.attclaim; if (claimAtt(n)) { ui.msg = `📅 ${n}일 출석 보상: ${attRewardTxt(ATT_REWARDS[n])}`; ui.msgAt = performance.now(); closeModal(); showTitles(after, got); } }; });
   document.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { PROF.titleOn = b.dataset.ttl; saveProf(true); pushStats(true); closeModal(); showTitles(after); }; });   // pushStats → ☁ 저장 + 👑 랭킹 칭호
   $('tTrade').onclick = () => {
     const r = tradeEmerald(PROF, secureRnd);
@@ -1661,6 +1687,7 @@ function migratePieces() { const un = JOKES.map(j => j.key).filter(k => !PROF.re
   for (const k of Object.keys(PROF.rpieces || {})) PROF.rpieces[k] = Math.min(RECIPE_PIECES - 1, Math.max(0, PROF.rpieces[k] | 0)) || delete PROF.rpieces[k];
   if (ch) saveProf(true); }
 migratePieces();
+markAtt();   // v2.86.0 월간 출석
 codexGain([...foundJokes()]);   // v2.65.0 예전에 만든 비밀 족보를 도감 완성도에 반영
 const ownedJokes = () => new Set(ensureRecipes());
 function grantRecipe() {
@@ -1893,35 +1920,8 @@ const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${
 // v2.33.3: 오늘 도전 시각(ts)을 남기고, 운영자가 횟수를 초기화하면(RAID_RESET = 서버 시각) 그 이전 도전은 세지 않는다
 let RAID_RESET = 0;
 // v2.34.0 이용 지표: 오늘(08:00 기준) 플레이 시간 · 레이드 도전 수 — 로그인 시 activity/{day}/{uid} 로 보냄
-// v2.85.0 내 출석 기록: 이 기기에서 서버에 접속 기록을 남긴 날 (서버 읽기가 막혀 있어도 표시용)
-function logAtt(day) {
-  const a = Array.isArray(PROF.attLog) ? PROF.attLog : [];
-  if (a.includes(day)) return;
-  PROF.attLog = [...a, day].sort((x, y) => x - y).slice(-60); saveProf();
-}
-const attDate = d => { const t = new Date(d * 86400000); return `${t.getUTCMonth() + 1}/${t.getUTCDate()}`; };
-const attWeek = d => '일월화수목금토'[new Date(d * 86400000).getUTCDay()];
-function attTableHtml(have, note = '') {
-  const sid = seasonId(), days = seasonAttDays(sid), today = envDay();
-  const got = days.filter(d => have.has(d)).length, next = SEASON_ATT_TIERS.find(t => got < t.days);
-  const cells = days.map(d => { const on = have.has(d), cls = on ? 'on' : d > today ? 'fut' : d === today ? 'today' : 'miss';
-    return `<div class="att ${cls}${d === today ? ' now' : ''}"><small>${attDate(d)}(${attWeek(d)})</small><b>${on ? '✅' : d > today ? '·' : d === today ? '⏳' : '✖'}</b></div>`; }).join('');
-  const left = Math.max(0, days.filter(d => d >= today).length);
-  return `<p class="tiernote"><b>내 출석 ${got}/${SEASON_ATT_DAYS}일</b> · ${next ? `다음 보상(${next.days}일)까지 ${next.days - got}일 더${next.days - got > left ? ' (남은 날 부족)' : ''}` : '최고 등급 달성!'}</p>
-    <div class="attgrid">${cells}</div>${note ? `<p class="tiernote">${note}</p>` : ''}`;
-}
-async function fillAtt() {
-  const box = document.getElementById('attBox'); if (!box) return;
-  const days = seasonAttDays(seasonId()), local = new Set(Array.isArray(PROF.attLog) ? PROF.attLog : []);
-  if (!ACC) { box.innerHTML = attTableHtml(local, '🔐 로그인하면 접속 기록이 서버에 남아 시즌 보상에 반영됩니다.'); return; }
-  box.innerHTML = attTableHtml(local, '서버 기록을 불러오는 중…');
-  let r = { ok: false }; try { r = await fetchMyAttendance(ACC, days); } catch { /* 로컬 기록으로 표시 */ }
-  if (!document.getElementById('attBox')) return;
-  if (r.ok) { for (const d of r.days) local.add(d); box.innerHTML = attTableHtml(local, '서버에 기록된 출석입니다. 정산은 3주차 토 17:00.'); }
-  else box.innerHTML = attTableHtml(local, '⚠ 서버 기록을 읽지 못해 이 기기의 기록만 표시합니다. (이전 기록은 서버에만 있을 수 있음)');
-}
 function actState() { const day = envDay(); if (!PROF.act || PROF.act.day !== day) PROF.act = { day, sec: 0, raid: 0, ms: 0 }; return PROF.act; }
-function actTick(dt) { const a = actState(); a.ms = (a.ms || 0) + dt; if (a.ms >= 1000) { a.sec += Math.floor(a.ms / 1000); a.ms %= 1000; } }
+function actTick(dt) { markAtt(); const a = actState(); a.ms = (a.ms || 0) + dt; if (a.ms >= 1000) { a.sec += Math.floor(a.ms / 1000); a.ms %= 1000; } }
 function raidState() {
   const day = envDay(); if (!PROF.raid || PROF.raid.day !== day) PROF.raid = { day, n: 0, ts: [], best: PROF.raid?.best || {} };
   const st = PROF.raid; st.best ||= {}; st.ts ||= []; st.dia |= 0; st.got60 = !!st.got60;   // v2.35.0 오늘 받은 💎 · 60% 💎 받음
@@ -1991,7 +1991,6 @@ function showRaid(after = showHome) {
       <tr><td>${TIERS[1]}% 이상 (하루 첫 달성)</td><td>1</td></tr><tr><td>${TIERS[2]}% 이상 · 처치 (판마다)</td><td>1</td></tr>
       <tr><td>하루 최대</td><td>${DIA_PER_DAY} (오늘 ${st.dia}/${DIA_PER_DAY})</td></tr><tr><td>주간 순위 1·2·3위 (토 17:00)</td><td>${RANK_DIA.join(' · ')}</td></tr>
       <tr><td>참가상 (${PART_DAYS}일 이상 도전)</td><td>💰 ${(base * PART_MUL).toLocaleString()}</td></tr></table>`],
-    ['att', '내 출석', '<div id="attBox"></div>'],
     ['season', '시즌 보상', `<table class="tiers"><tr><th>3주 출석 (${SEASON_ATT_DAYS}일 중)</th><th>보상</th></tr>
       ${SEASON_ATT_TIERS.map(t => `<tr><td>${t.days}일</td><td>💰 ${(base * t.mul).toLocaleString()}${t.dia ? ` · 💎${t.dia}` : ''}${t.boxes ? ` · ${CHEST_IMG} ${t.boxes}` : ''}</td></tr>`).join('')}</table>
       <p class="tiernote">레이드 참여와 무관 · 3주차 토 17:00 정산 때 지급</p>`],
@@ -2004,7 +2003,7 @@ function showRaid(after = showHome) {
     ${lockedRaid ? `<p class="tnote">🔒 챕터 ${RAID_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 순위는 지금도 볼 수 있어요.</p>` : ''}<p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
-  document.querySelectorAll('[data-rmt]').forEach(el => { el.onclick = () => { if (el.dataset.rmt === 'att') fillAtt(); document.querySelectorAll('[data-rmt]').forEach(b => b.classList.toggle('on', b === el)); document.querySelectorAll('[data-rmp]').forEach(p => { p.hidden = p.dataset.rmp !== el.dataset.rmt; }); }; });
+  document.querySelectorAll('[data-rmt]').forEach(el => { el.onclick = () => { document.querySelectorAll('[data-rmt]').forEach(b => b.classList.toggle('on', b === el)); document.querySelectorAll('[data-rmp]').forEach(p => { p.hidden = p.dataset.rmp !== el.dataset.rmt; }); }; });
   document.querySelectorAll('[data-rrank]').forEach(el => { el.onclick = () => showRaidRank(el.dataset.rrank, after); });
   Promise.all([fetchSeason(ss.sid, wb, 100), loadTitles()]).then(([r]) => { const el = $('raidTop'); if (!el) return;
     if (!r.ok) { el.innerHTML = '<p class="empty">순위를 불러오지 못했습니다.</p>'; return; }

@@ -1775,6 +1775,7 @@ for (const c of CHAPTERS) {
     const c = createGame(5, { chapter: 1 }); t('v2.83.0 입문 뒤 일반 챕터는 원래 25칸 경로', PATH.length === 25 && !c.intro && ENG.onPath(0, 0) && c.catalysts === CFG.CATALYST_START); }
   t('v2.83.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.83.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.85.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.85.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.86.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
 {
   // v2.84.0 별 1개 = 박스 1개 · 주 5개

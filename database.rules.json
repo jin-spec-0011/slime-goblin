@@ -139,7 +139,6 @@
       "$day": {
         ".validate": "$day.length <= 6",
         "$uid": {
-          ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && $uid !== auth.uid && root.child('admins').child($uid).val() !== true))",
           ".validate": "newData.hasChildren(['sec', 'raid', 'at']) && newData.child('sec').isNumber() && newData.child('sec').val() >= 0 && newData.child('sec').val() <= 86400 && newData.child('raid').isNumber() && newData.child('raid').val() >= 0 && newData.child('raid').val() <= 100 && newData.child('at').isNumber() && newData.child('at').val() <= now"
         }
