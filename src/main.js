@@ -11,14 +11,14 @@ import {
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
-import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
+import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
-  introDoneSteps, autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
+  introDoneSteps, tankDps, autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes,
 } from './engine.js';
 
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.90.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.91.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2017,8 +2017,12 @@ const leftTime = ms => { const m = Math.max(0, Math.round(ms / 60000)), d = Math
 function raidScale(boss, mods, deck) {
   const e = CFG.RAID_SCALE_HP[boss] || 0; if (!e) return { hp: 1, spd: 1 };
   const r = Math.max(1, powerOf(mods, deck) / powerOf(planMods(PLAN_LV[CORE_CHAPTERS]), null));
-  return { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
+  const sc = { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
+  if (seasonNo(seasonId()) >= 2 && CFG.RAID_CALIB[boss]) { try { sc.dps = tankDpsCached(mods, deck); } catch { /* 계산 실패 시 기존 방식 */ } }   // v2.91.0 시즌 2~: 탱커 딜량으로 체력 결정 (평균 클리어 약 100초)
+  return sc;
 }
+let tdKey = '', tdVal = 0;
+function tankDpsCached(mods, deck) { const k = JSON.stringify([mods, deck]); if (k !== tdKey) { tdVal = tankDps(mods, deck); tdKey = k; } return tdVal; }
 const wb0 = () => weeklyBoss();
 function showRaid(after = showHome) {
   syncRaidReset().then(ch => { if (ch && $('mTitle').textContent === '⚔ 보스 레이드' && !$('modal').classList.contains('hidden')) showRaid(after); });   // 운영자 횟수 초기화 · 설정 반영

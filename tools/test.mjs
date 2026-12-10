@@ -1795,6 +1795,12 @@ for (const c of CHAPTERS) {
   t('v2.90.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.90.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.90.2 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.2' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.91.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.91.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const pl = { mods: {}, deck: ['Fe', 'Ca', 'F', 'Na'] }; const dps = ENG.tankDps(pl.mods, pl.deck);
+    const hpOf = sc => { const g = createGame(3, { chapter: 5, raid: 'giant', mods: pl.mods, deck: pl.deck, raidScale: sc }); g.prepLeft = 1; let n = 0, b; while (!(b = g.goblins.find(o => o.type === 'giant')) && n++ < 400) step(g); return b?.maxhp; };
+    t('v2.91.0 탱커 딜량 > 0', dps > 0);
+    t('v2.91.0 시즌 2 방식: 보스 체력 = 초당 딜 × 100초 × 보정', hpOf({ hp: 1, spd: 1, dps: 1000 }) === Math.round(1000 * CFG.RAID_TARGET_SEC * CFG.RAID_CALIB.giant));
+    t('v2.91.0 dps 없으면(시즌 1) 기존 체력 방식 유지', hpOf({ hp: 1, spd: 1 }) !== Math.round(1000 * CFG.RAID_TARGET_SEC * CFG.RAID_CALIB.giant)); }
   { const g = createGame(77, { chapter: 5, raid: 'shield', mods: {}, deck: ['Fe'] }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.autoField = false;
     const lv5 = (x, y) => { for (let i = 0; i < 5; i++) put(g, 'Fe', x, y, 0); }; [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]].forEach(([x, y]) => lv5(x, y)); g.prepLeft = 1;
     const n0 = g.cells.flat(2).filter(Boolean).length; for (let i = 0; i < 120; i++) step(g);

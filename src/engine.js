@@ -51,7 +51,7 @@ export function createGame(seed = Date.now(), opts = {}) {
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
   if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME;
-    s.raidHp = opts.raidScale?.hp || 1; s.raidSpd = opts.raidScale?.spd || 1;
+    s.raidHp = opts.raidScale?.hp || 1; s.raidSpd = opts.raidScale?.spd || 1; s.raidDps = opts.raidScale?.dps || 0;
     if (opts.raid === 'shield') { s.tank = { dmg: 0 }; setPath('rows'); } }   // v2.89.0 탱커 레이드: 3×3 전장 · 죽지 않는 보스 · 점수 = 준 피해   // v2.31.1: 왕 · 오우거는 플레이어 전투력에 따라 체력 · 공격 속도 증가
   for (let i = 0; i < mods.startSlimes; i++) addQueue(s);
   rollRound(s);
@@ -790,6 +790,12 @@ function tankArrange(s) {
   }
   return moved;
 }
+// v2.91.0 플레이어의 탱커 레이드 초당 딜량 (자동 플레이 기준): 3분 동안 준 피해 ÷ 시간. 시즌 2부터 다른 보스 체력 = 이 값 × 목표 시간 × 보스별 보정
+export function tankDps(mods, deck, seed = 4242) {
+  const s = createGame(seed, { chapter: 5, raid: 'shield', mods, deck });
+  let n = 0; while (s.phase !== 'over' && s.phase !== 'won' && n++ < 6000) { autoPlay(s); step(s); }
+  return Math.max(1, s.tank.dmg / CFG.RAID_TIME);
+}
 export function autoPlay(s, maxActions = 4) {
   const done = [];
   if (s.tank && s.phase !== 'over' && s.phase !== 'won' && tankArrange(s)) done.push({ msg: '전장 배치', joke: null });
@@ -912,7 +918,8 @@ function makeGoblin(s, type) {
   if (s.raid && type === s.raid) hpMul *= (CFG.RAID_HP_MUL[type] || 3) * (s.raidHp || 1);   // 레이드 보스 체력 ×3 × 전투력 보정   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
   if (s.chd?.comp && !s.tower && !s.raid && !(d.chAnchor && !s.ch.floorEq)) hpMul *= s.chd.comp;   // 오우거 고정 능력치 규칙은 유지   // v2.37.0 챕터 디버프 보정 (고블린 체력, 표시 안 함): 1~5챕터 승률 유지용
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
-  const hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
+  let hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
+  if (s.raid && type === s.raid && s.raidDps > 0) hp = Math.max(1, Math.round(s.raidDps * CFG.RAID_TARGET_SEC * (CFG.RAID_CALIB[type] || 1)));   // v2.91.0 시즌 2~: 탱커 딜량(초당) × 목표 시간 × 보스별 보정 = 보스 체력
   return {
     id: s.nextId++, type, name: d.name, ch: d.ch, color: d.color, hp, maxhp: hp,
     atk: d.atk * (1 + CFG.ATK_GROWTH * r) * atkMul * (d.chAnchor ? 1 : CFG.GOBLIN_ATK_MUL), def: d.def + Math.floor(r / 3) + (dbf(s, 'gobDef') ? CFG.DEBUFF_DEF : 0), spd: d.spd, leak: d.leak,

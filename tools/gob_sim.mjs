@@ -1,7 +1,7 @@
 // 고블린 밸런스 비교 시뮬레이션 (자동 모드 AI): 챕터 1~10 · 무한의 탑 · 보스 레이드
 //   node tools/gob_sim.mjs <chapters|tower|raid> [판수=12]
 //   환경 변수: CPATCH='{"2":0.9}' (챕터 숨은 체력 보정) · GPATCH='{"king":{"weak":[],"resist":["elec","rad"]}}' (고블린 속성 덮어쓰기) · RAIDHP=1.3 (레이드 보스 체력 배율) · PROF=mid|low (플레이어 성장 정도)
-import { createGame, step, autoPlay } from '../src/engine.js';
+import { createGame, step, autoPlay, tankDps } from '../src/engine.js';
 import { CFG, GOBLINS, CHAPTER_DEBUFF } from '../src/data.js';
 import { newProfile, modsOf, UPGRADES, planMods, PLAN_LV, adaptiveDiff, powerOf } from '../src/meta.js';
 
@@ -51,6 +51,7 @@ if (mode === 'newb') {   // 챕터 1~5를 성장 단계별 플레이어(PLV=강�
   console.log(`전투력 비율 ${(powerOf(pl.mods, pl.deck) / base).toFixed(2)} (PLV ${LV} · 하한 ${process.env.RMIN || 1})`);
   for (const boss of (process.env.BOSS ? [process.env.BOSS] : ['king', 'giant', 'glutton', 'shield'])) {
     const e = CFG.RAID_SCALE_HP[boss] || 0, sc = e ? { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) } : { hp: 1, spd: 1 };
+    if (process.env.S2 && boss !== 'shield') { const dps = tankDps(pl.mods, pl.deck); sc.dps = dps; if (process.env.CAL) CFG.RAID_CALIB[boss] = +process.env.CAL; console.log(`  (시즌 2 방식: 탱커 초당 딜 ${Math.round(dps).toLocaleString()} · 보정 ${CFG.RAID_CALIB[boss]})`); }
     let kill = 0; const pcts = [], secs = [], dmgs = [];
     for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { chapter: 5, raid: boss, mods: pl.mods, deck: pl.deck, raidScale: sc })); if (s.tank) dmgs.push(s.tank.dmg); if (s.phase === 'won' && !s.tank) { kill++; secs.push(s.raidTime); } pcts.push(s.phase === 'won' && !s.tank ? 100 : (s.raidPct || 0)); }
     if (dmgs.length) { console.log(`레이드 ${boss} (탱커): 피해 평균 ${Math.round(avg(dmgs)).toLocaleString()} (최소 ${Math.round(Math.min(...dmgs)).toLocaleString()} · 최대 ${Math.round(Math.max(...dmgs)).toLocaleString()})`); continue; }
