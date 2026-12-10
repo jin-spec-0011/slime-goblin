@@ -1,5 +1,5 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
-import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF } from './data.js';
+import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN } from './data.js';
 import { boostStatus, boostFx, boostHeal } from './slimetrait.js';   // v2.73.0 🎰 슬라임 고유 특성 강화
 
 // 경로는 챕터마다 바뀐다. 다른 모듈이 같은 배열을 참조하므로 내용만 교체한다
@@ -42,6 +42,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     floor: 0, floorsOpen: opts.floors ? floorsOpenFor(tower, chapter) : 1,   // 다층 전장은 기능 플래그(opts.floors)일 때만 (v2.26.10: 운영 기본 꺼짐)
     floorCd: 0, floorStore: emptyStore(), chd,
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
+    ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
   };
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
@@ -202,6 +203,7 @@ export function restoreGame(json) {
   const s = { ...rest, ch, autoRounds: new Set(rest.autoRounds || []), fx: [] };
   if (v === 1 || !Array.isArray(s.floorStore)) { s.floor = 0; s.floorCd = 0; s.floorStore = emptyStore(); s.floorsOpen = floorsOpenFor(s.tower ? 1 : 0, s.chapter); }   // v1 저장 = 1F만
   s.rng = makeRng(s);
+  if (!s.ult) s.ult = { cnt: 0, used: {}, t: {} };   // v2.82.0 이전 저장
   for (const m of allMegas(s)) if (!('fx' in m)) megaBackfill(m);   // v2.66.0 이전 저장 메가: 특수 능력 채우기
   return s;
 }
@@ -417,17 +419,19 @@ function bonus(s, sl, col, x, y) {
   // v2.39.0 비밀 족보 오라: 카페 · 셰프(공격) · 치약(받는 피해) · 오호(비밀 족보끼리) · 유니온(종류 수)
   const nb = neighborSlimes(s, x, y);
   for (const o of nb) {
-    if (o.fx?.auraAtk) atk *= 1 + o.fx.auraAtk;
-    if (o.fx?.auraDef) take *= 1 - o.fx.auraDef;
-    if (o.fx?.auraJoke && sl.kind === 'joke') atk *= 1 + o.fx.auraJoke;
+    const k = o.ampT > 0 ? ULT_CFG.ampMul : 1;   // v2.82.0 증폭 필살기: 발동한 슬라임의 오라 ×2
+    if (o.fx?.auraAtk) atk *= 1 + o.fx.auraAtk * k;
+    if (o.fx?.auraDef) take *= 1 - Math.min(0.9, o.fx.auraDef * k);
+    if (o.fx?.auraJoke && sl.kind === 'joke') atk *= 1 + o.fx.auraJoke * k;
   }
   for (const m of megasNear(s, x, y)) {   // v2.66.0 메가 오라: 구역 안 + 테두리 1칸 슬라임
     if (m.fx.auraAtk) atk *= 1 + m.fx.auraAtk;
     if (m.fx.auraDef) take *= 1 - m.fx.auraDef;
     if (m.fx.auraJoke && sl.kind === 'joke') atk *= 1 + m.fx.auraJoke;
   }
-  if (sl.fx?.auraJoke && nb.some(o => o.kind === 'joke')) atk *= 1 + sl.fx.auraJoke;
-  if (sl.fx?.union) atk *= 1 + sl.fx.union * distinctKeys(s);
+  const sk = sl.ampT > 0 ? ULT_CFG.ampMul : 1;
+  if (sl.fx?.auraJoke && nb.some(o => o.kind === 'joke')) atk *= 1 + sl.fx.auraJoke * sk;
+  if (sl.fx?.union) atk *= 1 + sl.fx.union * sk * distinctKeys(s);
   const env = s.envBoost || s.ch.boost || {};
   for (const a of sl.attrs) atk *= env[a] || 1; // 챕터 환경 효과 (2~5챕터는 매일 08:00 랜덤)
   if (dbf(s, 'attrDown') && sl.attrs.includes(s.debuff.attr)) atk *= CFG.DEBUFF_ATTR;   // 탑 디버프: 속성 약화
@@ -892,6 +896,7 @@ const pitOcc = (s, idx, self = null) => s.goblins.some(g => !g.dead && g.pit && 
 // 준비 단계 시작 시 이번 라운드(층)의 보스·이벤트를 미리 정하고 경고 메시지
 export function rollRound(s) {
   const r = s.round;
+  if (s.tower) s.ult = { cnt: 0, used: {}, t: {} };   // v2.82.0 탑은 층마다 필살기 다시 사용 가능
   if (s.raid) { s.event = null; s.boss = s.raid; s.bossRound = r; s.bossNear = false; s.fx.push({ k: 'boss', t: 'prep', b: s.raid }); return; }
   s.event = s.tower ? null : r === CFG.ROUNDS ? EVENTS[Math.floor(s.rng() * EVENTS.length)] : s.event;
   const boss = s.tower ? towerBossOf(r) : r === MID_BOSS_ROUND ? 'king'
@@ -964,10 +969,11 @@ const ELITE_GOB = new Set(['captain', 'armored', 'shaman', 'siege', 'cook', 'sma
 const isBossGob = (s, g) => !!(g.boss || g.type === 'giant' || g.type === 'glutton' || g.type === 'king' || (s.raid && g.type === s.raid));
 function hurt(s, g, dmg, aff = 1) {
   if (g.dead) return;
+  if (s.ult?.t?.weaken > 0) dmg *= ULT_CFG.weakenMul;   // v2.82.0 약화 필살기
   g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff });
   if (g.hp <= 0) {
     g.dead = true; s.kills++; s.fx.push({ k: 'kill', idx: g.idx, type: g.type });
-    s.gold += goldFor(s, (g.leak + 1));
+    s.gold += goldFor(s, (g.leak + 1) * (s.ult?.t?.gold > 0 ? ULT_CFG.goldMul : 1));   // v2.82.0 보너스 필살기
     if (g.type === 'giant' || g.type === 'glutton') {                  // 보스 처치 보상 (v2.22.0): 골드 x20 + 💎1
       s.gold += goldFor(s, (g.leak + 1) * (CFG.BOSS_BOUNTY - 1)); s.crystals += 1;
       say(s, `🏆 ${g.name} 처치! 보상 골드 + 원소 결정 +1`); s.fx.push({ k: 'bounty', idx: g.idx });
@@ -1049,6 +1055,7 @@ function leak(s, g) {
     s.baseHp -= d; g.rev = true; g.pit = false; g.broke = {};
     s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d }); say(s, `${g.name}이(가) 거점을 치고 경로를 거꾸로 되돌아갑니다! 거점 -${d}`); return;
   }
+  if (s.ult?.t?.barrier > 0) { g.dead = true; s.fx.push({ k: 'block', idx: PATH.length - 1 }); return; }   // v2.82.0 방벽 필살기: 거점 피해 무효
   g.dead = true; s.baseHp -= d;
   s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d });
   say(s, `${g.name} 고블린이 거점에 도달! 거점 -${d}`);
@@ -1099,6 +1106,7 @@ function stompBy(s, g, x, y) {
   computeCounts(s);
 }
 
+const hitsOf = (s, fx) => (fx.hits || 1) * (s.ult?.t?.haste > 0 ? ULT_CFG.hasteMul : 1);   // v2.82.0 가속 필살기
 // v2.64.0 티타늄 방어 효과: 슬라임이 받는 피해 (무적 · 회피 · 피해 감소 · 반사). 0 = 막음
 function hitSlime(s, g, t, raw, ranged = false) {
   const f = t.fx || {};
@@ -1127,7 +1135,7 @@ function fight(s, g, x, y) {
   // 슬라임(함정)이 먼저 공격
   if (top && !(top.sealed > 0) && !ignores(g, top)) {
     const b = bonus(s, top, row, x, y), aff = affinity(top, g), fx = top.fx || {};
-    for (let h = 0; h < (fx.hits || 1) && !g.dead; h++) {
+    for (let h = 0; h < hitsOf(s, fx) && !g.dead; h++) {
       let mul = 1;
       if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];   // 코인: 떡상 · 떡락
       if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
@@ -1242,7 +1250,7 @@ function actMega(s, m) {
   for (const g of targets) {
     if (g.dead) continue;
     const aff = affinity(m, g);
-    for (let h = 0; h < (fx.hits || 1) && !g.dead; h++) {
+    for (let h = 0; h < hitsOf(s, fx) && !g.dead; h++) {
       let mul = base;
       if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];
       if (fx.focus) mul *= 1 + fx.focus * m.focus[g.id];
@@ -1297,6 +1305,78 @@ function megaSupport(s) {
   }
 }
 
+// ---------- v2.82.0 히든 슬라임 필살기 ----------
+// 조건이 맞으면 매초 ULT_CFG.chance 확률로 자동 발동 (시드 난수 s.rng 사용 → 저장 · 시뮬레이션 재현). 레이드에서는 쓰지 않는다.
+export const ultOf = sl => (sl && sl.kind === 'joke' ? ULT_ASSIGN[sl.key] || null : null);
+export function ultReady(s, sl) { const u = s.ult; return !!(u && ultOf(sl) && !u.used[sl.id] && u.cnt < ULT_CFG.perRun && !s.raid); }
+const nearBase = (g, n) => PATH.length - 1 - g.idx <= n;
+const baseRatio = s => (s.mods.baseHp > 0 ? s.baseHp / s.mods.baseHp : 1);
+function crowdAt(s, live, g) { return live.filter(o => Math.abs(o.idx - g.idx) <= ULT_CFG.blastRange); }
+function crowdCenter(s, live) {
+  let best = null, bn = 0;
+  for (const g of live) { const n = crowdAt(s, live, g).length; if (n > bn) { bn = n; best = g; } }
+  return best ? { g: best, n: bn } : null;
+}
+function ultCond(s, type, live) {
+  switch (type) {
+    case 'retreat': return live.some(g => !isBossGob(s, g) && nearBase(g, 2));
+    case 'confuse': return live.filter(g => !isBossGob(s, g)).length >= 4;
+    case 'freeze': return baseRatio(s) <= 0.7;
+    case 'blast': { const c = crowdCenter(s, live); return !!c && c.n >= ULT_CFG.blastMin; }
+    case 'rescue': return baseRatio(s) <= 0.5;
+    case 'haste': case 'amp': return live.length >= 4;
+    case 'barrier': return baseRatio(s) <= 0.3;
+    case 'weaken': return live.some(g => isBossGob(s, g) || ELITE_GOB.has(g.type));
+    case 'bonus': return !s.spawnList.length;
+    default: return false;
+  }
+}
+function fireUlt(s, sl, type, live, x, y) {
+  const C = ULT_CFG, u = s.ult, targets = [];
+  if (type === 'retreat') {
+    const t = live.filter(g => !isBossGob(s, g)).sort((a, b) => b.idx - a.idx).slice(0, C.retreatN);
+    for (const g of t) { targets.push(g.idx); g.idx = Math.max(0, g.idx - C.retreatBack); g.pit = false; g.trapT = 0; targets.push(g.idx); }
+  } else if (type === 'confuse') {
+    for (const g of live) if (!isBossGob(s, g)) { g.confuse = C.confuseSec; targets.push(g.idx); }
+  } else if (type === 'freeze') {
+    for (const g of live) { applyStatus(g, { name: 'freeze', dur: isBossGob(s, g) ? Math.max(1, Math.floor(C.freezeSec / 2)) : C.freezeSec }, { lv: CFG.MAX_LV, atk: 0 }); targets.push(g.idx); }
+  } else if (type === 'blast') {
+    const c = crowdCenter(s, live);
+    for (const g of crowdAt(s, live, c.g)) { targets.push(g.idx); hurt(s, g, g.maxhp * C.blastDmg * (isBossGob(s, g) ? 0.5 : 1)); }
+    targets.unshift(c.g.idx);
+  } else if (type === 'rescue') {
+    for (const o of [...allSlimes(s), ...allMegas(s)]) { o.hp = Math.min(o.maxhp, o.hp + o.maxhp * C.rescueHeal); o.sealed = 0; }
+  } else if (type === 'haste') u.t.haste = C.hasteSec;
+  else if (type === 'barrier') u.t.barrier = C.barrierSec;
+  else if (type === 'weaken') u.t.weaken = C.weakenSec;
+  else if (type === 'amp') sl.ampT = C.ampSec;
+  else if (type === 'bonus') u.t.gold = C.goldSec;
+  const T = ULT_TYPES[type];
+  s.fx.push({ k: 'ult', t: type, key: sl.key, name: sl.name, x, y, idx: targets });
+  say(s, `${T.icon} ${sl.name} 필살기 · ${T.name}: ${T.text}`);
+}
+function ultTick(s) {
+  const u = s.ult || (s.ult = { cnt: 0, used: {}, t: {} });
+  for (const g of s.goblins) if (!g.dead && g.confuse > 0) {   // 혼란: 가까운 고블린끼리 서로 피해 (보스는 맞지 않음)
+    const o = s.goblins.filter(h => h !== g && !h.dead && !isBossGob(s, h) && Math.abs(h.idx - g.idx) <= 1).sort((a, b) => Math.abs(a.idx - g.idx) - Math.abs(b.idx - g.idx) || a.id - b.id)[0];
+    if (o) hurt(s, o, o.maxhp * ULT_CFG.confuseDmg);
+    g.confuse--;
+  }
+  if (s.phase !== 'run' || u.cnt >= ULT_CFG.perRun) return;
+  const live = s.goblins.filter(g => !g.dead); if (!live.length) return;
+  for (let z = 0; z < CFG.D; z++) for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
+    const sl = s.cells[z][y][x], type = ultOf(sl);
+    if (!type || u.cnt >= ULT_CFG.perRun || u.used[sl.id] || !(sl.hp > 0) || sl.sealed > 0) continue;
+    if (!ultCond(s, type, live.filter(g => !g.dead)) || s.rng() >= ULT_CFG.chance) continue;
+    u.used[sl.id] = 1; u.cnt++;
+    fireUlt(s, sl, type, live.filter(g => !g.dead), x, y);
+  }
+}
+function ultDecay(s) {
+  const t = s.ult?.t; if (t) for (const k of Object.keys(t)) if (t[k] > 0) t[k]--;
+  for (const sl of s.cells.flat(2)) if (sl && sl.ampT > 0) sl.ampT--;
+}
+
 // ---------- 틱 ----------
 export function step(s) {
   if (s.phase === 'over' || s.phase === 'won') return;
@@ -1323,7 +1403,7 @@ export function step(s) {
     if (trapAt(s, PATH[0][0], PATH[0][1]) && !pitOcc(s, 0)) g.pit = true;
     s.goblins.push(g);
   }
-  if (s.raid) raidPattern(s);
+  if (s.raid) raidPattern(s); else ultTick(s);   // v2.82.0 히든 슬라임 필살기
   // 지속 피해
   for (const g of s.goblins) {
     if (g.dead) continue;
@@ -1344,6 +1424,7 @@ export function step(s) {
   // 상태 정리
   for (const g of s.goblins) for (const e of Object.values(g.st)) { if (e.fresh) e.fresh = false; else if (e.t > 0) e.t--; }
   for (const sl of s.cells.flat(2)) if (sl && sl.sealed > 0) sl.sealed--;
+  ultDecay(s);
   // v2.39.0 정화(셰프 · 온천 · 치약): 자신과 상하좌우 봉인 해제 · 플래시(찰칵): 주기마다 주변 고블린 기절
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) for (const src of columnSlimes(s, x, y)) {
     if (src.fx?.cleanse) for (const o of [src, ...neighborSlimes(s, x, y)]) if (o.sealed > 0) o.sealed = 0;
@@ -1358,7 +1439,7 @@ export function step(s) {
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
     const src = s.cells[0][y][x]; if (!src || !src.healAura) continue;
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const o = s.cells[0][y + dy]?.[x + dx]; if (o && o.hp < o.maxhp) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * src.healAura);
+      const o = s.cells[0][y + dy]?.[x + dx]; if (o && o.hp < o.maxhp) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * src.healAura * (src.ampT > 0 ? ULT_CFG.ampMul : 1));
     }
   }
   for (const sl of s.cells.flat(2)) if (sl?.fx?.regen && sl.hp < sl.maxhp) sl.hp = Math.min(sl.maxhp, sl.hp + sl.maxhp * sl.fx.regen);   // v2.64.0 임플란트: 자가 회복

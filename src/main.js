@@ -1,7 +1,7 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
 import { boostedStatusInfo, traitEffect } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
-import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF } from './data.js';
+import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
@@ -18,7 +18,7 @@ import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
-  autoPlay, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
+  autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
   getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes,
 } from './engine.js';
 
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.81.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.82.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -338,6 +338,7 @@ function drawBoard() {
       if (art.label) pixelText(ctx, art.label, X + cw / 2, art.rect.y + art.rect.h * 0.86, Math.round(Math.min(cw, ch) * (art.label.length > 3 ? 0.15 : art.label.length > 2 ? 0.17 : 0.21)), '#ffffff');
       lvTag(ctx, sl, X, Y);
       attrIcons(ctx, sl, X, Y, cw);
+      if (ultReady(g, sl)) pixelText(ctx, '⚡', X + cw - 10, Y + ch - 14, 13, '#ffd34d', 'center');   // v2.82.0 필살기 사용 가능
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + 14, 10, '#c27bff', 'right');
       hpBar(ctx, X + 8, Y + ch - 8, cw - 16, sl.hp / sl.maxhp, '#6be08a');
       if (pk !== 1) ctx.restore();
@@ -1077,7 +1078,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
       html: () => `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><button type="button" class="cxfav${fav.has(key) ? ' on' : ''}" data-fav="${key}" aria-label="즐겨찾기">${fav.has(key) ? '⭐' : '☆'}</button><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
         <div class="t"><b>${escHtml(sl.label)}</b><span>${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
         <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp)}${stat('⚔ 공격', b.atk, sl.atk, 1)}${stat('🛡 방어', b.def, sl.def, 1)}</div>
-        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${tr}</article>` };
+        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${ultTxt(cat, key)}${tr}</article>` };
   })).filter(Boolean);
   const madeIn = cat => codexList(cat).filter(k => made.has(k)).length;
   const strip = `<div class="cxstrip" id="cxCats">${CX_CATS.map(([k, n]) => `<button data-k="${k}" style="flex:${codexList(k).length} 1 0;background:${CX_COLOR[k]}">${n}<small>${madeIn(k)}/${codexList(k).length}</small></button>`).join('')}</div>`;
@@ -1109,6 +1110,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
 
 // ---------- 홈 · 챕터 · 무한의 탑 · 계정 ----------
 // v2.45.1 레시피가 없는 히든 슬라임은 원래 그림 대신 대체 그림(assets/hint)으로 표시
+const ultTxt = (cat, key) => { const T = cat === 'joke' ? ULT_TYPES[ULT_ASSIGN[key]] : null; return T ? `<div class="e ult">⚡ 필살기 · ${escHtml(T.name)}: ${escHtml(T.text)} <small>(조건: ${escHtml(T.cond)} · 한 판 1회)</small></div>` : ''; };   // v2.82.0
 const hintArt = k => `assets/hint/slime_${k}.png`;
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let ACC = loadAccount(STORE);                       // 로그인 정보 (없으면 게스트)
@@ -1710,6 +1712,23 @@ function mergeFx(f, now) {
   }
   if (fancy && (f.k !== 'merge' || (f.lv || 1) >= 4)) ui.shake = { t0: now, dur: f.k === 'mega' ? 380 : 260, amp: f.k === 'mega' ? 5 : 3 };
 }
+// v2.82.0 필살기 연출: 상단 배너(1.2초) + 발동 슬라임 칸 번쩍임 + 대상 고블린 작은 표시. 화려는 입자 · 흔들림 · 색 번쩍임이 더해진다
+const ULT_MARK = { retreat: '✨', confuse: '❓', freeze: '❄', blast: '💥' };
+function ultFx(f, now) {
+  const T = ULT_TYPES[f.t]; if (!T) return;
+  const fancy = fxFancy(), lite = ui.auto || ui.speed >= 3;
+  let el = $('ultBanner');
+  if (!el) { el = document.createElement('div'); el.id = 'ultBanner'; el.className = 'ultbanner'; el.setAttribute('role', 'status'); $('app').appendChild(el); }
+  el.innerHTML = `${T.icon} <b>${escHtml(f.name)}</b> 필살기 · ${escHtml(T.name)}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(ui.ultTimer); ui.ultTimer = setTimeout(() => el.classList.remove('show'), 1200);
+  if (ui.mfx.length >= MFX_MAX) ui.mfx.shift();
+  ui.mfx.push({ k: 'ult', x: f.x, y: f.y, t: f.t, col: '#ffd34d', fancy: fancy && !lite, t0: now, seed: Math.random() * 6 });
+  const mark = ULT_MARK[f.t];
+  if (mark && !lite) for (const i of [...new Set(f.idx || [])].slice(0, 6)) ui.floats.push({ idx: Math.min(PATH.length - 1, Math.max(0, i)), text: mark, col: '#ffe27a', t0: now, dx: 0 });
+  const ci = PATH_IDX.get(`${f.x},${f.y}`);
+  if (ci !== undefined) ui.floats.push({ idx: ci, text: `⚡${T.name}!`, col: '#ffd34d', t0: now, dx: 0 });
+  if (fancy && !lite) ui.shake = { t0: now, dur: 300, amp: 3 };
+}
 function popScale(x, y, now) {
   const t0 = ui.pops.get(`${x},${y}`); if (t0 === undefined) return 1;
   const p = (now - t0) / 280;
@@ -1731,7 +1750,7 @@ function ring(ctx, cx, cy, r, col, a, lw = 3) {
   ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.8, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
 }
 function drawMergeFx(ctx, cw, ch, now) {
-  ui.mfx = ui.mfx.filter(e => now - e.t0 < (e.k === 'mega' ? 700 : e.k === 'combo' ? 650 : 420));
+  ui.mfx = ui.mfx.filter(e => now - e.t0 < (e.k === 'ult' ? 900 : e.k === 'mega' ? 700 : e.k === 'combo' ? 650 : 420));
   for (const e of ui.mfx) {
     const t = now - e.t0, cx = e.x * cw + cw / 2, cy = e.y * ch + ch * 0.58, R = Math.min(cw, ch);
     if (e.k === 'merge') {
@@ -1760,6 +1779,15 @@ function drawMergeFx(ctx, cw, ch, now) {
         sparkles(ctx, cx, cy, R * 0.6, (e.joke ? 10 : 7) + (e.fancy ? 8 : 0), e.col, a, e.seed, e.joke ? 7 : 6);
         if (e.fancy) { ring(ctx, cx, cy, R * (0.15 + 1.0 * a), '#fff', a, 2); if (tb < 140) { ctx.globalAlpha = 0.4 * (1 - tb / 140); ctx.fillStyle = e.col; ctx.fillRect(e.x * cw + 2, e.y * ch + 2, cw - 4, ch - 4); ctx.globalAlpha = 1; } }
       }
+    } else if (e.k === 'ult') {   // 예고(칸이 두 번 번쩍) → 퍼지는 링
+      const a = Math.min(1, t / 900), pulse = 0.5 + 0.5 * Math.sin(t / 55);
+      ctx.globalAlpha = Math.max(0, 1 - a) * (0.55 + 0.45 * pulse); ctx.strokeStyle = e.col; ctx.lineWidth = 4; roundRect(ctx, e.x * cw + 3, e.y * ch + 3, cw - 6, ch - 6, 7); ctx.stroke(); ctx.globalAlpha = 1;
+      ring(ctx, cx, cy, R * (0.3 + 0.9 * a), e.col, a, 4);
+      sparkles(ctx, cx, cy, R * 0.7, e.fancy ? 14 : 6, e.col, a, e.seed, e.fancy ? 7 : 5);
+      if (e.fancy) {   // 필드 전체를 은은하게 물들이는 색 (유형별)
+        const tint = { freeze: '#8fd8ff', blast: '#ff9a4a', rescue: '#7dff9a', retreat: '#8affe9', confuse: '#ff8ac8' }[e.t];
+        if (tint && t < 500) { ctx.globalAlpha = 0.16 * (1 - t / 500); ctx.fillStyle = tint; ctx.fillRect(0, 0, cw * CFG.W, ch * CFG.H); ctx.globalAlpha = 1; }
+      }
     } else if (e.k === 'mega') {
       const a = Math.min(1, t / 700), zx = e.zx * cw, zy = e.zy * ch;
       ctx.globalAlpha = Math.max(0, 1 - a); ctx.strokeStyle = e.col; ctx.lineWidth = 6 * (1 - a * 0.5);
@@ -1779,6 +1807,7 @@ function collectFx() {
     if (f.k === 'merge') { sfx('merge', f.lv); mergeFx(f, now); }
     if (f.k === 'combo') { sfx('combo'); mergeFx(f, now); }
     if (f.k === 'mega') { sfx('mega'); mergeFx(f, now); }
+    if (f.k === 'ult') { sfx('ult'); ultFx(f, now); }
     if (f.k === 'bounty') sfx('bounty');
     if (f.k === 'round') sfx('round');
     if (f.k === 'event') { bossBanner('event', f.e); sfx('boss'); }

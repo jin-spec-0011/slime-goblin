@@ -1698,4 +1698,34 @@ for (const c of CHAPTERS) {
   { const f = z.fx.find(e => e.k === 'combo'); t('v2.81.0 조합 이벤트: 결과 칸 · 재료 칸 목록 포함', !!f && f.x === 0 && f.y === 0 && f.list?.length === 2 && f.joke === false); }
   t('v2.81.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.81.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
+{
+  // v2.82.0 히든 슬라임 필살기
+  const { ULT_CFG, ULT_TYPES, ULT_ASSIGN } = await import('../src/data.js');
+  const mkG = (opts = {}) => { const s = createGame(11, { chapter: 1, ...opts }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.phase = 'run'; s.spawnList = []; s.goblins = []; s.rng = () => 0; return s; };
+  const jk = (s, k, i = 0) => { const [x, y] = PATH[i]; const sl = ENG.codexSlime('joke', k, s.mods, 3); sl.id = s.nextId++; s.cells[0][y][x] = sl; return sl; };
+  const gob = (s, idx, type = 'normal', hp = 1000) => { const g = ENG.__makeGoblinForTest(s, type); g.maxhp = g.hp = hp; g.idx = idx; g.spd = 0; s.goblins.push(g); return g; };
+  t('v2.82.0 필살기 유형 10종 정의 · 배정 슬라임은 모두 히든 슬라임', Object.keys(ULT_TYPES).length === 10 && Object.entries(ULT_ASSIGN).every(([k, ty]) => ULT_TYPES[ty] && JOKES.some(j => j.key === k)));
+  { const s = mkG(); jk(s, 'UFO'); const a = gob(s, 23), b = gob(s, 22), c = gob(s, 21), d = gob(s, 20), k = gob(s, 24, 'king'); step(s);
+    t('v2.82.0 UFO 후퇴: 선두 3마리가 입구 쪽으로 되돌아감 · 4번째와 보스는 제자리', a.idx <= 18 && b.idx <= 17 && c.idx <= 16 && d.idx >= 19 && k.idx >= 23 && s.fx.some(f => f.k === 'ult' && f.t === 'retreat')); }
+  { const s = mkG(); jk(s, 'UFO'); gob(s, 12); step(s); t('v2.82.0 UFO: 고블린이 거점 2칸 밖이면 발동하지 않음', !s.fx.some(f => f.k === 'ult')); }
+  { const s = mkG(); jk(s, 'UFO'); gob(s, 23); s.rng = () => 0.99; step(s); t('v2.82.0 확률에서 빗나가면 발동하지 않음 (조건만으로는 불가)', !s.fx.some(f => f.k === 'ult') && s.ult.cnt === 0); }
+  { const s = mkG(); jk(s, 'LILI'); const gs = [5, 5, 6, 6].map(i => gob(s, i)); const kg = gob(s, 6, 'giant', 5000); step(s); const hp1 = gs.map(g => g.hp); step(s);
+    t('v2.82.0 LILI 혼란: 고블린끼리 최대 체력 15% 피해 · 보스는 맞지 않음', gs.every(g => g.confuse >= 0) && gs.some((g, i) => g.hp <= hp1[i] - 140) && kg.hp === 5000); }
+  { const s = mkG(); jk(s, 'HOHOHO'); const g = gob(s, 8), k = gob(s, 9, 'king', 5000); step(s); t('v2.82.0 HOHOHO 정지: 거점 체력이 높으면 발동 안 함', !s.fx.some(f => f.k === 'ult'));
+    s.baseHp = Math.floor(s.mods.baseHp * 0.6); step(s); t('v2.82.0 HOHOHO 정지: 거점 70% 이하에서 전체 고블린 정지 (보스는 절반 시간)', s.fx.some(f => f.k === 'ult' && f.t === 'freeze') && ((g.st.freeze?.t || 0) > (k.st.freeze?.t || 0) || k.immune?.includes('freeze'))); }
+  { const s = mkG(); jk(s, 'POWDER'); const gs = [10, 11, 12, 13, 14].map(i => gob(s, i)); const far = gob(s, 3); step(s);
+    t('v2.82.0 POWDER 폭발: 뭉친 5마리 최대 체력 45% 피해 · 먼 고블린은 무사', gs.every(g => g.hp <= 560) && far.hp === 1000); }
+  { const s = mkG(); jk(s, 'POWDER'); [10, 11, 12, 13].forEach(i => gob(s, i)); step(s); t('v2.82.0 POWDER: 4마리만 뭉치면 발동 안 함', !s.fx.some(f => f.k === 'ult')); }
+  { const s = mkG(); jk(s, 'SOS'); const o = jk(s, 'FEFEFE', 5); o.hp = 10; gob(s, 8); step(s); t('v2.82.0 SOS 구조: 거점이 충분하면 발동 안 함', !s.fx.some(f => f.k === 'ult'));
+    s.baseHp = Math.floor(s.mods.baseHp * 0.4); step(s); t('v2.82.0 SOS 구조: 거점 50% 이하에서 슬라임 체력 50% 회복', s.fx.some(f => f.k === 'ult' && f.t === 'rescue') && o.hp >= 10 + o.maxhp * 0.5 - 1); }
+  { const s = mkG(); jk(s, 'SONIC'); [8, 9, 10, 11].forEach(i => gob(s, i)); step(s); t('v2.82.0 SONIC 가속: 4마리 이상에서 발동 · 3초 지속', s.ult.t.haste === ULT_CFG.hasteSec - 1); }
+  { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const n = s.ult.cnt; s.goblins.forEach(g => { g.idx = 23; }); for (let i = 0; i < 5; i++) step(s); t('v2.82.0 한 슬라임은 한 런에 1회만', n === 1 && s.ult.cnt === 1); }
+  { const s = mkG(); jk(s, 'UFO', 0); jk(s, 'LILI', 1); jk(s, 'SONIC', 2); [20, 21, 22, 23].forEach(i => gob(s, i)); step(s); step(s); t('v2.82.0 한 런 총 2회 상한', s.ult.cnt === ULT_CFG.perRun); }
+  { const s = createGame(11, { chapter: 5, raid: 'king' }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.phase = 'run'; s.spawnList = []; s.goblins = []; s.rng = () => 0; jk(s, 'UFO'); gob(s, 23); step(s); t('v2.82.0 레이드(시간 기록)에서는 필살기를 쓰지 않음', !s.fx.some(f => f.k === 'ult')); }
+  { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const r = ENG.restoreGame(ENG.serializeGame(s)); t('v2.82.0 저장 · 복원: 사용 기록 유지 (새로고침으로 재사용 불가)', r.ult.cnt === 1 && Object.keys(r.ult.used).length === 1);
+    const old = JSON.parse(ENG.serializeGame(s)); delete old.ult; t('v2.82.0 이전 저장 불러오기: 필살기 상태 자동 생성', ENG.restoreGame(old).ult.cnt === 0); }
+  { const s = mkG({ tower: 1 }); s.ult = { cnt: 2, used: { 1: 1 }, t: {} }; s.round = 2; ENG.rollRound(s); t('v2.82.0 탑: 층이 바뀌면 필살기 다시 사용 가능', s.ult.cnt === 0); }
+  { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const sl = s.cells[0][PATH[0][1]][PATH[0][0]]; t('v2.82.0 필살기를 써도 슬라임은 남아 있음 (소모 없음)', !!sl && sl.key === 'UFO' && !ENG.ultReady(s, sl)); }
+  t('v2.82.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.82.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

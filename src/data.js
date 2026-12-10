@@ -443,3 +443,43 @@ export const CHAPTERS = [
 // 무한의 탑: 챕터 5 클리어 후 열림. 층마다 고블린이 강해지고 끝이 없다 (편성은 engine.towerRound)
 export const TOWER = { id: 6, name: '무한의 탑', path: 'spiral', pathLabel: '나선 (층마다 강해짐)', hpMul: 1.05, atkMul: 1.01, boost: {}, goldMul: 4.2,   // v2.29.1: 탑 골드 -30% (6 → 4.2)
   unlockAll: true, color: '#3a2830', rounds: [] };
+
+// ---------- v2.82.0 히든 슬라임 필살기 ----------
+// 히든(비밀 족보) 슬라임은 기본 능력에 더해 필살기 1개를 가진다. 조건이 맞으면 매초 chance 확률로 자동 발동.
+//  · 한 슬라임당 1런 1회 (무한의 탑은 층마다 다시) · 한 런(탑은 한 층)에서 전체 perRun회까지 · 슬라임은 사라지지 않음
+//  · 보스: 후퇴 · 혼란은 제외, 정지는 절반 시간, 폭발은 절반 피해 · 레이드(시간 기록)에서는 쓰지 않음
+export const ULT_CFG = {
+  chance: 0.35,          // 조건이 맞을 때 매초 발동 확률
+  perRun: 2,             // 한 런(탑은 한 층)에서 발동 가능한 총 횟수
+  retreatBack: 6,        // 후퇴: 선두 고블린을 입구 쪽으로 보내는 칸 수
+  retreatN: 3,           // 후퇴: 대상 고블린 수
+  confuseSec: 4,         // 혼란: 지속 시간 (초)
+  confuseDmg: 0.15,      // 혼란: 서로에게 주는 피해 (최대 체력 비율, 초당)
+  freezeSec: 2,          // 정지: 전체 고블린 정지 시간 (보스는 절반)
+  blastDmg: 0.45,        // 폭발: 범위 안 고블린 최대 체력 비율 (보스는 절반)
+  blastRange: 3,         // 폭발: 중심 고블린 앞뒤 칸 범위
+  blastMin: 5,           // 폭발: 발동에 필요한 뭉친 고블린 수 (범위 안)
+  rescueHeal: 0.5,       // 구조: 슬라임 · 메가 체력 회복 비율
+  hasteSec: 3, hasteMul: 2,   // 가속: 공격 횟수 배율 · 시간
+  barrierSec: 2,         // 방벽: 거점 피해 무효 시간
+  weakenSec: 4, weakenMul: 1.3,   // 약화: 고블린이 받는 피해 배율 · 시간
+  ampSec: 3, ampMul: 2,  // 증폭: 본인의 오라 효과 배율 · 시간
+  goldSec: 3, goldMul: 2, // 보너스: 처치 골드 배율 · 시간
+};
+// 유형: cond = 발동 조건 설명, text = 배너 문구
+export const ULT_TYPES = {
+  retreat: { icon: '👽', name: '후퇴', cond: '고블린이 거점 2칸 이내', text: '선두 고블린 3마리를 입구 쪽으로 되돌립니다 (보스 제외)' },
+  confuse: { icon: '🌀', name: '혼란', cond: '고블린 4마리 이상', text: '4초간 고블린끼리 공격합니다 (보스 제외)' },
+  freeze:  { icon: '❄', name: '정지', cond: '거점 체력 70% 이하', text: '모든 고블린을 2초 정지시킵니다 (보스 1초)' },
+  blast:   { icon: '💥', name: '폭발', cond: '5칸 안에 고블린 5마리 이상 뭉침', text: '뭉친 고블린에게 최대 체력 45% 피해 (보스 절반)' },
+  rescue:  { icon: '🚑', name: '구조', cond: '거점 체력 50% 이하', text: '모든 슬라임 체력 50% 회복 · 봉인 해제' },
+  haste:   { icon: '⚡', name: '가속', cond: '고블린 4마리 이상', text: '3초간 모든 슬라임 공격 횟수 ×2' },
+  barrier: { icon: '🛡', name: '방벽', cond: '거점 체력 30% 이하', text: '2초간 거점이 피해를 받지 않습니다' },
+  weaken:  { icon: '🎯', name: '약화', cond: '정예 · 보스 고블린 등장', text: '4초간 고블린이 받는 피해 +30%' },
+  amp:     { icon: '📣', name: '증폭', cond: '고블린 4마리 이상', text: '3초간 이 슬라임의 오라 효과 ×2' },
+  bonus:   { icon: '💰', name: '보너스', cond: '고블린이 모두 입장한 뒤', text: '3초간 처치 골드 ×2' },
+};
+// 배정: 히든 슬라임 key → 유형
+export const ULT_ASSIGN = {
+  UFO: 'retreat', LILI: 'confuse', HOHOHO: 'freeze', POWDER: 'blast', SOS: 'rescue', SONIC: 'haste',
+};

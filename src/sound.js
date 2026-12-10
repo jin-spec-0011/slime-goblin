@@ -56,6 +56,7 @@ const SFX = {
   merge: [60, lv => { const k = 1 + (Math.min(5, Math.max(1, +lv || 1)) - 1) * 0.12; tone('triangle', 330 * k, 660 * k, 0.09, 0, 0.3); tone('square', 880 * k, 880 * k, 0.04, 0.07, 0.08); }],   // v2.81.0 레벨이 높을수록 높은 음
   combo: [120, () => [72, 76, 79, 84].forEach((n, i) => tone('square', NOTE(n), NOTE(n), 0.07, i * 0.055, 0.14))],
   mega: [300, () => { tone('sine', 140, 45, 0.35, 0, 0.5); noise(0.18, 0, 0.18, 400); [84, 88, 91, 96].forEach((n, i) => tone('triangle', NOTE(n), NOTE(n), 0.08, 0.12 + i * 0.05, 0.12)); }],
+  ult: [500, () => { tone('sawtooth', 220, 880, 0.18, 0, 0.18); [79, 83, 86, 91].forEach((n, i) => tone('square', NOTE(n), NOTE(n), 0.07, 0.12 + i * 0.05, 0.12)); noise(0.12, 0.1, 0.1, 3000); }],   // v2.82.0 필살기
   kill: [70, () => { noise(0.05, 0, 0.12, 2200); tone('square', 220, 110, 0.05, 0, 0.06); }],
   bounty: [150, () => { tone('square', 988, 988, 0.06, 0, 0.14); tone('square', 1319, 1319, 0.18, 0.06, 0.14); }],
   boss: [600, () => { tone('sawtooth', 196, 185, 0.22, 0, 0.2); tone('sawtooth', 147, 139, 0.32, 0.26, 0.22); }],
