@@ -11,7 +11,7 @@ import {
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
-import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, SEASON_ATT_TIERS, SEASON_ATT_DAYS, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
+import { seasonId, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.87.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.88.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1937,7 +1937,7 @@ function prestigeTip(record) {
 
 // ---------- ⚔ 보스 레이드 (v2.31.0) ----------
 // 하루 RAID_PER_DAY회 (매일 08:00 한국 시간 초기화) · 보스 체력 ×3 · 제한 RAID_TIME초 · 기록 = 처치 시간
-const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${CFG.RAID_KING_EVERY}초마다 호위병 ${CFG.RAID_KING_GUARDS}마리 소환 + 회복` }, giant: { img: 'goblin_giant', name: '오우거', note: `${CFG.RAID_OGRE_EVERY}초마다 3×3 지진 (슬라임 ${CFG.RAID_OGRE_SEAL}초 기절)` }, glutton: { img: 'goblin_glutton', name: '폭식', note: `Lv${CFG.RAID_GLUTTON_EAT} 이하 슬라임을 먹음` } };
+const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${CFG.RAID_KING_EVERY}초마다 호위병 ${CFG.RAID_KING_GUARDS}마리 소환 + 회복` }, giant: { img: 'goblin_giant', name: '오우거', note: `${CFG.RAID_OGRE_EVERY}초마다 3×3 지진 (슬라임 ${CFG.RAID_OGRE_SEAL}초 기절)` }, glutton: { img: 'goblin_glutton', name: '폭식', note: `Lv${CFG.RAID_GLUTTON_EAT} 이하 슬라임을 먹음` }, shield: { img: 'goblin_shield', name: '철벽 방패 고블린', note: '체력 · 방어가 매우 높은 탱커 (기절 · 빙결 면역)' } };
 // v2.33.3: 오늘 도전 시각(ts)을 남기고, 운영자가 횟수를 초기화하면(RAID_RESET = 서버 시각) 그 이전 도전은 세지 않는다
 let RAID_RESET = 0;
 // v2.34.0 이용 지표: 오늘(08:00 기준) 플레이 시간 · 레이드 도전 수 — 로그인 시 activity/{day}/{uid} 로 보냄
@@ -2012,9 +2012,9 @@ function showRaid(after = showHome) {
       <tr><td>${TIERS[1]}% 이상 (하루 첫 달성)</td><td>1</td></tr><tr><td>${TIERS[2]}% 이상 · 처치 (판마다)</td><td>1</td></tr>
       <tr><td>하루 최대</td><td>${DIA_PER_DAY} (오늘 ${st.dia}/${DIA_PER_DAY})</td></tr><tr><td>주간 순위 1·2·3위 (토 17:00)</td><td>${RANK_DIA.join(' · ')}</td></tr>
       <tr><td>참가상 (${PART_DAYS}일 이상 도전)</td><td>💰 ${(base * PART_MUL).toLocaleString()}</td></tr></table>`],
-    ['season', '시즌 보상', `<table class="tiers"><tr><th>3주 출석 (${SEASON_ATT_DAYS}일 중)</th><th>보상</th></tr>
-      ${SEASON_ATT_TIERS.map(t => `<tr><td>${t.days}일</td><td>💰 ${(base * t.mul).toLocaleString()}${t.dia ? ` · 💎${t.dia}` : ''}${t.boxes ? ` · ${CHEST_IMG} ${t.boxes}` : ''}</td></tr>`).join('')}</table>
-      <p class="tiernote">레이드 참여와 무관 · 3주차 토 17:00 정산 때 지급</p>`],
+    ['season', '시즌 보상', `<table class="tiers"><tr><th>${seasonLen(ss.sid)}주 출석 (${seasonAttCount(ss.sid)}일 중)</th><th>보상</th></tr>
+      ${seasonAttTiers(ss.sid).map(t => `<tr><td>${t.days}일</td><td>💰 ${(base * t.mul).toLocaleString()}${t.dia ? ` · 💎${t.dia}` : ''}${t.boxes ? ` · ${CHEST_IMG} ${t.boxes}` : ''}</td></tr>`).join('')}</table>
+      <p class="tiernote">레이드 참여와 무관 · ${seasonLen(ss.sid)}주차 토 17:00 정산 때 지급</p>`],
   ];
   const tiers = `<details class="raidmore"><summary>📖 더보기 · 점수 · 보상표</summary><div class="rmtabs">${moreTabs.map(([k, l], i) => `<button type="button" class="${i ? '' : 'on'}" data-rmt="${k}">${l}</button>`).join('')}</div>
     ${moreTabs.map(([k, , h], i) => `<div class="rmpane" data-rmp="${k}"${i ? ' hidden' : ''}>${h}</div>`).join('')}</details>`;

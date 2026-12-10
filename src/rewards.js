@@ -2,7 +2,7 @@
 //   기준: 강화 · 연구 · 버닝 없음 (골드 배율 ×1). 고블린 처치 골드 · 오우거/폭식 처치 💎는 판마다 달라 제외하고 따로 표시
 import { CFG, CHAPTERS, TOWER } from './data.js';
 import { stonesAt, recipeDropRate, EMERALD_STEP, EMERALD_MAX } from './meta.js';
-import { goldBase, runReward, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, SEASON_ATT_TIERS, SEASON_ATT_DAYS, GOLD_DEFAULT } from './season.js';
+import { goldBase, runReward, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, seasonAttTiers, seasonAttCount, seasonId, GOLD_DEFAULT } from './season.js';
 
 // 라운드(층) 클리어 골드 — engine.goldFor(s, 6 × 라운드) 와 같은 식
 export function chapterRoundGold(ch, round, manual = false) {
@@ -37,6 +37,6 @@ export function raidRewards(att = 0, cfg = GOLD_DEFAULT) {
     { label: '처치 (90초 만에)', gold: runReward({ pct: 100, killed: true, sec: 90, att, cfg }).gold }];
   return {
     base, tiers, diaPerDay: DIA_PER_DAY, rankDia: RANK_DIA, partDays: PART_DAYS, part: base * PART_MUL,
-    season: SEASON_ATT_TIERS.map(t => ({ days: t.days, of: SEASON_ATT_DAYS, gold: base * t.mul, dia: t.dia, boxes: t.boxes })),
+    season: seasonAttTiers(seasonId()).map(t => ({ days: t.days, of: seasonAttCount(seasonId()), gold: base * t.mul, dia: t.dia, boxes: t.boxes })),
   };
 }

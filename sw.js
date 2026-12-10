@@ -1,5 +1,5 @@
 // 앱 셸 캐시. 파일 변경 시 VERSION을 올리면 구버전 캐시가 삭제된다.
-const VERSION = 'esd-v2.87.0';
+const VERSION = 'esd-v2.88.0';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './src/style.css', './src/main.js', './src/engine.js', './src/data.js', './src/meta.js', './src/titles.js', './src/slimetrait.js', './src/codexdata.js', './src/sprites.js', './src/online.js', './src/season.js', './src/notes.js', './src/story.js', './src/sound.js', './src/megafx.js', './src/chestfx.js',
@@ -16,6 +16,7 @@ const ASSETS = [
   './assets/goblin_gasmask.png',
   './assets/goblin_giant.png',
   './assets/goblin_glutton.png',
+  './assets/goblin_shield.png',
   './assets/goblin_mage.png',
   './assets/goblin_normal.png',
   './assets/goblin_rider.png',

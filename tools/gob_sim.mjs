@@ -49,7 +49,7 @@ if (mode === 'newb') {   // 챕터 1~5를 성장 단계별 플레이어(PLV=강�
 } else {
   const pl = profile(...LV), base = powerOf(planMods(PLAN_LV[5]), null), r = Math.max(+process.env.RMIN || 1, powerOf(pl.mods, pl.deck) / base);
   console.log(`전투력 비율 ${(powerOf(pl.mods, pl.deck) / base).toFixed(2)} (PLV ${LV} · 하한 ${process.env.RMIN || 1})`);
-  for (const boss of (process.env.BOSS ? [process.env.BOSS] : ['king', 'giant', 'glutton'])) {
+  for (const boss of (process.env.BOSS ? [process.env.BOSS] : ['king', 'giant', 'glutton', 'shield'])) {
     const e = CFG.RAID_SCALE_HP[boss] || 0, sc = e ? { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) } : { hp: 1, spd: 1 };
     let kill = 0; const pcts = [], secs = [];
     for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { chapter: 5, raid: boss, mods: pl.mods, deck: pl.deck, raidScale: sc })); if (s.phase === 'won') { kill++; secs.push(s.raidTime); } pcts.push(s.phase === 'won' ? 100 : (s.raidPct || 0)); }

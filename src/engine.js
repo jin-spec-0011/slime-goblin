@@ -821,6 +821,7 @@ export const BOSS_INFO = {
   king: { icon: '👑', name: '고블린 왕', rank: '중간 보스' },
   giant: { icon: '🪓', name: '오우거', rank: '보스' },
   glutton: { icon: '😋', name: '폭식 고블린', rank: '보스' },
+  shield: { icon: '🛡', name: '철벽 방패 고블린', rank: '보스' },   // v2.88.0 레이드 전용
 };
 export const TOWER_BOSSES = ['king', 'giant', 'glutton'];
 // 무한의 탑 랜덤 필드 효과: 5층 단위로 바뀜 (1~4층 · 5~9층 · 10~14층 …), 바뀌는 층(1·5·10·15…)에서만 알림

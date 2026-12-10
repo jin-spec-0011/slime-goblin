@@ -10,11 +10,14 @@ export const DAY = 86400000, WEEK = 7 * DAY;
 // v2.50.1 화면에 보이는 시즌 번호는 1부터: 첫 시즌(내부 번호 2969) = 시즌 1. 서버 저장 경로 · 정산 기록은 내부 번호(sid)를 그대로 쓴다
 export const SEASON_NO_OFFSET = 2968;
 // v2.56.0 한 시즌 = 보스 3마리를 주마다 한 번씩 모두 만나는 3주. 주차 번호(weekNo)는 1부터, 시즌 번호는 3주마다 +1
-export const WEEKS_PER_SEASON = 3;
+// v2.88.0 4번째 보스(철벽 방패)가 생겨 시즌 2부터는 4주 (시즌 1은 3보스 · 3주 그대로)
+export const SEASON1_WEEKS = 3, WEEKS_PER_SEASON = 4;
 export const weekNo = sid => Math.max(1, sid - SEASON_NO_OFFSET);
 export const sidOfNo = n => n + SEASON_NO_OFFSET;   // 주차 번호 → 내부 번호
-export const seasonNo = sid => Math.ceil(weekNo(sid) / WEEKS_PER_SEASON);
-export const weekInSeason = sid => (weekNo(sid) - 1) % WEEKS_PER_SEASON + 1;
+const seasonIdx = w => (w <= SEASON1_WEEKS ? 0 : 1 + Math.floor((w - SEASON1_WEEKS - 1) / WEEKS_PER_SEASON));   // 0 = 시즌 1
+export const seasonNo = sid => seasonIdx(weekNo(sid)) + 1;
+export const weekInSeason = sid => { const w = weekNo(sid); return w <= SEASON1_WEEKS ? w : (w - SEASON1_WEEKS - 1) % WEEKS_PER_SEASON + 1; };
+export const seasonLen = sid => (weekNo(sid) <= SEASON1_WEEKS ? SEASON1_WEEKS : WEEKS_PER_SEASON);
 export const seasonLabel = sid => `시즌 ${seasonNo(sid)} · ${weekInSeason(sid)}주차`;
 // 기준점: 1970-01-04(일) 20:00 UTC = 1970-01-05(월) 05:00 KST
 export const SEASON_EPOCH = 3 * DAY + 20 * 3600000;
@@ -32,11 +35,12 @@ export const bitCount = n => { let c = 0; for (let v = n >>> 0; v; v >>>= 1) c +
 
 // v2.50.0 주간 보스: 시즌(월 05:00 시작)마다 보스 1마리만 도전 가능. 첫 주(시즌 2969) = 오우거, 이후는 전주와 다른 보스를 시즌 번호로 무작위 선택
 //   (시즌 번호만으로 정해지는 값이라 모든 기기 · 정산 스크립트가 같은 보스를 본다)
-export const WEEKLY_BOSS_FIRST_SID = 2969, WEEKLY_BOSS_FIRST = 'giant', RAID_BOSS_LIST = ['king', 'giant', 'glutton'];
+export const WEEKLY_BOSS_FIRST_SID = 2969, WEEKLY_BOSS_FIRST = 'giant', RAID_BOSS_LIST = ['king', 'giant', 'glutton', 'shield'], LEGACY_BOSS_LIST = ['king', 'giant', 'glutton'];
 const hashSid = s => { let h = Math.imul(s ^ 0x9e3779b9, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; };
 // v2.56.0 한 시즌(3주) 동안 3보스가 한 번씩: 첫 시즌 1주차 = 오우거, 나머지 2주는 무작위 순서. 이후 시즌은 3보스 순열을 무작위로 (시즌 경계에서 같은 보스 연속 방지)
 function bossOrderOfCycle(c, prevLast) {
-  const pool = c === 0 ? RAID_BOSS_LIST.filter(b => b !== WEEKLY_BOSS_FIRST) : RAID_BOSS_LIST.slice();
+  const list = c === 0 ? LEGACY_BOSS_LIST : RAID_BOSS_LIST;   // 시즌 1(c=0)은 3보스 · 이후는 4보스
+  const pool = c === 0 ? list.filter(b => b !== WEEKLY_BOSS_FIRST) : list.slice();
   const out = c === 0 ? [WEEKLY_BOSS_FIRST] : [];
   let h = hashSid(hashSid(c * 31 + 12345));
   while (pool.length) {
@@ -48,21 +52,24 @@ function bossOrderOfCycle(c, prevLast) {
   return out;
 }
 export function raidBossOfSeason(sid) {
-  const w = weekNo(sid), c = Math.floor((w - 1) / WEEKS_PER_SEASON);
+  const w = weekNo(sid), c = seasonIdx(w);
   let order = bossOrderOfCycle(0, null);
-  for (let k = 1; k <= c; k++) order = bossOrderOfCycle(k, order[WEEKS_PER_SEASON - 1]);
-  return order[(w - 1) % WEEKS_PER_SEASON];
+  for (let k = 1; k <= c; k++) order = bossOrderOfCycle(k, order[order.length - 1]);
+  return order[weekInSeason(sid) - 1];
 }
 
 // v2.58.0 시즌 보상: 시즌(3주) 출석일수(접속 기록이 있는 날, 시작 월 05:00 ~ 마지막 토 17:00 = 20일)로 3주차 정산 때 한 번 지급 (레이드 참가 여부와 무관)
-export const SEASON_ATT_DAYS = 20;
+export const SEASON_ATT_DAYS = 20;   // 시즌 1(3주) 기준 · 시즌 2부터(4주)는 seasonAttCount(sid) = 27
 export const SEASON_ATT_TIERS = [{ days: 7, mul: 20, dia: 0, boxes: 0 }, { days: 14, mul: 40, dia: 10, boxes: 0 }, { days: 20, mul: 60, dia: 20, boxes: 1 }];
-export const isSeasonLastWeek = sid => weekInSeason(sid) === WEEKS_PER_SEASON;
+export const isSeasonLastWeek = sid => weekInSeason(sid) === seasonLen(sid);
 export const seasonFirstSid = sid => sid - (weekInSeason(sid) - 1);
 // 출석 판정에 쓰는 날짜 키 (engine.envDay 와 같은 공식: 활동 기록 activity/{day} 의 day) — 이 시즌 20일치
-export const seasonAttDays = sid => { const f = seasonFirstSid(sid), a = []; for (let k = 0; k < SEASON_ATT_DAYS; k++) a.push(Math.floor((seasonStart(f) + k * DAY + 12 * 3600000 + 3600000) / DAY)); return a; };
-export function seasonAttReward(count, att, cfg = GOLD_DEFAULT) {
-  let t = null; for (const x of SEASON_ATT_TIERS) if (count >= x.days) t = x;
+export const seasonAttCount = sid => seasonLen(sid) * 7 - 1;
+export const SEASON_ATT_TIERS4 = [{ days: 9, mul: 20, dia: 0, boxes: 0 }, { days: 18, mul: 40, dia: 10, boxes: 0 }, { days: 27, mul: 60, dia: 20, boxes: 1 }];   // 4주 시즌 (3주 단계의 비율 그대로)
+export const seasonAttTiers = sid => (seasonLen(sid) === 3 ? SEASON_ATT_TIERS : SEASON_ATT_TIERS4);
+export const seasonAttDays = sid => { const f = seasonFirstSid(sid), a = []; for (let k = 0; k < seasonAttCount(sid); k++) a.push(Math.floor((seasonStart(f) + k * DAY + 12 * 3600000 + 3600000) / DAY)); return a; };
+export function seasonAttReward(count, att, cfg = GOLD_DEFAULT, sid = SEASON_NO_OFFSET + 1) {
+  let t = null; for (const x of seasonAttTiers(sid)) if (count >= x.days) t = x;
   if (!t) return null;
   return { gold: goldBase(att, cfg) * t.mul, crystals: t.dia, boxes: t.boxes, tier: t.days };
 }

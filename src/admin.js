@@ -258,7 +258,7 @@ $('pSort').addEventListener('change', renderPlayers);
 $('pFlagOnly').addEventListener('change', renderPlayers);
 
 // ---------- 🏆 랭킹 ----------
-const RAID_NAME = { king: '👑 고블린 왕', giant: '🪓 오우거', glutton: '😋 폭식' };
+const RAID_NAME = { king: '👑 고블린 왕', giant: '🪓 오우거', glutton: '😋 폭식', shield: '🛡 철벽 방패' };
 let rankKind = 'tower';
 async function loadRank(keepMsg = false) {
   if (!keepMsg) msg('kMsg', ''); $('kList').innerHTML = '<tr><td class="empty">불러오는 중…</td></tr>';

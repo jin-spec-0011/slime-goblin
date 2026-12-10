@@ -1489,7 +1489,11 @@ for (const c of CHAPTERS) {
   const S = await import('../src/season.js');
   t('시즌 번호: 3주 = 1시즌 (1~3주 시즌1, 4주 시즌2)', S.seasonNo(2969) === 1 && S.seasonNo(2971) === 1 && S.seasonNo(2972) === 2 && S.weekInSeason(2972) === 1 && S.sidOfNo(1) === 2969);
   t('시즌 번호: 오늘(2026-12-03)은 시즌 1 · 1주차', S.seasonLabel(S.seasonId(Date.UTC(2026, 11, 3))) === '시즌 1 · 1주차');
-  t('주간 보스: 시즌마다 3보스가 한 번씩 · 시즌 경계 연속 없음', (() => { let prev = null; for (let c = 0; c < 60; c++) { const b = [0, 1, 2].map(k => S.raidBossOfSeason(2969 + c * 3 + k)); if (new Set(b).size !== 3 || b[0] === prev) return false; prev = b[2]; } return true; })());
+  t('주간 보스: 시즌 1(3주)은 예전 그대로 · 오우거 → 왕 → 폭식', ['giant', 'king', 'glutton'].every((x, k) => S.raidBossOfSeason(2969 + k) === x));
+  t('시즌 길이: 시즌 1 = 3주 · 시즌 2부터 4주 · 시즌 2 = 2972~2975', S.seasonLen(2970) === 3 && S.seasonLen(2972) === 4 && S.seasonNo(2975) === 2 && S.seasonNo(2976) === 3 && S.weekInSeason(2975) === 4 && S.isSeasonLastWeek(2975) && !S.isSeasonLastWeek(2974) && S.isSeasonLastWeek(2971));
+  t('주간 보스: 시즌 2부터 4보스가 한 번씩 · 시즌 경계 연속 없음', (() => { let prev = S.raidBossOfSeason(2971); for (let c = 0; c < 60; c++) { const b = [0, 1, 2, 3].map(k => S.raidBossOfSeason(2972 + c * 4 + k)); if (new Set(b).size !== 4 || !b.includes('shield') || b[0] === prev) return false; prev = b[3]; } return true; })());
+  t('시즌 출석: 4주 시즌 = 27일 · 9/18/27일 단계', S.seasonAttDays(2973).length === 27 && S.seasonAttDays(2972)[0] === S.seasonAttDays(2975)[0] && S.seasonAttReward(9, 0, undefined, 2973)?.tier === 9 && S.seasonAttReward(8, 0, undefined, 2973) === null && S.seasonAttReward(27, 0, undefined, 2975).tier === 27 && S.seasonAttReward(7, 0, undefined, 2970).tier === 7);
+  t('철벽 방패: 레이드 보스 목록 · 기절 · 빙결 면역 · 방어 높음', ENG.BOSS_INFO.shield && GOBLINS.shield.immune.includes('stun') && GOBLINS.shield.def >= 10 && CFG.RAID_HP_MUL.shield > 0);
 
 }
 // v2.51.0 🎯 일일 퀘스트 · 📦 박스
@@ -1786,6 +1790,7 @@ for (const c of CHAPTERS) {
   t('v2.86.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.86.2 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.2' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.87.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.87.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.88.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.88.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.87.0 탑 조각 절반 규칙: 10층 0 · 20층 1 · 30층 1 · 40층 2', [10, 20, 30, 40].map(f => Math.floor(META.fragsOf(1, f) / 2)).join() === '0,1,1,2');
 }
 {

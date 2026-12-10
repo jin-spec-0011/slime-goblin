@@ -218,7 +218,7 @@ export async function loadCloud(acc) {
 
 // ---------- 보스 레이드 랭킹 (v2.31.0) ----------
 // 서버 구조: raid/{king|giant|glutton}/{uid} = { nick, sec(처치 시간 1~180초, 더 빠를 때만 갱신), at }
-export const RAID_BOSSES = ['king', 'giant', 'glutton'];
+export const RAID_BOSSES = ['king', 'giant', 'glutton', 'shield'];
 export const DELETED_NOTICE = '운영자에 의해 삭제된 계정입니다.';
 export async function submitRaid(acc, boss, sec, ttl = '') {
   if (!acc || !RAID_BOSSES.includes(boss) || !(sec >= 1 && sec <= 180)) return { ok: false, msg: '등록할 기록이 없습니다.' };

@@ -38,10 +38,10 @@ export const CFG = {
   TOWER_REST_EVERY: 20,         // v2.31.0: 무한의 탑 20층마다 쉼터 (고블린 없음)
   TOWER_REST_TICKS: 60,         // 쉼터 시간(게임 초) · [시작]으로 바로 출발
   TOWER_REST_HEAL: 0.3,
-  RAID_HP_MUL: { king: 0.35, giant: 5, glutton: 0.13 },   // 보스 레이드 체력 배율 (v2.35.0 돌파 방식에 맞춰 재조정: 포획 피로 없이 화력으로 깎음)
+  RAID_HP_MUL: { king: 0.35, giant: 5, glutton: 0.13, shield: 0.4 },   // 보스 레이드 체력 배율 (v2.35.0 돌파 방식에 맞춰 재조정: 포획 피로 없이 화력으로 깎음)
   RAID_TIME: 180,               // 제한 시간(게임 초)
   RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)
-  RAID_SCALE_HP: { king: 0.8, giant: 0.75, glutton: 0.6 },   // v2.33.0 보스별: 플레이어 전투력 비율^지수 만큼 체력 증가 (v2.31.1 왕 · 오우거 0.6)
+  RAID_SCALE_HP: { king: 0.8, giant: 0.75, glutton: 0.6, shield: 0.7 },   // v2.33.0 보스별: 플레이어 전투력 비율^지수 만큼 체력 증가 (v2.31.1 왕 · 오우거 0.6)
   RAID_SCALE_SPD: 0.25,         // 전투력 비율^0.25 만큼 공격 속도 증가 (최대 RAID_SPD_MAX배)
   RAID_SPD_MAX: 2.5,
   RAID_RAGE: [0.5, 0.25],       // v2.33.0 분노: 체력 50% · 25% 이하에서 이동 · 공격 속도 단계 상승
@@ -357,6 +357,7 @@ export const GOBLINS = {
   armored: { name: '중갑', desc: '방어 6 (관통 슬라임에 약함)', ch: '갑', hp: 70,  atk: 4,  def: 6, spd: 1, leak: 3,  color: '#8e96a3', weak: ['elec'], resist: ['earth', 'fire'] }, // 방어 6 (관통 슬라임에 약함)
   shaman:  { name: '주술사', desc: '2초마다 주변 고블린 8% 회복', ch: '주', hp: 26, atk: 2,  def: 0, spd: 1, leak: 2,  heal: 0.08, color: '#4b4f7a', weak: ['rad'], resist: ['ice'] }, // 2틱마다 앞뒤 2칸 고블린 최대HP 8% 회복
   siege:   { name: '공성', desc: '무한의 탑 40층부터 · 필드의 메가 수만큼 등장 · 메가 구역에서는 메가를 직접 공격 (공격 x4)', ch: '공', hp: 60, atk: 5, def: 3, spd: 1, leak: 3, megaStomp: true, megaMul: 4, special: true, scale: 1.4, color: '#c04848', weak: ['elec'], resist: ['earth'] }, // v2.21.0 메가 전용
+  shield:  { name: '철벽 방패 고블린', desc: '레이드 보스 · 체력과 방어가 매우 높은 탱커, 기절 · 빙결 면역', ch: '방', hp: 900, atk: 5, def: 12, spd: 1, leak: 10, size: 1.5, fatigue: 0.2, boss: true, immune: ['stun', 'freeze'], color: '#8e96a3', weak: ['elec'], resist: [] }, // v2.88.0 4번째 레이드 보스
   king:    { name: '고블린 왕', desc: '중간 보스 · 챕터 X-5 · 탑 10·40·70…층 · 1.2칸 크기, 주변 고블린 공격·방어 강화 + 2초마다 8% 회복, 기절 면역', ch: '왕', hp: 500, atk: 6, def: 4, spd: 1, leak: 8, size: 1.2, aura: true, heal: 0.08, boss: true, immune: ['stun'], color: '#e0b030', weak: ['water', 'poison'], resist: ['elec', 'rad'] }, // v2.9.0 보스
   cook:    { name: '요리사', desc: '쓰러지면 주변 고블린 40% 회복 + 공격 +20%', ch: '요', hp: 38, atk: 3,  def: 1, spd: 1, leak: 2,  feast: 0.4, color: '#d9c2a0', weak: ['water'], resist: ['fire'] },  // 쓰러지면 앞뒤 2칸 고블린 40% 회복 + 공격 +20%
 };
