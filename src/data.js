@@ -481,5 +481,14 @@ export const ULT_TYPES = {
 };
 // 배정: 히든 슬라임 key → 유형
 export const ULT_ASSIGN = {
-  UFO: 'retreat', LILI: 'confuse', HOHOHO: 'freeze', POWDER: 'blast', SOS: 'rescue', SONIC: 'haste',
+  UFO: 'retreat', TIRE: 'retreat', NANA: 'retreat', FISH: 'retreat',
+  LILI: 'confuse', CHUU: 'confuse', HEHE: 'confuse', ONION: 'confuse', SS: 'confuse',
+  HOHOHO: 'freeze', HIHI: 'freeze', UHUH: 'freeze', HUSH: 'freeze', CLCL: 'freeze', MGSHUT: 'freeze',
+  POWDER: 'blast', CON: 'blast', NADIVE: 'blast', NACHO: 'blast', SUN: 'blast', NOON: 'blast', MGTORCH: 'blast',
+  SOS: 'rescue', ONSEN: 'rescue', COOKER: 'rescue', CHOCO: 'rescue', SUSHI: 'rescue', TITOOTH: 'rescue',
+  SONIC: 'haste', TICTIC: 'haste', MGBIKE: 'haste', LION: 'haste', LEAK: 'haste',
+  FEFEFE: 'barrier', CAN: 'barrier', COCO: 'barrier', TINCAN: 'barrier', TITAN: 'barrier', SILICONE: 'barrier', TIFOIL: 'barrier', TIPAN: 'barrier',
+  RAD: 'weaken', RARE: 'weaken', RAGE: 'weaken', RAIL: 'weaken', FOCUS: 'weaken', FIN: 'weaken',
+  CAFE: 'amp', CHEF: 'amp', UNION: 'amp', OHOH: 'amp', TIPHONE: 'amp', SIPU: 'amp', PASTE: 'amp', GLOW: 'amp',
+  COIN: 'bonus', ALCH: 'bonus', SISOL: 'bonus',
 };

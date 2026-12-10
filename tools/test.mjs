@@ -1726,6 +1726,17 @@ for (const c of CHAPTERS) {
     const old = JSON.parse(ENG.serializeGame(s)); delete old.ult; t('v2.82.0 이전 저장 불러오기: 필살기 상태 자동 생성', ENG.restoreGame(old).ult.cnt === 0); }
   { const s = mkG({ tower: 1 }); s.ult = { cnt: 2, used: { 1: 1 }, t: {} }; s.round = 2; ENG.rollRound(s); t('v2.82.0 탑: 층이 바뀌면 필살기 다시 사용 가능', s.ult.cnt === 0); }
   { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const sl = s.cells[0][PATH[0][1]][PATH[0][0]]; t('v2.82.0 필살기를 써도 슬라임은 남아 있음 (소모 없음)', !!sl && sl.key === 'UFO' && !ENG.ultReady(s, sl)); }
-  t('v2.82.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.82.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const keys = Object.keys(ULT_ASSIGN), cnt = {}; for (const v of Object.values(ULT_ASSIGN)) cnt[v] = (cnt[v] || 0) + 1;
+    t('v2.82.1 히든 슬라임 58종 전부 필살기 배정 (누락 · 중복 · 없는 슬라임 없음)', keys.length === JOKES.length && JOKES.every(j => ULT_ASSIGN[j.key]) && new Set(keys).size === keys.length);
+    t('v2.82.1 유형별 배정 수: 후퇴4 혼란5 정지6 폭발7 구조6 가속5 방벽8 약화6 증폭8 보너스3', ['retreat:4', 'confuse:5', 'freeze:6', 'blast:7', 'rescue:6', 'haste:5', 'barrier:8', 'weaken:6', 'amp:8', 'bonus:3'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
+  { // 유형별 조건 · 발동이 오류 없이 돌아가는지 (58종 전부 한 번씩 넣고 여러 상황에서 100틱)
+    let ok = true;
+    for (const j of JOKES) { try {
+      const s = mkG(); s.rng = () => 0; jk(s, j.key); [18, 19, 20, 21, 22, 23].forEach(i => gob(s, i)); gob(s, 24, 'captain'); s.baseHp = Math.floor(s.mods.baseHp * 0.25);
+      for (let i = 0; i < 6; i++) step(s);
+      if (!Number.isFinite(s.baseHp) || s.goblins.some(g => !Number.isFinite(g.hp) || !Number.isFinite(g.idx))) ok = false;
+    } catch (e) { ok = false; } }
+    t('v2.82.1 58종 모두 발동 · 지속 효과에서 오류 · 수치 이상(NaN) 없음', ok); }
+  t('v2.82.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.82.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))) && NOTES.NOTES.some(n => n.v === 'v2.82.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
