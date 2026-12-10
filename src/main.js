@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.89.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.90.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -489,7 +489,7 @@ function renderHud() {
   // v2.46.0 조합 버튼 하나로 조합 · 메가 (메가는 Lv5 같은 슬라임 3개 선택 시 자동 판별)
   $('bCombo').textContent = ui.combo ? '조합 실행' : '조합';
   $('bCombo').classList.toggle('on', ui.combo);
-  $('bSpeed').textContent = `×${ui.speed}`;
+  $('bSpeed').textContent = ui.speed >= 4 ? `×${ui.speed} ${speedPay() === 'dia' ? '💎' : '💰'}` : `×${ui.speed}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
   $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').classList.toggle('merge', !!ui.auto && !ui.autoCfg.mega && !ui.autoCfg.combo); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
@@ -622,7 +622,28 @@ window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghos
 
 // ---------- 버튼 ----------
 $('bStart').onclick = () => { flash(skipPrep(ui.g)); ui.acc = CFG.TICK_MS; render(); };
-$('bSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1; render(); };
+// v2.90.0 ⏩ ×4 · ×5 배속: 켜 둔 시간만큼 분당 요금 (골드 또는 💎, ⚙ 설정에서 선택). 💎 1 = 💰 50,000
+const SPEED_FEE = { 4: 20000, 5: 40000 }, DIA_GOLD = 50000;   // 분당 💰 (×4 = 💎 0.4 · ×5 = 💎 0.8 상당)
+const speedPay = () => (lsGet('esd.speedPay') === 'dia' ? 'dia' : 'gold');
+const speedFeeTxt = v => (speedPay() === 'dia' ? `💎 ${(SPEED_FEE[v] / DIA_GOLD).toFixed(1)}` : `💰 ${SPEED_FEE[v].toLocaleString()}`) + '/분';
+const canPaySpeed = v => (speedPay() === 'dia' ? (PROF.crystals | 0) >= 1 : PROF.gold >= SPEED_FEE[v]);
+ui.speedDebt = 0;
+function chargeSpeed(dt) {   // 판이 실제로 진행되는 동안(정지 · 팝업 제외)만 실시간으로 계산
+  if (ui.speed < 4 || ui.g?.intro) return;
+  ui.speedDebt += SPEED_FEE[ui.speed] * dt / 60000;
+  let ok = true;
+  if (speedPay() === 'gold') { const u = Math.floor(ui.speedDebt / 1000) * 1000; if (u) { if (PROF.gold >= u) { PROF.gold -= u; ui.speedDebt -= u; } else ok = false; } }
+  else if (ui.speedDebt >= DIA_GOLD) { if ((PROF.crystals | 0) >= 1) { PROF.crystals -= 1; ui.speedDebt -= DIA_GOLD; } else ok = false; }
+  if (!ok) { ui.speed = 3; ui.msg = `⏩ ${speedPay() === 'dia' ? '💎' : '골드'}가 부족해 ×3으로 낮췄습니다.`; ui.msgAt = performance.now(); sfx('error'); }
+}
+$('bSpeed').onclick = () => {
+  if (ui.g?.intro) { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1; render(); return; }
+  const next = ui.speed >= 5 ? 1 : ui.speed + 1;
+  if (next >= 4 && !canPaySpeed(next)) { ui.speed = 1; ui.msg = `⏩ ×${next} 배속은 ${speedFeeTxt(next)}이 필요합니다. (${speedPay() === 'dia' ? '💎' : '골드'} 부족 → ×1)`; ui.msgAt = performance.now(); sfx('error'); render(); return; }
+  ui.speed = next;
+  if (next >= 4) { ui.msg = `⏩ ×${next} 배속: ${speedFeeTxt(next)} (켜 둔 시간만큼)`; ui.msgAt = performance.now(); }
+  render();
+};
 // v2.87.0 안드로이드 뒤로 가기 (TWA = 브라우저 기록): 게임 중 첫 번째 = 일시정지, 일시정지 창에서 한 번 더 = 홈
 let backArmed = false;
 function armBack() { if (backArmed) return; try { history.pushState({ esd: 1 }, ''); backArmed = true; } catch { /* 미지원 */ } }
@@ -1299,6 +1320,8 @@ function showSettings(after = showHome) {
     <div class="sndrow" style="margin-top:8px"><button class="btn sm" id="sFxMode">${fxModeTxt()}</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">합체 · 조합 이펙트의 강도입니다. <b>화려</b>는 입자 · 번쩍임 · 흔들림이 더해지며, ×3 배속과 자동 모드에서는 자동으로 보통이 됩니다.</p>
     <h4 style="margin:16px 0 8px">⏩ 기본 배속</h4>
+    <div class="sndrow" style="margin:8px 0 4px"><button class="btn sm" id="sSpeedPay">${speedPay() === 'dia' ? '💎 ×4 · ×5 배속 요금: 다이아' : '💰 ×4 · ×5 배속 요금: 골드'}</button></div>
+    <p style="color:var(--sub);font-size:12px;margin:0 0 6px">전투 화면의 ×버튼을 계속 누르면 ×4 · ×5까지 올라갑니다. 켜 둔 시간만큼 요금이 나갑니다 (×4 = 분당 💰 20,000 · ×5 = 분당 💰 40,000 · 💎 1 = 💰 50,000). 정지 · 팝업 중에는 계산하지 않고, 부족하면 ×3으로 내려갑니다.</p>
     <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
     <div class="setchips" id="sAuto">${autoChoices().map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
@@ -1312,6 +1335,7 @@ function showSettings(after = showHome) {
   const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
   $('sFxMode').onclick = () => { lsSet('esd.fxMode', lsGet('esd.fxMode') === 'fancy' ? 'normal' : 'fancy'); $('sFxMode').textContent = fxModeTxt(); sfx('click'); };
   $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
+  $('sSpeedPay').onclick = () => { lsSet('esd.speedPay', speedPay() === 'dia' ? 'gold' : 'dia'); $('sSpeedPay').textContent = speedPay() === 'dia' ? '💎 ×4 · ×5 배속 요금: 다이아' : '💰 ×4 · ×5 배속 요금: 골드'; sfx('click'); };
   chips('sSpeed', 'esd.defSpeed');
   chips('sAuto', 'esd.defAuto');
   $('sAutoCfg').onclick = () => { sfx('click'); showAutoSettings(() => showSettings(after)); };
@@ -2317,6 +2341,7 @@ function frame(t) {
   const modalOpen = (anyModal && !(ui.liveShop && g.raid)) || overlay;   // 팝업이 열려 있으면 시간 정지 (v2.62.0 레이드 진행 중 상점은 예외)
   if (!ui.paused && !modalOpen && g.phase !== 'over' && g.phase !== 'won' && !document.hidden) {
     actTick(dt);                                       // v2.34.0 오늘 플레이 시간 (이용 지표)
+    chargeSpeed(dt);                                   // v2.90.0 ×4 · ×5 배속 요금
     ui.acc += dt * ui.speed;
     while (ui.acc >= CFG.TICK_MS) {
       ui.acc -= CFG.TICK_MS; step(g); flushFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지

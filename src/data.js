@@ -39,7 +39,7 @@ export const CFG = {
   TOWER_REST_TICKS: 60,         // 쉼터 시간(게임 초) · [시작]으로 바로 출발
   TOWER_REST_HEAL: 0.3,
   RAID_HP_MUL: { king: 0.35, giant: 5, glutton: 0.13, shield: 0.4 },   // 보스 레이드 체력 배율 (v2.35.0 돌파 방식에 맞춰 재조정: 포획 피로 없이 화력으로 깎음)
-  RAID_TANK_HP: 1e12, RAID_TANK_SLAM_EVERY: 4, RAID_TANK_SLAM: 3, RAID_TANK_ZX: 1, RAID_TANK_ZY: 1,   // v2.89.0 탱커 레이드: 3×3 전장 (1,1)~(3,3) · 죽지 않는 보스 · 4초마다 전장 전체 강타
+  RAID_TANK_HP: 1e12, RAID_TANK_MOVE_EVERY: 2, RAID_TANK_STOMP: 1.2, RAID_TANK_SLAM_EVERY: 6, RAID_TANK_SLAM: 3, RAID_TANK_ZX: 1, RAID_TANK_ZY: 1,   // v2.89.0 탱커 레이드: 3×3 전장 (1,1)~(3,3) · 죽지 않는 보스 · 4초마다 전장 전체 강타
   RAID_TANK_REF: 50000, RAID_TANK_DIV: 100,   // 보상 단계 100% 기준 피해 · 점수 = 피해 ÷ DIV
   RAID_TIME: 180,               // 제한 시간(게임 초)
   RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)

@@ -1238,6 +1238,15 @@ function fight(s, g, x, y) {
 // v2.89.0 탱커 레이드: 3×3 전장(arena)의 슬라임 · 메가가 보스를 공격, 보스는 죽지 않고 4초마다 전장 전체를 강타. 점수 = 준 피해 (hp 감소분을 매 틱 합산하고 되채움)
 const inArena = (x, y) => x >= CFG.RAID_TANK_ZX && x < CFG.RAID_TANK_ZX + 3 && y >= CFG.RAID_TANK_ZY && y < CFG.RAID_TANK_ZY + 3;
 function tankAct(s, g) {
+  if (s.tick % CFG.RAID_TANK_MOVE_EVERY === 0 && !locked(s, g)) {   // 보스는 3×3 전장 안에서만 돌아다니며, 도착한 칸을 내려찍음
+    const [cx, cy] = PATH[g.idx], opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [cx + dx, cy + dy]).filter(([x, y]) => inArena(x, y));
+    if (opts.length) {
+      const [nx, ny] = opts[Math.floor(s.rng() * opts.length)]; g.idx = PATH.findIndex(p => p[0] === nx && p[1] === ny);
+      const gatk = g.atk * g.atkBuff * (g.atkSpd || 1) * CFG.RAID_TANK_STOMP;
+      for (const t of columnSlimes(s, nx, ny)) { const d = hitSlime(s, g, t, gatk); if (d) { t.hp -= d; s.fx.push({ k: 'slimeHit', x: nx, y: ny, v: d }); } if (t.hp <= 0) { removeSlime(s, t); say(s, `${t.label} 슬라임이 짓밟혔습니다.`); } }
+      s.fx.push({ k: 'stomp', idx: g.idx }); computeCounts(s);
+    }
+  }
   for (let y = CFG.RAID_TANK_ZY; y < CFG.RAID_TANK_ZY + 3; y++) for (let x = CFG.RAID_TANK_ZX; x < CFG.RAID_TANK_ZX + 3; x++) {
     const top = columnSlimes(s, x, y)[0]; if (!top || top.sealed > 0 || ignores(g, top)) continue;
     const row = rowSlimes(s, y), b = bonus(s, top, row, x, y), aff = affinity(top, g), fx = top.fx || {};

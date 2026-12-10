@@ -1792,11 +1792,15 @@ for (const c of CHAPTERS) {
   t('v2.87.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.87.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.88.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.88.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.89.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.89.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.90.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const g = createGame(78, { chapter: 5, raid: 'shield', mods: {}, deck: ['Fe'] }); g.autoField = false; g.prepLeft = 1; const seen = new Set(); let ok = true;
+    for (let i = 0; i < 120; i++) { step(g); const b = g.goblins.find(o => o.type === 'shield'); if (b) { const [x, y] = ENG.PATH[b.idx]; seen.add(b.idx); if (x < 1 || x > 3 || y < 1 || y > 3) ok = false; } }
+    t('v2.90.0 철벽 방패는 3×3 전장 안에서만 돌아다님 (여러 칸 이동)', ok && seen.size >= 4); }
   { const mk = () => { const g = createGame(77, { chapter: 5, raid: 'shield', mods: {}, deck: ['Fe'] }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.autoField = false; return g; };
     const lv5 = (g, x, y) => { for (let i = 0; i < 5; i++) put(g, 'Fe', x, y, 0); };
     const run = (g, n) => { for (let i = 0; i < n; i++) step(g); const b = g.goblins.find(o => o.type === 'shield'); return b; };
     { const g = mk(); g.prepLeft = 1; const b = run(g, 3);
-      t('v2.89.0 탱커 레이드: 보스는 전장 중앙(2,2)에 고정 · 경로는 5×5 전체', g.tank && b && ENG.PATH[b.idx].join() === '2,2' && ENG.PATH.length === 25 && b.pit); }
+      t('v2.89.0 탱커 레이드: 보스는 3×3 전장 안에 있음 · 경로는 5×5 전체', g.tank && b && (([x, y]) => x >= 1 && x <= 3 && y >= 1 && y <= 3)(ENG.PATH[b.idx]) && ENG.PATH.length === 25 && b.pit); }
     { const g = mk(); lv5(g, 4, 4); g.prepLeft = 1; run(g, 20); t('v2.89.0 탱커 레이드: 전장 밖 슬라임은 피해를 주지 않음', g.tank.dmg === 0); }
     { const g = mk(); lv5(g, 2, 1); lv5(g, 1, 2); g.prepLeft = 1; const b = run(g, 20);
       t('v2.89.0 탱커 레이드: 전장 안 슬라임이 피해를 주고 보스 체력은 매 틱 되채워짐', g.tank.dmg > 0 && b.hp === b.maxhp && !b.dead && g.raidPct >= 0); }
