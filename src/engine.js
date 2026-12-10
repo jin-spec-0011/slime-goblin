@@ -51,7 +51,8 @@ export function createGame(seed = Date.now(), opts = {}) {
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
   if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME;
-    s.raidHp = opts.raidScale?.hp || 1; s.raidSpd = opts.raidScale?.spd || 1; }   // v2.31.1: 왕 · 오우거는 플레이어 전투력에 따라 체력 · 공격 속도 증가
+    s.raidHp = opts.raidScale?.hp || 1; s.raidSpd = opts.raidScale?.spd || 1;
+    if (opts.raid === 'shield') { s.tank = { dmg: 0 }; setPath('rows'); } }   // v2.89.0 탱커 레이드: 3×3 전장 · 죽지 않는 보스 · 점수 = 준 피해   // v2.31.1: 왕 · 오우거는 플레이어 전투력에 따라 체력 · 공격 속도 증가
   for (let i = 0; i < mods.startSlimes; i++) addQueue(s);
   rollRound(s);
   // v2.26.13: 시작 안내 메시지(준비 단계…) 제거
@@ -630,7 +631,7 @@ export function makeMega(s, list) {
   const combo = sl[0].kind !== 'element';
   // v2.31.0: 같은 메가가 이미 있으면 새 구역 대신 ★ 단계 상승 (★3까지)
   // v2.87.0 같은 메가: 새 구역(3×3)이 기존 구역과 6칸 이상 겹치면 ★ 합체, 적게 겹치면 새 구역 (같은 종류 최대 2구역 · 꽉 차면 가장 많이 겹치는 쪽에 합체)
-  const nzx = Math.min(Math.max(list[0].x - 1, 0), CFG.W - 3), nzy = Math.min(Math.max(list[0].y - 1, 0), CFG.H - 3);
+  const nzx = s.tank ? CFG.RAID_TANK_ZX : Math.min(Math.max(list[0].x - 1, 0), CFG.W - 3), nzy = s.tank ? CFG.RAID_TANK_ZY : Math.min(Math.max(list[0].y - 1, 0), CFG.H - 3);
   const overlapOf = m => Math.max(0, 3 - Math.abs(nzx - m.zx)) * Math.max(0, 3 - Math.abs(nzy - m.zy));
   const sames = s.megas.filter(m => m.key === sl[0].key + 'M');
   let same = null, ov = 0;
@@ -648,7 +649,7 @@ export function makeMega(s, list) {
   }
   if (combo && comboMegaCount(s) >= CFG.COMBO_MEGA_MAX) return err(`조합 메가는 동시에 ${CFG.COMBO_MEGA_MAX}마리만 가능합니다. 파괴되면 다시 만들 수 있습니다.`);
   const m = lvMult(CFG.MAX_LV), src = sl[0];
-  const zx = Math.min(Math.max(list[0].x - 1, 0), CFG.W - 3), zy = Math.min(Math.max(list[0].y - 1, 0), CFG.H - 3);
+  const zx = s.tank ? CFG.RAID_TANK_ZX : Math.min(Math.max(list[0].x - 1, 0), CFG.W - 3), zy = s.tank ? CFG.RAID_TANK_ZY : Math.min(Math.max(list[0].y - 1, 0), CFG.H - 3);   // 탱커 레이드: 메가는 항상 3×3 전장
   let mega;
   if (!combo) {
     const e = EL[src.key];
@@ -773,8 +774,25 @@ function megaCandidate(s, filled) {
   return null;
 }
 // 한 번 호출에 최대 maxActions번, 이득이 있는 행동이 없을 때까지 실행. 실행한 행동 결과 목록 반환
+// 탱커 레이드 자동: 필드 슬라임 중 강한 것부터 3×3 전장의 빈칸으로 올림 (전장이 가득 차면 가장 약한 것과 교체)
+function tankArrange(s) {
+  const pw = sl => sl.atk * (sl.lv + 1) + sl.maxhp * 0.05;
+  const arena = [], shop = [];
+  for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) { const c = s.cells[0][y][x]; (inArena(x, y) ? arena : shop).push({ x, y, z: 0, sl: c }); }
+  let moved = 0;
+  for (let k = 0; k < 9; k++) {
+    const empty = arena.find(c => !c.sl), src = shop.filter(c => c.sl).sort((a, b) => pw(b.sl) - pw(a.sl))[0];
+    if (!src) break;
+    const weak = arena.filter(c => c.sl).sort((a, b) => pw(a.sl) - pw(b.sl))[0];
+    const dst = empty || (weak && pw(src.sl) > pw(weak.sl) * 1.3 ? weak : null); if (!dst) break;
+    const r = moveSlime(s, src, dst); if (!r.ok) break;
+    const t = dst.sl; dst.sl = src.sl; src.sl = t; moved++;
+  }
+  return moved;
+}
 export function autoPlay(s, maxActions = 4) {
   const done = [];
+  if (s.tank && s.phase !== 'over' && s.phase !== 'won' && tankArrange(s)) done.push({ msg: '전장 배치', joke: null });
   s.autoMode = true;                                          // 자동 모드: 보이는 층만 운용
   if (s.phase === 'over' || s.phase === 'won') return done;
   for (let k = 0; k < maxActions; k++) {
@@ -1217,7 +1235,35 @@ function fight(s, g, x, y) {
   computeCounts(s);
 }
 
+// v2.89.0 탱커 레이드: 3×3 전장(arena)의 슬라임 · 메가가 보스를 공격, 보스는 죽지 않고 4초마다 전장 전체를 강타. 점수 = 준 피해 (hp 감소분을 매 틱 합산하고 되채움)
+const inArena = (x, y) => x >= CFG.RAID_TANK_ZX && x < CFG.RAID_TANK_ZX + 3 && y >= CFG.RAID_TANK_ZY && y < CFG.RAID_TANK_ZY + 3;
+function tankAct(s, g) {
+  for (let y = CFG.RAID_TANK_ZY; y < CFG.RAID_TANK_ZY + 3; y++) for (let x = CFG.RAID_TANK_ZX; x < CFG.RAID_TANK_ZX + 3; x++) {
+    const top = columnSlimes(s, x, y)[0]; if (!top || top.sealed > 0 || ignores(g, top)) continue;
+    const row = rowSlimes(s, y), b = bonus(s, top, row, x, y), aff = affinity(top, g), fx = top.fx || {};
+    for (let h = 0; h < hitsOf(s, fx); h++) {
+      let mul = 1;
+      if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];
+      if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
+      if (fx.eliteDmg) mul *= 1 + fx.eliteDmg;
+      if (fx.rage) { top.rageN = Math.min(Math.round(fx.rage.max / fx.rage.step), (top.rageN || 0) + 1); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }
+      hurt(s, g, Math.max(1, Math.round(top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g)))), aff);
+      slimeStatus(s, top, g, x, y, aff);
+    }
+    if (top.key === 'U' || top.decay) top.hp -= Math.ceil(top.maxhp * 0.05);
+  }
+  if (s.tick % CFG.RAID_TANK_SLAM_EVERY === 0 && !locked(s, g)) {   // 전장 강타: 슬라임 · 메가 모두 (방어 · 무적 · 회피 적용)
+    const gatk = g.atk * g.atkBuff * (g.atkSpd || 1) * CFG.RAID_TANK_SLAM;
+    for (let y = CFG.RAID_TANK_ZY; y < CFG.RAID_TANK_ZY + 3; y++) for (let x = CFG.RAID_TANK_ZX; x < CFG.RAID_TANK_ZX + 3; x++)
+      for (const t of columnSlimes(s, x, y)) { const d = hitSlime(s, g, t, gatk); if (d) { t.hp -= d; s.fx.push({ k: 'slimeHit', x, y, v: d }); } if (t.hp <= 0) { removeSlime(s, t); say(s, `${t.label} 슬라임이 강타에 쓰러졌습니다.`); } }
+    for (const m of s.megas) { const d = hitSlime(s, g, m, gatk); if (d) m.hp -= d; }
+    s.megas = s.megas.filter(m => { if (m.hp > 0) return true; say(s, `${m.name}이(가) 파괴되었습니다. 다시 만들 수 있습니다.`); return false; });
+    s.fx.push({ k: 'stomp', idx: g.idx });
+    computeCounts(s);
+  }
+}
 function actGoblin(s, g) {
+  if (s.tank && g.type === s.raid) { tankAct(s, g); return; }
   if (g.cleanse && s.tick % 2 === 0) g.st = {};
   if (g.heal && s.tick % 2 === 0 && !locked(s, g)) { // 주술사: 앞뒤 2칸(자신 포함) 고블린 회복
     for (const o of s.goblins) if (!o.dead && o.hp < o.maxhp && Math.abs(o.idx - g.idx) <= 2) {
@@ -1424,6 +1470,7 @@ export function step(s) {
     const g = makeGoblin(s, s.spawnList.shift());
     if (s.boss && g.type === s.boss && s.bossRound === s.round) { const b = BOSS_INFO[s.boss]; s.fx.push({ k: 'boss', t: 'enter', b: s.boss }); say(s, `${b.icon} ${b.rank} ${b.name} 입장!`); }
     if (trapAt(s, PATH[0][0], PATH[0][1]) && !pitOcc(s, 0)) g.pit = true;
+    if (s.tank && g.type === s.raid) { g.idx = PATH.findIndex(p => p[0] === CFG.RAID_TANK_ZX + 1 && p[1] === CFG.RAID_TANK_ZY + 1); g.pit = true; g.hp = g.maxhp = CFG.RAID_TANK_HP; g.fatigue = 0; g.atk *= s.raidHp || 1; }   // 전장 중앙에 고정
     s.goblins.push(g);
   }
   if (s.raid) raidPattern(s); else ultTick(s);   // v2.82.0 히든 슬라임 필살기
@@ -1474,6 +1521,13 @@ export function step(s) {
   if (s.baseHp <= 0) { s.baseHp = 0; s.phase = 'over'; say(s, '거점이 함락되었습니다…'); return; }
   if (s.raid) {                                       // 레이드: 처치하면 승리(기록 = 걸린 시간), 시간이 다 되면 실패
     s.raidLeft = Math.max(0, CFG.RAID_TIME - (s.tick - (s.raidStart ?? s.tick)));
+    if (s.tank) {   // v2.89.0 탱커 레이드: 보스는 죽지 않음 · 이번 틱에 깎인 체력을 피해로 합산하고 되채움 · 시간이 끝나면 종료
+      const b = s.goblins.find(g => g.type === s.raid);
+      if (b) { const d = b.maxhp - b.hp; if (d > 0) { s.tank.dmg += d; b.hp = b.maxhp; } }
+      s.raidPct = Math.min(100, Math.floor(100 * s.tank.dmg / CFG.RAID_TANK_REF));
+      if (s.phase === 'run' && s.raidLeft <= 0) { s.spawnList = []; s.goblins = []; s.phase = 'won'; s.raidTime = CFG.RAID_TIME; say(s, `⏱ 종료! 총 피해 ${Math.round(s.tank.dmg).toLocaleString()}`); }
+      return;
+    }
     { const b = s.goblins.find(g => g.type === s.raid && !g.dead); if (b) s.raidPct = Math.max(s.raidPct || 0, Math.min(99, Math.floor(100 * (1 - b.hp / b.maxhp)))); }   // v2.35.0 깎은 체력 % (가장 많이 깎았던 값)
     // v2.33.0: 보스가 쓰러지면 바로 승리 (남은 호위병은 퇴각)
     if (s.phase === 'run' && !s.spawnList.includes(s.raid) && !s.goblins.some(g => g.type === s.raid)) {

@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.88.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.89.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -396,6 +396,11 @@ function drawBoard() {
   }
   for (const [sl, X, Y] of badges) elemBadge(ctx, sl, X, Y, cw);
   drawMergeFx(ctx, cw, ch, now);
+  if (g.tank) {   // v2.89.0 탱커 레이드: 3×3 전장 표시 (바깥 16칸은 슬라임 · 메가 준비 구역)
+    const ax = CFG.RAID_TANK_ZX * cw, ay = CFG.RAID_TANK_ZY * ch;
+    ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,170,60,0.9)'; ctx.setLineDash([8, 5]); roundRect(ctx, ax + 2, ay + 2, cw * 3 - 4, ch * 3 - 4, 10); ctx.stroke(); ctx.setLineDash([]);
+    pixelText(ctx, '⚔ 전장 3×3', ax + cw * 1.5, ay - 4, 12, '#ffb04d'); ctx.restore();
+  }
   if (g.intro && ui.coach?.cells?.length && g.phase !== 'won' && g.phase !== 'over') {   // v2.85.1 입문: 지금 눌러야 할 칸 깜빡임
     const a = 0.45 + 0.4 * Math.sin(now / 160);
     ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = `rgba(255,214,77,${a})`; ctx.fillStyle = `rgba(255,214,77,${a * 0.2})`;
@@ -460,7 +465,8 @@ function renderRaidBar(g) {
   const now = b ? Math.max(0, Math.round(100 * b.hp / b.maxhp)) : g.phase === 'won' ? 0 : 100;
   const tier = pct >= 100 ? 4 : pct >= 90 ? 3 : pct >= 60 ? 2 : pct >= 30 ? 1 : 0, next = [30, 60, 90, 100][tier];
   $('rbName').textContent = `${BOSS_INFO[g.raid].icon} ${BOSS_INFO[g.raid].name}`;
-  $('rbInfo').innerHTML = `깎은 체력 <b>${pct}%</b> · 남은 체력 ${now}%${next ? ` · 다음 <b>${next === 100 ? '처치' : next + '%'}</b>` : ' · 🏆 처치!'}`;
+  $('rbInfo').innerHTML = g.tank ? `총 피해 <b>${Math.round(g.tank.dmg).toLocaleString()}</b> · 보상 단계 ${pct}%${next && next < 100 ? ` · 다음 <b>${next}%</b>` : ' · 🏆 최고 단계'}`
+    : `깎은 체력 <b>${pct}%</b> · 남은 체력 ${now}%${next ? ` · 다음 <b>${next === 100 ? '처치' : next + '%'}</b>` : ' · 🏆 처치!'}`;
   $('rbFill').style.width = `${pct}%`;
   for (let i = 0; i < 4; i++) $(`rbT${i}`).classList.toggle('got', tier > i);
 }
@@ -1937,7 +1943,7 @@ function prestigeTip(record) {
 
 // ---------- ⚔ 보스 레이드 (v2.31.0) ----------
 // 하루 RAID_PER_DAY회 (매일 08:00 한국 시간 초기화) · 보스 체력 ×3 · 제한 RAID_TIME초 · 기록 = 처치 시간
-const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${CFG.RAID_KING_EVERY}초마다 호위병 ${CFG.RAID_KING_GUARDS}마리 소환 + 회복` }, giant: { img: 'goblin_giant', name: '오우거', note: `${CFG.RAID_OGRE_EVERY}초마다 3×3 지진 (슬라임 ${CFG.RAID_OGRE_SEAL}초 기절)` }, glutton: { img: 'goblin_glutton', name: '폭식', note: `Lv${CFG.RAID_GLUTTON_EAT} 이하 슬라임을 먹음` }, shield: { img: 'goblin_shield', name: '철벽 방패 고블린', note: '체력 · 방어가 매우 높은 탱커 (기절 · 빙결 면역)' } };
+const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${CFG.RAID_KING_EVERY}초마다 호위병 ${CFG.RAID_KING_GUARDS}마리 소환 + 회복` }, giant: { img: 'goblin_giant', name: '오우거', note: `${CFG.RAID_OGRE_EVERY}초마다 3×3 지진 (슬라임 ${CFG.RAID_OGRE_SEAL}초 기절)` }, glutton: { img: 'goblin_glutton', name: '폭식', note: `Lv${CFG.RAID_GLUTTON_EAT} 이하 슬라임을 먹음` }, shield: { img: 'goblin_shield', name: '철벽 방패 고블린', note: `죽지 않는 탱커 · 3×3 전장에서 ${CFG.RAID_TIME}초 동안 준 피해가 점수 (메가 · 조합은 바깥 칸에서 만들어 올리기)` } };
 // v2.33.3: 오늘 도전 시각(ts)을 남기고, 운영자가 횟수를 초기화하면(RAID_RESET = 서버 시각) 그 이전 도전은 세지 않는다
 let RAID_RESET = 0;
 // v2.34.0 이용 지표: 오늘(08:00 기준) 플레이 시간 · 레이드 도전 수 — 로그인 시 activity/{day}/{uid} 로 보냄
@@ -2075,15 +2081,20 @@ function startRaid(boss, after) {
 }
 // v2.35.0 레이드 결과: 깎은 체력 % → 단계 보상 · 주간 점수 (처치는 최단 기록도 등록)
 function raidEnd(g) {
-  const killed = g.phase === 'won', sec = g.raidTime || CFG.RAID_TIME, pct = killed ? 100 : (g.raidPct || 0), st = raidState(), b = RAID_INFO[g.raid];
+  const tank = !!g.tank, dmg = tank ? Math.round(g.tank.dmg) : 0;   // v2.89.0 탱커 레이드: 처치가 아니라 3분 동안 준 피해가 점수
+  const killed = !tank && g.phase === 'won', sec = g.raidTime || CFG.RAID_TIME, pct = killed ? 100 : (g.raidPct || 0), st = raidState(), b = RAID_INFO[g.raid];
   const rw = runReward({ pct, killed, sec, att: attTick(), cfg: goldCfg(), day: { dia: st.dia, got60: st.got60 } });
+  if (tank) rw.score = Math.min(100000, Math.round(dmg / CFG.RAID_TANK_DIV));
   st.dia = rw.day.dia; st.got60 = rw.day.got60;
   PROF.gold += rw.gold; PROF.totalGold = (PROF.totalGold || 0) + rw.gold; PROF.crystals = (PROF.crystals || 0) + rw.dia;
   const prev = st.best[g.raid], rec = killed && (!prev || sec < prev); if (rec) st.best[g.raid] = sec;
   const ss = seasonState(), sameSeason = raidOpen(); if (sameSeason) { ss.score[g.raid] = (ss.score[g.raid] || 0) + rw.score; ss.days |= seasonDayBit(); }
   saveProf(true);
   const tierName = ['30% 미만', `${TIERS[0]}% 단계`, `${TIERS[1]}% 단계`, `${TIERS[2]}% 단계`, '처치'][rw.tier];
-  let body = `<p>${BOSS_INFO[g.raid].icon} <b>${b.name}</b> · ${killed ? `⏱ <b>${sec}초</b> 처치${rec ? ' <span class="evt">최단 기록!</span>' : ''}` : g.raidTimeout ? '⏱ 3분 종료' : '🏰 거점 함락'}</p>
+  let body = tank ? `<p>${BOSS_INFO[g.raid].icon} <b>${b.name}</b> · ⏱ 3분 종료</p>
+    <p class="raidtime">총 피해 <b>${dmg.toLocaleString()}</b> → +<b>${rw.score.toLocaleString()}</b>점 <small>(${tierName})</small> · 이번 주 ${(ss.score[g.raid] || 0).toLocaleString()}점</p>
+    <p>보상: 💰 ${rw.gold.toLocaleString()}${rw.dia ? ` · 💎 ${rw.dia}` : ''} <small>(오늘 💎 ${st.dia}/${DIA_PER_DAY})</small></p>`
+    : `<p>${BOSS_INFO[g.raid].icon} <b>${b.name}</b> · ${killed ? `⏱ <b>${sec}초</b> 처치${rec ? ' <span class="evt">최단 기록!</span>' : ''}` : g.raidTimeout ? '⏱ 3분 종료' : '🏰 거점 함락'}</p>
     <div class="raidpct"><div class="bar"><i style="width:${pct}%"></i></div><b>${pct}%</b></div>
     <p class="raidtime">+<b>${rw.score}</b>점 <small>(${tierName})</small> · 이번 주 ${(ss.score[g.raid] || 0).toLocaleString()}점</p>
     <p>보상: 💰 ${rw.gold.toLocaleString()}${rw.dia ? ` · 💎 ${rw.dia}` : ''} <small>(오늘 💎 ${st.dia}/${DIA_PER_DAY})</small></p>`;
@@ -2180,7 +2191,7 @@ const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 // 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
 function bossSched(g) {
   if (g.intro) return { text: `🌱 목표 ${introDoneSteps(g)}/${g.ch.goal.length}`, alert: false };   // v2.83.0
-  if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; const rage = g.goblins.find(o => o.type === g.raid)?.rage || 0; return { text: `⚔ 레이드: ${b.name}${rage ? ` 😡${'!'.repeat(rage)} 분노 ${rage}단계` : ` · 깎은 체력 ${g.raidPct || 0}%`} · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
+  if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; const rage = g.goblins.find(o => o.type === g.raid)?.rage || 0; return { text: `⚔ 레이드: ${b.name}${rage ? ` 😡${'!'.repeat(rage)} 분노 ${rage}단계` : (g.tank ? ` · 총 피해 ${Math.round(g.tank.dmg).toLocaleString()}` : ` · 깎은 체력 ${g.raidPct || 0}%`)} · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event], tb = BOSS_INFO[towerBossOf(nextBoss)];
   if (g.tower) { const fr = fragsOf(g.fragFrom ?? g.round + 1, g.round), ft = fr ? ` · 🔮조각 +${fr}` : '';   // v2.36.0 이번 판 적립 예정 조각
     return g.round % 10 === 0 ? { text: `${tb.icon} ${tb.rank} 층: ${tb.name}${ft}`, alert: true } : { text: `다음 ${tb.rank} ${nextBoss}층 ${tb.name}${ft}`, alert: false }; }

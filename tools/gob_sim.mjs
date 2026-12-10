@@ -51,8 +51,9 @@ if (mode === 'newb') {   // 챕터 1~5를 성장 단계별 플레이어(PLV=강�
   console.log(`전투력 비율 ${(powerOf(pl.mods, pl.deck) / base).toFixed(2)} (PLV ${LV} · 하한 ${process.env.RMIN || 1})`);
   for (const boss of (process.env.BOSS ? [process.env.BOSS] : ['king', 'giant', 'glutton', 'shield'])) {
     const e = CFG.RAID_SCALE_HP[boss] || 0, sc = e ? { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) } : { hp: 1, spd: 1 };
-    let kill = 0; const pcts = [], secs = [];
-    for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { chapter: 5, raid: boss, mods: pl.mods, deck: pl.deck, raidScale: sc })); if (s.phase === 'won') { kill++; secs.push(s.raidTime); } pcts.push(s.phase === 'won' ? 100 : (s.raidPct || 0)); }
+    let kill = 0; const pcts = [], secs = [], dmgs = [];
+    for (let i = 1; i <= N; i++) { const s = run(createGame(i * 7919, { chapter: 5, raid: boss, mods: pl.mods, deck: pl.deck, raidScale: sc })); if (s.tank) dmgs.push(s.tank.dmg); if (s.phase === 'won' && !s.tank) { kill++; secs.push(s.raidTime); } pcts.push(s.phase === 'won' && !s.tank ? 100 : (s.raidPct || 0)); }
+    if (dmgs.length) { console.log(`레이드 ${boss} (탱커): 피해 평균 ${Math.round(avg(dmgs)).toLocaleString()} (최소 ${Math.round(Math.min(...dmgs)).toLocaleString()} · 최대 ${Math.round(Math.max(...dmgs)).toLocaleString()})`); continue; }
     console.log(`레이드 ${boss}: 처치 ${pct(kill, N)} · 평균 ${avg(pcts).toFixed(0)}%${secs.length ? ` · 처치 평균 ${avg(secs).toFixed(0)}초` : ''}`);
   }
 }

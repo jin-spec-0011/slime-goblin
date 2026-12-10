@@ -1059,7 +1059,7 @@ for (const c of CHAPTERS) {
   t('정산: 3일 이상만 참가상 (기본 ×10)', st.grants.a.gold === 100000 && !st.grants.b.gold && st.participants === 1);
   const R2 = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
   const sw = R2.season.$sid.$boss.$uid;
-  t('규칙: 시즌 기록 판마다 +1 · 점수 증가 160 이하 · 운영자 등록 불가', /data.child\('n'\).val\(\) \+ 1/.test(sw['.validate']) && /\+ 160/.test(sw['.validate']) && /!== true/.test(sw['.write']) && R2.season.$sid.$boss['.indexOn'].includes('score'));
+  t('규칙: 시즌 기록 판마다 +1 · 점수 증가 160 이하 · 운영자 등록 불가', /data.child\('n'\).val\(\) \+ 1/.test(sw['.validate']) && /\? 100000 : 160/.test(sw['.validate']) && /!== true/.test(sw['.write']) && R2.season.$sid.$boss['.indexOn'].includes('score'));
 }
 // v2.36.0 탑 조각 · 챕터 6~10 · 에메랄드
 {
@@ -1791,6 +1791,23 @@ for (const c of CHAPTERS) {
   t('v2.86.2 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.86.2' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.87.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.87.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.88.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.88.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.89.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.89.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const mk = () => { const g = createGame(77, { chapter: 5, raid: 'shield', mods: {}, deck: ['Fe'] }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.autoField = false; return g; };
+    const lv5 = (g, x, y) => { for (let i = 0; i < 5; i++) put(g, 'Fe', x, y, 0); };
+    const run = (g, n) => { for (let i = 0; i < n; i++) step(g); const b = g.goblins.find(o => o.type === 'shield'); return b; };
+    { const g = mk(); g.prepLeft = 1; const b = run(g, 3);
+      t('v2.89.0 탱커 레이드: 보스는 전장 중앙(2,2)에 고정 · 경로는 5×5 전체', g.tank && b && ENG.PATH[b.idx].join() === '2,2' && ENG.PATH.length === 25 && b.pit); }
+    { const g = mk(); lv5(g, 4, 4); g.prepLeft = 1; run(g, 20); t('v2.89.0 탱커 레이드: 전장 밖 슬라임은 피해를 주지 않음', g.tank.dmg === 0); }
+    { const g = mk(); lv5(g, 2, 1); lv5(g, 1, 2); g.prepLeft = 1; const b = run(g, 20);
+      t('v2.89.0 탱커 레이드: 전장 안 슬라임이 피해를 주고 보스 체력은 매 틱 되채워짐', g.tank.dmg > 0 && b.hp === b.maxhp && !b.dead && g.raidPct >= 0); }
+    { const g = mk(); [[0, 0], [1, 0], [2, 0]].forEach(([x, y]) => lv5(g, x, y)); g.prepLeft = 1; run(g, 3);
+      const r = makeMega(g, [0, 1, 2].map(x => ({ x, y: 0, z: 0 })));
+      t('v2.89.0 탱커 레이드: 바깥 칸에서 만든 메가는 항상 3×3 전장 구역', r.ok && g.megas[0].zx === CFG.RAID_TANK_ZX && g.megas[0].zy === CFG.RAID_TANK_ZY); }
+    { const g = mk(); [[2, 1], [1, 2], [3, 2]].forEach(([x, y]) => lv5(g, x, y)); g.prepLeft = 1; run(g, 3);
+      makeMega(g, [{ x: 2, y: 1, z: 0 }, { x: 1, y: 2, z: 0 }, { x: 3, y: 2, z: 0 }]); const d0 = g.tank.dmg; run(g, 15);
+      t('v2.89.0 탱커 레이드: 전장 메가도 보스에게 피해', g.tank.dmg > d0); }
+    { const g = mk(); lv5(g, 2, 1); g.prepLeft = 1; run(g, CFG.RAID_TIME + 10);
+      t('v2.89.0 탱커 레이드: 시간이 끝나면 종료(처치 아님) · 피해 = 점수 기준', g.phase === 'won' && g.raidTimeout !== true && g.tank.dmg > 0 && g.raidPct <= 100); } }
   t('v2.87.0 탑 조각 절반 규칙: 10층 0 · 20층 1 · 30층 1 · 40층 2', [10, 20, 30, 40].map(f => Math.floor(META.fragsOf(1, f) / 2)).join() === '0,1,1,2');
 }
 {

@@ -357,7 +357,7 @@ export const deleteRankEntry = (acc, kind, uid) => adminPut(acc, kind === 'tower
 // seasonResult/{sid} = 정산 결과 (누구나 읽기 · 운영자만 쓰기)
 export async function submitSeason(acc, sid, boss, run, ttl = '') {
   if (!acc || !RAID_BOSSES.includes(boss) || !(sid > 0)) return { ok: false, msg: '등록할 수 없습니다.' };
-  const add = Math.max(0, Math.min(160, Math.round(+run.score || 0)));
+  const add = Math.max(0, Math.min(boss === 'shield' ? 100000 : 160, Math.round(+run.score || 0)));   // 탱커 레이드(철벽 방패)는 피해 기반 점수
   const t = await freshToken(acc); if (!t.ok) return t;
   const a = t.account, path = `season/${sid}/${boss}/${a.uid}`;
   const cur = await req(dbUrl(path)); const c = cur.ok && cur.body ? cur.body : {};
