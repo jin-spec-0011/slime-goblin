@@ -105,6 +105,12 @@ export function buildPath(kind = 'rows') {
       if (x0 < x1) for (let y = y1 - 1; y > y0; y--) p.push([x0, y]);
       x0++; y0++; x1--; y1--;
     }
+  } else if (kind === 'in1') {   // v2.83.0 입문 1: ㅡ자 5칸
+    for (let x = 0; x < 5; x++) p.push([x, 2]);
+  } else if (kind === 'in2') {   // 입문 2: ㄷ자 7칸 (위 → 오른쪽 아래 → 아래)
+    p.push([0, 1], [1, 1], [2, 1], [2, 2], [2, 3], [1, 3], [0, 3]);
+  } else if (kind === 'in3') {   // 입문 3: 작은 ㄹ자 12칸 (4칸 × 3줄)
+    for (let y = 1; y <= 3; y++) for (let i = 0; i < 4; i++) p.push([y % 2 === 1 ? i : 3 - i, y]);
   } else {
     for (let j = 0; j < H; j++) {
       const y = kind === 'rowsRev' ? H - 1 - j : j;
@@ -492,3 +498,12 @@ export const ULT_ASSIGN = {
   CAFE: 'amp', CHEF: 'amp', UNION: 'amp', OHOH: 'amp', TIPHONE: 'amp', SIPU: 'amp', PASTE: 'amp', GLOW: 'amp',
   COIN: 'bonus', ALCH: 'bonus', SISOL: 'bonus',
 };
+
+// ---------- v2.83.0 입문 코스 (작은 판 3단계) ----------
+// 5×5 판의 일부 칸만 쓰는 연습 판. 보상 · 진행도 · 강화 효과 없이 기본 능력치로 진행 (챕터 · 탑 기록에 영향 없음)
+export const INTRO_ROUNDS = 3;
+export const INTRO_STAGES = [
+  { n: 1, name: '입문 1 · ㅡ자', pathLabel: 'ㅡ자 5칸', path: 'in1', learn: '슬라임은 자동으로 나옵니다. 같은 슬라임끼리 끌어다 겹쳐 레벨을 올려 보세요', catalysts: 0, deck: ['H', 'O', 'C'], rounds: [[['normal', 4]], [['normal', 6]], [['normal', 8]]] },
+  { n: 2, name: '입문 2 · ㄷ자', pathLabel: 'ㄷ자 7칸', path: 'in2', learn: '길이 꺾이는 곳 앞쪽에 높은 레벨 슬라임을 두면 고블린을 먼저 막습니다', catalysts: 0, deck: ['H', 'O', 'C', 'Fe'], rounds: [[['normal', 6]], [['normal', 8], ['gasmask', 1]], [['normal', 8], ['fighter', 3]]] },
+  { n: 3, name: '입문 3 · ㄹ자', pathLabel: '작은 ㄹ자 12칸', path: 'in3', learn: '촉매로 서로 다른 슬라임을 조합해 보세요 (예: Fe + O)', catalysts: 3, deck: ['H', 'O', 'C', 'Fe', 'Na'], rounds: [[['normal', 8]], [['normal', 8], ['fighter', 4]], [['normal', 8], ['fighter', 6], ['gasmask', 2]]] },
+].map(c => ({ ...c, id: 0, hpMul: 4, atkMul: 1.6, boost: {}, goldMul: 0, unlockAll: true, color: '#2f3a50', intro: true }));

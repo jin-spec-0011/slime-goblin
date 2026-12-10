@@ -1739,4 +1739,30 @@ for (const c of CHAPTERS) {
     t('v2.82.1 58종 모두 발동 · 지속 효과에서 오류 · 수치 이상(NaN) 없음', ok); }
   t('v2.82.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.82.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))) && NOTES.NOTES.some(n => n.v === 'v2.82.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
+{
+  // v2.83.0 입문 코스
+  const { INTRO_STAGES, INTRO_ROUNDS } = await import('../src/data.js');
+  const adj = p => p.every((c, i) => !i || Math.abs(c[0] - p[i - 1][0]) + Math.abs(c[1] - p[i - 1][1]) === 1);
+  const lens = [], oks = [];
+  for (const st of INTRO_STAGES) { const g = createGame(3, { intro: st.n }); lens.push(PATH.length); oks.push(adj(PATH) && PATH.every(([x, y]) => x >= 0 && y >= 0 && x < CFG.W && y < CFG.H) && new Set(PATH.map(p => p.join())).size === PATH.length && g.intro === st.n); }
+  t('v2.83.0 입문 판 경로: ㅡ자 5칸 · ㄷ자 7칸 · 작은 ㄹ자 12칸 (이어지고 중복 없음)', lens.join() === '5,7,12' && oks.every(Boolean));
+  { const g = createGame(3, { intro: 1 }); g.queue.push({ id: 7, sym: 'H' });
+    const offX = [0, 1, 2, 3, 4].find(x => !PATH.some(p => p[0] === x && p[1] === 0));
+    t('v2.83.0 입문: 길이 아닌 칸에는 놓을 수 없음', !placeFromQueue(g, 0, offX, 0, 0).ok && !ENG.onPath(0, 0) && ENG.onPath(0, 2));
+    for (let i = 0; i < 40; i++) step(g);
+    const cells = []; g.cells[0].forEach((r, y) => r.forEach((c, x) => { if (c) cells.push([x, y]); }));
+    t('v2.83.0 입문: 자동 지급 슬라임은 길 위에만 놓임', cells.length > 0 && cells.every(([x, y]) => ENG.onPath(x, y)));
+    const a = cells[0]; t('v2.83.0 입문: 슬라임을 길 밖 칸으로 옮길 수 없음', !moveSlime(g, { x: a[0], y: a[1], z: 0 }, { x: offX, y: 0, z: 0 }).ok); }
+  { const gs = INTRO_STAGES.map(st => createGame(4, { intro: st.n }));
+    t('v2.83.0 입문: 촉매는 3단계만 지급 · 메가 불가 · 보스 · 이벤트 없음', gs.map(g => g.catalysts).join() === '0,0,3' && gs.every(g => !makeMega(g, []).ok && !g.boss && !g.event)); }
+  { let wins = 0, gold = 0, crys = 0, n = 0;
+    for (const st of INTRO_STAGES) for (let seed = 1; seed <= 8; seed++) { const g = createGame(seed, { intro: st.n }); n++;
+      for (let i = 0; i < 4000 && g.phase !== 'won' && g.phase !== 'over'; i++) { step(g); autoPlay(g); }
+      if (g.phase === 'won') { wins++; gold += g.gold; crys += g.crystals; } }
+    t('v2.83.0 입문: 자동 진행으로 전 단계 클리어 · 골드 · 💎 보상 없음', wins === n && gold === 0 && crys === 0); }
+  { const g = createGame(5, { intro: 3 }); for (let i = 0; i < 30; i++) step(g); const r = ENG.restoreGame(ENG.serializeGame(g));
+    t('v2.83.0 입문 저장 · 복원: 같은 판과 경로로 이어짐', r.intro === 3 && PATH.length === 12 && r.ch.name === g.ch.name);
+    const c = createGame(5, { chapter: 1 }); t('v2.83.0 입문 뒤 일반 챕터는 원래 25칸 경로', PATH.length === 25 && !c.intro && ENG.onPath(0, 0) && c.catalysts === CFG.CATALYST_START); }
+  t('v2.83.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.83.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -798,3 +798,9 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .ultbanner b { color: var(--accent); }
 .cxc .e.ult { color: #ffd34d; margin-top: 4px; }
 .cxc .e.ult small { color: var(--sub); font-size: 11px; }
+
+/* v2.83.0 입문 코스 */
+.bigbtn.intro { border-color: #6be08a; }
+.bigbtn.introrow { text-align: left; margin-top: 8px; }
+.bigbtn.introrow.ok { border-color: #6be08a; }
+.bigbtn.introrow .sub { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; }

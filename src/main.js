@@ -1,7 +1,7 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
 import { boostedStatusInfo, traitEffect } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
-import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN } from './data.js';
+import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.82.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.83.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -201,7 +201,7 @@ function drawBoard() {
   ctx.fillStyle = '#28324a'; ctx.fillRect(0, 0, w, pad);
   // 입구가 맨 윗줄이면 그 칸 위에 진입 표시 (맨 아래 입구는 칸 안 '입구' 표시만)
   if (PATH[0][1] === 0) pixelText(ctx, '▼ 고블린 진입', Math.min(w - 64, Math.max(64, PATH[0][0] * cw + cw / 2)), pad - 6, 14, '#9fe08a');   // v2.26.12: 크게
-  pixelText(ctx, g.tower ? `♾ 무한의 탑 ${g.round}층` : `${g.chapter}. ${g.ch.name}`, w - 6, 16, 12, '#ffd34d', 'right');
+  pixelText(ctx, g.tower ? `♾ 무한의 탑 ${g.round}층` : g.intro ? `🌱 ${g.ch.name}` : `${g.chapter}. ${g.ch.name}`, w - 6, 16, 12, '#ffd34d', 'right');
   // 필드 약화(−)만 판 위에 표시 (v2.26.12: 위쪽 안내줄 대신). 탑은 공개 디버프, 챕터는 환경 약화
   { const env = g.tower ? debuffText(g.debuff) : Object.entries(g.envBoost || g.ch.boost || {}).filter(([, m]) => m < 1).map(([a, m]) => `${attrTxt(a)} -${Math.round((1 - m) * 100)}%`).join(' ');
     if (env) pixelText(ctx, env, w - 6, 34, 12, '#ff7b7b', 'right');
@@ -275,6 +275,7 @@ function drawBoard() {
   // 칸 바닥
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
     const X = x * cw, Y = y * ch, i = PATH_IDX.get(`${x},${y}`);
+    if (g.intro && i === undefined) continue;   // v2.83.0 입문 판: 쓰지 않는 칸은 그리지 않음
     ctx.fillStyle = (x + y) % 2 ? '#4b5672' : '#525e7b';
     roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.font = '9px sans-serif'; ctx.textAlign = 'right';
@@ -458,13 +459,13 @@ function renderRaidBar(g) {
 }
 function renderHud() {
   const g = ui.g;
-  $('hRound').textContent = g.raid ? '레이드' : g.tower ? `탑${g.round}` : `${g.chapter}-${g.round}`;
+  $('hRound').textContent = g.raid ? '레이드' : g.tower ? `탑${g.round}` : g.intro ? `입문${g.round}` : `${g.chapter}-${g.round}`;
   { const bl = burnLevel(PROF), el = $('mBurn'); el.hidden = true; /* v2.28.3: 버닝은 판 위 정보줄에 표시 (위쪽 버튼 줄에서는 숨김) */ el.textContent = `🔥×${BURN_MULS[bl]}`; el.title = `골드 버닝 ${bl}단계: 챕터 골드 ×${BURN_MULS[bl]} (챕터 승리 +1 · 패배 -1)`; }
   $('mGold').textContent = fmt(PROF.gold); $('mCrys').textContent = fmt(PROF.crystals); $('mStone').textContent = fmt(PROF.stones);
   renderRaidBar(g);                                   // v2.37.1 레이드: 위쪽 버튼 줄 자리에 보스 체력 구간 막대
   $('hBase').textContent = Math.max(0, Math.ceil(g.baseHp));   // 거점 피해가 소수일 수 있어 올림 표시
   $('hBase').style.color = g.baseHp <= 5 ? 'var(--danger)' : '';
-  $('hCount').textContent = `${slimeCount(g)}/${CFG.CAP}`;
+  $('hCount').textContent = `${slimeCount(g)}/${g.intro ? PATH.length : CFG.CAP}`;
   $('hCat').textContent = g.catalysts;
   $('bStart').classList.toggle('restgo', !!(g.rest && g.phase === 'prep'));
   $('hPhase').textContent = g.raid && g.phase === 'run' ? `⏱ 남은 ${g.raidLeft ?? CFG.RAID_TIME}초` : g.phase === 'prep' ? (g.rest ? `🏕 쉼터 ${g.prepLeft}` : `준비 ${g.prepLeft}`) : g.phase === 'run' ? `전투 ${g.spawnList.length + g.goblins.length}` : '종료';
@@ -509,6 +510,7 @@ function cellAt(cv, clientX, clientY) {
   const r = cv.getBoundingClientRect(), { cw, ch, pad } = dims(cv);
   const x = Math.floor((clientX - r.left) / cw), y = Math.floor((clientY - r.top - pad) / ch);
   if (x < 0 || y < 0 || x >= CFG.W || y >= CFG.H) return null;
+  if (ui.g?.intro && !PATH_IDX.has(`${x},${y}`)) return null;   // v2.83.0 입문 판: 길이 아닌 칸은 누를 수 없음
   return { x, y, z: 0 };
 }
 
@@ -611,13 +613,18 @@ $('bSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3
 // 일시정지: 무료 · 그 상태를 기기에 저장 → 재개(무료) 또는 홈 → 홈에서 ▶ 이어하기 할 때 💰1,000
 const PAUSE_COST = 1000, LS_SAVE = 'esd.savedGame';
 function savedInfo() { try { const d = JSON.parse(lsGet(LS_SAVE) || 'null'); return d && d.v && Array.isArray(d.cells) ? d : null; } catch { return null; } }
-const saveLabel = d => (d.tower ? `무한의 탑 ${d.round}층` : `챕터 ${d.chapter}-${d.round}`);
+const saveLabel = d => (d.tower ? `무한의 탑 ${d.round}층` : d.intro ? `입문 코스 ${d.intro}` : `챕터 ${d.chapter}-${d.round}`);
 const clearSave = () => lsSet(LS_SAVE, '');
 function pauseGame() {
   const g = ui.g;
   if (g.phase === 'over' || g.phase === 'won') return;
   commitEarnings(0); saveProf(true);
   ui.paused = true; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
+  if (g.intro) {   // v2.83.0 입문 코스: 저장 · 이어하기 비용 없이 재개 또는 홈
+    render();
+    showModal('⏸ 일시정지', `<p><b>${escHtml(g.ch.name)}</b> · 입문 코스는 저장되지 않습니다.</p>`, { okText: '▶ 재개', onOk: () => { ui.paused = false; ui.acc = 0; render(); }, altText: '🏠 홈', onAlt: showHome });
+    return;
+  }
   // v2.39.1 탑 조각: 저장본에는 이번 판 적립분을 넣지 않음 → ▶ 재개하면 그대로, 🏠 홈으로 나가거나 앱이 꺼지면 소멸
   const pend = g.tower ? fragsOf(g.fragFrom ?? g.round + 1, g.round) : 0, keepFrom = g.fragFrom;
   if (g.tower) g.fragFrom = g.round + 1;
@@ -1406,10 +1413,12 @@ function showHome() {
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}${questCardHtml()}
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
+    <button class="bigbtn intro" id="hIntro"><span class="tag">${introDone()}/${INTRO_STAGES.length}</span><b>🌱 입문 코스</b><span>작은 판에서 합체 · 조합을 연습합니다 · 보상 · 기록에 영향 없음</span></button>
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CORE_CHAPTERS} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${raidOn ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${raidOn ? `${raidOpen() ? `이번 주 보스 ${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name} · 토 17:00 마감 · 깎은 체력만큼 보상` : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${RAID_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 이번 주 순위 보기</span></button>
     <div class="hrow"><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
+  $('hIntro').onclick = () => { closeModal(); showIntro(); };
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   if ($('hBox')) $('hBox').onclick = () => { closeModal(); openQuestBox(); };
   if ($('hBoxAll')) $('hBoxAll').onclick = () => { closeModal(); openAllBoxes(); };   // v2.61.0 일괄 열기
@@ -1498,6 +1507,29 @@ function showNotes(after = showHome) {
   showModal('📢 업데이트 노트', html, { okText: '확인', onOk: after });
 }
 
+// ---------- v2.83.0 🌱 입문 코스 (작은 판 3단계 · 기본 능력치 · 골드 · 기록 영향 없음) ----------
+const introDone = () => Math.min(INTRO_STAGES.length, Math.max(0, +(lsGet('esd.introDone') || 0)));
+function showIntro(after = showHome) {
+  const done = introDone();
+  const rows = INTRO_STAGES.map(c => `<button class="bigbtn introrow${c.n <= done ? ' ok' : ''}" data-intro="${c.n}"><span class="tag">${c.n <= done ? '✅' : c.n === done + 1 ? '▶ 추천' : ''}</span><b>${escHtml(c.name)}</b><span>${escHtml(c.pathLabel)} · ${INTRO_ROUNDS}라운드</span><span class="sub">${escHtml(c.learn)}</span></button>`).join('');
+  showModal('🌱 입문 코스', `<p style="color:var(--sub)">5×5 판의 일부만 쓰는 연습 판입니다. 기본 능력치로 진행하며 골드 · 💎 · 챕터 기록에는 영향이 없습니다.</p>${rows}`, { okText: '◀ 홈', onOk: after });
+  document.querySelectorAll('[data-intro]').forEach(b => { b.onclick = () => { closeModal(); newIntro(+b.dataset.intro); }; });
+}
+function newIntro(n) {
+  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { intro: n, mods: {}, knownJokes: [] });
+  ui.commitGold = 0; ui.commitCrys = 0;
+  resetUi(); applyPlayDefaults(); ui.auto = 0; ui.g.autoMode = false; ui.speed = 1;   // 입문은 직접 조작
+  ui.msg = `🌱 ${ui.g.ch.name}: ${ui.g.ch.learn}`; ui.msgAt = performance.now();
+  render();
+}
+function introEnd(g) {
+  const won = g.phase === 'won', n = g.intro, nxt = INTRO_STAGES[n];
+  if (won && introDone() < n) lsSet('esd.introDone', String(n));
+  const body = won ? `<p>🎉 <b>${escHtml(g.ch.name)}</b> 클리어! 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>${nxt ? `<p style="color:var(--sub)">다음: ${escHtml(nxt.name)} — ${escHtml(nxt.learn)}</p>` : '<p>입문 코스를 모두 마쳤습니다. 이제 ⚔ 챕터에 도전해 보세요!</p>'}`
+    : `<p>거점이 함락되었습니다. 입문 코스는 몇 번이든 다시 해도 괜찮아요.</p><p style="color:var(--sub)">${escHtml(g.ch.learn)}</p>`;
+  showModal(won ? '입문 클리어!' : '다시 해볼까요?', body,
+    { okText: won && nxt ? `다음 · ${nxt.name}` : won ? '🏠 홈' : '🔁 다시 시도', onOk: () => { if (won && nxt) newIntro(n + 1); else if (won) showHome(); else newIntro(n); }, altText: won ? '🔁 다시 하기' : '🏠 홈', onAlt: () => { if (won) newIntro(n); else showHome(); } });
+}
 function showChapterSelect() {
   const open = unlocked();
   // 환경 표시는 약화(−)만 (강화 요소는 표시하지 않음)
@@ -2022,6 +2054,7 @@ function checkEnd() {
   const g = ui.g; if (ui.endShown) return;
   if (g.phase === 'over' || g.phase === 'won') {
     ui.endShown = true;
+    if (g.intro) { sfx(g.phase === 'won' ? 'win' : 'lose'); introEnd(g); return; }   // v2.83.0 입문: 저장 · 통계 · 기록을 건드리지 않음 (일시정지 저장본도 그대로)
     commitEarnings(0); saveProf(true); pushStats(); clearSave();
     sfx(g.phase === 'won' ? 'win' : 'lose');
     if (g.raid) { raidEnd(g); return; }                 // v2.31.0 보스 레이드 결과
@@ -2085,6 +2118,7 @@ const defFxTxt = f => [f.dodge && `공격 회피 ${Math.round(f.dodge * 100)}%`,
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 // 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
 function bossSched(g) {
+  if (g.intro) return { text: `🌱 ${g.round}/${INTRO_ROUNDS} 라운드`, alert: false };   // v2.83.0
   if (g.raid) { const left = g.raidLeft ?? CFG.RAID_TIME, b = BOSS_INFO[g.raid]; const rage = g.goblins.find(o => o.type === g.raid)?.rage || 0; return { text: `⚔ 레이드: ${b.name}${rage ? ` 😡${'!'.repeat(rage)} 분노 ${rage}단계` : ` · 깎은 체력 ${g.raidPct || 0}%`} · ⏱ ${left}초`, alert: g.phase === 'run' && left <= 30 }; }
   const nextBoss = Math.ceil(g.round / 10) * 10, ev = EVENT_INFO[g.event], tb = BOSS_INFO[towerBossOf(nextBoss)];
   if (g.tower) { const fr = fragsOf(g.fragFrom ?? g.round + 1, g.round), ft = fr ? ` · 🔮조각 +${fr}` : '';   // v2.36.0 이번 판 적립 예정 조각
@@ -2101,7 +2135,7 @@ function fieldLine(g) {
     : g.round === MID_BOSS_ROUND ? '<span class="tr">👑 중간 보스 라운드: 고블린 왕</span>'
     : g.round === CFG.ROUNDS && ev ? `<span class="tr">${ev.icon} 이벤트: ${ev.name}</span>`
     : g.round < MID_BOSS_ROUND ? `${MID_BOSS_ROUND}R 중간 보스 · ${CFG.ROUNDS}R 랜덤 이벤트` : `${CFG.ROUNDS}R 랜덤 이벤트`;
-  return `<b>${g.tower ? '♾ 무한의 탑' : `${g.chapter}. ${g.ch.name}`}</b> · 경로 ${g.ch.pathLabel} · ${sched} · ${g.tower && debuffText(g.debuff) ? `<span class="tr">${debuffText(g.debuff)}</span>` : boost ? `환경 ${boost}` : '환경 보정 없음'}`;
+  return `<b>${g.tower ? '♾ 무한의 탑' : g.intro ? `🌱 ${g.ch.name}` : `${g.chapter}. ${g.ch.name}`}</b> · 경로 ${g.ch.pathLabel} · ${sched} · ${g.tower && debuffText(g.debuff) ? `<span class="tr">${debuffText(g.debuff)}</span>` : boost ? `환경 ${boost}` : '환경 보정 없음'}`;
 }
 const recAttrs = r => (r.attr ? [r.attr] : [...new Set(Object.keys(r.need).map(k => EL[k]?.attr).filter(Boolean))]);
 const needTxt = r => Object.entries(r.need).map(([k, n]) => `${k === 'WATER' ? 'H₂O' : k}${n > 1 ? '×' + n : ''}`).join('+');
@@ -2189,7 +2223,7 @@ function frame(t) {
       if (ui.sel?.t === 'c' && !getCell(g, ui.sel.x, ui.sel.y, ui.sel.z)) ui.sel = null;
       ui.comboList = ui.comboList.filter(p => getCell(g, p.x, p.y, p.z));
     }
-    towerBoxCheck(g); codexCheck(g);
+    if (!g.intro) { towerBoxCheck(g); codexCheck(g); }   // v2.83.0 입문은 도감 · 박스 기록 제외
   }
   commitEarnings(!ui.paused && !modalOpen && !document.hidden ? dt : 0);
   render(); checkEnd();
@@ -2260,7 +2294,7 @@ function resetUi() {
 document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('button')) sfx('click'); }, { passive: true });
 
 // 디버그/테스트용 접근점
-window.__esd = { ui, lvMult };
+window.__esd = { ui, lvMult, showHome, showIntro };
 
 // 예전 단일 챕터 기록(esd.bestRound)은 챕터 1 기록으로 이어받는다
 if (lsGet(LS_BEST) && !lsGet(lsBest(1))) lsSet(lsBest(1), lsGet(LS_BEST));

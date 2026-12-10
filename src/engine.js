@@ -1,10 +1,11 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
-import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN } from './data.js';
+import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { boostStatus, boostFx, boostHeal } from './slimetrait.js';   // v2.73.0 🎰 슬라임 고유 특성 강화
 
 // 경로는 챕터마다 바뀐다. 다른 모듈이 같은 배열을 참조하므로 내용만 교체한다
 export const PATH = buildPath('rows');
 function setPath(kind) { const p = buildPath(kind); PATH.length = 0; PATH.push(...p); }
+export const onPath = (x, y) => PATH.length >= CFG.W * CFG.H || PATH.some(p => p[0] === x && p[1] === y);   // v2.83.0 입문 판: 길이 아닌 칸에는 놓을 수 없음
 const EL = Object.fromEntries(ELEMENTS.map(e => [e.sym, e]));
 const RC = Object.fromEntries(RECIPES.map(r => [r.key, r]));
 export const lvMult = lv => 1 + CFG.LV_STEP * (lv - 1);
@@ -27,8 +28,9 @@ function applyDebuff(mods, d) {
 }
 export function createGame(seed = Date.now(), opts = {}) {
   const tower = opts.tower ? Math.max(1, opts.tower) : 0;   // 무한의 탑 시작 층 (0 = 일반 챕터)
-  const chapter = tower ? CHAPTERS.length + 1 : Math.min(CHAPTERS.length, Math.max(1, opts.chapter || 1));
-  const ch = tower ? TOWER : CHAPTERS[chapter - 1];
+  const intro = !tower && INTRO_STAGES[(opts.intro | 0) - 1] ? opts.intro | 0 : 0;   // v2.83.0 입문 코스 단계 (0 = 아님)
+  const chapter = intro ? 1 : tower ? CHAPTERS.length + 1 : Math.min(CHAPTERS.length, Math.max(1, opts.chapter || 1));
+  const ch = intro ? INTRO_STAGES[intro - 1] : tower ? TOWER : CHAPTERS[chapter - 1];
   setPath(ch.path);
   const chd = chapterDebuffOf(chapter, opts);
   const mods = applyDebuff({ ...DEFAULT_MODS, ...(opts.mods || {}) }, chd);
@@ -39,11 +41,13 @@ export function createGame(seed = Date.now(), opts = {}) {
     cells: Array.from({ length: CFG.D }, () => Array.from({ length: CFG.H }, () => Array(CFG.W).fill(null))),
     queue: [], goblins: [], spawnList: [], megas: [], nextId: 1, kills: 0, lost: 0,
     log: [], fx: [], counts: {}, autoField: opts.autoField ?? CFG.AUTO_FIELD, chapter, ch,
-    floor: 0, floorsOpen: opts.floors ? floorsOpenFor(tower, chapter) : 1,   // 다층 전장은 기능 플래그(opts.floors)일 때만 (v2.26.10: 운영 기본 꺼짐)
+    floor: 0, floorsOpen: opts.floors && !intro ? floorsOpenFor(tower, chapter) : 1,   // 다층 전장은 기능 플래그(opts.floors)일 때만 (v2.26.10: 운영 기본 꺼짐)
     floorCd: 0, floorStore: emptyStore(), chd,
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
     ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
+    intro,
   };
+  if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: ch.catalysts ? 1 : 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
   if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME;
@@ -198,7 +202,7 @@ export function restoreGame(json) {
   const d = typeof json === 'string' ? JSON.parse(json) : json;
   if (!d || (d.v !== SAVE_VER && d.v !== 1) || !Array.isArray(d.cells)) throw new Error('저장 데이터 형식이 맞지 않습니다.');
   const { v, ...rest } = d;
-  const ch = rest.tower ? TOWER : CHAPTERS[Math.min(CHAPTERS.length, Math.max(1, rest.chapter || 1)) - 1];
+  const ch = rest.intro && INTRO_STAGES[rest.intro - 1] ? INTRO_STAGES[rest.intro - 1] : rest.tower ? TOWER : CHAPTERS[Math.min(CHAPTERS.length, Math.max(1, rest.chapter || 1)) - 1];
   setPath(ch.path);
   const s = { ...rest, ch, autoRounds: new Set(rest.autoRounds || []), fx: [] };
   if (v === 1 || !Array.isArray(s.floorStore)) { s.floor = 0; s.floorCd = 0; s.floorStore = emptyStore(); s.floorsOpen = floorsOpenFor(s.tower ? 1 : 0, s.chapter); }   // v1 저장 = 1F만
@@ -356,7 +360,7 @@ function addQueue(s) {
     // 일반 고블린 칸에는 그대로 떨어진다 (v2.15.6: 고블린이 필드를 덮으면 놓을 곳이 없어지는 문제 방지)
     const gobAt = new Set(s.goblins.filter(g => !g.dead && PATH[g.idx] && BOSS_INFO[g.type]).map(g => `${PATH[g.idx][0]},${PATH[g.idx][1]}`));
     const empty = [];
-    for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!s.cells[0][y][x] && !gobAt.has(`${x},${y}`)) empty.push([x, y]);
+    for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (onPath(x, y) && !s.cells[0][y][x] && !gobAt.has(`${x},${y}`)) empty.push([x, y]);
     if (empty.length && slimeCount(s) < CFG.CAP) {
       const [x, y] = empty[Math.floor(s.rng() * empty.length)];
       s.cells[0][y][x] = makeElement(s, e.sym);
@@ -453,6 +457,7 @@ export function affinity(sl, g) {
 export function placeFromQueue(s, qi, x, y, z) {
   const q = s.queue[qi];
   if (!q) return err('대기 슬라임이 없습니다.');
+  if (!onPath(x, y)) return err('길 위의 칸에만 놓을 수 있습니다.');
   const cur = getCell(s, x, y, z);
   if (cur) {
     if (cur.kind !== 'element' || cur.key !== q.sym) return err('같은 슬라임에만 겹칠 수 있습니다.');
@@ -469,6 +474,7 @@ export function placeFromQueue(s, qi, x, y, z) {
 export function moveSlime(s, a, b) {
   if (a.x === b.x && a.y === b.y && a.z === b.z) return err('같은 칸입니다.');
   const A = getCell(s, a.x, a.y, a.z); if (!A) return err('이동할 슬라임이 없습니다.');
+  if (!onPath(b.x, b.y)) return err('길 위의 칸으로만 옮길 수 있습니다.');
   const B = getCell(s, b.x, b.y, b.z);
   if (!B) { s.cells[b.z][b.y][b.x] = A; s.cells[a.z][a.y][a.x] = null; return ok('이동'); }
   const stackable = A.key === B.key && (A.kind === 'element' || A.kind === 'compound' || A.kind === 'fusion' || A.kind === 'joke');
@@ -606,6 +612,7 @@ export function megaAllowed(s, key, combo) {
 //  - 원소(순수 속성 포함): 제한 없음
 //  - 조합(화학 족보·비밀 족보·속성 합성): 동시에 COMBO_MEGA_MAX마리까지, 파괴되면 다시 만들 수 있음
 export function makeMega(s, list) {
+  if (s.intro) return err('입문 코스에서는 메가 슬라임을 쓸 수 없습니다.');
   if (s.round < CFG.MEGA_ROUND && !s.tower) return err(`메가 슬라임은 ${CFG.MEGA_ROUND}라운드부터 사용 가능합니다.`);
   if (list.length !== 3) return err('Lv5 같은 슬라임 3개를 선택하세요.');
   const sl = list.map(p => getCell(s, p.x, p.y, p.z));
@@ -897,6 +904,7 @@ const pitOcc = (s, idx, self = null) => s.goblins.some(g => !g.dead && g.pit && 
 export function rollRound(s) {
   const r = s.round;
   if (s.tower) s.ult = { cnt: 0, used: {}, t: {} };   // v2.82.0 탑은 층마다 필살기 다시 사용 가능
+  if (s.intro) { s.event = null; s.boss = null; s.bossRound = 0; s.bossNear = false; s.debuff = null; return; }   // v2.83.0 입문: 보스 · 이벤트 없음
   if (s.raid) { s.event = null; s.boss = s.raid; s.bossRound = r; s.bossNear = false; s.fx.push({ k: 'boss', t: 'prep', b: s.raid }); return; }
   s.event = s.tower ? null : r === CFG.ROUNDS ? EVENTS[Math.floor(s.rng() * EVENTS.length)] : s.event;
   const boss = s.tower ? towerBossOf(r) : r === MID_BOSS_ROUND ? 'king'
@@ -1461,14 +1469,14 @@ export function step(s) {
   }
   if (!s.spawnList.length && !s.goblins.length) {
     // 라운드 보상: 골드, 보스(10라운드)를 자동 없이 직접 깨면 1.5배
-    const boss = !s.tower && s.round >= CFG.ROUNDS, manual = boss && !s.autoRounds.has(s.round);
+    const boss = !s.tower && s.round >= (s.intro ? INTRO_ROUNDS : CFG.ROUNDS), manual = boss && !s.intro && !s.autoRounds.has(s.round);
     const g0 = Math.round(goldFor(s, 6 * s.round) * (manual ? 1.5 : 1));
     s.gold += g0;
     { const rg = [...allSlimes(s), ...allMegas(s)].reduce((a, c) => a + (c.fx?.roundGold || 0), 0); if (rg) { const v = goldFor(s, rg); s.gold += v; say(s, `🧪 연금술 실패작: 의문의 황금 💰${v}`); } }   // v2.39.0
     if (s.tower) {
       if (s.round % 5 === 0) { s.crystals += 1; say(s, `탑 ${s.round}층 돌파! 원소 결정 +1`); }
     } else if (boss) {
-      const c = s.chapter * (manual ? 1.5 : 1);
+      const c = s.intro ? 0 : s.chapter * (manual ? 1.5 : 1);
       s.crystals += Math.round(c);
       s.phase = 'won'; say(s, `챕터 ${s.chapter} ${s.ch.name} 클리어! 골드 +${g0}, 원소 결정 +${Math.round(c)}${manual ? ' (직접 지휘 1.5배)' : ''}`); return;
     }
