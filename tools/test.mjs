@@ -1632,4 +1632,51 @@ for (const c of CHAPTERS) {
   t('돌 체력: 앱 설정 적용 · 환생 탭 표시', mainSrc.includes('setStoneHpConfig(CONF?.stoneHp)') && mainSrc.includes('❤ 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}%'));
   t('돌 체력: 운영자 노트는 플레이어에게 숨김', NOTES.NOTES_ALL.some(n => n.v === 'v2.67.0-admin' && n.admin) && !NOTES.NOTES.some(n => n.v === 'v2.67.0-admin') && NOTES.NOTES.some(n => n.v === 'v2.67.0'));
 }
+// v2.77.0 자동 모드 리뉴얼: 겹치기 우선 · 자동 우선(조합/메가) · Lv1 지급 무적
+{
+  const mk = (seed, o = {}) => { const s = createGame(seed, { chapter: 2, ...o }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.deck = ['H']; s.round = 5; s.catalysts = 5; s.knownJokes = []; return s; };
+  const at = (s, k) => getCell(s, PATH[k][0], PATH[k][1], 0);
+  const mset = (s, k, sym, lv) => { s.queue.unshift({ id: Math.random(), sym }); placeFromQueue(s, 0, PATH[k][0], PATH[k][1], 0); at(s, k).lv = lv; };
+  // 겹치기 우선
+  let s = mk(701); mset(s, 4, 'H', 2); mset(s, 9, 'H', 3); s.autoMode = true;
+  ENG.__addQueueForTest(s);
+  t('겹치기 우선: 경로 앞쪽 같은 슬라임에 겹침 (Lv2→3, 새 칸 없음)', at(s, 4).lv === 3 && at(s, 9).lv === 3 && slimeCountOf(s) === 2);
+  s = mk(702); mset(s, 4, 'H', 5); s.autoMode = true; ENG.__addQueueForTest(s);
+  t('겹치기 우선: Lv5뿐이면 빈칸에 새로 배치', slimeCountOf(s) === 2);
+  s = mk(703); mset(s, 4, 'H', 2); s.autoMode = false; ENG.__addQueueForTest(s);
+  t('자동 OFF: 기존대로 빈칸 배치', slimeCountOf(s) === 2 && at(s, 4).lv === 2);
+  s = mk(704); mset(s, 4, 'H', 2); s.autoMode = true; s.autoMergeOnly = true; ENG.__addQueueForTest(s);
+  t('겹치기 전용: 기존 동작 유지(빈칸 배치)', slimeCountOf(s) === 2);
+  // 무적
+  s = mk(705); s.autoMode = false; s.tick = 10; ENG.__addQueueForTest(s);
+  const nw = PATH.map(([x, y]) => getCell(s, x, y, 0)).find(Boolean);
+  t('지급 Lv1 슬라임에 무적 (tick+1.5)', nw && nw.inv === 11.5 && ENG.isInv(s, nw));
+  const gb = { idx: 0, dead: false, atk: 10, type: 'normal' };
+  t('무적 중 피해 0', ENG.__hitSlimeForTest(s, gb, nw, 99) === 0);
+  s.tick = 11; t('tick+1도 무적', ENG.isInv(s, nw));
+  s.tick = 12; t('tick+2부터 피해', !ENG.isInv(s, nw) && ENG.__hitSlimeForTest(s, gb, nw, 99) > 0);
+  s = mk(706); mset(s, 4, 'H', 1); s.tick = 3; s.autoMode = true; ENG.__addQueueForTest(s);
+  t('겹침으로 오른 슬라임·기존 슬라임에는 무적 없음', at(s, 4).lv === 2 && !at(s, 4).inv);
+  // 조합 옵션
+  s = mk(710); s.autoPri = 'combo'; mset(s, 0, 'Na', 1); mset(s, 1, 'Cl', 1);
+  let r = autoPlay(s, 4);
+  t('조합 옵션: 촉매로 추천 첫 조합 자동 실행 (NaCl)', r.length >= 1 && s.catalysts < 5 && PATH.map(([x, y]) => getCell(s, x, y, 0)).some(c => c && c.key === 'NaCl'));
+  s = mk(711); s.autoPri = 'combo'; s.catalysts = 0; mset(s, 0, 'H', 1); mset(s, 2, 'O', 1); mset(s, 3, 'C', 1);
+  t('조합 옵션: 촉매 0이면 대기', autoPlay(s, 4).length === 0 && s.catalysts === 0);
+  s = mk(712); s.autoPri = 'combo'; for (let k = 0; k < 3; k++) mset(s, k, 'Fe', 5); mset(s, 3, 'H', 1); mset(s, 5, 'O', 1);
+  autoPlay(s, 4);
+  t('조합 옵션: Lv5×3 메가 재료는 보호 · 메가는 자동 안 함', s.megas.length === 0 && [0, 1, 2].every(k => at(s, k)?.key === 'Fe' && at(s, k).lv === 5));
+  s = mk(713); s.autoPri = 'combo'; mset(s, 0, 'Na', 1); mset(s, 1, 'Cl', 1); s.autoLock = new Set([`${PATH[1][0]},${PATH[1][1]}`]);
+  t('조합 옵션: 선택(잠금)한 칸은 자동이 건드리지 않음', autoPlay(s, 4).length === 0 && at(s, 1).key === 'Cl');
+  // 메가 옵션
+  s = mk(720); s.autoPri = 'mega'; for (let k = 0; k < 3; k++) mset(s, k, 'Fe', 5);
+  autoPlay(s, 4);
+  t('메가 옵션: Lv5×3이면 자동 메가', s.megas.length === 1);
+  s = mk(721); s.autoPri = 'mega'; mset(s, 0, 'Na', 1); mset(s, 1, 'Cl', 1);
+  autoPlay(s, 4);
+  t('메가 옵션: 조합은 자동 안 함 (촉매 그대로)', s.catalysts === 5 && !PATH.map(([x, y]) => getCell(s, x, y, 0)).some(c => c && c.key === 'NaCl'));
+  s = mk(722); s.autoPri = 'mega'; s.round = CFG.MEGA_ROUND - 1; for (let k = 0; k < 3; k++) mset(s, k, 'Fe', 5);
+  t('메가 옵션: MEGA_ROUND 이전엔 안 함', (autoPlay(s, 4), s.megas.length === 0));
+}
+function slimeCountOf(s) { return s.cells.flat(2).filter(Boolean).length; }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

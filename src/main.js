@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.76.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.77.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -316,6 +316,7 @@ function drawBoard() {
       if (art.label) pixelText(ctx, art.label, X + cw / 2, art.rect.y + art.rect.h * 0.86, Math.round(Math.min(cw, ch) * (art.label.length > 3 ? 0.14 : art.label.length > 2 ? 0.16 : 0.19)), '#ffffff');
       lvTag(ctx, sl, X, Y + stripH + 2);
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + stripH + 16, 10, '#c27bff', 'right');
+      if (sl.inv > ui.g.tick) pixelText(ctx, '무적', X + cw - 6, Y + stripH + 28, 10, '#7fd4ff', 'right');   // v2.77.0 지급 무적
       hpBar(ctx, X + 8, Y + ch - 8, cw - 16, sl.hp / sl.maxhp, '#6be08a');
       ctx.fillStyle = 'rgba(58,36,46,0.95)'; roundRect(ctx, sx, sy, sw, stripH, 6); ctx.fill();
       const frozen = !!(gb.st.freeze && gb.st.freeze.t > 0), mo = motion(gb, 'trapped');
@@ -335,6 +336,7 @@ function drawBoard() {
       lvTag(ctx, sl, X, Y);
       attrIcons(ctx, sl, X, Y, cw);
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + 14, 10, '#c27bff', 'right');
+      if (sl.inv > ui.g.tick) pixelText(ctx, '무적', X + cw - 6, Y + 26, 10, '#7fd4ff', 'right');   // v2.77.0 지급 무적
       hpBar(ctx, X + 8, Y + ch - 8, cw - 16, sl.hp / sl.maxhp, '#6be08a');
     } else if (trapped.length) {
       // 메가 구역 안에 갇힌 고블린
@@ -466,8 +468,8 @@ function renderHud() {
   $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
   $('rbShop').disabled = g.phase === 'over' || g.phase === 'won';   // v2.62.0 레이드 중 상점
   // v2.46.0 조합 버튼 하나로 조합 · 메가 (메가는 Lv5 같은 슬라임 3개 선택 시 자동 판별) · 자동(전부) 중에는 '메가우선' 켜기/끄기
-  $('bCombo').textContent = fullAuto() ? '메가우선' : ui.combo ? '조합 실행' : '조합';
-  $('bCombo').classList.toggle('on', fullAuto() ? !!g.megaFirst : ui.combo);
+  $('bCombo').textContent = ui.combo ? '조합 실행' : '조합';   // v2.77.0 자동 중에도 직접 조합 가능 (메가우선 토글 폐지)
+  $('bCombo').classList.toggle('on', ui.combo);
   $('bSpeed').textContent = `×${ui.speed}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
@@ -655,8 +657,6 @@ function megaOfList(g, list) {
   return { key: sl[0].key, name: sl[0].name, label: sl[0].label };
 }
 $('bCombo').onclick = () => {
-  // 자동(전부) 중에는 '메가 우선' 켜기/끄기 (조합보다 메가를 먼저 만듦)
-  if (fullAuto()) { ui.g.megaFirst = !ui.g.megaFirst; ui.msg = ui.g.megaFirst ? '🤖 메가 우선 ON: Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다' : '🤖 메가 우선 OFF'; render(); return; }
   if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; ui.msg = ''; render(); return; }
   const list = ui.comboList.slice(), finish = () => { ui.combo = false; ui.comboList = []; ui.megaMode = false; render(); };
   if (!list.length) { finish(); return; }
@@ -677,6 +677,10 @@ $('bCombo').onclick = () => {
 // v2.43.0 겹치기 전용은 🫧 겹치기 이용권(💎, 상점)이 남아 있을 때만
 ui.auto = ({ '1': 1, '2': 2 })[lsGet('esd.auto')] || 0;
 const fullAuto = () => ui.auto === 1;
+// v2.77.0 ⚙ 설정 '자동 우선': 자동 ON일 때 겹치기 외에 자동으로 할 행동 (조합 / 메가). 나머지는 직접
+const AUTOPRI_CHOICES = [['combo', '조합'], ['mega', '메가']];
+const autoPri = () => lsGet('esd.autoPri') === 'mega' ? 'mega' : 'combo';
+const autoPriName = () => autoPri() === 'mega' ? '메가' : '조합';
 const passOn = () => isAdminNow() && mergePassLeft(PROF) > 0;
 // v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 자동 / 겹치기) — 새 판을 시작하거나 이어할 때 적용
 const SPEED_CHOICES = [1, 2, 3], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '자동'], ['2', '겹치기']];
@@ -696,6 +700,12 @@ const leftText = ms => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Ma
 function runAuto() {
   if (ui.auto === 2 && !passOn()) { ui.auto = 0; lsSet('esd.auto', '0'); ui.g.autoMergeOnly = false; ui.g.autoMode = false; ui.msg = '🫧 겹치기 이용권 시간이 끝났습니다. (🛒 상점에서 연장)'; return 0; }
   ui.g.autoMergeOnly = ui.auto === 2;
+  ui.g.autoPri = ui.auto === 1 ? autoPri() : null;
+  // 플레이어가 선택 중인 칸은 이번 틱 자동 행동에서 제외 (선택한 슬라임을 자동이 먼저 합치는 충돌 방지)
+  const lock = new Set();
+  if (ui.sel && ui.sel.t === 'c') lock.add(`${ui.sel.x},${ui.sel.y}`);
+  for (const c of ui.comboList || []) lock.add(`${c.x},${c.y}`);
+  ui.g.autoLock = lock;
   const done = autoPlay(ui.g);
   for (const d of done) {
     ui.msg = `🤖 ${d.msg}`;
@@ -709,7 +719,7 @@ $('bAuto').onclick = () => {
   if (!ui.auto) ui.g.autoMode = false;
   ui.g.autoMergeOnly = ui.auto === 2;
   ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
-  ui.msg = ui.auto === 1 ? (ui.g.megaFirst ? '🤖 자동 ON · 메가 우선: 조합보다 메가를 먼저 만듭니다' : '🤖 자동 ON: 배치 · 겹치기 · 조합 · 메가를 모두 자동으로 (한 번 더 누르면 겹치기 전용)')
+  ui.msg = ui.auto === 1 ? `🤖 자동 ON · ${autoPriName()} 우선: 겹치기 + ${autoPriName()}만 자동, ${autoPri() === 'mega' ? '조합' : '메가'}은(는) 직접 (⚙ 설정에서 변경)`
     : ui.auto === 2 ? `🫧 겹치기 전용 (이용권 ${leftText(mergePassLeft(PROF))} 남음): 배치 · 겹치기만 자동, 조합 · 메가는 직접` : `자동 OFF${passOn() ? '' : ' · 🫧 겹치기 전용은 🛒 상점 이용권 필요'}`;
   if (ui.auto) runAuto();
   render();
@@ -1203,6 +1213,9 @@ function showSettings(after = showHome) {
     <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
     <div class="setchips" id="sAuto">${autoChoices().map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
+    <h4 style="margin:16px 0 8px">🤖 자동 우선</h4>
+    <div class="setchips" id="sAutoPri">${AUTOPRI_CHOICES.map(([k, n]) => `<button class="btn sm ${k === autoPri() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
+    <p style="color:var(--sub);font-size:12px;margin:6px 0 0">자동이 켜져 있을 때 <b>겹치기</b>(같은 슬라임에 먼저 겹침) 외에 무엇을 자동으로 할지 고릅니다. <b>조합</b>: 촉매로 추천 맨 앞 조합을 자동 실행(메가 재료 Lv5 ×3은 보호) · <b>메가</b>: Lv5 같은 슬라임 3개가 모이면 자동 메가. 나머지(이동 · 선택한 조합)는 직접 할 수 있고, 판 진행 중에 바꾸면 다음 틱부터 적용됩니다.</p>
     <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.${isAdminNow() ? ` <b>겹치기</b>는 🛒 상점의 겹치기 이용권이 있을 때만 켜지고, 없으면 끔으로 시작합니다.${passOn() ? ` (이용권 ${leftText(mergePassLeft(PROF))} 남음)` : ''}` : ''}</p>
     ${ACC ? `<h4 style="margin:16px 0 8px">🗑 계정</h4>
     <div class="sndrow"><button class="btn sm" id="sDelAcc">🗑 계정 삭제</button></div>
@@ -1212,6 +1225,7 @@ function showSettings(after = showHome) {
   $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
   chips('sSpeed', 'esd.defSpeed');
   chips('sAuto', 'esd.defAuto');
+  chips('sAutoPri', 'esd.autoPri');
   $('sSnd').onclick = () => { setSound(!soundOn()); $('sSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('sVol').disabled = !soundOn(); sfx('click'); };
   $('sVol').oninput = () => setSound(true, +$('sVol').value / 100);
   $('sVol').onchange = () => sfx('merge');
@@ -1950,7 +1964,6 @@ function renderTut() {
     b.innerHTML = mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
       : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`;
     b.onclick = () => {
-      if (fullAuto()) { ui.msg = '자동 중에는 추천 조합을 쓸 수 없습니다. (겹치기 전용 모드에서는 가능)'; render(); return; }
       ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
       const r = mega ? makeMega(ui.g, c.list) : combine(ui.g, c.list); flash(r);
       if (r.ok && r.joke) discoverJoke(r.joke);

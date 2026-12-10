@@ -346,17 +346,28 @@ function dropElement(s) {
   return pool[Math.floor(s.rng() * pool.length)];
 }
 export const __dropForTest = s => dropElement(s);   // 테스트용
+// v2.77.0 Lv1 지급 무적: 지급으로 생긴 Lv1 슬라임은 INV_SPAWN 초(틱 단위, 전투 판정 2번) 동안 피해·포식을 받지 않는다
+const INV_SPAWN = 1.5;
+export const isInv = (s, t) => !!t && t.inv > s.tick;
 function addQueue(s) {
   const e = dropElement(s);
   if (s.autoField) {
     // 보스(고블린 왕·오우거·폭식)가 있는 칸에는 새 슬라임을 넣지 않는다: 보스가 같은 칸에서 새 슬라임과 끝없이 싸우며 멈추는 문제 (v2.15.5)
     // 일반 고블린 칸에는 그대로 떨어진다 (v2.15.6: 고블린이 필드를 덮으면 놓을 곳이 없어지는 문제 방지)
     const gobAt = new Set(s.goblins.filter(g => !g.dead && PATH[g.idx] && BOSS_INFO[g.type]).map(g => `${PATH[g.idx][0]},${PATH[g.idx][1]}`));
+    // v2.77.0 겹치기 우선: 자동 ON(겹치기 전용 제외)이면 필드의 같은 원소 슬라임(Lv5 미만, 경로 앞쪽 우선)에 먼저 겹친다
+    if (s.autoMode && !s.autoMergeOnly) {
+      for (const [x, y] of PATH) {
+        const c = s.cells[0][y][x];
+        if (c && c.kind === 'element' && c.key === e.sym && c.lv < CFG.MAX_LV) { c.lv += 1; recalc(c); s.fx.push({ k: 'drop', x, y }); computeCounts(s); return true; }
+      }
+    }
     const empty = [];
     for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (!s.cells[0][y][x] && !gobAt.has(`${x},${y}`)) empty.push([x, y]);
     if (empty.length && slimeCount(s) < CFG.CAP) {
       const [x, y] = empty[Math.floor(s.rng() * empty.length)];
       s.cells[0][y][x] = makeElement(s, e.sym);
+      s.cells[0][y][x].inv = s.tick + INV_SPAWN;
       s.fx.push({ k: 'drop', x, y });
       computeCounts(s);
       return true;
@@ -673,7 +684,9 @@ function bestAutoAction(s) {
   const foes = roundFoes(s), V = (sl, idx) => slimeValue(s, sl, foes) * posW(idx);
   const cells = [];
   for (const [i, [x, y]] of PATH.entries()) { const sl = s.cells[0][y][x]; cells.push({ x, y, z: 0, idx: i, sl }); }
-  const filled = cells.filter(c => c.sl), empty = cells.filter(c => !c.sl);
+  const lock = s.autoLock || null;                                // v2.77.0 플레이어가 선택 중인 칸은 자동이 건드리지 않음
+  const locked = c => !!lock && lock.has(`${c.x},${c.y}`);
+  const filled = cells.filter(c => c.sl && !locked(c)), empty = cells.filter(c => !c.sl);
   let best = null;
   const offer = (gain, run, msg) => { if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, run, msg }; };
   const levelUp = (sl, add) => { const c = { ...sl, lv: sl.lv + add, maxhp: 0 }; recalc(c); return c; };
@@ -695,7 +708,7 @@ function bestAutoAction(s) {
   }
   if (s.autoMergeOnly) return best;   // v2.42.3 겹치기 전용 자동: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
-  if (s.catalysts > 0) {
+  if (s.catalysts > 0 && !s.autoPri) {
     const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
     const tryList = list => {
       list.sort((p, q) => p.idx - q.idx);
@@ -723,7 +736,7 @@ function bestAutoAction(s) {
   }
   // 4) 메가: Lv5 같은 원소 3개 (가장 앞쪽 3개), 조합 슬라임은 동시에 1마리까지
   //    메가 우선(s.megaFirst): 만들 수 있으면 다른 행동보다 먼저
-  if (s.round >= CFG.MEGA_ROUND || s.tower) {
+  if (!s.autoPri && (s.round >= CFG.MEGA_ROUND || s.tower)) {
     if (s.megaFirst) { const m = megaCandidate(s, filled); if (m) return { gain: 1e9, run: () => makeMega(s, m.list), msg: `메가 우선: ${m.key}` }; }
     const by = {};
     for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || isComboMegaable(c.sl)) && megaAllowed(s, c.sl.key, c.sl.kind !== 'element')) (by[c.sl.key] ||= []).push(c);
@@ -742,13 +755,40 @@ function megaCandidate(s, filled) {
   for (const k in by) if (by[k].length >= 3) return { key: k, list: by[k].slice(0, 3).map(({ x, y, z }) => ({ x, y, z })) };
   return null;
 }
+// v2.77.0 조합 옵션: 촉매가 있으면 추천 목록(craftable) 맨 앞의 조합(메가 제외)을 실행.
+//   Lv5 같은 슬라임 3개(메가 준비)는 재료로 쓰지 않고, 플레이어가 선택 중인 칸(autoLock)도 건드리지 않는다
+function comboAction(s) {
+  if (s.catalysts < 1) return null;
+  const lock = s.autoLock;
+  const protect = new Set();
+  const lv5 = {};
+  for (const [x, y] of PATH) { const c = s.cells[0][y][x]; if (c && c.lv === CFG.MAX_LV && (c.kind === 'element' || isComboMegaable(c))) (lv5[c.key] ||= []).push(`${x},${y}`); }
+  for (const k in lv5) if (lv5[k].length >= 3) lv5[k].forEach(v => protect.add(v));
+  for (const c of craftable(s)) {
+    if (c.type === 'mega') continue;
+    if (c.list.some(({ x, y }) => protect.has(`${x},${y}`) || (lock && lock.has(`${x},${y}`)))) continue;
+    return { run: () => combine(s, c.list.map(({ x, y, z }) => ({ x, y, z }))), msg: `자동 조합: ${c.recipe.label}` };
+  }
+  return null;
+}
+// 메가 옵션: Lv5 같은 슬라임 3개가 모이면 자동 메가 (조합은 하지 않음)
+function megaAction(s) {
+  if (!(s.round >= CFG.MEGA_ROUND || s.tower)) return null;
+  const lock = s.autoLock, filled = [];
+  for (const [i, [x, y]] of PATH.entries()) { const sl = s.cells[0][y][x]; if (sl && !(lock && lock.has(`${x},${y}`))) filled.push({ x, y, z: 0, idx: i, sl }); }
+  const m = megaCandidate(s, filled);
+  return m ? { run: () => makeMega(s, m.list), msg: `자동 메가: ${m.key}` } : null;
+}
 // 한 번 호출에 최대 maxActions번, 이득이 있는 행동이 없을 때까지 실행. 실행한 행동 결과 목록 반환
+//   s.autoPri: 'combo' | 'mega' (v2.77.0, 겹치기 + 선택한 한 가지만 자동) · 없으면 기존 전체 자동 AI
 export function autoPlay(s, maxActions = 4) {
   const done = [];
   s.autoMode = true;                                          // 자동 모드: 보이는 층만 운용
   if (s.phase === 'over' || s.phase === 'won') return done;
   for (let k = 0; k < maxActions; k++) {
-    const a = bestAutoAction(s); if (!a) break;
+    let a = bestAutoAction(s);                                // 겹치기(및 기존 AI)
+    if (!a && !s.autoMergeOnly) a = s.autoPri === 'combo' ? comboAction(s) : s.autoPri === 'mega' ? megaAction(s) : null;
+    if (!a) break;
     const r = a.run(); if (!r || !r.ok) break;
     done.push({ msg: r.msg || a.msg, joke: r.joke || null });
     s.autoRounds.add(s.round);
@@ -1028,6 +1068,7 @@ function raidPattern(s) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = px + dx, y = py + dy; if (x < 0 || y < 0 || x >= CFG.W || y >= CFG.H) continue;
       for (const t of columnSlimes(s, x, y)) {
+        if (isInv(s, t)) continue;
         const d = Math.max(1, Math.round(gatk * CFG.RAID_OGRE_SPLASH - t.def)); t.hp -= d; n++;
         s.fx.push({ k: 'slimeHit', x, y, v: d });
         if (t.hp <= 0) removeSlime(s, t); else t.sealed = Math.max(t.sealed || 0, CFG.RAID_OGRE_SEAL);
@@ -1065,7 +1106,7 @@ function moveGoblin(s, g) {
     const [x, y] = PATH[ni];
     if (trapAt(s, x, y) && !pitOcc(s, ni, g) && !g.broke?.[ni]) {
       if (g.evade > 0 && !columnSlimes(s, x, y).some(c => c.fx?.seeAll)) { g.evade--; continue; }   // 스스슥: 회피 무시
-      if (g.eatLv) { const top = columnSlimes(s, x, y)[0]; if (top && (top.lv || 0) <= g.eatLv) { eatSlime(s, g, top); if (!trapAt(s, x, y)) continue; } }
+      if (g.eatLv) { const top = columnSlimes(s, x, y)[0]; if (top && !isInv(s, top) && (top.lv || 0) <= g.eatLv) { eatSlime(s, g, top); if (!trapAt(s, x, y)) continue; } }
       if (g.lv5Only && !megaAt(s, x, y) && (columnSlimes(s, x, y)[0]?.lv || 0) < CFG.MAX_LV) { stompBy(s, g, x, y); if (g.dead) return; continue; }
       g.pit = true; s.fx.push({ k: 'fall', idx: ni }); break;
     }
@@ -1088,6 +1129,7 @@ function eatSlime(s, g, sl) {
 function stompBy(s, g, x, y) {
   // 오우거: Lv1~4 슬라임 칸은 갇히지 않고 밟고 지나간다. 슬라임은 오우거에게 피해를 주지 못하고, 오우거는 툭 치고(GIANT_TAP) 계속 걷는다
   const top = columnSlimes(s, x, y)[0]; if (!top) return;
+  if (isInv(s, top)) { s.fx.push({ k: 'block', idx: g.idx }, { k: 'stomp', idx: g.idx }); return; }
   const d = Math.max(1, Math.round(g.atk * CFG.GIANT_TAP * auraOf(s, g).atk * g.atkBuff - top.def));
   top.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' }, { k: 'stomp', idx: g.idx });
   if (top.hp <= 0) { removeSlime(s, top); say(s, `${top.label} 슬라임이 오우거에게 밟혔습니다.`); }
@@ -1097,6 +1139,7 @@ function stompBy(s, g, x, y) {
 // v2.64.0 티타늄 방어 효과: 슬라임이 받는 피해 (무적 · 회피 · 피해 감소 · 반사). 0 = 막음
 function hitSlime(s, g, t, raw, ranged = false) {
   const f = t.fx || {};
+  if (isInv(s, t)) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
   if (f.invuln && s.tick % f.invuln.every < f.invuln.dur) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
   if (f.dodge && s.rng() < f.dodge) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
   const th = (ranged && f.thornsRanged) || f.thorns;
@@ -1159,6 +1202,7 @@ function fight(s, g, x, y) {
       if (!g.megaMul) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const sx = x + dx, sy = y + dy; if (sx < 0 || sy < 0 || sx >= CFG.W || sy >= CFG.H) continue;
         for (const t of columnSlimes(s, sx, sy)) {
+          if (isInv(s, t)) continue;
           const d2 = Math.max(1, Math.round(gatk * CFG.GIANT_STOMP_SPLASH - t.def));
           t.hp -= d2; s.fx.push({ k: 'slimeHit', x: sx, y: sy, v: d2 });
           if (t.hp <= 0 && (dx || dy)) { removeSlime(s, t); say(s, `${t.label} 슬라임이 짓밟기 충격파에 쓰러졌습니다.`); } // 가운데 칸은 아래 공통 처리
@@ -1398,3 +1442,4 @@ export function step(s) {
     say(s, `${s.tower ? `탑 ${s.round - 1}층` : `라운드 ${s.round - 1}`} 클리어! 골드 +${g0}, 촉매 +${s.mods.catPerRound}`);
   }
 }
+export const __addQueueForTest = addQueue, __hitSlimeForTest = hitSlime;   // 테스트용
