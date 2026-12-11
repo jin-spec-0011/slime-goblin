@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.92.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.92.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1604,16 +1604,16 @@ function showIntro(after = showHome) {
 const introImg = k => `<img src="assets/slime_${k}.png" alt="">`;
 function introDemo(n) {
   const cells5 = '<div class="idgrid r5"><i></i><i></i><i></i><i></i><i></i></div>';
-  if (n === 1) return { title: '같은 슬라임 두 마리를 합쳐요', html: `<div class="idemo s5 d1">${cells5}<div class="ids a">${introImg('H')}<i class="lv lv1">Lv1</i><i class="lv lv2">Lv2</i></div><div class="ids b">${introImg('H')}<i class="lv">Lv1</i></div><span class="hand">👆</span></div>`,
+  if (n === 1) return { title: '같은 슬라임 두 마리를 합쳐요', html: `<div class="idemo s5 d1">${cells5}<div class="ids a">${introImg('H')}<i class="lv lv1">Lv1/5</i><i class="lv lv2">Lv2/5</i></div><div class="ids b">${introImg('H')}<i class="lv">Lv1/5</i></div><span class="hand">👆</span></div>`,
     steps: ['<b>같은 슬라임</b> 두 마리를 찾아요', '한 마리를 <b>끌어서</b> 다른 한 마리 위에 놓아요', '합쳐져서 <b>Lv이 1 올라요</b> (3번 하면 클리어)'] };
   if (n === 2) return { title: '촉매로 다른 슬라임을 조합해요', html: `<div class="idemo s5 d2">${cells5}<div class="ids p">${introImg('H')}</div><div class="ids q">${introImg('H')}</div><div class="ids r">${introImg('O')}</div><div class="ids res">${introImg('H2O')}</div><span class="tag">🧪 촉매 -1</span></div>`,
     steps: ['아래 <b>[추천 조합]</b>에서 만들 수 있는 조합을 봐요', '예: <b>H + H + O</b> → 눌러서 조합해요', '<b>H₂O(물)</b> 슬라임이 생겨요 (2번 하면 클리어)'] };
-  return { title: 'Lv5 슬라임 3마리로 메가를 만들어요', html: `<div class="idemo s3 d3"><div class="idgrid r3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="zone"></div><div class="ids m1">${introImg('Fe')}<i class="lv">Lv5</i></div><div class="ids m2">${introImg('Fe')}<i class="lv">Lv5</i></div><div class="ids m3">${introImg('Fe')}<i class="lv">Lv5</i></div><div class="ids mega">${introImg('Fe')}</div></div>`,
+  return { title: 'Lv5 슬라임 3마리로 메가를 만들어요', html: `<div class="idemo s3 d3"><div class="idgrid r3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="zone"></div><div class="ids m1">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids m2">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids m3">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids mega">${introImg('Fe')}</div></div>`,
     steps: ['<b>🛒 상점</b>에서 Lv5 슬라임을 3번 받아요 (무료)', '<b>[조합]</b> → 3마리를 차례로 탭 → 다시 <b>[조합]</b>', '<b>3×3 구역</b>을 지키는 메가가 생겨요 (1마리면 클리어)'] };
 }
 function showIntroStage(n, onGo) {
   const c = INTRO_STAGES[n - 1], d = introDemo(n);
-  showModal(`🌱 ${c.name}`, `<p style="margin:2px 0 0"><b>${d.title}</b></p>${d.html}<ol class="idcaps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol><p style="color:var(--sub);font-size:12px;margin:4px 0 0">목표: ${escHtml(c.goalText.join(' · '))} · 위 예시가 반복 재생됩니다.</p>`,
+  showModal(`🌱 ${c.name}`, `<p style="margin:2px 0 0"><b>${d.title}</b></p>${d.html}<div class="maxlv">⭐ 슬라임 <b>최대 레벨은 Lv5</b>입니다. ${n === 1 ? 'Lv5가 되면 더 합쳐지지 않아요.' : n === 2 ? '조합으로 만든 슬라임도 최대 Lv5까지 키울 수 있어요.' : 'Lv5끼리 3마리를 모으면 메가가 됩니다.'}</div><ol class="idcaps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol><p style="color:var(--sub);font-size:12px;margin:4px 0 0">목표: ${escHtml(c.goalText.join(' · '))} · 위 예시가 반복 재생됩니다.</p>`,
     { okText: '시작! 따라 해볼게요', onOk: () => { closeModal(); if (onGo) onGo(); } });
 }
 function newIntro(n, retry = false) {
@@ -2265,7 +2265,7 @@ function introCoach(g) {
   if (k === 'merge') {
     let best = null;
     for (const a of all) for (const b of all) if (a !== b && a.c.key === b.c.key && a.c.lv === b.c.lv && a.c.kind === 'element' && (!best || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < best[2])) best = [a, b, Math.abs(a.x - b.x) + Math.abs(a.y - b.y)];
-    if (best) { cells.push({ x: best[0].x, y: best[0].y }, { x: best[1].x, y: best[1].y }); text = '👆 깜빡이는 한 마리를 끌어 다른 한 마리 위에 놓으세요 (두 번 탭도 OK)'; }
+    if (best) { cells.push({ x: best[0].x, y: best[0].y }, { x: best[1].x, y: best[1].y }); text = '👆 깜빡이는 한 마리를 끌어 다른 한 마리 위에 놓으세요 (두 번 탭도 OK · 최대 Lv5)'; }
     else text = '⏳ 같은 슬라임 두 마리가 나올 때까지 잠깐 기다리세요';
   } else if (k === 'combo') {
     const L = craftable(g).filter(c => c.type !== 'mega');

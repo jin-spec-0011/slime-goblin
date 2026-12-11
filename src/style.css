@@ -880,3 +880,5 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 @keyframes d3c { 0%, 30% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(-100%, 100%); opacity: 1; } 51%, 100% { transform: translate(-100%, 100%); opacity: 0; } }
 @keyframes d3m { 0%, 50% { opacity: 0; transform: scale(.5); } 62% { opacity: 1; transform: scale(2.9); } 100% { opacity: 1; transform: scale(2.7); } }
 @keyframes d3z { 0%, 50% { opacity: 0; } 62%, 100% { opacity: 1; } }
+.maxlv { margin: 4px 0; padding: 5px 8px; border-radius: 8px; background: #3a2f12; border: 1px solid #ffd34d; color: #ffe9a6; font-size: 13px; line-height: 1.4; }
+.lv { white-space: nowrap; }
