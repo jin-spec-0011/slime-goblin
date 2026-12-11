@@ -1796,6 +1796,9 @@ for (const c of CHAPTERS) {
   t('v2.90.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.90.2 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.90.2' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.91.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.91.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.92.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.92.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8'), js = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    t('v2.92.0 입문 팝업: 3단계 예시 애니메이션 · 시작 시 팝업 · 재도전은 생략', ['d1', 'd2', 'd3'].every(k => css.includes('.' + k + ' ')) && /showIntroStage\(n\)/.test(js) && /newIntro\(n, true\)/.test(js)); }
   { const pl = { mods: {}, deck: ['Fe', 'Ca', 'F', 'Na'] }; const dps = ENG.tankDps(pl.mods, pl.deck);
     const hpOf = sc => { const g = createGame(3, { chapter: 5, raid: 'giant', mods: pl.mods, deck: pl.deck, raidScale: sc }); g.prepLeft = 1; let n = 0, b; while (!(b = g.goblins.find(o => o.type === 'giant')) && n++ < 400) step(g); return b?.maxhp; };
     t('v2.91.0 탱커 딜량 > 0', dps > 0);

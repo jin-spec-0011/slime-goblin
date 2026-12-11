@@ -833,3 +833,50 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .attchip small { font-size: 11px; } .attchip span { font-size: 11px; color: var(--sub); }
 .attchip.can { border-color: #ffd34d; box-shadow: 0 0 8px rgba(255,211,77,.6); } .attchip.can span { color: #ffd34d; font-weight: 700; }
 .attchip.done { opacity: .5; }
+
+/* v2.92.0 입문 코스 단계 팝업: 예시 상황 애니메이션 (6초 반복) */
+.idemo { position: relative; width: 100%; max-width: 330px; margin: 6px auto 8px; background: #141b2b; border: 1px solid #2b3550; border-radius: 10px; overflow: hidden; }
+.idgrid { display: grid; gap: 2px; padding: 2px; }
+.idgrid.r5 { grid-template-columns: repeat(5, 1fr); aspect-ratio: 5 / 1; }
+.idgrid.r3 { grid-template-columns: repeat(3, 1fr); aspect-ratio: 1 / 1; max-width: 60%; margin: 0 auto; }
+.idgrid i { background: #1f2a3d; border-radius: 6px; }
+.ids { position: absolute; display: flex; align-items: center; justify-content: center; }
+.ids img { width: 100%; height: 100%; object-fit: contain; }
+.idemo.s5 .ids { width: 20%; height: 100%; top: 0; padding: 3px; box-sizing: border-box; }
+.idemo.s5 { aspect-ratio: 5 / 1; }
+.idemo.s3 { aspect-ratio: 5 / 3; }
+.idemo.s3 .idgrid.r3 { position: absolute; left: 20%; top: 0; width: 60%; max-width: none; height: 100%; aspect-ratio: auto; box-sizing: border-box; }
+.idemo.s3 .ids { width: 20%; height: 33.3%; padding: 2px; box-sizing: border-box; }
+.lv { position: absolute; right: 2px; bottom: 0; font-style: normal; font-size: 10px; font-weight: 700; color: #ffd34d; background: rgba(0,0,0,.65); border-radius: 6px; padding: 0 3px; }
+.hand { position: absolute; font-size: 18px; z-index: 3; pointer-events: none; }
+.idcaps { margin: 4px 0 2px; padding: 0; list-style: none; counter-reset: c; }
+.idcaps li { counter-increment: c; position: relative; padding: 4px 8px 4px 28px; margin: 3px 0; border-radius: 8px; background: #1b2233; border: 1px solid #2b3550; font-size: 13px; line-height: 1.4; animation: idcap 6s infinite; }
+.idcaps li::before { content: counter(c); position: absolute; left: 6px; top: 4px; width: 17px; height: 17px; line-height: 17px; text-align: center; border-radius: 50%; background: #3a557f; font-size: 11px; font-weight: 700; }
+.idcaps li:nth-child(2) { animation-delay: 2s; } .idcaps li:nth-child(3) { animation-delay: 4s; }
+@keyframes idcap { 0%, 33% { border-color: #ffd34d; background: #2a3550; } 34%, 100% { border-color: #2b3550; background: #1b2233; } }
+/* 1단계: 같은 슬라임 두 마리 → 레벨업 */
+.d1 .a { left: 20%; } .d1 .b { left: 60%; animation: d1b 6s infinite; }
+.d1 .a .lv2 { animation: d1lv2 6s infinite; } .d1 .a .lv1 { animation: d1lv1 6s infinite; } .d1 .a { animation: d1a 6s infinite; }
+.d1 .hand { left: 62%; top: 30%; animation: d1h 6s infinite; }
+@keyframes d1b { 0%, 25% { transform: translateX(0); opacity: 1; } 55% { transform: translateX(-200%); opacity: 1; } 56%, 100% { transform: translateX(-200%); opacity: 0; } }
+@keyframes d1h { 0%, 25% { transform: translate(0, 0); opacity: 1; } 55% { transform: translate(-200%, 0); opacity: 1; } 70%, 100% { transform: translate(-200%, 0); opacity: 0; } }
+@keyframes d1a { 0%, 55% { transform: scale(1); } 65% { transform: scale(1.35); } 80%, 100% { transform: scale(1.12); } }
+@keyframes d1lv1 { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+@keyframes d1lv2 { 0%, 55% { opacity: 0; } 56%, 100% { opacity: 1; } }
+/* 2단계: H + H + O → H₂O */
+.d2 .p { left: 0; animation: d2p 6s infinite; } .d2 .q { left: 20%; animation: d2q 6s infinite; } .d2 .r { left: 40%; animation: d2r 6s infinite; }
+.d2 .res { left: 20%; opacity: 0; animation: d2res 6s infinite; }
+.d2 .tag { position: absolute; right: 6px; top: 6px; font-size: 11px; color: #9be0ff; animation: d2res 6s infinite; opacity: 0; }
+@keyframes d2p { 0%, 30% { transform: translateX(0); opacity: 1; } 50% { transform: translateX(100%); opacity: 1; } 51%, 100% { transform: translateX(100%); opacity: 0; } }
+@keyframes d2q { 0%, 30% { opacity: 1; } 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
+@keyframes d2r { 0%, 30% { transform: translateX(0); opacity: 1; } 50% { transform: translateX(-100%); opacity: 1; } 51%, 100% { transform: translateX(-100%); opacity: 0; } }
+@keyframes d2res { 0%, 50% { opacity: 0; transform: scale(.5); } 62% { opacity: 1; transform: scale(1.35); } 75%, 100% { opacity: 1; transform: scale(1.1); } }
+/* 3단계: Lv5 같은 슬라임 3마리 → 메가 (3×3 구역) */
+.d3 .m1 { left: 20%; top: 0; animation: d3a 6s infinite; } .d3 .m2 { left: 40%; top: 0; animation: d3b 6s infinite; } .d3 .m3 { left: 60%; top: 0; animation: d3c 6s infinite; }
+.d3 .mega { left: 40%; top: 33.3%; width: 20%; height: 33.3%; opacity: 0; animation: d3m 6s infinite; }
+.d3 .zone { position: absolute; left: 20%; top: 0; width: 60%; height: 100%; border: 2px dashed #ffd34d; border-radius: 8px; box-sizing: border-box; opacity: 0; animation: d3z 6s infinite; }
+@keyframes d3a { 0%, 30% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(100%, 100%); opacity: 1; } 51%, 100% { transform: translate(100%, 100%); opacity: 0; } }
+@keyframes d3b { 0%, 30% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(0, 100%); opacity: 1; } 51%, 100% { transform: translate(0, 100%); opacity: 0; } }
+@keyframes d3c { 0%, 30% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(-100%, 100%); opacity: 1; } 51%, 100% { transform: translate(-100%, 100%); opacity: 0; } }
+@keyframes d3m { 0%, 50% { opacity: 0; transform: scale(.5); } 62% { opacity: 1; transform: scale(2.9); } 100% { opacity: 1; transform: scale(2.7); } }
+@keyframes d3z { 0%, 50% { opacity: 0; } 62%, 100% { opacity: 1; } }

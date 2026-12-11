@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.91.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.92.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1600,12 +1600,29 @@ function showIntro(after = showHome) {
   showModal('🌱 입문 코스', `<p style="color:var(--sub)">5×5 판의 일부만 쓰는 연습 판입니다. 골드 · 촉매는 <b>무제한 무료</b>이며 챕터 기록에는 영향이 없습니다. 3단계를 클리어하면 <b>히든 슬라임</b>을 드립니다.</p>${rows}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-intro]').forEach(b => { b.onclick = () => { closeModal(); newIntro(+b.dataset.intro); }; });
 }
-function newIntro(n) {
+// v2.92.0 입문 코스 단계 팝업: 예시 상황을 애니메이션으로 보여주고 3단계로 따라 하게 함
+const introImg = k => `<img src="assets/slime_${k}.png" alt="">`;
+function introDemo(n) {
+  const cells5 = '<div class="idgrid r5"><i></i><i></i><i></i><i></i><i></i></div>';
+  if (n === 1) return { title: '같은 슬라임 두 마리를 합쳐요', html: `<div class="idemo s5 d1">${cells5}<div class="ids a">${introImg('H')}<i class="lv lv1">Lv1</i><i class="lv lv2">Lv2</i></div><div class="ids b">${introImg('H')}<i class="lv">Lv1</i></div><span class="hand">👆</span></div>`,
+    steps: ['<b>같은 슬라임</b> 두 마리를 찾아요', '한 마리를 <b>끌어서</b> 다른 한 마리 위에 놓아요', '합쳐져서 <b>Lv이 1 올라요</b> (3번 하면 클리어)'] };
+  if (n === 2) return { title: '촉매로 다른 슬라임을 조합해요', html: `<div class="idemo s5 d2">${cells5}<div class="ids p">${introImg('H')}</div><div class="ids q">${introImg('H')}</div><div class="ids r">${introImg('O')}</div><div class="ids res">${introImg('H2O')}</div><span class="tag">🧪 촉매 -1</span></div>`,
+    steps: ['아래 <b>[추천 조합]</b>에서 만들 수 있는 조합을 봐요', '예: <b>H + H + O</b> → 눌러서 조합해요', '<b>H₂O(물)</b> 슬라임이 생겨요 (2번 하면 클리어)'] };
+  return { title: 'Lv5 슬라임 3마리로 메가를 만들어요', html: `<div class="idemo s3 d3"><div class="idgrid r3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="zone"></div><div class="ids m1">${introImg('Fe')}<i class="lv">Lv5</i></div><div class="ids m2">${introImg('Fe')}<i class="lv">Lv5</i></div><div class="ids m3">${introImg('Fe')}<i class="lv">Lv5</i></div><div class="ids mega">${introImg('Fe')}</div></div>`,
+    steps: ['<b>🛒 상점</b>에서 Lv5 슬라임을 3번 받아요 (무료)', '<b>[조합]</b> → 3마리를 차례로 탭 → 다시 <b>[조합]</b>', '<b>3×3 구역</b>을 지키는 메가가 생겨요 (1마리면 클리어)'] };
+}
+function showIntroStage(n, onGo) {
+  const c = INTRO_STAGES[n - 1], d = introDemo(n);
+  showModal(`🌱 ${c.name}`, `<p style="margin:2px 0 0"><b>${d.title}</b></p>${d.html}<ol class="idcaps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol><p style="color:var(--sub);font-size:12px;margin:4px 0 0">목표: ${escHtml(c.goalText.join(' · '))} · 위 예시가 반복 재생됩니다.</p>`,
+    { okText: '시작! 따라 해볼게요', onOk: () => { closeModal(); if (onGo) onGo(); } });
+}
+function newIntro(n, retry = false) {
   ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { intro: n, mods: {}, knownJokes: [] });
   ui.commitGold = 0; ui.commitCrys = 0;
   resetUi(); applyPlayDefaults(); ui.auto = 0; ui.g.autoMode = false; ui.speed = 1;   // 입문은 직접 조작
   ui.msg = `🌱 ${ui.g.ch.name}: ${ui.g.ch.learn}`; ui.msgAt = performance.now();
   render();
+  if (!retry) showIntroStage(n);   // v2.92.0 단계 시작 팝업 (같은 단계 재도전은 생략)
 }
 function introEnd(g) {
   const won = g.phase === 'won', n = g.intro, nxt = INTRO_STAGES[n];
@@ -1619,7 +1636,7 @@ function introEnd(g) {
   const body = won ? `<p>🎉 <b>${escHtml(g.ch.name)}</b> 클리어! 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>${rewardHtml}${nxt ? `<p style="color:var(--sub)">다음: ${escHtml(nxt.name)} — ${escHtml(nxt.learn)}</p>` : '<p>입문 코스를 모두 마쳤습니다. 이제 ⚔ 챕터에 도전해 보세요!</p>'}`
     : `<p>거점이 함락되었습니다. 입문 코스는 몇 번이든 다시 해도 괜찮아요.</p><p style="color:var(--sub)">${escHtml(g.ch.learn)}</p>`;
   showModal(won ? '입문 클리어!' : '다시 해볼까요?', body,
-    { okText: won && nxt ? `다음 · ${nxt.name}` : won ? '🏠 홈' : '🔁 다시 시도', onOk: () => { if (won && nxt) newIntro(n + 1); else if (won) showHome(); else newIntro(n); }, altText: won ? '🔁 다시 하기' : '🏠 홈', onAlt: () => { if (won) newIntro(n); else showHome(); } });
+    { okText: won && nxt ? `다음 · ${nxt.name}` : won ? '🏠 홈' : '🔁 다시 시도', onOk: () => { if (won && nxt) newIntro(n + 1); else if (won) showHome(); else newIntro(n, true); }, altText: won ? '🔁 다시 하기' : '🏠 홈', onAlt: () => { if (won) newIntro(n, true); else showHome(); } });
 }
 function showChapterSelect() {
   const open = unlocked();
