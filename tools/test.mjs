@@ -1168,7 +1168,7 @@ for (const c of CHAPTERS) {
 // v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
 {
   const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
-  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 59종 · 그림 파일 있음', JOKES.length === 59 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 64종 (방벽 5종 포함) · 그림 파일 있음', JOKES.length === 64 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
   { const SI = ['Si', 'SiO2', 'SiC', 'Si3N4', 'Si_FIRE', 'Si_ELEC', 'Si_POISON', 'SIPU', 'SISOL', 'SILICONE'], HINT = ['SIPU', 'SISOL', 'SILICONE'];
     t('v2.76.0 규소 10종 그림 + 비밀 족보 3종 실루엣 그림', SI.every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))) && HINT.every(k => existsSync(new URL(`../assets/hint/slime_${k}.png`, import.meta.url))));
     const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
@@ -1740,7 +1740,7 @@ for (const c of CHAPTERS) {
   { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const sl = s.cells[0][PATH[0][1]][PATH[0][0]]; t('v2.82.0 필살기를 써도 슬라임은 남아 있음 (소모 없음)', !!sl && sl.key === 'UFO' && !ENG.ultReady(s, sl)); }
   { const keys = Object.keys(ULT_ASSIGN), cnt = {}; for (const v of Object.values(ULT_ASSIGN)) cnt[v] = (cnt[v] || 0) + 1;
     t('v2.82.1 히든 슬라임 59종 전부 필살기 배정 (누락 · 중복 · 없는 슬라임 없음)', keys.length === JOKES.length && JOKES.every(j => ULT_ASSIGN[j.key]) && new Set(keys).size === keys.length);
-    t('v2.82.1 유형별 배정 수: 후퇴4 혼란5 정지6 폭발7 구조7 가속5 방벽8 약화6 증폭8 보너스3', ['retreat:4', 'confuse:5', 'freeze:6', 'blast:7', 'rescue:7', 'haste:5', 'barrier:8', 'weaken:6', 'amp:8', 'bonus:3'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
+    t('v2.82.1 유형별 배정 수: 후퇴4 혼란5 정지6 폭발7 구조7 가속5 방벽12 약화7 증폭8 보너스3', ['retreat:4', 'confuse:5', 'freeze:6', 'blast:7', 'rescue:7', 'haste:5', 'barrier:12', 'weaken:7', 'amp:8', 'bonus:3'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
   { const run = key => { const s = mkG(); const a = jk(s, key, 3), nb = jk(s, 'UFO', 2); nb.hp = nb.maxhp * 0.5; const hp0 = nb.hp, a0 = a.hp; const gb = gob(s, 3); gb.atk = 80; gb.pit = true; gb.idx = 3; step(s); return { nbGain: nb.hp - hp0, aLoss: a0 - a.hp }; };
     const oz = run('OZONE'), ctl = run('UFO');
     t('v2.96.0 오존수 세정: 받는 피해 일부가 주변 슬라임 치유로 변환 (자신은 피해 감소 · 이웃은 회복)', oz.nbGain > ctl.nbGain && oz.aLoss < ctl.aLoss); }
@@ -1892,6 +1892,26 @@ for (const c of CHAPTERS) {
       const rg = createGame(3, { raid: 'king', mods: { pitMega: 25 }, knownJokes: [] }); t('v2.100.0 레이드는 구덩이 확장 제외', (rg.mods.pitMega || 0) === 25 && ENG.__pitCellsForTest(rg) === 0 && ENG.__pitCellsForTest(createGame(3, { mods: { pitMega: 25 }, knownJokes: [] })) === 25);
     }
     t('v2.99.0 기본값은 꺼짐 (CFG.PIT_MEGA 0)', CFG.PIT_MEGA === 0 && (cg(1).mods.pitMega ?? 0) === 0); }
+  { // v2.101.0 방벽 슬라임 5종
+    const J = (s, key, x, y) => ENG.__putJokeForTest(s, key, x, y, 1);
+    const { ULT_ASSIGN } = await import('../src/data.js');
+    const defs = ['BARB', 'CONC', 'BULK', 'BWALL', 'GATE'].map(k => JOKES.find(j => j.key === k));
+    t('v2.101.0 방벽 5종 등록 · 그림 · 힌트 그림 · 필살기 배정', defs.every(j => j && ULT_ASSIGN[j.key] && existsSync(new URL(`../assets/slime_${j.key}.png`, import.meta.url)) && existsSync(new URL(`../assets/hint/slime_${j.key}.png`, import.meta.url))));
+    t('v2.101.0 방벽 레시피는 서로 · 기존과 겹치지 않음', (() => { const sig = n => Object.entries(n).sort().map(([k, v]) => k + v).join(','); const all = JOKES.map(j => sig(j.need)); return new Set(all).size === all.length; })());
+    const mkShare = withConc => { const s = cg(21); s.round = 1; put(s, 'H', 2, 2, 0); if (withConc) J(s, 'CONC', 3, 2); const h = getCell(s, 2, 2, 0); h.maxhp = h.hp = 1e6; h.def = 0; h.status = [];
+      const c = withConc ? getCell(s, 3, 2, 0) : null; if (c) { c.maxhp = c.hp = 1e6; c.def = 0; }
+      const idx = PATH.findIndex(q => q[0] === 2 && q[1] === 2); const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1e12; g.atk = 1000; g.idx = idx; g.pit = true; g.pl = 's'; g.hold = 0; s.goblins = [g]; s.queue = []; s.phase = 'run'; s.spawnList = []; s.dropAcc = -1e9; h.atk = 0;
+      step(s); return { h, c, loss: 1e6 - h.hp, cLoss: c ? 1e6 - c.hp : 0 }; };
+    const sA = mkShare(false), sB = mkShare(true);
+    t('v2.101.0 콘크리트: 이웃이 받는 피해의 25%를 대신 받는다', sA.loss > 0 && sB.cLoss > 0 && Math.abs(sB.cLoss / sA.loss - 0.25) < 0.03 && Math.abs((sB.loss + sB.cLoss) - sA.loss) <= 2);
+    { const s = cg(22); put(s, 'H', 2, 2, 0); const h = getCell(s, 2, 2, 0); const b = J(s, 'BULK', 3, 2); s.tick = 100;
+      h.hp = 0; const r1 = ENG.__removeSlimeForTest(s, h); t('v2.101.0 비상 격벽: 첫 치명타는 체력 1로 버틴다', r1 === false && h.hp === 1 && getCell(s, 2, 2, 0) === h);
+      h.hp = 0; const r2 = ENG.__removeSlimeForTest(s, h); t('v2.101.0 비상 격벽: 재사용 대기 중에는 쓰러진다', r2 === true && !getCell(s, 2, 2, 0));
+      put(s, 'H', 2, 2, 0); const h2 = getCell(s, 2, 2, 0); s.tick = 100 + b.fx.lastStand; h2.hp = 0; t('v2.101.0 비상 격벽: 30초 뒤에는 다시 버틴다', ENG.__removeSlimeForTest(s, h2) === false && h2.hp === 1); }
+    const walk = withGate => { const s = cg(23); s.round = 1; if (withGate) J(s, 'GATE', 2, 2); s.queue = []; s.phase = 'run'; s.spawnList = []; s.dropAcc = -1e9;
+      const g = ENG.__makeGoblinForTest(s, 'normal'); g.spd = 1; g.maxhp = g.hp = 1e12; g.atk = 0; g.idx = 0; s.goblins = [g]; for (let i = 0; i < 10; i++) { step(s); s.phase = 'run'; } return g.idx; };
+    t('v2.101.0 차단기: 지나가는 고블린이 느려진다', walk(true) < walk(false));
+  }
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }
     t('v2.95.0 입문 1: 더블탭 합치기로 Lv5를 만들면 클리어', g.phase === 'won' && g.ch.goal[0][0] === 'maxlv' && (g.ip.maxlv || 0) >= 1); }

@@ -411,9 +411,29 @@ export const inMegaZone = (m, x, y) => x != null && x >= m.zx && x < m.zx + 3 &&
 const megasNear = (s, x, y) => s.megas.filter(m => m.fx && inMegaZone(m, x, y));
 const trapAt = (s, x, y) => columnSlimes(s, x, y).length > 0 || !!megaAt(s, x, y);
 
+// v2.101.0 위치 찾기 · 방벽 효과 공통
+function posOfSlime(s, t) {
+  for (let z = 0; z < CFG.D; z++) for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x] === t) return { x, y };
+  return null;
+}
+// 비상 격벽(BULK): 자신과 주변(상하좌우) 슬라임이 쓰러질 때 체력 1로 한 번 버팀 (격벽마다 재사용 대기 lastStand초)
+function lastStandSave(s, t) {
+  const pos = posOfSlime(s, t); if (!pos) return false;
+  const near = [...columnSlimes(s, pos.x, pos.y), ...neighborSlimes(s, pos.x, pos.y)];
+  const b = near.find(o => o.fx?.lastStand && o.hp > 0 && (o.lsAt || 0) <= s.tick);
+  if (!b) return false;
+  b.lsAt = s.tick + b.fx.lastStand; t.hp = 1; t.sealed = 0;
+  s.fx.push({ k: 'block', idx: PATH_IDX_OF(pos.x, pos.y) });
+  say(s, `🛡 ${b.label} 비상 격벽이 ${t.label} 슬라임을 지켰습니다! (재사용 ${b.fx.lastStand}초)`);
+  return true;
+}
+const PATH_IDX_OF = (x, y) => PATH.findIndex(q => q[0] === x && q[1] === y);
+// 슬라임 제거. 체력이 0 이하이면 비상 격벽이 먼저 막을 수 있다 → 실제로 제거했으면 true
 function removeSlime(s, sl) {
+  if (sl.hp <= 0 && lastStandSave(s, sl)) return false;
   for (let z = 0; z < CFG.D; z++) for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++)
     if (s.cells[z][y][x] === sl) s.cells[z][y][x] = null;
+  return true;
 }
 
 // 속성별 배치 수 (슬라임 하나가 여러 속성이면 각각 1씩)
@@ -906,6 +926,8 @@ function buildSpawn(s, round) {
   return out;
 }
 
+export const __putJokeForTest = (s, key, x, y, lv = CFG.MAX_LV) => { const j = JOKES.find(q => q.key === key); if (!j || s.cells[0][y][x]) return null; const sl = makeJoke(s, j, lv); s.cells[0][y][x] = sl; return sl; };   // 테스트 · 측정용
+export const __removeSlimeForTest = (s, sl) => removeSlime(s, sl);   // 테스트용
 export const __pitCellsForTest = s => pitMegaCells(s);   // 테스트용
 export const __makeGoblinForTest = (s, type) => makeGoblin(s, type);   // 테스트용
 function makeGoblin(s, type) {
@@ -1123,10 +1145,21 @@ function leak(s, g) {
   say(s, `${g.name} 고블린이 거점에 도달! 거점 -${d}`);
 }
 
+// v2.101.0 차단기(GATE): 주변 3×3칸을 걷는 고블린의 이동 속도 감소 (여러 개여도 가장 큰 값 하나만 · 보스 제외)
+function gateSlow(s, g) {
+  if (isBossGob(s, g)) return 0;
+  const [px, py] = PATH[g.idx] || []; if (px == null) return 0;
+  let best = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const nx = px + dx, ny = py + dy; if (nx < 0 || ny < 0 || nx >= CFG.W || ny >= CFG.H) continue;
+    for (const o of columnSlimes(s, nx, ny)) if (o.fx?.gate && !(o.sealed > 0) && o.fx.gate > best) best = o.fx.gate;
+  }
+  return Math.min(0.9, best);
+}
 function moveGoblin(s, g) {
   if (locked(s, g)) return;
   // 소수 속도 지원: 누적치가 1 이상일 때만 칸 이동 (초대형 0.5 = 2틱에 1칸)
-  g.mv = (g.mv || 0) + g.spd;
+  g.mv = (g.mv || 0) + g.spd * (1 - gateSlow(s, g));
   let steps = Math.floor(g.mv);
   g.mv -= steps;
   while (steps-- > 0) {
@@ -1183,6 +1216,14 @@ function hitSlime(s, g, t, raw, ranged = false) {
     if (pos) {
       const conv = Math.floor(dmg * f.purify), near = neighborSlimes(s, pos.x, pos.y).filter(o => o !== t && o.hp < o.maxhp);
       if (conv > 0) { dmg -= conv; if (near.length) { const each = conv / near.length; for (const o of near) o.hp = Math.min(o.maxhp, o.hp + each); } }
+    }
+  }
+  if (dmg > 1 && !f.share) {   // v2.101.0 분담(콘크리트): 주변(상하좌우) 콘크리트가 받는 피해의 일부를 대신 받는다
+    const pos = posOfSlime(s, t);
+    const sh = pos ? neighborSlimes(s, pos.x, pos.y).find(o => o !== t && o.fx?.share && o.hp > 0) : null;
+    if (sh) {
+      const part = Math.min(dmg - 1, Math.floor(dmg * sh.fx.share));
+      if (part > 0) { dmg -= part; sh.hp -= part; if (sh.hp <= 0 && removeSlime(s, sh)) say(s, `${sh.label} 슬라임이 쓰러졌습니다.`); }
     }
   }
   return dmg;
@@ -1248,7 +1289,7 @@ function fight(s, g, x, y) {
         for (const t of columnSlimes(s, sx, sy)) {
           const d2 = Math.max(1, Math.round(gatk * CFG.GIANT_STOMP_SPLASH - t.def));
           t.hp -= d2; s.fx.push({ k: 'slimeHit', x: sx, y: sy, v: d2 });
-          if (t.hp <= 0 && (dx || dy)) { removeSlime(s, t); say(s, `${t.label} 슬라임이 짓밟기 충격파에 쓰러졌습니다.`); } // 가운데 칸은 아래 공통 처리
+          if (t.hp <= 0 && (dx || dy)) { if (removeSlime(s, t)) say(s, `${t.label} 슬라임이 짓밟기 충격파에 쓰러졌습니다.`); } // 가운데 칸은 아래 공통 처리
         }
       }
     } else if (col.length && !mLayer) {
@@ -1263,7 +1304,7 @@ function fight(s, g, x, y) {
       if (d) { mega.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' }); }
     }
   }
-  for (const t of col) if (t.hp <= 0) { removeSlime(s, t); say(s, `${t.label} 슬라임이 쓰러졌습니다.`); }
+  for (const t of col) if (t.hp <= 0) { if (removeSlime(s, t)) say(s, `${t.label} 슬라임이 쓰러졌습니다.`); }
   if (mega && mega.hp <= 0) { s.megas = s.megas.filter(m => m !== mega); say(s, mega.combo ? `${mega.name}이(가) 파괴되었습니다. 다시 만들 수 있습니다.` : '메가 슬라임이 파괴되었습니다.'); }
   computeCounts(s);
 }
@@ -1328,7 +1369,7 @@ function actGoblin(s, g) {
       if (col.length) {
         const d = hitSlime(s, g, col[0], g.atk, true);
         if (d) { col[0].hp -= d; s.fx.push({ k: 'dmg', idx: g.idx + k, v: d, who: 's' }); }
-        if (col[0].hp <= 0) { removeSlime(s, col[0]); say(s, `${col[0].label} 슬라임이 저격당했습니다.`); }
+        if (col[0].hp <= 0) { if (removeSlime(s, col[0])) say(s, `${col[0].label} 슬라임이 저격당했습니다.`); }
         break;
       }
     }
