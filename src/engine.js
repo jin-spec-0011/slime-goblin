@@ -942,7 +942,11 @@ function makeGoblin(s, type) {
 // 지표면 점유: 한 칸에 SURFACE_CAP마리까지 나란히 걸을 수 있다 (2칸 크기 고블린은 칸 하나를 다 차지)
 const laneW = (s, g) => ((GOBLINS[g.type].size || 1) > 1 ? surfaceCap(s) : 1);
 const surfaceOcc = (s, idx, add = 1) => s.goblins.reduce((n, g) => n + (!g.dead && !g.pit && g.idx === idx ? laneW(s, g) : 0), 0) + add > surfaceCap(s);
-const pitOcc = (s, idx, self = null) => s.goblins.some(g => !g.dead && g.pit && g.idx === idx && g !== self);
+const pitOcc = (s, idx, self = null) => {   // v2.98.x 한 칸 구덩이 수용량 (기본 1, 측정용 PIT_CAP)
+  const cap = CFG.PIT_CAP || 1; let n = 0;
+  for (const g of s.goblins) if (!g.dead && g.pit && g.idx === idx && g !== self && ++n >= cap) return true;
+  return false;
+};
 
 // 준비 단계 시작 시 이번 라운드(층)의 보스·이벤트를 미리 정하고 경고 메시지
 export function rollRound(s) {

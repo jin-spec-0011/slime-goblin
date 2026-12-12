@@ -59,6 +59,7 @@ export const CFG = {
   MEGA_MUL: 1.2,
   MEGA_ATK: 2.4,
   SPAWN_PER_TICK: 3,            // 1초에 입장하는 고블린 수 (v2.7.0: 1 -> 3)
+  PIT_CAP: 1,                   // 한 칸 구덩이에 동시에 빠질 수 있는 고블린 수 (기본 1 · 구덩이 고도화 측정용)
   SURFACE_CAP: 3,               // 한 칸에 나란히 걸을 수 있는 고블린 수 (2칸 크기는 칸 하나를 다 차지)
   SPAWN_COUNT_MUL: 2,           // 라운드 고블린 물량 배율 (오우거·보스 제외, 진행 단계 4부터)
   TOWER_KING_HP: 5, TOWER_KING_ATK: 2,   // 무한의 탑 중간 보스(고블린 왕) 추가 배율 (v2.10.3)
