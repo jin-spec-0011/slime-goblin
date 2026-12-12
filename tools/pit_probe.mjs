@@ -6,6 +6,7 @@ import { newProfile, modsOf, UPGRADES, adaptiveDiff } from '../src/meta.js';
 
 const N = +process.argv[2] || 4, MODE = process.env.MODE || 'tower', CH = +process.env.CH || 10, FROM = +process.env.FROM || 11;
 if (process.env.PIT_CAP) CFG.PIT_CAP = +process.env.PIT_CAP;
+if (process.env.SHARE === '1') CFG.PIT_M_SHARE = true;   // 메가층 고블린도 슬라임이 상대
 if (process.env.PIT_MEGA) CFG.PIT_MEGA = +process.env.PIT_MEGA;   // 메가층 개방 칸 수(입구에서 N칸, 0 = 꺼짐)   // 구덩이 수용량 시험 (기본 1)
 const [up, res, stones] = (process.env.PLV || '100,10,2000').split(',').map(Number);
 const p = newProfile();
@@ -54,6 +55,7 @@ for (let i = 1; i <= N; i++) {
 const per = (v, d) => (d ? v / d : 0), f1 = v => v.toFixed(1), pc = v => `${(v * 100).toFixed(1)}%`;
 const tot = pitByThird.reduce((a, b) => a + b, 0) || 1;
 console.log(`${MODE === 'tower' ? `탑 (PLV ${up},${res},${stones}) 집계 ${FROM}층~` : `챕터 ${CH}`} · ${agg.games}판 · 도달 평균 ${f1(agg.floors.reduce((a, b) => a + b, 0) / agg.games)} (${Math.min(...agg.floors)}~${Math.max(...agg.floors)})`);
+console.log(`  FLOORS ${agg.floors.join(',')} LEAKS ${(agg.leaks / agg.games).toFixed(1)}`);
 console.log(`  거점 누수: 판당 ${f1(agg.leaks / agg.games)}마리 · 거점 피해 판당 ${Math.round(agg.leakHp / agg.games)}`);
 console.log(`  함정 칸 평균 ${f1(per(agg.trapTicks, agg.ticks))}칸 · 빠진 고블린 평균 ${f1(per(agg.pitTicks, agg.ticks))}마리 · 점유 칸 ${f1(per(agg.capTicks, agg.ticks))}칸 → 점유율 ${pc(per(agg.capTicks, agg.trapTicks))}`);
 console.log(`  포화(모든 함정 칸이 차 있는데 걷는 고블린이 남음): ${pc(per(agg.satTicks, agg.ticks))} 틱`);

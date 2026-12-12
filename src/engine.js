@@ -1201,7 +1201,7 @@ function fight(s, g, x, y) {
     hurt(s, g, g.maxhp * CFG.TRAP_FATIGUE_STEP * (g.trapT - CFG.TRAP_FATIGUE_AFTER) * (g.fatigue ?? GOBLINS[g.type].fatigue ?? 1));
     if (g.dead) { computeCounts(s); return; }
   }
-  const mLayer = g.pl === 'm' && !!mega;   // v2.99.0 메가층 고블린은 칸의 슬라임과 싸우지 않고 메가만 상대
+  const mLayer = g.pl === 'm' && !!mega && !CFG.PIT_M_SHARE;   // v2.99.0 메가층 고블린은 칸의 슬라임과 싸우지 않고 메가만 상대
   const top = mLayer ? null : (col[0] || null);
   // 슬라임(함정)이 먼저 공격
   if (top && !(top.sealed > 0) && !ignores(g, top)) {
