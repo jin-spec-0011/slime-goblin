@@ -1,5 +1,5 @@
 // 앱 셸 캐시. 파일 변경 시 VERSION을 올리면 구버전 캐시가 삭제된다.
-const VERSION = 'esd-v2.92.1';
+const VERSION = 'esd-v2.93.0';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './src/style.css', './src/main.js', './src/engine.js', './src/data.js', './src/meta.js', './src/titles.js', './src/slimetrait.js', './src/codexdata.js', './src/sprites.js', './src/online.js', './src/season.js', './src/notes.js', './src/story.js', './src/sound.js', './src/megafx.js', './src/chestfx.js',
@@ -17,6 +17,20 @@ const ASSETS = [
   './assets/goblin_giant.png',
   './assets/goblin_glutton.png',
   './assets/goblin_shield.png',
+  './assets/bg_forest.webp',
+  './assets/bg_volcano.webp',
+  './assets/bg_snow.webp',
+  './assets/bg_swamp.webp',
+  './assets/bg_castle.webp',
+  './assets/bg_desert.webp',
+  './assets/bg_plateau.webp',
+  './assets/bg_sea.webp',
+  './assets/bg_ruins.webp',
+  './assets/bg_emperor.webp',
+  './assets/bg_tower.webp',
+  './assets/bg_grass.webp',
+  './assets/bg_meadow.webp',
+  './assets/bg_sakura.webp',
   './assets/goblin_mage.png',
   './assets/goblin_normal.png',
   './assets/goblin_rider.png',

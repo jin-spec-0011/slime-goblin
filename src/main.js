@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.92.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.93.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -194,11 +194,31 @@ function goblinStatus(ctx, gb, x, y) {
 
 // 고블린 그림 크기 (1 = 한 칸): 일반 고블린·군단 0.5 · 고블린 왕 1.2 · 오우거·폭식 1.5 (GOBLINS[].size)
 const GOBLIN_DRAW = 0.5;
+// v2.93.0 전투판 배경 그림 (밝은 테마). 챕터 · 탑 · 입문 단계별로 assets/bg_*.webp, 로딩 전 · 실패 시에는 기존 단색
+const BOARD_BG = { 1: 'forest', 2: 'volcano', 3: 'snow', 4: 'swamp', 5: 'castle', 6: 'desert', 7: 'plateau', 8: 'sea', 9: 'ruins', 10: 'emperor' };
+const INTRO_BG = ['grass', 'meadow', 'sakura'];
+const bgKeyOf = g => (g.intro ? INTRO_BG[(g.intro - 1) % INTRO_BG.length] : g.tower ? 'tower' : BOARD_BG[g.raid ? CORE_CHAPTERS : g.chapter] || null);
+const bgImgs = new Map();   // key → { img, ok, bar(헤더 띠 색) }
+function bgOf(key) {
+  if (!key) return null;
+  let e = bgImgs.get(key);
+  if (!e) {
+    e = { img: new Image(), ok: false, bar: '#28324a', cache: null };
+    e.img.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(e.img, 0, 0, 1, 1); const [r, g2, b] = x.getImageData(0, 0, 1, 1).data; e.bar = `rgb(${Math.round(r * 0.3 + 26)},${Math.round(g2 * 0.3 + 32)},${Math.round(b * 0.3 + 46)})`; } catch { /* 색 추출 실패 시 기본 띠 색 */ } e.ok = true; };
+    e.img.onerror = () => { e.ok = false; };
+    e.img.src = `assets/bg_${key}.webp`; bgImgs.set(key, e);
+  }
+  return e.ok ? e : null;
+}
 function drawBoard() {
   const g = ui.g, ctx = bctx, { w, h, cw, ch, pad } = dims(boardCv);
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = g.ch.color; ctx.fillRect(0, 0, w, h); // 챕터별 바탕색
-  ctx.fillStyle = '#28324a'; ctx.fillRect(0, 0, w, pad);
+  ctx.fillStyle = g.ch.color; ctx.fillRect(0, 0, w, h); // 챕터별 바탕색 (그림이 없을 때)
+  const bg = bgOf(bgKeyOf(g)), boardH = ch * CFG.H;
+  if (bg) {   // v2.93.0 밝은 배경 그림: 판(5×5) 영역에 꽉 채우고, 위 정보 띠는 그림 평균색을 어둡게 섞은 색
+    if (!bg.cache || bg.cache.width !== Math.round(w) || bg.cache.height !== Math.round(boardH)) { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(boardH); c.getContext('2d').drawImage(bg.img, 0, 0, c.width, c.height); bg.cache = c; }
+    ctx.fillStyle = bg.bar; ctx.fillRect(0, 0, w, pad); ctx.drawImage(bg.cache, 0, pad);
+  } else { ctx.fillStyle = '#28324a'; ctx.fillRect(0, 0, w, pad); }
   // 입구가 맨 윗줄이면 그 칸 위에 진입 표시 (맨 아래 입구는 칸 안 '입구' 표시만)
   if (PATH[0][1] === 0) pixelText(ctx, '▼ 고블린 진입', Math.min(w - 64, Math.max(64, PATH[0][0] * cw + cw / 2)), pad - 6, 14, '#9fe08a');   // v2.26.12: 크게
   pixelText(ctx, g.tower ? `♾ 무한의 탑 ${g.round}층` : g.intro ? `🌱 ${g.ch.name}` : `${g.chapter}. ${g.ch.name}`, w - 6, 16, 12, '#ffd34d', 'right');
@@ -277,20 +297,22 @@ function drawBoard() {
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
     const X = x * cw, Y = y * ch, i = PATH_IDX.get(`${x},${y}`);
     if (g.intro && i === undefined) continue;   // v2.83.0 입문 판: 쓰지 않는 칸은 그리지 않음
-    ctx.fillStyle = (x + y) % 2 ? '#4b5672' : '#525e7b';
-    roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.font = '9px sans-serif'; ctx.textAlign = 'right';
+    if (bg) {   // 밝은 배경 위: 반투명 흰 칸 + 옅은 테두리
+      ctx.fillStyle = (x + y) % 2 ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.22)'; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(40,52,78,.28)'; ctx.lineWidth = 1.5; roundRect(ctx, X + 2.5, Y + 2.5, cw - 5, ch - 5, 7); ctx.stroke();
+    } else { ctx.fillStyle = (x + y) % 2 ? '#4b5672' : '#525e7b'; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.fill(); }
+    ctx.fillStyle = bg ? 'rgba(40,52,78,.55)' : 'rgba(255,255,255,.28)'; ctx.font = '9px sans-serif'; ctx.textAlign = 'right';
     ctx.fillText(`${x + 1},${y + 1}`, X + cw - 5, Y + ch - 5);
-    if (i === 0) { ctx.fillStyle = '#9fe08a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('입구', X + cw - 5, Y + 13); }
+    if (i === 0) { ctx.fillStyle = bg ? '#1f7a3a' : '#9fe08a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('입구', X + cw - 5, Y + 13); }
     if (i === PATH.length - 1) {                       // v2.26.12: 거점 칸 테두리 하이라이트 (피해를 받으면 잠깐 밝게)
       const hurt = (ui.baseHitUntil || 0) > now, a = hurt ? 1 : 0.55 + 0.25 * Math.sin(now / 400);
       ctx.save(); ctx.strokeStyle = `rgba(255,90,90,${a})`; ctx.lineWidth = hurt ? 4 : 3; ctx.shadowColor = '#ff4040'; ctx.shadowBlur = hurt ? 12 : 6;
       roundRect(ctx, X + 3, Y + 3, cw - 6, ch - 6, 7); ctx.stroke(); ctx.restore();
-      ctx.fillStyle = '#ff8a8a'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('🏰거점', X + cw - 5, Y + 15);
+      ctx.fillStyle = bg ? '#c0262d' : '#ff8a8a'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('🏰거점', X + cw - 5, Y + 15);
     }
   }
   // ㄹ자 경로선
-  ctx.strokeStyle = 'rgba(255,211,77,.3)'; ctx.lineWidth = 3; ctx.setLineDash([5, 6]);
+  ctx.strokeStyle = bg ? 'rgba(196,120,10,.6)' : 'rgba(255,211,77,.3)'; ctx.lineWidth = 3; ctx.setLineDash([5, 6]);
   ctx.beginPath();
   PATH.forEach(([x, y], i) => { const px = x * cw + cw / 2, py = y * ch + ch / 2; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
   ctx.stroke(); ctx.setLineDash([]);

@@ -1799,6 +1799,9 @@ for (const c of CHAPTERS) {
   t('v2.91.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.91.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.92.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.92.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.92.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.92.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.93.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.93.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const bgs = 'forest volcano snow swamp castle desert plateau sea ruins emperor tower grass meadow sakura'.split(' '), swt = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+    t('v2.93.0 배경 그림 14종 파일 · 서비스 워커 캐시 등록', bgs.every(n => existsSync(new URL(`../assets/bg_${n}.webp`, import.meta.url)) && swt.includes(`bg_${n}.webp`))); }
   t('v2.92.1 입문: 최대 Lv5를 처음부터 안내', /최대 Lv5/.test(INTRO_STAGES_TEXT()) && CFG.MAX_LV === 5);
   { const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8'), js = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
     t('v2.92.0 입문 팝업: 3단계 예시 애니메이션 · 시작 시 팝업 · 재도전은 생략', ['d1', 'd2', 'd3'].every(k => css.includes('.' + k + ' ')) && /showIntroStage\(n\)/.test(js) && /newIntro\(n, true\)/.test(js)); }
