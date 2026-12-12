@@ -1811,7 +1811,7 @@ for (const c of CHAPTERS) {
   t('v2.94.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.94.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.95.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.95.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.96.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.96.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
-  { const oz = JOKES.find(j => j.key === 'OZONE'); t('v2.96.0 오존수: 히든 슬라임 · 재료 물 1 + 산소 3 · 세정 능력 · 필살기 배정 · 그림', !!oz && oz.need.WATER === 1 && oz.need.O === 3 && oz.fx.purify === 0.4 && (await import('../src/data.js')).ULT_ASSIGN.OZONE === 'rescue' && existsSync(new URL('../assets/slime_OZONE.png', import.meta.url)) && existsSync(new URL('../assets/hint/slime_OZONE.png', import.meta.url))); }
+  { const oz = JOKES.find(j => j.key === 'OZONE'); t('v2.96.0 오존수: 히든 슬라임 · 재료 물 1 + 전기 1 + 산소 2 + 질소 2 · 세정 능력 · 필살기 배정 · 그림', !!oz && oz.need.WATER === 1 && oz.need.ELEC === 1 && oz.need.O === 2 && oz.need.N === 2 && oz.fx.purify === 0.4 && (await import('../src/data.js')).ULT_ASSIGN.OZONE === 'rescue' && existsSync(new URL('../assets/slime_OZONE.png', import.meta.url)) && existsSync(new URL('../assets/hint/slime_OZONE.png', import.meta.url))); }
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }
     t('v2.95.0 입문 1: 더블탭 합치기로 Lv5를 만들면 클리어', g.phase === 'won' && g.ch.goal[0][0] === 'maxlv' && (g.ip.maxlv || 0) >= 1); }
