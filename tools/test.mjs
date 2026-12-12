@@ -1917,6 +1917,20 @@ for (const c of CHAPTERS) {
       step(s); return 1e9 - g.hp; };
     const l0 = hitLoss(false), l1 = hitLoss(true);
     t('v2.102.0 방파제: 이웃 칸에 갇힌 고블린이 받는 피해 +25%', l0 > 0 && Math.abs(l1 / l0 - 1.25) < 0.03);
+    { // v2.103.0 방벽 메가 계승: 같은 효과가 메가 구역(3×3) 전체에 적용
+      const mkM = (key, seed) => { const s = cg(seed); s.round = CFG.MEGA_ROUND; s.mods.pitMega = 0; for (const [x, y] of [[1, 4], [2, 4], [3, 4]]) ENG.__putJokeForTest(s, key, x, y, 5);
+        const r = makeMega(s, [1, 2, 3].map(x => ({ x, y: 4, z: 0 }))); const m = s.megas[0]; m.atk = 0; m.maxhp = m.hp = 1e9; m.sealed = 0;
+        put(s, 'H', 1, 3, 0); const h = getCell(s, 1, 3, 0); h.maxhp = h.hp = 1e9; h.def = 0; h.atk = 0; h.status = []; h.sealed = 0;
+        const idx = PATH.findIndex(q => q[0] === 1 && q[1] === 3); const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1e9; g.def = 0; g.atk = 500; g.idx = idx; g.pit = true; g.pl = 's'; g.hold = 0;
+        s.goblins = [g]; s.queue = []; s.phase = 'run'; s.spawnList = []; s.dropAcc = -1e9; return { s, m, h, g, ok: r.ok }; };
+      const ex = mkM('BWALL', 31); step(ex.s); t('v2.103.0 방파제 메가: 구역 안 고블린 노출', ex.ok && ex.g.exposeT >= ex.s.tick && ex.g.exposeAmt === 0.25);
+      const sh = mkM('CONC', 32); step(sh.s); t('v2.103.0 콘크리트 메가: 구역 안 슬라임이 받는 피해를 메가가 대신 받음', sh.ok && sh.m.hp < 1e9 && sh.h.hp < 1e9 && Math.abs((1e9 - sh.m.hp) / (1e9 - sh.h.hp + 1e9 - sh.m.hp) - 0.25) < 0.04);
+      const ls = mkM('BULK', 33); ls.s.tick = 50; ls.h.hp = 0; const a1 = ENG.__removeSlimeForTest(ls.s, ls.h); ls.m.hp = 0; ls.s.tick = 100; const m1 = ENG.__megaDownForTest(ls.s, ls.m), hp1 = ls.m.hp; ls.m.hp = 0; const m2 = ENG.__megaDownForTest(ls.s, ls.m);
+      t('v2.103.0 비상 격벽 메가: 구역 안 슬라임 · 자신 모두 한 번 버팀, 대기 중에는 파괴', ls.ok && a1 === false && ls.h.hp === 1 && m1 === false && hp1 === 1 && m2 === true && !ls.s.megas.length);
+      const walkG = withM => { const s = cg(34); s.round = CFG.MEGA_ROUND; s.mods.pitMega = 0; if (withM) { for (const [x, y] of [[1, 4], [2, 4], [3, 4]]) ENG.__putJokeForTest(s, 'GATE', x, y, 5); makeMega(s, [1, 2, 3].map(x => ({ x, y: 4, z: 0 }))); s.megas[0].zx = 0; s.megas[0].zy = 0; s.megas[0].atk = 0; }
+        s.queue = []; s.phase = 'run'; s.spawnList = []; s.dropAcc = -1e9; const g = ENG.__makeGoblinForTest(s, 'normal'); g.spd = 1; g.maxhp = g.hp = 1e12; g.atk = 0; g.idx = 0; g.broke = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1 }; s.goblins = [g]; for (let i = 0; i < 6; i++) { step(s); s.phase = 'run'; } return g.idx; };
+      t('v2.103.0 차단기 메가: 구역 안을 걷는 고블린이 느려진다', walkG(true) < walkG(false));
+    }
   }
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }

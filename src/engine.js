@@ -416,11 +416,20 @@ function posOfSlime(s, t) {
   for (let z = 0; z < CFG.D; z++) for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x] === t) return { x, y };
   return null;
 }
+// v2.103.0 방벽 효과의 메가 계승: 메가 구역(3×3) 안에서 같은 효과가 구역 전체에 적용된다
+const megaFxAt = (s, x, y, key) => s.megas.find(m => m.fx?.[key] && !(m.sealed > 0) && inMegaZone(m, x, y)) || null;
+// 메가 체력이 0 이하일 때: 비상 격벽 메가는 체력 1로 한 번 버팀 → 실제로 파괴했으면 true
+function megaDown(s, m) {
+  if (m.hp > 0) return false;
+  if (m.fx?.lastStand && (m.lsAt || 0) <= s.tick) { m.lsAt = s.tick + m.fx.lastStand; m.hp = 1; say(s, `🛡 ${m.name} 비상 격벽이 스스로를 지켰습니다! (재사용 ${m.fx.lastStand}초)`); return false; }
+  s.megas = s.megas.filter(o => o !== m); say(s, m.combo ? `${m.name}이(가) 파괴되었습니다. 다시 만들 수 있습니다.` : '메가 슬라임이 파괴되었습니다.');
+  return true;
+}
 // 비상 격벽(BULK): 자신과 주변(상하좌우) 슬라임이 쓰러질 때 체력 1로 한 번 버팀 (격벽마다 재사용 대기 lastStand초)
 function lastStandSave(s, t) {
   const pos = posOfSlime(s, t); if (!pos) return false;
   const near = [...columnSlimes(s, pos.x, pos.y), ...neighborSlimes(s, pos.x, pos.y)];
-  const b = near.find(o => o.fx?.lastStand && o.hp > 0 && (o.lsAt || 0) <= s.tick);
+  const b = near.find(o => o.fx?.lastStand && o.hp > 0 && (o.lsAt || 0) <= s.tick) || s.megas.find(m => m.fx?.lastStand && m.hp > 0 && !(m.sealed > 0) && (m.lsAt || 0) <= s.tick && inMegaZone(m, pos.x, pos.y));
   if (!b) return false;
   b.lsAt = s.tick + b.fx.lastStand; t.hp = 1; t.sealed = 0;
   s.fx.push({ k: 'block', idx: PATH_IDX_OF(pos.x, pos.y) });
@@ -928,6 +937,7 @@ function buildSpawn(s, round) {
 
 export const __putJokeForTest = (s, key, x, y, lv = CFG.MAX_LV) => { const j = JOKES.find(q => q.key === key); if (!j || s.cells[0][y][x]) return null; const sl = makeJoke(s, j, lv); s.cells[0][y][x] = sl; return sl; };   // 테스트 · 측정용
 export const __removeSlimeForTest = (s, sl) => removeSlime(s, sl);   // 테스트용
+export const __megaDownForTest = (s, m) => megaDown(s, m);   // 테스트용
 export const __pitCellsForTest = s => pitMegaCells(s);   // 테스트용
 export const __makeGoblinForTest = (s, type) => makeGoblin(s, type);   // 테스트용
 function makeGoblin(s, type) {
@@ -1155,6 +1165,7 @@ function gateSlow(s, g) {
     const nx = px + dx, ny = py + dy; if (nx < 0 || ny < 0 || nx >= CFG.W || ny >= CFG.H) continue;
     for (const o of columnSlimes(s, nx, ny)) if (o.fx?.gate && !(o.sealed > 0) && o.fx.gate > best) best = o.fx.gate;
   }
+  for (const m of s.megas) if (m.fx?.gate && !(m.sealed > 0) && inMegaZone(m, px, py) && m.fx.gate > best) best = m.fx.gate;   // v2.103.0 메가 계승
   return Math.min(0.9, best);
 }
 function moveGoblin(s, g) {
@@ -1221,10 +1232,10 @@ function hitSlime(s, g, t, raw, ranged = false) {
   }
   if (dmg > 1 && !f.share) {   // v2.101.0 분담(콘크리트): 주변(상하좌우) 콘크리트가 받는 피해의 일부를 대신 받는다
     const pos = posOfSlime(s, t);
-    const sh = pos ? neighborSlimes(s, pos.x, pos.y).find(o => o !== t && o.fx?.share && o.hp > 0) : null;
+    const sh = pos && t.kind !== 'mega' ? (neighborSlimes(s, pos.x, pos.y).find(o => o !== t && o.fx?.share && o.hp > 0) || megaFxAt(s, pos.x, pos.y, 'share')) : null;
     if (sh) {
       const part = Math.min(dmg - 1, Math.floor(dmg * sh.fx.share));
-      if (part > 0) { dmg -= part; sh.hp -= part; if (sh.hp <= 0 && removeSlime(s, sh)) say(s, `${sh.label} 슬라임이 쓰러졌습니다.`); }
+      if (part > 0) { dmg -= part; sh.hp -= part; if (sh.hp <= 0) { if (sh.kind === 'mega') megaDown(s, sh); else if (removeSlime(s, sh)) say(s, `${sh.label} 슬라임이 쓰러졌습니다.`); } }
     }
   }
   return dmg;
@@ -1244,7 +1255,7 @@ function fight(s, g, x, y) {
     hurt(s, g, g.maxhp * CFG.TRAP_FATIGUE_STEP * (g.trapT - CFG.TRAP_FATIGUE_AFTER) * (g.fatigue ?? GOBLINS[g.type].fatigue ?? 1));
     if (g.dead) { computeCounts(s); return; }
   }
-  { const ex = [...col, ...neighborSlimes(s, x, y)].find(o => o.fx?.expose && !(o.sealed > 0)); if (ex) { g.exposeT = s.tick + 1; g.exposeAmt = ex.fx.expose; } }   // v2.102.0 방파제: 자기 칸과 주변 칸에 갇힌 고블린 노출
+  { const ex = [...col, ...neighborSlimes(s, x, y)].find(o => o.fx?.expose && !(o.sealed > 0)) || megaFxAt(s, x, y, 'expose'); if (ex) { g.exposeT = s.tick + 1; g.exposeAmt = ex.fx.expose; } }   // v2.102.0 방파제: 자기 칸과 주변 칸에 갇힌 고블린 노출
   const mLayer = g.pl === 'm' && !!mega && !CFG.PIT_M_SHARE;   // v2.99.0 메가층 고블린은 칸의 슬라임과 싸우지 않고 메가만 상대
   const top = mLayer ? null : (col[0] || null);
   // v2.99.1 PIT_SPLIT: 한 칸에 고블린 2마리가 함께 있으면 슬라임의 공격과 고블린의 반격을 각각 반반으로 나눔
@@ -1307,7 +1318,7 @@ function fight(s, g, x, y) {
     }
   }
   for (const t of col) if (t.hp <= 0) { if (removeSlime(s, t)) say(s, `${t.label} 슬라임이 쓰러졌습니다.`); }
-  if (mega && mega.hp <= 0) { s.megas = s.megas.filter(m => m !== mega); say(s, mega.combo ? `${mega.name}이(가) 파괴되었습니다. 다시 만들 수 있습니다.` : '메가 슬라임이 파괴되었습니다.'); }
+  if (mega && mega.hp <= 0) megaDown(s, mega);
   computeCounts(s);
 }
 
