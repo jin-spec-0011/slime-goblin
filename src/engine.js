@@ -1054,6 +1054,7 @@ const isBossGob = (s, g) => !!(g.boss || g.type === 'giant' || g.type === 'glutt
 function hurt(s, g, dmg, aff = 1) {
   if (g.dead) return;
   if (s.ult?.t?.weaken > 0) dmg *= ULT_CFG.weakenMul;   // v2.82.0 약화 필살기
+  if (g.exposeT >= s.tick) dmg *= 1 + (g.exposeAmt || 0);   // v2.102.0 노출(방파제): 슬라임 · 메가 모든 피해 증가
   g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff });
   if (g.hp <= 0) {
     g.dead = true; s.kills++; s.fx.push({ k: 'kill', idx: g.idx, type: g.type });
@@ -1243,6 +1244,7 @@ function fight(s, g, x, y) {
     hurt(s, g, g.maxhp * CFG.TRAP_FATIGUE_STEP * (g.trapT - CFG.TRAP_FATIGUE_AFTER) * (g.fatigue ?? GOBLINS[g.type].fatigue ?? 1));
     if (g.dead) { computeCounts(s); return; }
   }
+  { const ex = [...col, ...neighborSlimes(s, x, y)].find(o => o.fx?.expose && !(o.sealed > 0)); if (ex) { g.exposeT = s.tick + 1; g.exposeAmt = ex.fx.expose; } }   // v2.102.0 방파제: 자기 칸과 주변 칸에 갇힌 고블린 노출
   const mLayer = g.pl === 'm' && !!mega && !CFG.PIT_M_SHARE;   // v2.99.0 메가층 고블린은 칸의 슬라임과 싸우지 않고 메가만 상대
   const top = mLayer ? null : (col[0] || null);
   // v2.99.1 PIT_SPLIT: 한 칸에 고블린 2마리가 함께 있으면 슬라임의 공격과 고블린의 반격을 각각 반반으로 나눔

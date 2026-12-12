@@ -1911,6 +1911,12 @@ for (const c of CHAPTERS) {
     const walk = withGate => { const s = cg(23); s.round = 1; if (withGate) J(s, 'GATE', 2, 2); s.queue = []; s.phase = 'run'; s.spawnList = []; s.dropAcc = -1e9;
       const g = ENG.__makeGoblinForTest(s, 'normal'); g.spd = 1; g.maxhp = g.hp = 1e12; g.atk = 0; g.idx = 0; s.goblins = [g]; for (let i = 0; i < 10; i++) { step(s); s.phase = 'run'; } return g.idx; };
     t('v2.101.0 차단기: 지나가는 고블린이 느려진다', walk(true) < walk(false));
+    // 방파제(v2.102.0 재설계): 이웃 칸에 갇힌 고블린이 받는 피해 +25%
+    const hitLoss = withB => { const s = cg(24); s.round = 1; put(s, 'H', 2, 2, 0); if (withB) J(s, 'BWALL', 3, 2); const h = getCell(s, 2, 2, 0); h.maxhp = h.hp = 1e9; h.def = 0; h.status = []; h.atk = 500; h.sealed = 0;
+      const idx = PATH.findIndex(q => q[0] === 2 && q[1] === 2); const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1e9; g.def = 0; g.atk = 0; g.idx = idx; g.pit = true; g.pl = 's'; g.hold = 0; s.goblins = [g]; s.queue = []; s.phase = 'run'; s.spawnList = []; s.dropAcc = -1e9;
+      step(s); return 1e9 - g.hp; };
+    const l0 = hitLoss(false), l1 = hitLoss(true);
+    t('v2.102.0 방파제: 이웃 칸에 갇힌 고블린이 받는 피해 +25%', l0 > 0 && Math.abs(l1 / l0 - 1.25) < 0.03);
   }
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }
