@@ -1256,6 +1256,8 @@ function tankAct(s, g) {
   }
   for (let y = CFG.RAID_TANK_ZY; y < CFG.RAID_TANK_ZY + 3; y++) for (let x = CFG.RAID_TANK_ZX; x < CFG.RAID_TANK_ZX + 3; x++) {
     const top = columnSlimes(s, x, y)[0]; if (!top || top.sealed > 0 || ignores(g, top)) continue;
+    { const [bx, by] = PATH[g.idx], dist = Math.abs(x - bx) + Math.abs(y - by);   // 공격 범위: all(전장 전체) · cross(보스 칸 + 상하좌우) · cell(보스가 선 칸만)
+      if ((CFG.RAID_TANK_RANGE === 'cell' && dist > 0) || (CFG.RAID_TANK_RANGE === 'cross' && dist > 1)) continue; }
     const row = rowSlimes(s, y), b = bonus(s, top, row, x, y), aff = affinity(top, g), fx = top.fx || {};
     for (let h = 0; h < hitsOf(s, fx); h++) {
       let mul = 1;
@@ -1266,7 +1268,7 @@ function tankAct(s, g) {
       hurt(s, g, Math.max(1, Math.round(top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g)))), aff);
       slimeStatus(s, top, g, x, y, aff);
     }
-    if (top.key === 'U' || top.decay) top.hp -= Math.ceil(top.maxhp * 0.05);
+    if (CFG.RAID_TANK_HARM && (top.key === 'U' || top.decay)) top.hp -= Math.ceil(top.maxhp * 0.05);   // 방사성 슬라임 자해: 탱커 레이드(공격 없음)에서는 없음
   }
   if (CFG.RAID_TANK_HARM && s.tick % CFG.RAID_TANK_SLAM_EVERY === 0 && !locked(s, g)) {   // 전장 강타: 슬라임 · 메가 모두 (방어 · 무적 · 회피 적용)
     const gatk = g.atk * g.atkBuff * (g.atkSpd || 1) * CFG.RAID_TANK_SLAM;

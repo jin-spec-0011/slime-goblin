@@ -10,6 +10,7 @@ if (process.env.GPATCH) for (const [k, v] of Object.entries(JSON.parse(process.e
 if (process.env.CPATCH) for (const [ch, c] of Object.entries(JSON.parse(process.env.CPATCH))) CHAPTER_DEBUFF[ch].comp = c;   // 챕터별 숨은 체력 보정 덮어쓰기 {"2":0.9}
 if (process.env.KMUL) CFG.RAID_HP_MUL.king = +process.env.KMUL;   // 레이드 왕 기본 체력 배율 덮어쓰기
 if (process.env.KEXP) CFG.RAID_SCALE_HP.king = +process.env.KEXP;   // 레이드 왕 전투력 비례 지수 덮어쓰기
+if (process.env.TRANGE) CFG.RAID_TANK_RANGE = process.env.TRANGE;   // 탱커 공격 범위 시험: all | cross | cell
 if (process.env.RAIDHP) for (const k of Object.keys(CFG.RAID_HP_MUL)) CFG.RAID_HP_MUL[k] *= +process.env.RAIDHP;
 const profile = (up, res, stones) => {
   const p = newProfile();
