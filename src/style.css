@@ -858,11 +858,11 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .d1 .a { left: 20%; } .d1 .b { left: 60%; animation: d1b 6s infinite; }
 .d1 .a .lv2 { animation: d1lv2 6s infinite; } .d1 .a .lv1 { animation: d1lv1 6s infinite; } .d1 .a { animation: d1a 6s infinite; }
 .d1 .hand { left: 62%; top: 30%; animation: d1h 6s infinite; }
-@keyframes d1b { 0%, 25% { transform: translateX(0); opacity: 1; } 55% { transform: translateX(-200%); opacity: 1; } 56%, 100% { transform: translateX(-200%); opacity: 0; } }
-@keyframes d1h { 0%, 25% { transform: translate(0, 0); opacity: 1; } 55% { transform: translate(-200%, 0); opacity: 1; } 70%, 100% { transform: translate(-200%, 0); opacity: 0; } }
-@keyframes d1a { 0%, 55% { transform: scale(1); } 65% { transform: scale(1.35); } 80%, 100% { transform: scale(1.12); } }
-@keyframes d1lv1 { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
-@keyframes d1lv2 { 0%, 55% { opacity: 0; } 56%, 100% { opacity: 1; } }
+@keyframes d1b { 0%, 38% { transform: translateX(0); opacity: 1; } 58% { transform: translateX(-200%); opacity: 1; } 59%, 100% { transform: translateX(-200%); opacity: 0; } }
+@keyframes d1h { 0%, 6% { transform: scale(1); opacity: 1; } 11% { transform: scale(.7); } 16% { transform: scale(1); } 21% { transform: scale(.7); } 26%, 38% { transform: scale(1); opacity: 1; } 42%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes d1a { 0%, 58% { transform: scale(1); } 66% { transform: scale(1.35); } 82%, 100% { transform: scale(1.12); } }
+@keyframes d1lv1 { 0%, 58% { opacity: 1; } 59%, 100% { opacity: 0; } }
+@keyframes d1lv2 { 0%, 58% { opacity: 0; } 59%, 100% { opacity: 1; } }
 /* 2단계: H + H + O → H₂O */
 .d2 .p { left: 0; animation: d2p 6s infinite; } .d2 .q { left: 20%; animation: d2q 6s infinite; } .d2 .r { left: 40%; animation: d2r 6s infinite; }
 .d2 .res { left: 20%; opacity: 0; animation: d2res 6s infinite; }
@@ -882,3 +882,8 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 @keyframes d3z { 0%, 50% { opacity: 0; } 62%, 100% { opacity: 1; } }
 .maxlv { margin: 4px 0; padding: 5px 8px; border-radius: 8px; background: #3a2f12; border: 1px solid #ffd34d; color: #ffe9a6; font-size: 13px; line-height: 1.4; }
 .lv { white-space: nowrap; }
+
+.megashow { text-align: center; margin: 4px 0 8px; padding: 8px; border-radius: 10px; background: #2a2440; border: 2px dashed #ffd34d; }
+.megashow img { width: 140px; height: auto; display: block; margin: 0 auto 4px; animation: megapop 1.2s ease-out; filter: drop-shadow(0 0 10px rgba(255,211,77,.8)); }
+.megashow b { display: block; font-size: 16px; color: #ffd34d; } .megashow small { color: var(--sub); }
+@keyframes megapop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }

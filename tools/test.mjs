@@ -1771,9 +1771,12 @@ for (const c of CHAPTERS) {
     for (let i = 0; i < 3; i++) ENG.shopApply(g, 'slime');
     for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { const c = g.cells[0][y][x]; if (c && c.lv === 5) ps.push({ x, y, z: 0 }); }
     t('v2.85.0 입문 상점은 전부 무료 · Lv5 슬라임 3마리', free.every(v => v === 0) && ps.length === 3 && ENG.shopPrice(g, 'cat') === 0);
-    t('v2.85.0 입문 3단계: 메가 생성 → 목표 달성 즉시 클리어', makeMega(g, ps).ok && g.ip.mega === 1 && g.phase === 'won' && ENG.introDoneSteps(g) === 1); }
+    const first = makeMega(g, ps).ok && g.ip.mega === 1 && g.phase !== 'won';   // v2.95.0 메가 2마리가 목표: 1마리로는 클리어되지 않음
+    for (let i = 0; i < 3; i++) ENG.shopApply(g, 'slime');
+    const ps2 = []; for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { const c = g.cells[0][y][x]; if (c && c.lv === 5 && c.kind === 'element') ps2.push({ x, y, z: 0 }); }
+    t('v2.85.0 입문 3단계: 메가 2마리를 만들면 목표 달성 즉시 클리어 (1마리로는 클리어 안 됨)', first && ps2.length >= 3 && makeMega(g, ps2.slice(0, 3)).ok && g.ip.mega === 2 && g.phase === 'won' && ENG.introDoneSteps(g) === 1); }
   { const g = createGame(7, { intro: 1 }); for (let i = 0; i < 300 && g.phase !== 'won'; i++) { step(g); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (g.cells[0][y][x]) ENG.mergeToNearest(g, { x, y, z: 0 }); }
-    t('v2.85.0 입문 1단계: 레벨업 3번이면 클리어', g.phase === 'won' && g.ip.merge >= 3); }
+    t('v2.85.0 입문 1단계: 더블탭으로 합쳐 Lv5를 만들면 클리어 (v2.95.0)', g.phase === 'won' && g.ip.maxlv >= 1); }
   { const g = createGame(8, { intro: 2 }); for (let i = 0; i < 400 && g.phase !== 'won'; i++) { step(g); const L = ENG.craftable(g).filter(c => c.type !== 'mega'); if (L.length) ENG.combine(g, L[0].list); }
     t('v2.85.0 입문 2단계: 조합 2번이면 클리어 (촉매 5개로 충분)', g.phase === 'won' && g.ip.combo >= 2); }
   { const g = createGame(9, { intro: 1 }); g.round = 9; t('v2.85.0 입문: 라운드 목록을 넘어도 다음 라운드가 계속 나옴 (보스 클리어 없음)', ENG.rollRound(g) === undefined && g.phase !== 'won'); }
@@ -1803,6 +1806,11 @@ for (const c of CHAPTERS) {
   t('v2.93.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.93.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.94.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.94.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.94.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.94.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.95.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.95.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
+    while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }
+    t('v2.95.0 입문 1: 더블탭 합치기로 Lv5를 만들면 클리어', g.phase === 'won' && g.ch.goal[0][0] === 'maxlv' && (g.ip.maxlv || 0) >= 1); }
+  { const c3 = INTRO_STAGES_TEXT(); t('v2.95.0 입문 3: 메가 2마리 · 입문 2 예시 안내', /goal: \[\['mega', 2\]\]/.test(c3) && /나오는 슬라임은 판마다 달라요/.test(c3)); }
   { const b = readFileSync(new URL('../assets/slime_TIFOIL.png', import.meta.url)); t('v2.94.1 은박지(TIFOIL) 그림: 176×144 PNG', b.readUInt32BE(16) === 176 && b.readUInt32BE(20) === 144); }
   { const keys = ['SANDSTORM', 'LILI', 'LiOH', 'LION', 'TOXICICE', 'UO2', 'ORE', 'PERMAFROST', 'PLASMA', 'NOON', 'GAMMA', 'NACHO', 'LEAK'];
     t('v2.94.0 새 슬라임 그림 13종: 176×144 PNG', keys.every(k => { const b = readFileSync(new URL(`../assets/slime_${k}.png`, import.meta.url)); return b.readUInt32BE(16) === 176 && b.readUInt32BE(20) === 144; })); }

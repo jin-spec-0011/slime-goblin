@@ -472,7 +472,7 @@ export function placeFromQueue(s, qi, x, y, z) {
   if (cur) {
     if (cur.kind !== 'element' || cur.key !== q.sym) return err('같은 슬라임에만 겹칠 수 있습니다.');
     if (cur.lv >= CFG.MAX_LV) return err('이미 최대 레벨입니다.');
-    cur.lv += 1; recalc(cur); s.queue.splice(qi, 1); s.fx.push({ k: 'merge', x, y, lv: cur.lv }); ipBump(s, 'merge');
+    cur.lv += 1; recalc(cur); s.queue.splice(qi, 1); s.fx.push({ k: 'merge', x, y, lv: cur.lv }); ipBump(s, 'merge'); if (cur.lv >= CFG.MAX_LV) ipBump(s, 'maxlv');
     return ok(`${cur.label} Lv${cur.lv}`);
   }
   if (slimeCount(s) >= CFG.CAP) return err(`배치 상한(${CFG.CAP})입니다.`);
@@ -490,7 +490,7 @@ export function moveSlime(s, a, b) {
   const stackable = A.key === B.key && (A.kind === 'element' || A.kind === 'compound' || A.kind === 'fusion' || A.kind === 'joke');
   if (stackable) {
     if (A.lv + B.lv > CFG.MAX_LV) return err('합치면 Lv5를 초과합니다.');
-    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge', x: b.x, y: b.y, lv: B.lv, from: { x: a.x, y: a.y } }); ipBump(s, 'merge');
+    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge', x: b.x, y: b.y, lv: B.lv, from: { x: a.x, y: a.y } }); ipBump(s, 'merge'); if (B.lv >= CFG.MAX_LV) ipBump(s, 'maxlv');
     return ok(`${B.label} Lv${B.lv}`);
   }
   s.cells[b.z][b.y][b.x] = A; s.cells[a.z][a.y][a.x] = B; return ok('위치 교환');

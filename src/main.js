@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.94.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.95.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1627,11 +1627,11 @@ const introImg = k => `<img src="assets/slime_${k}.png" alt="">`;
 function introDemo(n) {
   const cells5 = '<div class="idgrid r5"><i></i><i></i><i></i><i></i><i></i></div>';
   if (n === 1) return { title: '같은 슬라임 두 마리를 합쳐요', html: `<div class="idemo s5 d1">${cells5}<div class="ids a">${introImg('H')}<i class="lv lv1">Lv1/5</i><i class="lv lv2">Lv2/5</i></div><div class="ids b">${introImg('H')}<i class="lv">Lv1/5</i></div><span class="hand">👆</span></div>`,
-    steps: ['<b>같은 슬라임</b> 두 마리를 찾아요', '한 마리를 <b>끌어서</b> 다른 한 마리 위에 놓아요', '합쳐져서 <b>Lv이 1 올라요</b> (3번 하면 클리어)'] };
-  if (n === 2) return { title: '촉매로 다른 슬라임을 조합해요', html: `<div class="idemo s5 d2">${cells5}<div class="ids p">${introImg('H')}</div><div class="ids q">${introImg('H')}</div><div class="ids r">${introImg('O')}</div><div class="ids res">${introImg('H2O')}</div><span class="tag">🧪 촉매 -1</span></div>`,
-    steps: ['아래 <b>[추천 조합]</b>에서 만들 수 있는 조합을 봐요', '예: <b>H + H + O</b> → 눌러서 조합해요', '<b>H₂O(물)</b> 슬라임이 생겨요 (2번 하면 클리어)'] };
-  return { title: 'Lv5 슬라임 3마리로 메가를 만들어요', html: `<div class="idemo s3 d3"><div class="idgrid r3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="zone"></div><div class="ids m1">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids m2">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids m3">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids mega">${introImg('Fe')}</div></div>`,
-    steps: ['<b>🛒 상점</b>에서 Lv5 슬라임을 3번 받아요 (무료)', '<b>[조합]</b> → 3마리를 차례로 탭 → 다시 <b>[조합]</b>', '<b>3×3 구역</b>을 지키는 메가가 생겨요 (1마리면 클리어)'] };
+    steps: ['<b>같은 슬라임</b> 두 마리를 찾아요 (깜빡이는 슬라임)', '한 마리를 <b>두 번 연속 탭(더블탭)</b> → 가까운 같은 슬라임과 합쳐져요', '<b>Lv5</b>가 될 때까지 반복해요 (최대 Lv5 · Lv5 하나면 클리어)'] };
+  if (n === 2) return { title: '촉매로 다른 슬라임을 조합해요', html: `<div class="idemo s5 d2">${cells5}<div class="ids p">${introImg('H')}</div><div class="ids q">${introImg('H')}</div><div class="ids r">${introImg('O')}</div><div class="ids res">${introImg('H2O')}</div><span class="tag">예시 · 🧪 촉매 -1</span></div>`,
+    steps: ['판에 있는 슬라임을 봐요 — <b>나오는 슬라임은 판마다 달라요</b>', '아래 <b>[추천 조합]</b>에 뜬 조합 버튼을 눌러요 (그림은 예시: H + H + O)', '새 슬라임이 생겨요 (2번 하면 클리어)'] };
+  return { title: 'Lv5 슬라임 3마리로 메가를 2번 만들어요', html: `<div class="idemo s3 d3"><div class="idgrid r3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="zone"></div><div class="ids m1">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids m2">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids m3">${introImg('Fe')}<i class="lv">Lv5/5</i></div><div class="ids mega">${introImg('Fe')}</div></div>`,
+    steps: ['<b>🛒 상점</b>에서 Lv5 슬라임을 3번 받아요 (무료)', '<b>[조합]</b> → 3마리를 차례로 탭 → 다시 <b>[조합]</b>', '<b>3×3 구역</b>을 지키는 메가로 변신! <b>2마리</b> 만들면 클리어'] };
 }
 function showIntroStage(n, onGo) {
   const c = INTRO_STAGES[n - 1], d = introDemo(n);
@@ -1655,7 +1655,8 @@ function introEnd(g) {
     PROF.introReward = j ? j.key : 'none'; saveProf(true);
     rewardHtml = j ? `<div class="rw-card"><div class="rw-tile gold"><div class="rw-ic"><img src="assets/slime_${j.key}.png" alt=""></div><b>🎁 히든 슬라임 ${escHtml(j.label)}</b><small>${escHtml(j.name)} · 도감에 등록되었습니다</small></div></div>` : '<p>🎁 이미 모든 히든 슬라임을 보유하고 있습니다.</p>';
   } else if (won && n === INTRO_STAGES.length && PROF.introReward && PROF.introReward !== 'none') rewardHtml = '<p style="color:var(--sub)">🎁 히든 슬라임 보상은 이미 받았습니다.</p>';
-  const body = won ? `<p>🎉 <b>${escHtml(g.ch.name)}</b> 클리어! 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>${rewardHtml}${nxt ? `<p style="color:var(--sub)">다음: ${escHtml(nxt.name)} — ${escHtml(nxt.learn)}</p>` : '<p>입문 코스를 모두 마쳤습니다. 이제 ⚔ 챕터에 도전해 보세요!</p>'}`
+  const mg = g.megas[0], megaShow = won && g.ch.goal[0][0] === 'mega' && mg ? `<div class="megashow"><img src="assets/slime_${escHtml(mg.key || 'Fe')}.png" alt=""><b>🌀 ${escHtml(mg.name || '메가 슬라임')}</b><small>3×3 구역을 지키는 메가 슬라임으로 변신!</small></div>` : '';
+  const body = won ? `${megaShow}<p>🎉 <b>${escHtml(g.ch.name)}</b> 클리어! 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>${rewardHtml}${nxt ? `<p style="color:var(--sub)">다음: ${escHtml(nxt.name)} — ${escHtml(nxt.learn)}</p>` : '<p>입문 코스를 모두 마쳤습니다. 이제 ⚔ 챕터에 도전해 보세요!</p>'}`
     : `<p>거점이 함락되었습니다. 입문 코스는 몇 번이든 다시 해도 괜찮아요.</p><p style="color:var(--sub)">${escHtml(g.ch.learn)}</p>`;
   showModal(won ? '입문 클리어!' : '다시 해볼까요?', body,
     { okText: won && nxt ? `다음 · ${nxt.name}` : won ? '🏠 홈' : '🔁 다시 시도', onOk: () => { if (won && nxt) newIntro(n + 1); else if (won) showHome(); else newIntro(n, true); }, altText: won ? '🔁 다시 하기' : '🏠 홈', onAlt: () => { if (won) newIntro(n, true); else showHome(); } });
@@ -1969,7 +1970,7 @@ function collectFx() {
     if (f.k === 'kill') sfx('kill');
     if (f.k === 'merge') { sfx('merge', f.lv); mergeFx(f, now); }
     if (f.k === 'combo') { sfx('combo'); mergeFx(f, now); }
-    if (f.k === 'mega') { sfx('mega'); mergeFx(f, now); }
+    if (f.k === 'mega') { sfx('mega'); mergeFx(f, now); if (ui.g.intro && ui.g.ch.goal[0][0] === 'mega' && (ui.g.ip?.mega || 0) < ui.g.ch.goal[0][1]) { ui.msg = `🌀 메가로 변신! 하나 더 만들어 볼까요? (${ui.g.ip?.mega || 0}/${ui.g.ch.goal[0][1]})`; ui.msgAt = now; } }
     if (f.k === 'ult') { sfx('ult'); ultFx(f, now); }
     if (f.k === 'bounty') sfx('bounty');
     if (f.k === 'round') sfx('round');
@@ -2194,7 +2195,7 @@ function checkEnd() {
   const g = ui.g; if (ui.endShown) return;
   if (g.phase === 'over' || g.phase === 'won') {
     ui.endShown = true;
-    if (g.intro) { sfx(g.phase === 'won' ? 'win' : 'lose'); introEnd(g); return; }   // v2.83.0 입문: 저장 · 통계 · 기록을 건드리지 않음 (일시정지 저장본도 그대로)
+    if (g.intro) { sfx(g.phase === 'won' ? 'win' : 'lose'); if (g.phase === 'won' && g.ch.goal[0][0] === 'mega') { ui.msg = '🌀 메가 슬라임으로 변신했어요!'; ui.msgAt = performance.now(); setTimeout(() => introEnd(g), 2200); } else introEnd(g); return; }   // v2.95.0 메가 단계: 변신한 모습을 잠깐 보여준 뒤 클리어   // v2.83.0 입문: 저장 · 통계 · 기록을 건드리지 않음 (일시정지 저장본도 그대로)
     commitEarnings(0); saveProf(true); pushStats(); clearSave();
     sfx(g.phase === 'won' ? 'win' : 'lose');
     if (g.raid) { raidEnd(g); return; }                 // v2.31.0 보스 레이드 결과
@@ -2284,6 +2285,15 @@ function introCoach(g) {
   const ch = g.ch, k = ch.goal[0][0], need = ch.goal[0][1], have = Math.min(need, g.ip[k] || 0), cells = [], all = [];
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) { const c = getCell(g, x, y, 0); if (c) all.push({ x, y, c }); }
   let text = '', btn = '';
+  if (k === 'maxlv') {   // v2.95.0 입문 1: 더블탭으로 합쳐 Lv5까지
+    const top = all.reduce((a, o) => Math.max(a, o.c.lv || 1), 0), pairs = [];
+    for (const a of all) for (const b of all) if (a !== b && a.c.key === b.c.key && a.c.kind === 'element' && a.c.lv + b.c.lv <= CFG.MAX_LV) pairs.push([a, b, a.c.lv + b.c.lv, Math.abs(a.x - b.x) + Math.abs(a.y - b.y)]);
+    pairs.sort((p, q) => q[2] - p[2] || p[3] - q[3]);
+    const best = pairs[0];
+    if (best) { cells.push({ x: best[0].x, y: best[0].y }, { x: best[1].x, y: best[1].y }); text = `👆 깜빡이는 슬라임을 두 번 연속 탭(더블탭)하세요 → 가까운 같은 슬라임과 합쳐져 Lv${best[2]}! (최대 Lv5)`; }
+    else text = '⏳ 같은 슬라임이 더 나올 때까지 잠깐 기다리세요';
+    return { title: `${ch.name} · ${ch.goalText[0]} (현재 최고 Lv${Math.min(top, CFG.MAX_LV)}/${CFG.MAX_LV})`, pct: Math.round(Math.min(top, CFG.MAX_LV) / CFG.MAX_LV * 100), text, cells, btn };
+  }
   if (k === 'merge') {
     let best = null;
     for (const a of all) for (const b of all) if (a !== b && a.c.key === b.c.key && a.c.lv === b.c.lv && a.c.kind === 'element' && (!best || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < best[2])) best = [a, b, Math.abs(a.x - b.x) + Math.abs(a.y - b.y)];
