@@ -1203,6 +1203,8 @@ function fight(s, g, x, y) {
   }
   const mLayer = g.pl === 'm' && !!mega && !CFG.PIT_M_SHARE;   // v2.99.0 메가층 고블린은 칸의 슬라임과 싸우지 않고 메가만 상대
   const top = mLayer ? null : (col[0] || null);
+  // v2.99.1 PIT_SPLIT: 한 칸에 고블린 2마리가 함께 있으면 슬라임의 공격과 고블린의 반격을 각각 반반으로 나눔
+  const sp = CFG.PIT_SPLIT && col.length && s.goblins.reduce((n, o) => n + (!o.dead && o.pit && o.idx === g.idx ? 1 : 0), 0) > 1 ? 0.5 : 1;
   // 슬라임(함정)이 먼저 공격
   if (top && !(top.sealed > 0) && !ignores(g, top)) {
     const b = bonus(s, top, row, x, y), aff = affinity(top, g), fx = top.fx || {};
@@ -1212,7 +1214,7 @@ function fight(s, g, x, y) {
       if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
       if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;   // v2.63.0 RARE: 정예 · 보스 추가 피해
       if (fx.rage) { top.rageN = Math.min(Math.round(fx.rage.max / fx.rage.step), (top.rageN || 0) + 1); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }   // v2.63.0 RAGE
-      const dmg = Math.max(1, Math.round(top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))));
+      const dmg = Math.max(1, Math.round((top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))) * sp));
       hurt(s, g, dmg, aff);
       if (fx.rail) {   // v2.63.0 RAIL: 경로 뒤쪽(입구 방향) 고블린 rail마리에게 관통 피해 + 붕괴 표식
         const behind = s.goblins.filter(o => !o.dead && o !== g && o.idx < g.idx && !ignores(o, top)).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);
@@ -1251,7 +1253,7 @@ function fight(s, g, x, y) {
     } else if (col.length && !mLayer) {
       const b = bonus(s, col[0], row, x, y);
       for (const t of col.slice(0, g.multi)) {
-        const d = hitSlime(s, g, t, gatk * b.take);
+        const d0 = hitSlime(s, g, t, gatk * b.take), d = d0 && sp < 1 ? Math.max(1, Math.round(d0 * sp)) : d0;
         if (d) { t.hp -= d; s.fx.push({ k: 'dmg', idx: g.idx, v: d, who: 's' }); }
       }
       if (g.type === 'mage' && g.fights % 3 === 0) col[0].sealed = 2;

@@ -59,6 +59,7 @@ export const CFG = {
   MEGA_MUL: 1.2,
   MEGA_ATK: 2.4,
   SPAWN_PER_TICK: 3,            // 1초에 입장하는 고블린 수 (v2.7.0: 1 -> 3)
+  PIT_SPLIT: false,             // 측정용: true면 2마리가 한 칸에 있을 때 슬라임 공격·고블린 반격을 반반으로 나눔
   PIT_M_SHARE: false,           // 측정용: true면 메가층 고블린도 칸의 슬라임과 싸움 (기본 false = 메가만 상대)
   PIT_MEGA: 0,                  // v2.99.0 구덩이 메가층: 메가 구역 칸 중 입구에서 N칸까지 추가로 1마리씩 더 붙잡음 (0 = 꺼짐)
   PIT_CAP: 1,                   // 한 칸 구덩이에 동시에 빠질 수 있는 고블린 수 (기본 1 · 구덩이 고도화 측정용)

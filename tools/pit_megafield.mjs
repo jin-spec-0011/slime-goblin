@@ -14,9 +14,10 @@ p.stones = stones;
 const mods = modsOf(p), deck = p.deck.slice();
 const ZPOS = [[0, 0], [2, 0], [0, 2], [2, 2], [1, 1], [1, 0]];
 const cfgs = {
-  '꺼짐': { PIT_MEGA: 0, PIT_M_SHARE: false },
-  '메가만 상대(25칸)': { PIT_MEGA: 25, PIT_M_SHARE: false },
-  '슬라임도 상대(25칸)': { PIT_MEGA: 25, PIT_M_SHARE: true },
+  '꺼짐': { PIT_MEGA: 0, PIT_M_SHARE: false, PIT_SPLIT: false },
+  '메가만 상대(25칸)': { PIT_MEGA: 25, PIT_M_SHARE: false, PIT_SPLIT: false },
+  '슬라임도 상대(25칸)': { PIT_MEGA: 25, PIT_M_SHARE: true, PIT_SPLIT: false },
+  '반반(25칸)': { PIT_MEGA: 25, PIT_M_SHARE: true, PIT_SPLIT: true },
 };
 const res2 = {};
 for (const [name, c] of Object.entries(cfgs)) {
