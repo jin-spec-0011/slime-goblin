@@ -14,6 +14,7 @@ p.stones = stones;
 const mods = modsOf(p), deck = p.deck.slice();
 
 const agg = { games: 0, ticks: 0, floors: [], leaks: 0, leakHp: 0, satTicks: 0, trapTicks: 0, pitTicks: 0, capTicks: 0, megaGobTicks: 0, megaUnhitTicks: 0, megaZoneCells: 0, slimeCells: 0, megaCount: 0, megaTicks: 0, kills: 0 };
+let satNow = 0, leakInSat = 0, leakAll = 0, hordeTicks = 0, leakInHorde = 0;
 const leakBy = {}, leakRound = {}, satRound = {}, tickRound = {}, occRound = {};
 const pitByThird = [0, 0, 0], cellPit = new Array(PATH.length).fill(0), cellTrap = new Array(PATH.length).fill(0);
 let inMega = 0, inSlime = 0;
@@ -24,7 +25,7 @@ for (let i = 1; i <= N; i++) {
   let t = 0, lastHp = s.baseHp;
   while (s.phase !== 'over' && s.phase !== 'won' && t++ < 8000) {
     autoPlay(s); step(s);
-    { let k = 0; for (const f of s.fx) if (f.k === 'leak') { agg.leaks++; k++; const rb = Math.floor((s.round || 0) / 10) * 10; leakRound[rb] = (leakRound[rb] || 0) + 1; }
+    { let k = 0; for (const f of s.fx) if (f.k === 'leak') { agg.leaks++; k++; leakAll++; if (satNow > 0) { leakInSat++; } if (s.round >= FROM) { /* 집계 구간 */ } const rb = Math.floor((s.round || 0) / 10) * 10; leakRound[rb] = (leakRound[rb] || 0) + 1; }
       for (let j = s.log.length - 1; j >= 0 && k > 0; j--) { const m = /^(.*) 고블린이 거점에 도달/.exec(s.log[j]); if (m) { leakBy[m[1]] = (leakBy[m[1]] || 0) + 1; k--; } } }
     if (s.baseHp < lastHp) agg.leakHp += lastHp - s.baseHp; lastHp = s.baseHp;
     if (MODE === 'tower' && s.round < FROM) continue;
@@ -34,8 +35,9 @@ for (let i = 1; i <= N; i++) {
     const pit = live.filter(g => g.pit), walk = live.filter(g => !g.pit);
     const trapN = trap.filter(Boolean).length, occ = new Set(pit.map(g => g.idx));
     { const rb = Math.floor((s.round || 0) / 10) * 10; tickRound[rb] = (tickRound[rb] || 0) + 1; occRound[rb] = (occRound[rb] || 0) + occ.size / (trapN || 1); }
+    if (satNow > 0 && !(trapN && walk.length && [...Array(PATH.length).keys()].filter(k => trap[k]).every(k => occ.has(k)))) satNow--;
     agg.trapTicks += trapN; agg.pitTicks += pit.length; agg.capTicks += occ.size;
-    if (trapN && walk.length && [...Array(PATH.length).keys()].filter(k => trap[k]).every(k => occ.has(k))) { agg.satTicks++; const rb = Math.floor((s.round || 0) / 10) * 10; satRound[rb] = (satRound[rb] || 0) + 1; }   // 모든 함정 칸이 차 있는데 걷는 고블린이 남음
+    if (trapN && walk.length && [...Array(PATH.length).keys()].filter(k => trap[k]).every(k => occ.has(k))) { { agg.satTicks++; satNow = 3; } const rb = Math.floor((s.round || 0) / 10) * 10; satRound[rb] = (satRound[rb] || 0) + 1; }   // 모든 함정 칸이 차 있는데 걷는 고블린이 남음
     const th = Math.ceil(PATH.length / 3);
     for (const g of pit) { pitByThird[Math.min(2, Math.floor(g.idx / th))]++; cellPit[g.idx]++; if (megaAt(s, ...PATH[g.idx])) inMega++; else inSlime++; }
     for (let k = 0; k < PATH.length; k++) if (trap[k]) cellTrap[k]++;
@@ -58,5 +60,6 @@ console.log(`  교전 위치(경로 앞/중/뒤 3등분): ${pitByThird.map(v => 
 console.log(`  빠진 고블린이 있는 칸: 메가 구역 ${pc(inMega / ((inMega + inSlime) || 1))} · 일반 슬라임 칸 ${pc(inSlime / ((inMega + inSlime) || 1))}`);
 console.log(`  메가 평균 ${f1(per(agg.megaCount, agg.megaTicks))}마리 · 구역 안 고블린 평균 ${f1(per(agg.megaGobTicks, agg.ticks))}마리 · 공격 제한(${CFG.MEGA_MAX_TARGETS}) 밖 ${pc(per(agg.megaUnhitTicks, agg.megaGobTicks))}`);
 console.log(`  누수 고블린 종류: ${Object.entries(leakBy).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'}`);
+console.log(`  누수 중 포화 직후(포화 틱 + 3틱 이내)에 발생한 비율: ${pc(leakAll ? leakInSat / leakAll : 0)} (전체 틱 중 포화 ${pc(per(agg.satTicks, agg.ticks))})`);
 console.log(`  층대별(10층 단위) 누수 판당 / 포화 틱 / 점유율: ${Object.keys(tickRound).map(Number).sort((a, b) => a - b).map(b => `${b}대 ${f1((leakRound[b] || 0) / agg.games)}·${pc((satRound[b] || 0) / tickRound[b])}·${pc(occRound[b] / tickRound[b])}`).join(' | ')}`);
 console.log(`  칸별 교전(경로 순서, 틱 비중): ${cellPit.map(v => Math.round(v / tot * 100)).join(' ')}`);
