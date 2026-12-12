@@ -1162,7 +1162,15 @@ function hitSlime(s, g, t, raw, ranged = false) {
   if (f.dodge && s.rng() < f.dodge) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
   const th = (ranged && f.thornsRanged) || f.thorns;
   if (th && !g.dead) hurt(s, g, raw * th);
-  return Math.max(1, Math.round(raw * (1 - (f.guard || 0)) - t.def));
+  let dmg = Math.max(1, Math.round(raw * (1 - (f.guard || 0)) - t.def));
+  if (f.purify && dmg > 1) {   // v2.96.0 세정(오존수): 받는 피해의 일부를 치유로 변환 → 주변(상하좌우) 슬라임에게 분배
+    let pos = null; for (let z = 0; z < CFG.D && !pos; z++) for (let y = 0; y < CFG.H && !pos; y++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x] === t) { pos = { x, y }; break; }
+    if (pos) {
+      const conv = Math.floor(dmg * f.purify), near = neighborSlimes(s, pos.x, pos.y).filter(o => o !== t && o.hp < o.maxhp);
+      if (conv > 0) { dmg -= conv; if (near.length) { const each = conv / near.length; for (const o of near) o.hp = Math.min(o.maxhp, o.hp + each); } }
+    }
+  }
+  return dmg;
 }
 const rowSlimes = (s, y) => { const out = []; for (let z = 0; z < CFG.D; z++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x]) out.push(s.cells[z][y][x]); return out; };
 

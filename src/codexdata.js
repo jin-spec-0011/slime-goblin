@@ -12,7 +12,7 @@ const pct = v => Math.round(v * 100);
 // 원소 · 화학 족보 · 속성 합성의 특수 효과 (비밀 족보는 effect 문구를 그대로 씀)
 const fxTxt = f => (!f ? [] : [
   f.guard && `받는 피해 −${pct(f.guard)}%`, f.dodge && `회피 ${pct(f.dodge)}%`, f.thorns && `반사 ${pct(f.thorns)}%`,
-  f.auraDef && `주변 받는 피해 −${pct(f.auraDef)}%`, f.auraAtk && `주변 공격 +${pct(f.auraAtk)}%`, f.cleanse && '봉인 해제',
+  f.auraDef && `주변 받는 피해 −${pct(f.auraDef)}%`, f.auraAtk && `주변 공격 +${pct(f.auraAtk)}%`, f.cleanse && '봉인 해제', f.purify && `받는 피해 ${pct(f.purify)}%를 주변 치유로 변환`,
 ].filter(Boolean));
 const r1 = v => Math.round(v * 10) / 10;
 

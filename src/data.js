@@ -289,6 +289,7 @@ export const JOKES = [
   { key: 'RAGE',   label: 'RAGE',   name: '분노',       need: { Ra: 1, FIRE: 1 },               hint: '참지 못하고 폭발하는 붉은 분노',        color: '#ff4a2a', hp: 40, atk: 9,  def: 0, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.7, cap: 5 }, { name: 'burn', every: 1, dur: 2, mul: 0.4 }], fx: { rage: { step: 0.08, max: 1.0 } }, effect: '때릴수록 공격 · 붕괴 폭발이 강해짐 (최대 +100%, 라운드마다 초기화)' },
   { key: 'RAIL',   label: 'RAIL',   name: '레일',       need: { Ra: 1, Li: 1, I: 1 },           hint: '직선으로 쭉 뻗어나가는 궤도',          color: '#d8f0ff', hp: 40, atk: 11, def: 1, pierce: true, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.6, cap: 5 }], fx: { rail: 3, railMul: 0.4 }, effect: '관통 · 뒤따르는 고블린 3마리까지 40% 피해 + 붕괴 표식' },
   { key: 'GLOW',   label: '야광시계', name: '야광 시계', need: { Ra: 1, Ca: 1 },                 hint: '불 꺼진 방에서도 혼자 빛나는 바늘',      color: '#c8ff5a', hp: 56, atk: 7,  def: 3, st: [{ name: 'decay', every: 1, dur: 3, mul: 0.5, cap: 5 }], fx: { auraAtk: 0.2, auraDef: 0.1, seeAll: true }, effect: '주변 슬라임 공격 +20% · 받는 피해 -10% · 폭식 고블린에게도 공격 · 붕괴' },
+  { key: 'OZONE',  label: '오존수', name: '오존수 슬라임', need: { WATER: 1, O: 3 },            hint: '산소 세 개가 물에 녹아 만든 상쾌한 세정수',   color: '#8a6fe0', hp: 56, atk: 5,  def: 2, st: [], fx: { purify: 0.4 }, effect: '세정: 받는 피해의 40%를 치유로 바꿔 주변(상하좌우) 슬라임에게 나눠 줍니다' },
   { key: 'PASTE',  label: '치약',   name: '치약 슬라임', need: { F: 1, Ca: 1, O: 1 },            hint: '식후 3분 이내에 꼭 필요한 하얀 거품',   color: '#cfe8ff', hp: 50, atk: 6,  def: 3, st: [], fx: { auraDef: 0.2, cleanse: true }, effect: '상쾌한 코팅: 상하좌우 슬라임 받는 피해 −20% · 봉인 해제' },
   // 5) v2.76.0 규소 히든 조합 3종
   { key: 'SIPU',     label: 'SiPU',     name: '반도체 칩',     need: { Si: 2, ELEC: 1 },              hint: '컴퓨터의 두뇌가 되는 작고 납작한 칩',   color: '#4e6376', hp: 46, atk: 10, def: 2, st: [{ name: 'chain', every: 1, mul: 0.7 }], fx: { auraAtk: 0.15 }, effect: '연산 가속: 강한 연쇄 감전 · 상하좌우 슬라임 공격 +15%' },
@@ -496,7 +497,7 @@ export const ULT_ASSIGN = {
   LILI: 'confuse', CHUU: 'confuse', HEHE: 'confuse', ONION: 'confuse', SS: 'confuse',
   HOHOHO: 'freeze', HIHI: 'freeze', UHUH: 'freeze', HUSH: 'freeze', CLCL: 'freeze', MGSHUT: 'freeze',
   POWDER: 'blast', CON: 'blast', NADIVE: 'blast', NACHO: 'blast', SUN: 'blast', NOON: 'blast', MGTORCH: 'blast',
-  SOS: 'rescue', ONSEN: 'rescue', COOKER: 'rescue', CHOCO: 'rescue', SUSHI: 'rescue', TITOOTH: 'rescue',
+  SOS: 'rescue', ONSEN: 'rescue', OZONE: 'rescue', COOKER: 'rescue', CHOCO: 'rescue', SUSHI: 'rescue', TITOOTH: 'rescue',
   SONIC: 'haste', TICTIC: 'haste', MGBIKE: 'haste', LION: 'haste', LEAK: 'haste',
   FEFEFE: 'barrier', CAN: 'barrier', COCO: 'barrier', TINCAN: 'barrier', TITAN: 'barrier', SILICONE: 'barrier', TIFOIL: 'barrier', TIPAN: 'barrier',
   RAD: 'weaken', RARE: 'weaken', RAGE: 'weaken', RAIL: 'weaken', FOCUS: 'weaken', FIN: 'weaken',

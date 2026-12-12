@@ -1168,7 +1168,7 @@ for (const c of CHAPTERS) {
 // v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
 {
   const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
-  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 58종 · 그림 파일 있음', JOKES.length === 58 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 59종 · 그림 파일 있음', JOKES.length === 59 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
   { const SI = ['Si', 'SiO2', 'SiC', 'Si3N4', 'Si_FIRE', 'Si_ELEC', 'Si_POISON', 'SIPU', 'SISOL', 'SILICONE'], HINT = ['SIPU', 'SISOL', 'SILICONE'];
     t('v2.76.0 규소 10종 그림 + 비밀 족보 3종 실루엣 그림', SI.every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))) && HINT.every(k => existsSync(new URL(`../assets/hint/slime_${k}.png`, import.meta.url))));
     const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
@@ -1739,16 +1739,19 @@ for (const c of CHAPTERS) {
   { const s = mkG({ tower: 1 }); s.ult = { cnt: 2, used: { 1: 1 }, t: {} }; s.round = 2; ENG.rollRound(s); t('v2.82.0 탑: 층이 바뀌면 필살기 다시 사용 가능', s.ult.cnt === 0); }
   { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const sl = s.cells[0][PATH[0][1]][PATH[0][0]]; t('v2.82.0 필살기를 써도 슬라임은 남아 있음 (소모 없음)', !!sl && sl.key === 'UFO' && !ENG.ultReady(s, sl)); }
   { const keys = Object.keys(ULT_ASSIGN), cnt = {}; for (const v of Object.values(ULT_ASSIGN)) cnt[v] = (cnt[v] || 0) + 1;
-    t('v2.82.1 히든 슬라임 58종 전부 필살기 배정 (누락 · 중복 · 없는 슬라임 없음)', keys.length === JOKES.length && JOKES.every(j => ULT_ASSIGN[j.key]) && new Set(keys).size === keys.length);
-    t('v2.82.1 유형별 배정 수: 후퇴4 혼란5 정지6 폭발7 구조6 가속5 방벽8 약화6 증폭8 보너스3', ['retreat:4', 'confuse:5', 'freeze:6', 'blast:7', 'rescue:6', 'haste:5', 'barrier:8', 'weaken:6', 'amp:8', 'bonus:3'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
-  { // 유형별 조건 · 발동이 오류 없이 돌아가는지 (58종 전부 한 번씩 넣고 여러 상황에서 100틱)
+    t('v2.82.1 히든 슬라임 59종 전부 필살기 배정 (누락 · 중복 · 없는 슬라임 없음)', keys.length === JOKES.length && JOKES.every(j => ULT_ASSIGN[j.key]) && new Set(keys).size === keys.length);
+    t('v2.82.1 유형별 배정 수: 후퇴4 혼란5 정지6 폭발7 구조7 가속5 방벽8 약화6 증폭8 보너스3', ['retreat:4', 'confuse:5', 'freeze:6', 'blast:7', 'rescue:7', 'haste:5', 'barrier:8', 'weaken:6', 'amp:8', 'bonus:3'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
+  { const run = key => { const s = mkG(); const a = jk(s, key, 3), nb = jk(s, 'UFO', 2); nb.hp = nb.maxhp * 0.5; const hp0 = nb.hp, a0 = a.hp; const gb = gob(s, 3); gb.atk = 80; gb.pit = true; gb.idx = 3; step(s); return { nbGain: nb.hp - hp0, aLoss: a0 - a.hp }; };
+    const oz = run('OZONE'), ctl = run('UFO');
+    t('v2.96.0 오존수 세정: 받는 피해 일부가 주변 슬라임 치유로 변환 (자신은 피해 감소 · 이웃은 회복)', oz.nbGain > ctl.nbGain && oz.aLoss < ctl.aLoss); }
+  { // 유형별 조건 · 발동이 오류 없이 돌아가는지 (59종 전부 한 번씩 넣고 여러 상황에서 100틱)
     let ok = true;
     for (const j of JOKES) { try {
       const s = mkG(); s.rng = () => 0; jk(s, j.key); [18, 19, 20, 21, 22, 23].forEach(i => gob(s, i)); gob(s, 24, 'captain'); s.baseHp = Math.floor(s.mods.baseHp * 0.25);
       for (let i = 0; i < 6; i++) step(s);
       if (!Number.isFinite(s.baseHp) || s.goblins.some(g => !Number.isFinite(g.hp) || !Number.isFinite(g.idx))) ok = false;
     } catch (e) { ok = false; } }
-    t('v2.82.1 58종 모두 발동 · 지속 효과에서 오류 · 수치 이상(NaN) 없음', ok); }
+    t('v2.82.1 59종 모두 발동 · 지속 효과에서 오류 · 수치 이상(NaN) 없음', ok); }
   t('v2.82.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.82.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))) && NOTES.NOTES.some(n => n.v === 'v2.82.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
 {
@@ -1807,6 +1810,8 @@ for (const c of CHAPTERS) {
   t('v2.94.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.94.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.94.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.94.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.95.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.95.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.96.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.96.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const oz = JOKES.find(j => j.key === 'OZONE'); t('v2.96.0 오존수: 히든 슬라임 · 재료 물 1 + 산소 3 · 세정 능력 · 필살기 배정 · 그림', !!oz && oz.need.WATER === 1 && oz.need.O === 3 && oz.fx.purify === 0.4 && (await import('../src/data.js')).ULT_ASSIGN.OZONE === 'rescue' && existsSync(new URL('../assets/slime_OZONE.png', import.meta.url)) && existsSync(new URL('../assets/hint/slime_OZONE.png', import.meta.url))); }
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }
     t('v2.95.0 입문 1: 더블탭 합치기로 Lv5를 만들면 클리어', g.phase === 'won' && g.ch.goal[0][0] === 'maxlv' && (g.ip.maxlv || 0) >= 1); }
