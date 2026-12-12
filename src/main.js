@@ -6,7 +6,7 @@ import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from
 import {
   loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
-  powerOf, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
+  powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.97.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.98.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1236,7 +1236,8 @@ async function syncFloor(force = false) {
 // v2.40.0 운영자 페이지에 보일 진행 현황 (챕터 · 레시피 · 에메랄드 · 환생 · 조각 · 접속일 · 강화 합계 · 버닝 · ☁ 저장 시각)
 function statsExtra() {
   return { ...PROF, megaUp: megaUpLv(PROF), rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
-    upSum: Object.values(PROF.upgrades || {}).reduce((a, v) => a + (v | 0), 0), burn: burnLevel(PROF) };
+    upSum: Object.values(PROF.upgrades || {}).reduce((a, v) => a + (v | 0), 0), burn: burnLevel(PROF),
+    deckStr: (PROF.deck || []).join(','), useStr: useString(PROF), useRuns: PROF.useRuns | 0 };   // v2.98.0 덱 · 슬라임 사용 현황
 }
 async function pushStats(force = false) {
   if (!ACC) return;
@@ -2200,6 +2201,7 @@ function checkEnd() {
   if (g.phase === 'over' || g.phase === 'won') {
     ui.endShown = true;
     if (g.intro) { sfx(g.phase === 'won' ? 'win' : 'lose'); if (g.phase === 'won' && g.ch.goal[0][0] === 'mega') { ui.msg = '🌀 메가 슬라임으로 변신했어요!'; ui.msgAt = performance.now(); setTimeout(() => introEnd(g), 2200); } else introEnd(g); return; }   // v2.95.0 메가 단계: 변신한 모습을 잠깐 보여준 뒤 클리어   // v2.83.0 입문: 저장 · 통계 · 기록을 건드리지 않음 (일시정지 저장본도 그대로)
+    tallyUse(PROF, g.made);   // v2.98.0 이 판에서 만든 슬라임 집계 (입문 판은 위에서 이미 반환)
     commitEarnings(0); saveProf(true); pushStats(); clearSave();
     sfx(g.phase === 'won' ? 'win' : 'lose');
     if (g.raid) { raidEnd(g); return; }                 // v2.31.0 보스 레이드 결과

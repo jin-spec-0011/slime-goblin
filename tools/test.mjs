@@ -1815,6 +1815,27 @@ for (const c of CHAPTERS) {
   { const { validGrant } = await import('../src/online.js');
     const ok = validGrant({ recipes: { OZONE: true }, memo: 'x' }), bad = validGrant({ recipes: { NOPE: true } }), none = validGrant({ recipes: { OZONE: false } });
     t('v2.97.0 운영자 비밀 슬라임 지급: 유효한 키만 통과 · 알 수 없는 키/빈 선택 거부', ok.ok && ok.grant.recipes.OZONE === true && !bad.ok && !none.ok); }
+  { // v2.98.0 슬라임 사용 현황 수집
+    const g = cg(11); g.catalysts = 6; put(g, 'H', 0, 0, 0); put(g, 'H', 1, 0, 0); put(g, 'O', 2, 0, 0);
+    combine(g, [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }]);
+    put(g, 'C', 3, 0, 0); put(g, 'N', 4, 0, 0); put(g, 'U', 0, 1, 0);
+    combine(g, [{ x: 3, y: 0, z: 0 }, { x: 4, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }]);   // 혼합물은 세지 않음
+    t('v2.98.0 판 집계: 조합 결과만 센다 (혼합물 제외)', g.made?.H2O === 1 && Object.keys(g.made).length === 1);
+    const m = cg(3); for (const x of [0, 1, 2]) for (let i = 0; i < 5; i++) put(m, 'Fe', x, 2, 0); m.round = CFG.MEGA_ROUND;
+    makeMega(m, [{ x: 1, y: 2, z: 0 }, { x: 0, y: 2, z: 0 }, { x: 2, y: 2, z: 0 }]);
+    t('v2.98.0 판 집계: 메가 생성도 센다 (키 FeM)', m.made?.FeM === 1);
+    const back = ENG.restoreGame(ENG.serializeGame(m));
+    t('v2.98.0 판 집계: 저장·복원에도 유지, 옛 저장(집계 없음)도 안전', back.made?.FeM === 1 && (() => { const o = JSON.parse(ENG.serializeGame(m)); delete o.made; const r = ENG.restoreGame(o); ENG.tallyMade(r, 'X'); return r.made.X === 1; })());
+    const p = META.newProfile();
+    META.tallyUse(p, { H2O: 2, FeM: 1, 'bad key': 5, '': 3, NEG: -4 }); META.tallyUse(p, { H2O: 1 });
+    t('v2.98.0 프로필 집계: 합산 · 잘못된 키와 음수 거부 · 판 수', p.use.H2O === 3 && p.use.FeM === 1 && Object.keys(p.use).length === 2 && p.useRuns === 2);
+    const q = META.newProfile(); META.tallyUse(q, Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['K' + i, i + 1])));
+    t('v2.98.0 프로필 집계: 키 수 상한', Object.keys(q.use).length <= META.USE_MAX_KEYS);
+    const us = META.useString(p, 40), back2 = META.parseUse(us);
+    t('v2.98.0 전송 문자열: 많이 쓴 순서 · 되읽기 일치', us === 'H2O:3,FeM:1' && back2.H2O === 3 && back2.FeM === 1 && Object.keys(META.parseUse('x:1,y:abc,:3,z z:2')).join() === 'x');
+    const st = ON.statsOf({ gold: 1, crystals: 1, stones: 1, towerBest: 1, deckStr: 'FIRE,ELEC,O,H,C,N,Fe,He', useStr: us, useRuns: 2 });
+    t('v2.98.0 stats: 덱 · 사용 문자열 포함, 길이 제한', st.deck === 'FIRE,ELEC,O,H,C,N,Fe,He' && st.use === us && st.useRuns === 2 && ON.statsOf({ gold: 1, crystals: 1, stones: 1, towerBest: 1, useStr: 'a'.repeat(900) }).use.length === 600);
+    t('v2.98.0 기본 프로필: use 비어 있음', Object.keys(META.newProfile().use).length === 0 && META.newProfile().useRuns === 0); } 
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }
     t('v2.95.0 입문 1: 더블탭 합치기로 Lv5를 만들면 클리어', g.phase === 'won' && g.ch.goal[0][0] === 'maxlv' && (g.ip.maxlv || 0) >= 1); }

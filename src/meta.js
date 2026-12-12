@@ -34,6 +34,31 @@ export const dropEvery = lv => Math.max(1, CFG.DROP_EVERY - 0.5 * lv); // 4초 -
 export const RESEARCH_PER = 0.1;
 export const researchCost = lv => 1 + lv;
 
+// v2.98.0 슬라임 사용 집계: 판이 끝날 때 그 판에서 만든 슬라임 수를 프로필에 더한다 (키는 영문·숫자·기호만, 칸 수 제한)
+export const USE_MAX_KEYS = 160, USE_MAX_COUNT = 999999;
+export function sanitizeUse(u) {
+  const out = {};
+  if (u && typeof u === 'object' && !Array.isArray(u)) for (const [k, v] of Object.entries(u)) {
+    const n = Math.floor(+v);
+    if (typeof k === 'string' && k.length > 0 && k.length <= 16 && /^[\w+-]+$/.test(k) && n > 0 && Object.keys(out).length < USE_MAX_KEYS) out[k] = Math.min(USE_MAX_COUNT, n);
+  }
+  return out;
+}
+export function tallyUse(p, made) {
+  if (!p || !made || typeof made !== 'object') return false;
+  const add = sanitizeUse(made); if (!Object.keys(add).length) return false;
+  p.use = sanitizeUse(p.use);
+  for (const [k, n] of Object.entries(add)) { if (!(k in p.use) && Object.keys(p.use).length >= USE_MAX_KEYS) continue; p.use[k] = Math.min(USE_MAX_COUNT, (p.use[k] || 0) + n); }
+  p.useRuns = Math.min(USE_MAX_COUNT, (p.useRuns | 0) + 1);
+  return true;
+}
+// 운영자 전송용: 많이 쓴 순서대로 "키:횟수,키:횟수" (상위 40종, 문자열 하나라 Firebase 키 제한을 피함)
+export const useString = (p, top = 40) => Object.entries(sanitizeUse(p?.use)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, top).map(([k, n]) => `${k}:${n}`).join(',');
+export function parseUse(str) {
+  const out = {}; if (typeof str !== 'string') return out;
+  for (const part of str.split(',')) { const [k, v] = part.split(':'); const n = Math.floor(+v); if (k && n > 0 && /^[\w+-]+$/.test(k)) out[k] = n; }
+  return out;
+}
 export function newProfile() {
   return {
     v: 1, gold: 0, crystals: 0, stones: 0, prestiges: 0, recipes: null,   // recipes: 보유 비밀 레시피 키 (v2.38.0, null = 아직 이전 전)
@@ -41,6 +66,7 @@ export function newProfile() {
     research: Object.fromEntries(Object.keys(ATTRS).map(k => [k, 0])),
     deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'], deckSlots: [null, null, null, null, null], cxFav: [],
     towerBest: 0, totalGold: 0, goldRate: 0, lastSeen: Date.now(),
+    use: {}, useRuns: 0,   // v2.98.0 슬라임 사용 횟수 { 키: 만든 횟수 } · 집계한 판 수 (운영자 사용 현황용)
     codex: [], codexTier: 0,   // v2.65.0 도감 완성도: 만들어 본(필드에 나온) 슬라임 키 · 받은 20% 단계 수
     titles: {}, titleOn: '', t50Cycle: false, t100Cycle: false, emStock: 0,   // v2.68.0 👑 칭호 · v2.69.0 💚 보유 에메랄드
   };
@@ -75,6 +101,7 @@ export function loadProfile(storage) {
     for (const sym of DECK_POOL) { if (out.deck.length >= DECK_SIZE) break; if (!out.deck.includes(sym)) out.deck.push(sym); } // 항상 8종
     out.codex = Array.isArray(out.codex) ? [...new Set(out.codex.filter(k => typeof k === 'string'))] : [];
     out.codexTier = Math.max(0, Math.min(5, out.codexTier | 0));
+    out.use = sanitizeUse(out.use); out.useRuns = Math.max(0, out.useRuns | 0);   // v2.98.0
     sanitizeTitles(out);   // v2.68.0 칭호
     sanitizeDeckSlots(out); sanitizeCxFav(out);   // v2.77.0 덱 슬롯 · 도감 즐겨찾기
     return out;

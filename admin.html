@@ -156,6 +156,7 @@
     <button data-tab="raid">⚔ 레이드</button>
     <button data-tab="reward">💰 보상</button>
     <button data-tab="codex">📚 도감</button>
+    <button data-tab="usage">🧬 슬라임 사용</button>
     <button data-tab="ops">📢 운영</button>
     <button data-tab="coupon">🎁 쿠폰</button>
   </nav>
@@ -281,6 +282,18 @@
   </div>
 
   <!-- 📚 도감 (v2.64.2): 게임 데이터에서 바로 생성 → 배포마다 자동 최신 -->
+  <!-- 🧬 슬라임 사용 현황 (v2.98.0) -->
+  <div class="view" id="v-usage">
+    <section class="card">
+      <div class="ch"><h2>🧬 슬라임 사용 현황</h2><span class="pill adm" id="usTot"></span><button class="sm" id="usReload" type="button">새로고침</button></div>
+      <p class="hint">플레이어가 판에서 <b>직접 만든 슬라임</b>(조합 · 메가)을 판이 끝날 때 합산한 값입니다. 새 버전(v2.98.0) 이후 플레이한 판부터 쌓이며, 상위 40종까지 올라옵니다. 플레이 판이 많을수록 정확합니다.</p>
+      <p class="msg" id="usMsg"></p>
+      <h3 style="margin:14px 0 6px;font-size:15px">슬라임 사용 순위</h3>
+      <div class="scroll"><table><thead><tr><th class="num">#</th><th>슬라임</th><th class="num">사용 플레이어</th><th class="num">총 생성</th><th class="num">1인 평균</th></tr></thead><tbody id="usList"><tr><td class="empty" colspan="5">불러오는 중…</td></tr></tbody></table></div>
+      <h3 style="margin:18px 0 6px;font-size:15px">덱 원소 채택률 (8종 중)</h3>
+      <div class="scroll"><table><thead><tr><th>원소</th><th class="num">채택 플레이어</th><th class="num">비율</th></tr></thead><tbody id="usDeck"></tbody></table></div>
+    </section>
+  </div>
   <div class="view" id="v-codex">
     <section class="card">
       <div class="ch"><h2>📚 슬라임 전체 도감</h2><span class="pill adm" id="cxTot"></span></div>

@@ -39,7 +39,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     envBoost: tower ? { ...(ch.boost || {}) } : chapterBoost(ch, opts.now ?? Date.now()), event: null, shop: { cat: 0, repair: 0, slime: 0 }, baseHp: mods.baseHp, catalysts: CFG.CATALYST_START, mods, deck: opts.deck || null, tower: !!tower,
     gold: 0, crystals: 0, dropAcc: 0, autoRounds: new Set(),
     cells: Array.from({ length: CFG.D }, () => Array.from({ length: CFG.H }, () => Array(CFG.W).fill(null))),
-    queue: [], goblins: [], spawnList: [], megas: [], nextId: 1, kills: 0, lost: 0,
+    queue: [], goblins: [], spawnList: [], megas: [], made: {}, nextId: 1, kills: 0, lost: 0,
     log: [], fx: [], counts: {}, autoField: opts.autoField ?? CFG.AUTO_FIELD, chapter, ch,
     floor: 0, floorsOpen: opts.floors && !intro ? floorsOpenFor(tower, chapter) : 1,   // 다층 전장은 기능 플래그(opts.floors)일 때만 (v2.26.10: 운영 기본 꺼짐)
     floorCd: 0, floorStore: emptyStore(), chd,
@@ -601,12 +601,15 @@ export function combine(s, list) {
   if (oc?.baseHp) { s.baseHp += oc.baseHp; say(s, `${res.name}: 거점 +${oc.baseHp}`); }
   if (oc?.catalysts) { s.catalysts += oc.catalysts; say(s, `${res.name}: 선물로 촉매 +${oc.catalysts}`); }
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
+  if (res.kind !== 'mixture') tallyMade(s, res.key);
   const p0 = list[0]; s.cells[p0.z][p0.y][p0.x] = res;
   s.catalysts--; computeCounts(s); s.fx.push({ k: 'combo', x: p0.x, y: p0.y, list: list.map(({ x, y }) => ({ x, y })), joke: h.state === 'joke' }); ipBump(s, 'combo');
   if (h.state === 'joke') return { ok: true, msg: `🎉 비밀 족보 발견! ${res.label} ${res.name}`, joke: h.joke.key };
   return ok(h.state === 'match' ? `${res.label} 합성 성공!` : h.state === 'fusion' ? `속성 합성: ${res.label}!` : `혼합물 ${res.label} 생성`);
 }
 
+// v2.98.0 판 안에서 만든 슬라임 집계 (운영자 사용 현황용): 조합 결과(혼합물 제외)와 메가를 만들 때마다 +1
+export const tallyMade = (s, key) => { if (!key) return; s.made = s.made || {}; s.made[key] = (s.made[key] || 0) + 1; };
 const COMBO_KINDS = ['compound', 'fusion', 'joke'];
 export const isComboMegaable = sl => !!sl && COMBO_KINDS.includes(sl.kind);
 export const starMul = n => 1 + CFG.MEGA_STAR_STEP * (Math.max(1, n) - 1);   // ★n 배율
@@ -643,6 +646,7 @@ export function makeMega(s, list) {
     same.atk *= r; same.hp = Math.min(mx, same.hp + (mx - same.maxhp)); same.maxhp = mx; same.star = star + 1;
     if (CFG.MEGA_STACK_HEAL) same.hp = Math.min(mx, same.hp + (mx - same.hp) * CFG.MEGA_STACK_HEAL * ov / 9);   // v2.87.0 회복은 겹친 칸 수에 비례   // v2.67.0 겹치기 회복: 잃은 체력의 일부
     list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
+    tallyMade(s, same.key);
     computeCounts(s); s.fx.push({ k: 'mega', x: same.zx + 1, y: same.zy + 1, zx: same.zx, zy: same.zy, up: true }); ipBump(s, 'mega');
     say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)}${CFG.MEGA_STACK_HEAL && ov ? ` · 잃은 체력 ${Math.round(CFG.MEGA_STACK_HEAL * ov / 9 * 100)}% 회복 (겹침 ${ov}/9)` : ''})`);
     return ok(`${same.name} ★${same.star}`);
@@ -671,7 +675,7 @@ export function makeMega(s, list) {
   }
   mega.hp = mega.maxhp;
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
-  s.megas.push(mega); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy }); ipBump(s, 'mega');
+  s.megas.push(mega); tallyMade(s, mega.key); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy }); ipBump(s, 'mega');
   say(s, `${mega.name} 슬라임 가동! (구역 ${zx + 1},${zy + 1} 기준 3×3)`);
   return ok(combo ? `조합 메가 생성: ${mega.name}` : '메가 슬라임 생성');
 }

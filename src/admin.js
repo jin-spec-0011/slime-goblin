@@ -5,10 +5,10 @@ import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode
 import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
 import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
-import { JOKES } from './data.js';
+import { JOKES, RECIPES, FUSIONS, ELEMENTS } from './data.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
-import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, FIXED_TITLES, titleName } from './meta.js';
+import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, FIXED_TITLES, titleName, parseUse } from './meta.js';
 import { fetchTitles, parseTitleCode } from './online.js';
 
 const $ = id => document.getElementById(id);
@@ -42,7 +42,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), ops: () => { loadOps(); loadMergePass(); loadStoneHp(); }, coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), usage: () => loadUsage(), ops: () => { loadOps(); loadMergePass(); loadStoneHp(); }, coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -259,6 +259,32 @@ $('pReload').onclick = () => loadPlayers(true);
 $('pSearch').addEventListener('input', renderPlayers);
 $('pSort').addEventListener('change', renderPlayers);
 $('pFlagOnly').addEventListener('change', renderPlayers);
+
+// ---------- 🧬 슬라임 사용 현황 (v2.98.0) ----------
+function slimeName(key) {
+  const mega = key.endsWith('M') && key.length > 1 && !JOKES.some(j => j.key === key) ? key.slice(0, -1) : null;
+  const base = mega || key;
+  const f = JOKES.find(j => j.key === base) || RECIPES.find(r => r.key === base) || FUSIONS.find(v => v.key === base) || ELEMENTS.find(e => e.sym === base);
+  const nm = f ? `${f.label || base}${f.name && f.name !== f.label ? ' · ' + f.name : ''}` : base;
+  return mega ? `🌀 메가 ${nm}` : nm;
+}
+async function loadUsage(force = true) {
+  msg('usMsg', ''); $('usList').innerHTML = '<tr><td class="empty" colspan="5">불러오는 중…</td></tr>'; $('usDeck').innerHTML = '';
+  const r = await getPlayers(force);
+  if (!r.ok) { $('usList').innerHTML = `<tr><td class="empty" colspan="5">불러오지 못했습니다. ${esc(r.msg)}</td></tr>`; return; }
+  const rows = players.filter(p => p.stats && typeof p.stats.use === 'string' && p.stats.use);
+  const sample = rows.length, all = players.filter(p => p.stats).length;
+  $('usTot').textContent = `집계 ${sample}명 / 전체 ${all}명`;
+  if (!sample) { $('usList').innerHTML = '<tr><td class="empty" colspan="5">아직 집계된 플레이어가 없습니다. 새 버전으로 판을 끝낸 플레이어부터 쌓입니다.</td></tr>'; }
+  const agg = {};
+  for (const p of rows) for (const [k, n] of Object.entries(parseUse(p.stats.use))) { const a = agg[k] || (agg[k] = { users: 0, total: 0 }); a.users++; a.total += n; }
+  const list = Object.entries(agg).sort((a, b) => b[1].total - a[1].total).slice(0, 60);
+  if (sample) $('usList').innerHTML = list.map(([k, a], i) => `<tr><td class="num">${i + 1}</td><td>${esc(slimeName(k))}</td><td class="num">${a.users}명 <small>(${Math.round(a.users / sample * 100)}%)</small></td><td class="num">${a.total.toLocaleString()}</td><td class="num">${(a.total / a.users).toFixed(1)}</td></tr>`).join('');
+  const dk = {}; let dn = 0;
+  for (const p of players) { const d = p.stats && typeof p.stats.deck === 'string' ? p.stats.deck.split(',').filter(Boolean) : null; if (!d || !d.length) continue; dn++; for (const k of new Set(d)) dk[k] = (dk[k] || 0) + 1; }
+  $('usDeck').innerHTML = dn ? Object.entries(dk).sort((a, b) => b[1] - a[1]).map(([k, n]) => { const e = ELEMENTS.find(v => v.sym === k); return `<tr><td>${esc(e ? `${e.label}` : k)}</td><td class="num">${n}명</td><td class="num">${Math.round(n / dn * 100)}%</td></tr>`; }).join('') : '<tr><td class="empty" colspan="3">덱 정보가 있는 플레이어가 없습니다.</td></tr>';
+}
+$('usReload').onclick = () => loadUsage(true);
 
 // ---------- 🏆 랭킹 ----------
 const RAID_NAME = { king: '👑 고블린 왕', giant: '🪓 오우거', glutton: '😋 폭식', shield: '🛡 철벽 방패' };
