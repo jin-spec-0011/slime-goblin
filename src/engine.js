@@ -906,6 +906,7 @@ function buildSpawn(s, round) {
   return out;
 }
 
+export const __pitCellsForTest = s => pitMegaCells(s);   // 테스트용
 export const __makeGoblinForTest = (s, type) => makeGoblin(s, type);   // 테스트용
 function makeGoblin(s, type) {
   const d = GOBLINS[type], r = s.tower ? CFG.ROUNDS - 1 : s.round - 1;
@@ -944,7 +945,7 @@ const laneW = (s, g) => ((GOBLINS[g.type].size || 1) > 1 ? surfaceCap(s) : 1);
 const surfaceOcc = (s, idx, add = 1) => s.goblins.reduce((n, g) => n + (!g.dead && !g.pit && g.idx === idx ? laneW(s, g) : 0), 0) + add > surfaceCap(s);
 // v2.99.0 구덩이 두 층: 슬라임층(칸마다 PIT_CAP마리, 기본 1) + 메가층(메가 구역 칸 중 경로 입구에서 pitMega칸 안, 1마리).
 //  메가층에 빠진 고블린(g.pl === 'm')은 칸의 슬라임이 아닌 메가만 상대한다 (메가 버프·공격 규칙은 그대로). 기본 0 = 꺼짐(기존과 동일)
-const pitMegaCells = s => Math.max(0, Math.floor(s.mods?.pitMega ?? CFG.PIT_MEGA ?? 0));
+const pitMegaCells = s => (s.raid ? 0 : Math.max(0, Math.floor(s.mods?.pitMega ?? CFG.PIT_MEGA ?? 0)));   // 레이드는 구덩이 확장 제외
 const megaLayerOpen = (s, idx) => idx < pitMegaCells(s) && !!PATH[idx] && !!megaAt(s, PATH[idx][0], PATH[idx][1]);
 function pitSlot(s, idx, self = null) {
   const cap = CFG.PIT_CAP || 1; let sn = 0, mn = 0;

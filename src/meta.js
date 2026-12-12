@@ -59,6 +59,25 @@ export function parseUse(str) {
   for (const part of str.split(',')) { const [k, v] = part.split(':'); const n = Math.floor(+v); if (k && n > 0 && /^[\w+-]+$/.test(k)) out[k] = n; }
   return out;
 }
+// v2.100.0 🕳 구덩이 확장 (연구): 메가 구역 칸에 구덩이가 두 층이 된다 (슬라임층 + 메가층 = 칸당 최대 2마리)
+//   레벨마다 입구에서 5칸씩 열림 (Lv1 5칸 … Lv5 25칸) · 챕터 6~10을 차례로 클리어해야 해금 · 확률 없음 · 환생해도 유지
+export const PIT_UP = { max: 5, cells: [0, 5, 10, 15, 20, 25], cost: [200, 500, 1250, 3100, 7800], chapter: [6, 7, 8, 9, 10] };
+export const pitLv = p => Math.max(0, Math.min(PIT_UP.max, p?.pitLv | 0));
+export const pitCells = p => PIT_UP.cells[pitLv(p)];
+// 다음 단계 정보: cleared(챕터번호) = 그 챕터를 클리어했는지
+export function pitNext(p, cleared = () => false) {
+  const lv = pitLv(p); if (lv >= PIT_UP.max) return null;
+  const chapter = PIT_UP.chapter[lv], cost = PIT_UP.cost[lv];
+  return { lv: lv + 1, cells: PIT_UP.cells[lv + 1], cost, chapter, locked: !cleared(chapter) };
+}
+export function buyPit(p, cleared = () => false) {
+  const nx = pitNext(p, cleared);
+  if (!nx) return { ok: false, msg: '구덩이 확장이 최대 레벨입니다.' };
+  if (nx.locked) return { ok: false, msg: `챕터 ${nx.chapter}을(를) 클리어하면 열립니다.` };
+  if ((p.crystals | 0) < nx.cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${nx.cost} 필요)` };
+  p.crystals -= nx.cost; p.pitLv = nx.lv;
+  return { ok: true, msg: `🕳 구덩이 확장 Lv${nx.lv} (입구에서 ${nx.cells}칸)` };
+}
 export function newProfile() {
   return {
     v: 1, gold: 0, crystals: 0, stones: 0, prestiges: 0, recipes: null,   // recipes: 보유 비밀 레시피 키 (v2.38.0, null = 아직 이전 전)
@@ -66,6 +85,7 @@ export function newProfile() {
     research: Object.fromEntries(Object.keys(ATTRS).map(k => [k, 0])),
     deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'], deckSlots: [null, null, null, null, null], cxFav: [],
     towerBest: 0, totalGold: 0, goldRate: 0, lastSeen: Date.now(),
+    pitLv: 0,   // v2.100.0 구덩이 확장 레벨
     use: {}, useRuns: 0,   // v2.98.0 슬라임 사용 횟수 { 키: 만든 횟수 } · 집계한 판 수 (운영자 사용 현황용)
     codex: [], codexTier: 0,   // v2.65.0 도감 완성도: 만들어 본(필드에 나온) 슬라임 키 · 받은 20% 단계 수
     titles: {}, titleOn: '', t50Cycle: false, t100Cycle: false, emStock: 0,   // v2.68.0 👑 칭호 · v2.69.0 💚 보유 에메랄드
@@ -101,6 +121,7 @@ export function loadProfile(storage) {
     for (const sym of DECK_POOL) { if (out.deck.length >= DECK_SIZE) break; if (!out.deck.includes(sym)) out.deck.push(sym); } // 항상 8종
     out.codex = Array.isArray(out.codex) ? [...new Set(out.codex.filter(k => typeof k === 'string'))] : [];
     out.codexTier = Math.max(0, Math.min(5, out.codexTier | 0));
+    out.pitLv = Math.max(0, Math.min(PIT_UP.max, out.pitLv | 0));   // v2.100.0
     out.use = sanitizeUse(out.use); out.useRuns = Math.max(0, out.useRuns | 0);   // v2.98.0
     sanitizeTitles(out);   // v2.68.0 칭호
     sanitizeDeckSlots(out); sanitizeCxFav(out);   // v2.77.0 덱 슬롯 · 도감 즐겨찾기
@@ -413,6 +434,7 @@ export function modsOf(p) {
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
     twin: 0.1 * (u.twin || 0),   // v2.38.0 비밀 조합 감각(jsense) 폐지
     megaMul: 1 + emeraldBonus(p) + megaUpBonus(p),
+    pitMega: pitCells(p),   // v2.100.0 메가층이 열린 구덩이 칸 수 (입구부터)
     slimeTr: { ...(p.slimeTr || {}) },                              // v2.73.0 🎰 슬라임 고유 특성 강화 횟수                  // v2.36.0 💚 에메랄드 + v2.42.0 💎 메가 강화: 메가 공격 · 체력
   };
 }

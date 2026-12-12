@@ -1470,7 +1470,7 @@ for (const c of CHAPTERS) {
   const rr = R.raidRewards(0);
   t('보상 조회: 레이드 단계 💰 = 기본 ×1/2/3/4 · 시즌 출석 3단계', rr.tiers[0].gold === rr.base && rr.tiers[3].gold === rr.base * 4 && rr.tiers[4].gold > rr.tiers[3].gold && rr.season.length === 3 && rr.season[2].boxes === 1);
   const N = await import('../src/notes.js');
-  t('업데이트 노트: v2.61.0 운영자 항목은 플레이어에게 안 보임', !N.NOTES.some(n => n.admin || /운영자 페이지/.test(n.title)) && /^v2\.(6[1-9]|[7-9]\d)/.test(N.LATEST_NOTE));
+  t('업데이트 노트: v2.61.0 운영자 항목은 플레이어에게 안 보임', !N.NOTES.some(n => n.admin || /운영자 페이지/.test(n.title)) && /^v2\.(6[1-9]|[7-9]\d|\d{3})/.test(N.LATEST_NOTE));
 }
 // v2.60.1 운영자 관련 업데이트 노트는 플레이어에게 숨김
 {
@@ -1850,8 +1850,21 @@ for (const c of CHAPTERS) {
     t('v2.99.0 두 층 꺼짐: 메가 구역도 칸마다 1마리 (뒤따르는 고블린은 통과)', off.gA.pit && off.gA.pl === 's' && !off.gB.pit && off.gB.idx === off.idx);
     const on = mk(true); on.run(1);
     t('v2.99.0 두 층 켜짐: 두 번째 고블린은 메가층에 빠진다', on.gA.pit && on.gA.pl === 's' && on.gB.pit && on.gB.pl === 'm' && on.gB.idx === on.idx);
+    CFG.PIT_M_SHARE = false;
     const a0 = on.gA.hp, b0 = on.gB.hp; on.run(3);
-    t('v2.99.0 메가층 고블린은 슬라임과 싸우지 않고 메가만 상대 (슬라임층은 슬라임+메가)', (a0 - on.gA.hp) > 1e5 && (b0 - on.gB.hp) > 0 && (b0 - on.gB.hp) < 1e5);
+    t('v2.99.0 메가층 고블린은 슬라임과 싸우지 않고 메가만 상대 (공유 끔: 슬라임층은 슬라임+메가)', (a0 - on.gA.hp) > 1e5 && (b0 - on.gB.hp) > 0 && (b0 - on.gB.hp) < 1e5);
+    CFG.PIT_M_SHARE = true;
+    { // v2.100.0 반반: 기본값 = 공유 + 나눔
+      t('v2.100.0 기본값: 메가층 공유 · 반반 켜짐', CFG.PIT_M_SHARE === true && CFG.PIT_SPLIT === true);
+      const sp = mk(true); sp.run(1); sp.gA.atk = 100; sp.gB.atk = 100; const sl = getCell(sp.s, PATH[sp.idx][0], PATH[sp.idx][1], 0); sl.atk = 1000; sl.def = 0; sl.maxhp = sl.hp = 1e9; sl.fx = {}; sl.status = [];
+      sp.s.megas[0].atk = 0; sp.s.megas[0].fx = {};
+      const ha = sp.gA.hp, hb = sp.gB.hp, sh = sl.hp; sp.run(1);
+      const da = ha - sp.gA.hp, db = hb - sp.gB.hp;
+      CFG.PIT_SPLIT = false; const un = mk(true); un.run(1); un.gA.atk = 100; un.gB.atk = 100; const sl2 = getCell(un.s, PATH[un.idx][0], PATH[un.idx][1], 0); sl2.atk = 1000; sl2.def = 0; sl2.maxhp = sl2.hp = 1e9; sl2.fx = {}; sl2.status = []; un.s.megas[0].atk = 0; un.s.megas[0].fx = {};
+      const ua = un.gA.hp, ub = un.gB.hp, ush = sl2.hp; un.run(1); CFG.PIT_SPLIT = true;
+      t('v2.100.0 반반: 두 고블린이 슬라임에게 각각 절반씩 맞는다', da > 0 && db > 0 && Math.abs(da - db) <= 2 && Math.abs((ua - un.gA.hp) - 2 * da) <= 4);
+      t('v2.100.0 반반: 슬라임이 받는 피해는 한 마리와 싸울 때와 같다 (나눔 끔 = 2배)', (sh - sl.hp) > 0 && Math.abs((ush - sl2.hp) - 2 * (sh - sl.hp)) <= 4);
+    }
     on.s.megas = []; on.run(1);
     t('v2.99.0 메가가 사라지면 메가층 고블린은 풀려나 계속 걷는다', !on.gB.pit);
     // 메가 구역 밖 칸 · 입구 N칸 밖은 메가층이 없다
@@ -1862,6 +1875,22 @@ for (const c of CHAPTERS) {
     t('v2.99.0 메가 구역 밖 칸에는 메가층이 없다 (일반 칸은 기존과 동일)', h1.pit && h1.pl === 's' && !h2.pit);
     const lim = mk(true); lim.s.mods.pitMega = lim.idx; lim.run(1);
     t('v2.99.0 개방 범위(입구에서 N칸) 밖의 칸은 메가층이 없다', lim.gA.pit && !lim.gB.pit);
+    { // v2.100.0 구덩이 확장 (연구)
+      const p = META.newProfile(); const none = () => false, upto = n => id => id <= n;
+      t('v2.100.0 새 프로필: Lv0 · 열린 칸 0 · modsOf.pitMega 0', META.pitLv(p) === 0 && META.pitCells(p) === 0 && META.modsOf(p).pitMega === 0);
+      p.crystals = 1e6;
+      t('v2.100.0 챕터 6 미클리어면 구매 불가 (결정 그대로)', !META.buyPit(p, upto(5)).ok && p.crystals === 1e6 && META.pitNext(p, upto(5)).locked);
+      const r1 = META.buyPit(p, upto(6));
+      t('v2.100.0 챕터 6 클리어 → Lv1 · 💎200 · 입구 5칸', r1.ok && META.pitLv(p) === 1 && p.crystals === 1e6 - 200 && META.modsOf(p).pitMega === 5);
+      t('v2.100.0 Lv2는 챕터 7 필요', !META.buyPit(p, upto(6)).ok && META.buyPit(p, upto(7)).ok && META.pitCells(p) === 10 && p.crystals === 1e6 - 700);
+      for (const n of [8, 9, 10]) META.buyPit(p, upto(n));
+      t('v2.100.0 Lv5 = 25칸 · 총 💎12,850 · 최대 이후 구매 불가', META.pitLv(p) === 5 && META.pitCells(p) === 25 && p.crystals === 1e6 - 12850 && !META.buyPit(p, upto(10)).ok && META.pitNext(p, upto(10)) === null);
+      const q = META.newProfile(); q.crystals = 100; t('v2.100.0 결정 부족이면 구매 불가', !META.buyPit(q, upto(10)).ok && META.pitLv(q) === 0);
+      const st = { v: 1 }; const mem = { getItem: () => JSON.stringify({ v: 1, pitLv: 99 }), setItem() {} };
+      t('v2.100.0 저장된 pitLv는 0~5로 보정', META.loadProfile(mem).pitLv === 5 && META.loadProfile({ getItem: () => JSON.stringify({ v: 1, pitLv: -3 }) }).pitLv === 0);
+      const pz = META.newProfile(); pz.pitLv = 3; pz.stones = 0; pz.towerBest = 100; META.prestige(pz); t('v2.100.0 환생해도 구덩이 확장 유지', META.pitLv(pz) === 3);
+      const rg = createGame(3, { raid: 'king', mods: { pitMega: 25 }, knownJokes: [] }); t('v2.100.0 레이드는 구덩이 확장 제외', (rg.mods.pitMega || 0) === 25 && ENG.__pitCellsForTest(rg) === 0 && ENG.__pitCellsForTest(createGame(3, { mods: { pitMega: 25 }, knownJokes: [] })) === 25);
+    }
     t('v2.99.0 기본값은 꺼짐 (CFG.PIT_MEGA 0)', CFG.PIT_MEGA === 0 && (cg(1).mods.pitMega ?? 0) === 0); }
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }

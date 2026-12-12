@@ -4,7 +4,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
+  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.99.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.100.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -149,6 +149,15 @@ function hpBar(ctx, x, y, w, ratio, col) {
   ctx.fillStyle = '#1b2130'; ctx.fillRect(x, y, w, 4);
   ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.min(1, ratio)) * w, 4);
 }
+
+// v2.100.0 한 칸에 고블린 2마리: 체력바 하나를 반으로 잘라 왼쪽 = 슬라임층 · 오른쪽 = 메가층
+function hpBarSplit(ctx, x, y, w, rl, rr, col) {
+  const h = w / 2;
+  ctx.fillStyle = '#1b2130'; ctx.fillRect(x, y, w, 4);
+  ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.min(1, rl)) * (h - 1), 4); ctx.fillRect(x + h + 1, y, Math.max(0, Math.min(1, rr)) * (h - 1), 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x + h - 0.5, y - 1, 1, 6);
+}
+const pitPair = list => list.length > 1 ? [list.find(o => o.pl !== 'm') || list[0], list.find(o => o.pl === 'm') || list[1]] : null;
 
 // ---------- 전장 ----------
 // 경로가 챕터마다 바뀌므로 새 게임마다 다시 만든다
@@ -337,13 +346,22 @@ function drawBoard() {
     const inCombo = ui.comboList.some(p => p.x === x && p.y === y);
     if (sl && trapped.length) {
       // C. 칸 분할: 위 띠 = 갇힌 고블린(아이콘·이름·체력바), 아래 = 슬라임 (서로 가리지 않음)
-      const gb = trapped[0], stripH = Math.round(ch * 0.3), sx = X + 4, sy = Y + 4, sw = cw - 8;
+      const pair = pitPair(trapped), gb = pair ? pair[0] : trapped[0], stripH = Math.round(ch * 0.3), sx = X + 4, sy = Y + 4, sw = cw - 8;
       const art = drawSlimeArt(ctx, sl, X + cw / 2, Y + ch - 8, cw * 0.96, ch - stripH - 8);
       if (art.label) pixelText(ctx, art.label, X + cw / 2, art.rect.y + art.rect.h * 0.86, Math.round(Math.min(cw, ch) * (art.label.length > 3 ? 0.14 : art.label.length > 2 ? 0.16 : 0.19)), '#ffffff');
       lvTag(ctx, sl, X, Y + stripH + 2);
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + stripH + 16, 10, '#c27bff', 'right');
       hpBar(ctx, X + 8, Y + ch - 8, cw - 16, sl.hp / sl.maxhp, '#6be08a');
       ctx.fillStyle = 'rgba(58,36,46,0.95)'; roundRect(ctx, sx, sy, sw, stripH, 6); ctx.fill();
+      if (pair) {   // v2.100.0 두 마리: 아이콘을 좌우로 나눠 겹치지 않게 · 체력바 하나를 반으로 (왼쪽 슬라임층, 오른쪽 메가층)
+        const iconSize = Math.round(stripH * 0.62), halfW = sw / 2;
+        ctx.save(); ctx.beginPath(); ctx.rect(sx, sy, sw, stripH); ctx.clip();
+        pair.forEach((o, i) => { const mo2 = motion(o, 'trapped'), fr = !!(o.st.freeze && o.st.freeze.t > 0);
+          drawGoblinArt(ctx, o.type, fr, sx + halfW * i + halfW / 2, sy + stripH * 0.8, iconSize, { ...mo2, tilt: (mo2.tilt || 0) * 0.4, dx: (mo2.dx || 0) * 0.4 }); });
+        ctx.restore();
+        hpBarSplit(ctx, sx + 4, sy + stripH - 7, sw - 8, pair[0].hp / pair[0].maxhp, pair[1].hp / pair[1].maxhp, '#ff5a5a');
+        goblinStatus(ctx, pair[0], sx + halfW - 4, sy + 2); goblinStatus(ctx, pair[1], sx + sw - 7, sy + 2);
+      } else {
       const frozen = !!(gb.st.freeze && gb.st.freeze.t > 0), mo = motion(gb, 'trapped');
       const iconSize = stripH - 2;
       ctx.save(); ctx.beginPath(); ctx.rect(sx, sy, sw, stripH); ctx.clip(); // 아이콘이 띠 밖으로 나가지 않게
@@ -354,6 +372,7 @@ function drawBoard() {
       ctx.fillText(GOBLINS[gb.type].name + (trapped.length > 1 ? ` +${trapped.length - 1}` : ''), tx, sy + stripH * 0.45);
       hpBar(ctx, tx, sy + stripH * 0.62, tw, gb.hp / gb.maxhp, '#ff5a5a');
       goblinStatus(ctx, gb, sx + sw - 7, sy + 2);
+      }
       ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 2.5; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.stroke();
     } else if (sl) {
       const pk = popScale(x, y, now);
@@ -368,7 +387,12 @@ function drawBoard() {
       if (pk !== 1) ctx.restore();
     } else if (trapped.length) {
       // 메가 구역 안에 갇힌 고블린
-      for (const gb of trapped) {
+      const pair = trapped.every(o => !isBig(o)) ? pitPair(trapped) : null;
+      if (pair) {   // v2.100.0 두 마리: 좌우로 나눠 그리고 체력바를 반으로
+        pair.forEach((gb, i) => drawGoblinArt(ctx, gb.type, false, X + cw * (i ? 0.73 : 0.27), Y + ch - 8, Math.min(cw, ch) * GOBLIN_DRAW * 0.72 * (GOBLINS[gb.type].scale || 1), motion(gb, 'trapped')));
+        hpBarSplit(ctx, X + 8, Y + 18, cw - 16, pair[0].hp / pair[0].maxhp, pair[1].hp / pair[1].maxhp, '#ff5a5a');
+        ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 2.5; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.stroke();
+      } else for (const gb of trapped) {
         if (isBig(gb)) { bigs.push({ gb, trappedIn: null, x, y, moving: false, flip: ui.anim.get(gb.id)?.flip }); continue; }
         drawGoblinArt(ctx, gb.type, false, X + cw / 2, Y + ch - 8, Math.min(cw, ch) * GOBLIN_DRAW * (GOBLINS[gb.type].scale || 1), motion(gb, 'trapped'));
         hpBar(ctx, X + 8, Y + 18, cw - 16, gb.hp / gb.maxhp, '#ff5a5a');
@@ -902,6 +926,17 @@ function showUpgrades(tab = 'up', after = null) {
           <details class="mtraits" id="mtFold"${mtOpen() ? ' open' : ''}><summary>🎰 강화된 효과 보기 <small>${tr.length}종 · 총 ${tot}회</small></summary>
           ${tr.length ? `<div>${tr.map(chip).join('')}</div>` : `<small style="color:var(--sub);display:block">아직 강화된 효과가 없습니다. 메가 강화 Lv${TRAIT_FROM}부터 성공하면 생깁니다.</small>`}</details></div>`;
       })() +
+      (() => {   // v2.100.0 🕳 구덩이 확장
+        const lv = pitLv(PROF), nx = pitNext(PROF, chapterCleared), cells = pitCells(PROF);
+        const ChName = id => (CHAPTERS.find(c => c.id === id)?.name || `챕터 ${id}`);
+        const btn = !nx ? '' : nx.locked ? `<button class="btn cant" data-pit="1">🔒 챕터 ${nx.chapter}</button>` : `<button class="btn ${PROF.crystals < nx.cost ? 'cant' : ''}" data-pit="1">💎 ${fmt(nx.cost)}</button>`;
+        return `<h4 class="ressec">🕳 구덩이 확장</h4>
+          <ul class="resdesc"><li>메가 구역 안의 칸에 고블린이 <b>한 마리 더</b> 빠집니다. (칸당 최대 2마리 · 슬라임 층 + 메가 층)</li>
+          <li>열린 칸은 <b>입구에서 ${PIT_UP.cells[1]}칸씩</b> 늘어납니다. 칸에 갇힌 두 고블린은 슬라임의 공격과 반격 피해를 <b>반반</b>씩 나눠 받고, 메가는 그대로 둘 다 공격합니다.</li>
+          <li>성공률 100% · 챕터 6~10을 차례로 클리어하면 Lv1~5가 열립니다 · 환생해도 유지됩니다.</li></ul>
+          <div class="uprow"><span class="ic">🕳</span><span class="tx"><b>구덩이 확장 Lv${lv}${lv >= PIT_UP.max ? ' (최대)' : ''}</b><span>${cells ? `입구에서 ${cells}칸에 메가 층 열림` : '아직 열리지 않음'}</span></span>${btn}</div>
+          ${nx ? `<small style="color:var(--sub);display:block;margin:-2px 0 8px">다음 Lv${nx.lv}: 입구에서 ${nx.cells}칸 · 💎 ${fmt(nx.cost)}${nx.locked ? ` · ${escHtml(ChName(nx.chapter))}(챕터 ${nx.chapter}) 클리어 필요` : ''}</small>` : ''}`;
+      })() +
       `<h4 class="ressec">⚔ 속성 강화 (속성 연구)</h4>
       <ul class="resdesc"><li>1레벨당 그 속성 슬라임 <b>공격 +${Math.round(RESEARCH_PER * 100)}%</b> · 비용 💎 (현재 레벨 + 1)개 · 성공률 100%</li>
       <li>속성 8종: ${resTxt}</li>
@@ -926,6 +961,7 @@ function showUpgrades(tab = 'up', after = null) {
   const reopen = (r, t2) => { ui.msg = r.msg; if (r.ok) { saveProf(true); setMods(ui.g, modsOf(PROF)); } closeModal(); showUpgrades(t2, after); };
   for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => reopen(buyUpgrade(PROF, b.dataset.buy), 'up');
   for (const b of document.querySelectorAll('[data-res]')) b.onclick = () => reopen(buyResearch(PROF, b.dataset.res), 'res');
+  for (const b of document.querySelectorAll('[data-pit]')) b.onclick = () => reopen(buyPit(PROF, chapterCleared), 'res');   // v2.100.0
   const mtf = document.getElementById('mtFold'); if (mtf) mtf.addEventListener('toggle', () => { try { localStorage.setItem('esd-mtfold', mtf.open ? '1' : '0'); } catch { /* 저장 불가: 무시 */ } });
   const mub = document.getElementById('megaUpBtn');
   if (mub) mub.onclick = async () => {   // v2.49.0 결과는 먼저 확정 · 저장하고, 연출을 보여 준 뒤 화면을 갱신 (설정 '이펙트 넘기기'로 생략 가능)
@@ -1209,6 +1245,7 @@ setInterval(presenceBeat, PRESENCE_MS); setTimeout(presenceBeat, 3000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) presenceBeat(); });
 // 진행 단계 해금: 10라운드에 도달한(= X-9 클리어) 가장 높은 챕터
 const unlockedStage = () => CHAPTERS.reduce((m, c) => (+(lsGet(lsBest(c.id)) || 0) >= CFG.ROUNDS ? c.id : m), 0);
+const chapterCleared = id => +(lsGet(lsBest(id)) || 0) > CFG.ROUNDS;
 const chaptersCleared = () => CHAPTERS.filter(c => +(lsGet(lsBest(c.id)) || 0) > CFG.ROUNDS).length;
 
 // 탑 최고 기록을 랭킹에 올림 (서버 기록보다 높을 때만, 실패해도 게임은 계속)
@@ -1235,7 +1272,7 @@ async function syncFloor(force = false) {
 // 보유 현황(골드·다이아·현자의 돌·탑 최고) 서버 동기화: 운영자 페이지에서 조회 (로그인 플레이어만, 실패해도 게임은 계속)
 // v2.40.0 운영자 페이지에 보일 진행 현황 (챕터 · 레시피 · 에메랄드 · 환생 · 조각 · 접속일 · 강화 합계 · 버닝 · ☁ 저장 시각)
 function statsExtra() {
-  return { ...PROF, megaUp: megaUpLv(PROF), rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
+  return { ...PROF, megaUp: megaUpLv(PROF), pitLv: pitLv(PROF), rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
     upSum: Object.values(PROF.upgrades || {}).reduce((a, v) => a + (v | 0), 0), burn: burnLevel(PROF),
     deckStr: (PROF.deck || []).join(','), useStr: useString(PROF), useRuns: PROF.useRuns | 0 };   // v2.98.0 덱 · 슬라임 사용 현황
 }
@@ -2457,7 +2494,7 @@ function towerTitleCheck(g) {
 function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
     const mods = modsOf(PROF), deck = PROF.deck.slice();
-    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods, deck, raidScale: raidScale(raid, mods, deck), knownJokes: playRecipes() });
+    ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods: { ...mods, pitMega: 0 }, deck, raidScale: raidScale(raid, mods, deck), knownJokes: playRecipes() });
     ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; applyPlayDefaults();
     ui.raidPre = true; showShop('⚔ 레이드 시작 전 상점입니다. 필요한 걸 사고 닫으면 <b>5초 뒤</b> 레이드가 시작됩니다.');   // v2.49.0 모든 플레이어: 상점 → 닫으면 5초 카운트
     return;
