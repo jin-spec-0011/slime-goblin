@@ -1811,7 +1811,10 @@ for (const c of CHAPTERS) {
   t('v2.94.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.94.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.95.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.95.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.96.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.96.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
-  { const oz = JOKES.find(j => j.key === 'OZONE'); t('v2.96.0 오존수: 히든 슬라임 · 재료 물 1 + 전기 1 + 산소 2 + 질소 2 · 세정 능력 · 필살기 배정 · 그림', !!oz && oz.need.WATER === 1 && oz.need.ELEC === 1 && oz.need.O === 2 && oz.need.N === 2 && oz.fx.purify === 0.4 && (await import('../src/data.js')).ULT_ASSIGN.OZONE === 'rescue' && existsSync(new URL('../assets/slime_OZONE.png', import.meta.url)) && existsSync(new URL('../assets/hint/slime_OZONE.png', import.meta.url))); }
+  { const oz = JOKES.find(j => j.key === 'OZONE'); t('v2.96.0 오존수: 히든 슬라임 · 재료 물 1 + 전기 1 + 산소 2 + 질소 1 · 세정 능력 · 필살기 배정 · 그림', !!oz && oz.need.WATER === 1 && oz.need.ELEC === 1 && oz.need.O === 2 && oz.need.N === 1 && oz.fx.purify === 0.4 && (await import('../src/data.js')).ULT_ASSIGN.OZONE === 'rescue' && existsSync(new URL('../assets/slime_OZONE.png', import.meta.url)) && existsSync(new URL('../assets/hint/slime_OZONE.png', import.meta.url))); }
+  { const { validGrant } = await import('../src/online.js');
+    const ok = validGrant({ recipes: { OZONE: true }, memo: 'x' }), bad = validGrant({ recipes: { NOPE: true } }), none = validGrant({ recipes: { OZONE: false } });
+    t('v2.97.0 운영자 비밀 슬라임 지급: 유효한 키만 통과 · 알 수 없는 키/빈 선택 거부', ok.ok && ok.grant.recipes.OZONE === true && !bad.ok && !none.ok); }
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }
     t('v2.95.0 입문 1: 더블탭 합치기로 Lv5를 만들면 클리어', g.phase === 'won' && g.ch.goal[0][0] === 'maxlv' && (g.ip.maxlv || 0) >= 1); }

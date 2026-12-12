@@ -4,7 +4,8 @@
 // - 네트워크 실패는 예외 대신 { ok:false, msg } 로 돌려준다 (게임은 오프라인으로 계속)
 // DOM 의존 없음: Node 테스트에서 순수 함수 검증 가능
 
-import { TITLE_IDS } from './meta.js';   // v2.68.0 👑 칭호 지급 검증
+import { TITLE_IDS } from './meta.js';
+import { JOKES } from './data.js';   // v2.97.0 비밀 슬라임 지급 검증   // v2.68.0 👑 칭호 지급 검증
 export const FB = {
   apiKey: 'AIzaSyCPAiwt_cj8lEqmv-CTDSUIDkcMD8JvsLs',          // 웹용 공개 키 (보안은 DB 규칙이 담당)
   authDomain: 'slime-goblin.firebaseapp.com',
@@ -292,7 +293,14 @@ export function validGrant(g) {
     titles[id] = n;
   }
   if (Object.keys(titles).length) out.titles = titles;
-  if (!out.gold && !out.crystals && !out.stones && !out.boxes && !out.emerald && !out.raid && !out.titles) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
+  const rcp = {};   // v2.97.0 🧪 비밀 슬라임 레시피 { KEY: true }
+  if (g?.recipes && typeof g.recipes === 'object') for (const [k, v] of Object.entries(g.recipes)) {
+    if (!v) continue;
+    if (!JOKES.some(j => j.key === k)) return { ok: false, msg: `알 수 없는 비밀 슬라임입니다: ${k}` };
+    rcp[k] = true;
+  }
+  if (Object.keys(rcp).length) out.recipes = rcp;
+  if (!out.gold && !out.crystals && !out.stones && !out.boxes && !out.emerald && !out.raid && !out.titles && !out.recipes) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
   return { ok: true, grant: out };
 }
 // 받기 전에 또 보내면 합산 (레이드 초기화는 OR)
@@ -304,6 +312,8 @@ export async function sendGrant(acc, uid, g) {
   const bx = Math.min(GRANT_MAX.boxes, (+c.boxes || 0) + n.boxes); if (bx > 0) merged.boxes = bx;   // 0이면 항목 자체를 안 씀
   const tl = {}; for (const id of TITLE_IDS) { const v = Math.min(GRANT_MAX.titles, (Math.floor(+c.titles?.[id]) || 0) + (n.titles?.[id] || 0)); if (v > 0) tl[id] = v; }
   if (Object.keys(tl).length) merged.titles = tl;
+  const rc = {}; for (const j of JOKES) if (c.recipes?.[j.key] || n.recipes?.[j.key]) rc[j.key] = true;   // v2.97.0 받기 전 지급과 합산
+  if (Object.keys(rc).length) merged.recipes = rc;
   const em = Math.min(GRANT_MAX.emerald, (Math.floor(+c.emerald) || 0) + n.emerald); if (em > 0) merged.emerald = em;   // v2.69.0 💚   // v2.68.0 👑 칭호 (받기 전 지급과 합산)
   const w = await req(dbUrl(`users/${uid}/grant`, t.account.idToken), json('PUT', merged));
   return { ok: w.ok, account: t.account, merged: !!cur.body, msg: w.ok ? '' : dbErr(w) };

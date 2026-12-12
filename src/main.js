@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.96.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.97.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1317,6 +1317,10 @@ async function checkGrant(tries = 0) {
       const tGot = [];   // v2.68.0 👑 칭호 지급 { id: 개수 }
       const emG = Math.max(0, Math.min(100, Math.floor(+g.emerald || 0))); if (emG) { addEmerald(PROF, emG); tGot.push(`${EM_IMG} 에메랄드 ${emG} (칭호 보관함에서 칭호로 교환)`); }   // v2.69.0
       if (g.titles && typeof g.titles === 'object') for (const t of TITLES) { const k = Math.max(0, Math.min(10, Math.floor(+g.titles[t.id] || 0))); if (k) { const r = grantTitle(PROF, t.id, k); if (r) tGot.push(`👑 ${escHtml(r.name)}${k > 1 ? ` (+${k})` : ''}`); } }
+      if (g.recipes && typeof g.recipes === 'object') {   // v2.97.0 🧪 비밀 슬라임 레시피 지급 (이미 아는 것은 건너뜀)
+        const have = ensureRecipes();
+        for (const j of JOKES) if (g.recipes[j.key] && !have.includes(j.key)) { PROF.recipes.push(j.key); if (PROF.rpieces) delete PROF.rpieces[j.key]; tGot.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피 (${escHtml(needText(j.need))})`); }
+      }
       PROF.grantAt = +g.at; saveProf(true);
       const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...tGot].filter(Boolean);
       showModal('🎁 운영자 지급', `<p>운영자가 보낸 선물이 도착했습니다.</p><p class="grantlist"><b>${items.join('<br>')}</b></p>${g.memo ? `<p style="color:var(--sub)">${escHtml(g.memo)}</p>` : ''}`, { okText: '받기', onOk: showHome });
