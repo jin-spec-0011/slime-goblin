@@ -1801,6 +1801,9 @@ for (const c of CHAPTERS) {
   t('v2.92.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.92.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.93.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.93.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
   t('v2.93.1 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.93.1' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  t('v2.94.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.94.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
+  { const keys = ['SANDSTORM', 'LILI', 'LiOH', 'LION', 'TOXICICE', 'UO2', 'ORE', 'PERMAFROST', 'PLASMA', 'NOON', 'GAMMA', 'NACHO', 'LEAK'];
+    t('v2.94.0 새 슬라임 그림 13종: 176×144 PNG', keys.every(k => { const b = readFileSync(new URL(`../assets/slime_${k}.png`, import.meta.url)); return b.readUInt32BE(16) === 176 && b.readUInt32BE(20) === 144; })); }
   { const g = createGame(81, { chapter: 5, raid: 'shield', mods: {}, deck: ['U'] }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.autoField = false;
     for (let i = 0; i < 5; i++) put(g, 'U', 2, 2, 0); g.prepLeft = 1; const sl = () => g.cells[0][2][2]; const hp0 = sl()?.hp; for (let i = 0; i < 40; i++) step(g);
     t('v2.93.1 철벽 방패 레이드: 방사성 슬라임도 체력을 잃지 않음', !!sl() && sl().hp === hp0 && g.tank.dmg > 0); }
