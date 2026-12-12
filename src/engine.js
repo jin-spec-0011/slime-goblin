@@ -942,11 +942,16 @@ function makeGoblin(s, type) {
 // 지표면 점유: 한 칸에 SURFACE_CAP마리까지 나란히 걸을 수 있다 (2칸 크기 고블린은 칸 하나를 다 차지)
 const laneW = (s, g) => ((GOBLINS[g.type].size || 1) > 1 ? surfaceCap(s) : 1);
 const surfaceOcc = (s, idx, add = 1) => s.goblins.reduce((n, g) => n + (!g.dead && !g.pit && g.idx === idx ? laneW(s, g) : 0), 0) + add > surfaceCap(s);
-const pitOcc = (s, idx, self = null) => {   // v2.98.x 한 칸 구덩이 수용량 (기본 1, 측정용 PIT_CAP)
-  const cap = CFG.PIT_CAP || 1; let n = 0;
-  for (const g of s.goblins) if (!g.dead && g.pit && g.idx === idx && g !== self && ++n >= cap) return true;
-  return false;
-};
+// v2.99.0 구덩이 두 층: 슬라임층(칸마다 PIT_CAP마리, 기본 1) + 메가층(메가 구역 칸 중 경로 입구에서 pitMega칸 안, 1마리).
+//  메가층에 빠진 고블린(g.pl === 'm')은 칸의 슬라임이 아닌 메가만 상대한다 (메가 버프·공격 규칙은 그대로). 기본 0 = 꺼짐(기존과 동일)
+const pitMegaCells = s => Math.max(0, Math.floor(s.mods?.pitMega ?? CFG.PIT_MEGA ?? 0));
+const megaLayerOpen = (s, idx) => idx < pitMegaCells(s) && !!PATH[idx] && !!megaAt(s, PATH[idx][0], PATH[idx][1]);
+function pitSlot(s, idx, self = null) {
+  const cap = CFG.PIT_CAP || 1; let sn = 0, mn = 0;
+  for (const g of s.goblins) if (!g.dead && g.pit && g.idx === idx && g !== self) { if (g.pl === 'm') mn++; else sn++; }
+  if (sn < cap) return 's';
+  return mn < 1 && megaLayerOpen(s, idx) ? 'm' : null;
+}
 
 // 준비 단계 시작 시 이번 라운드(층)의 보스·이벤트를 미리 정하고 경고 메시지
 export function rollRound(s) {
@@ -1131,11 +1136,12 @@ function moveGoblin(s, g) {
     if (surfaceOcc(s, ni, laneW(s, g))) break;
     g.idx = ni;
     const [x, y] = PATH[ni];
-    if (trapAt(s, x, y) && !pitOcc(s, ni, g) && !g.broke?.[ni]) {
+    const slot = trapAt(s, x, y) && !g.broke?.[ni] ? pitSlot(s, ni, g) : null;
+    if (slot) {
       if (g.evade > 0 && !columnSlimes(s, x, y).some(c => c.fx?.seeAll)) { g.evade--; continue; }   // 스스슥: 회피 무시
       if (g.eatLv) { const top = columnSlimes(s, x, y)[0]; if (top && (top.lv || 0) <= g.eatLv) { eatSlime(s, g, top); if (!trapAt(s, x, y)) continue; } }
       if (g.lv5Only && !megaAt(s, x, y) && (columnSlimes(s, x, y)[0]?.lv || 0) < CFG.MAX_LV) { stompBy(s, g, x, y); if (g.dead) return; continue; }
-      g.pit = true; s.fx.push({ k: 'fall', idx: ni }); break;
+      g.pit = true; g.pl = slot; s.fx.push({ k: 'fall', idx: ni }); break;
     }
   }
 }
@@ -1195,7 +1201,8 @@ function fight(s, g, x, y) {
     hurt(s, g, g.maxhp * CFG.TRAP_FATIGUE_STEP * (g.trapT - CFG.TRAP_FATIGUE_AFTER) * (g.fatigue ?? GOBLINS[g.type].fatigue ?? 1));
     if (g.dead) { computeCounts(s); return; }
   }
-  const top = col[0] || null;
+  const mLayer = g.pl === 'm' && !!mega;   // v2.99.0 메가층 고블린은 칸의 슬라임과 싸우지 않고 메가만 상대
+  const top = mLayer ? null : (col[0] || null);
   // 슬라임(함정)이 먼저 공격
   if (top && !(top.sealed > 0) && !ignores(g, top)) {
     const b = bonus(s, top, row, x, y), aff = affinity(top, g), fx = top.fx || {};
@@ -1241,7 +1248,7 @@ function fight(s, g, x, y) {
           if (t.hp <= 0 && (dx || dy)) { removeSlime(s, t); say(s, `${t.label} 슬라임이 짓밟기 충격파에 쓰러졌습니다.`); } // 가운데 칸은 아래 공통 처리
         }
       }
-    } else if (col.length) {
+    } else if (col.length && !mLayer) {
       const b = bonus(s, col[0], row, x, y);
       for (const t of col.slice(0, g.multi)) {
         const d = hitSlime(s, g, t, gatk * b.take);
@@ -1307,7 +1314,7 @@ function actGoblin(s, g) {
   }
   const [x, y] = PATH[g.idx];
   if (g.pit) {
-    if (!trapAt(s, x, y)) { g.pit = false; g.trapT = 0; moveGoblin(s, g); }
+    if (!trapAt(s, x, y) || (g.pl === 'm' && !megaAt(s, x, y))) { g.pit = false; g.trapT = 0; g.pl = 's'; moveGoblin(s, g); }   // 메가가 사라진 칸의 메가층 고블린은 풀려나 계속 걷는다
     else { fight(s, g, x, y); if (!g.dead && g.hold && (g.holdT = (g.holdT || 0) + 1) >= g.hold) breakOut(s, g); }
   } else moveGoblin(s, g);
   // 궁수: 이동 후 앞 range칸의 슬라임 저격
@@ -1503,7 +1510,7 @@ export function step(s) {
     if (surfaceOcc(s, 0, w)) break;
     const g = makeGoblin(s, s.spawnList.shift());
     if (s.boss && g.type === s.boss && s.bossRound === s.round) { const b = BOSS_INFO[s.boss]; s.fx.push({ k: 'boss', t: 'enter', b: s.boss }); say(s, `${b.icon} ${b.rank} ${b.name} 입장!`); }
-    if (trapAt(s, PATH[0][0], PATH[0][1]) && !pitOcc(s, 0)) g.pit = true;
+    if (trapAt(s, PATH[0][0], PATH[0][1])) { const slot0 = pitSlot(s, 0); if (slot0) { g.pit = true; g.pl = slot0; } }
     if (s.tank && g.type === s.raid) { g.idx = PATH.findIndex(p => p[0] === CFG.RAID_TANK_ZX + 1 && p[1] === CFG.RAID_TANK_ZY + 1); g.pit = true; g.hp = g.maxhp = CFG.RAID_TANK_HP; g.fatigue = 0; g.atk *= s.raidHp || 1; }   // 전장 중앙에 고정
     s.goblins.push(g);
   }

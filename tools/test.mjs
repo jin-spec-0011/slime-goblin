@@ -1836,6 +1836,33 @@ for (const c of CHAPTERS) {
     const st = ON.statsOf({ gold: 1, crystals: 1, stones: 1, towerBest: 1, deckStr: 'FIRE,ELEC,O,H,C,N,Fe,He', useStr: us, useRuns: 2 });
     t('v2.98.0 stats: 덱 · 사용 문자열 포함, 길이 제한', st.deck === 'FIRE,ELEC,O,H,C,N,Fe,He' && st.use === us && st.useRuns === 2 && ON.statsOf({ gold: 1, crystals: 1, stones: 1, towerBest: 1, useStr: 'a'.repeat(900) }).use.length === 600);
     t('v2.98.0 기본 프로필: use 비어 있음', Object.keys(META.newProfile().use).length === 0 && META.newProfile().useRuns === 0); } 
+  { // v2.99.0 구덩이 두 층 (슬라임층 + 메가층)
+    const mk = on => { const s = cg(5); for (const x of [0, 1, 2]) for (let i = 0; i < 5; i++) put(s, 'Fe', x, 2, 0);
+      s.round = CFG.MEGA_ROUND; makeMega(s, [{ x: 1, y: 2, z: 0 }, { x: 0, y: 2, z: 0 }, { x: 2, y: 2, z: 0 }]);
+      s.queue = []; s.phase = 'run'; s.spawnList = []; s.dropAcc = -1e9; s.mods = { ...s.mods, pitMega: on ? 25 : 0 };
+      const m = s.megas[0]; m.atk = 10; m.sealed = 0; m.maxhp = m.hp = 1e12;
+      const cx = m.zx + 1, cy = m.zy + 1, idx = PATH.findIndex(q => q[0] === cx && q[1] === cy);
+      put(s, 'H', cx, cy, 0); const sl = getCell(s, cx, cy, 0); sl.atk = 1e6; sl.maxhp = sl.hp = 1e12; sl.status = [];
+      const mkg = at => { const g = ENG.__makeGoblinForTest(s, 'normal'); g.maxhp = g.hp = 1e12; g.atk = 0; g.idx = at; g.hold = 0; return g; };
+      const gA = mkg(idx - 1), gB = mkg(idx - 1); s.goblins = [gA, gB];   // 같은 칸에서 나란히 도착
+      return { s, m, idx, gA, gB, run: n => { for (let i = 0; i < n; i++) { step(s); s.phase = 'run'; } } }; };
+    const off = mk(false); off.run(1);
+    t('v2.99.0 두 층 꺼짐: 메가 구역도 칸마다 1마리 (뒤따르는 고블린은 통과)', off.gA.pit && off.gA.pl === 's' && !off.gB.pit && off.gB.idx === off.idx);
+    const on = mk(true); on.run(1);
+    t('v2.99.0 두 층 켜짐: 두 번째 고블린은 메가층에 빠진다', on.gA.pit && on.gA.pl === 's' && on.gB.pit && on.gB.pl === 'm' && on.gB.idx === on.idx);
+    const a0 = on.gA.hp, b0 = on.gB.hp; on.run(3);
+    t('v2.99.0 메가층 고블린은 슬라임과 싸우지 않고 메가만 상대 (슬라임층은 슬라임+메가)', (a0 - on.gA.hp) > 1e5 && (b0 - on.gB.hp) > 0 && (b0 - on.gB.hp) < 1e5);
+    on.s.megas = []; on.run(1);
+    t('v2.99.0 메가가 사라지면 메가층 고블린은 풀려나 계속 걷는다', !on.gB.pit);
+    // 메가 구역 밖 칸 · 입구 N칸 밖은 메가층이 없다
+    const out = mk(true); const [ox, oy] = [4, 0], oi = PATH.findIndex(q => q[0] === ox && q[1] === oy);
+    put(out.s, 'H', ox, oy, 0); const sl2 = getCell(out.s, ox, oy, 0); sl2.atk = 0; sl2.maxhp = sl2.hp = 1e12;
+    const h1 = ENG.__makeGoblinForTest(out.s, 'normal'), h2 = ENG.__makeGoblinForTest(out.s, 'normal');
+    for (const h of [h1, h2]) { h.maxhp = h.hp = 1e12; h.atk = 0; h.hold = 0; } h1.idx = oi - 1; h2.idx = oi - 1; out.s.goblins = [h1, h2]; out.run(1);
+    t('v2.99.0 메가 구역 밖 칸에는 메가층이 없다 (일반 칸은 기존과 동일)', h1.pit && h1.pl === 's' && !h2.pit);
+    const lim = mk(true); lim.s.mods.pitMega = lim.idx; lim.run(1);
+    t('v2.99.0 개방 범위(입구에서 N칸) 밖의 칸은 메가층이 없다', lim.gA.pit && !lim.gB.pit);
+    t('v2.99.0 기본값은 꺼짐 (CFG.PIT_MEGA 0)', CFG.PIT_MEGA === 0 && (cg(1).mods.pitMega ?? 0) === 0); }
   { const g = createGame(5, { intro: 1, mods: {}, knownJokes: [] }); let n = 0; const posList = () => ENG.PATH.map(([x, y]) => ({ x, y, z: 0 }));
     while (g.phase !== 'won' && g.phase !== 'over' && n++ < 3000) { step(g); for (const p of posList()) if (g.cells[0][p.y][p.x] && ENG.mergeToNearest(g, p).ok) break; }
     t('v2.95.0 입문 1: 더블탭 합치기로 Lv5를 만들면 클리어', g.phase === 'won' && g.ch.goal[0][0] === 'maxlv' && (g.ip.maxlv || 0) >= 1); }

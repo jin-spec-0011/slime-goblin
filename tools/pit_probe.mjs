@@ -5,7 +5,8 @@ import { CFG } from '../src/data.js';
 import { newProfile, modsOf, UPGRADES, adaptiveDiff } from '../src/meta.js';
 
 const N = +process.argv[2] || 4, MODE = process.env.MODE || 'tower', CH = +process.env.CH || 10, FROM = +process.env.FROM || 11;
-if (process.env.PIT_CAP) CFG.PIT_CAP = +process.env.PIT_CAP;   // 구덩이 수용량 시험 (기본 1)
+if (process.env.PIT_CAP) CFG.PIT_CAP = +process.env.PIT_CAP;
+if (process.env.PIT_MEGA) CFG.PIT_MEGA = +process.env.PIT_MEGA;   // 메가층 개방 칸 수(입구에서 N칸, 0 = 꺼짐)   // 구덩이 수용량 시험 (기본 1)
 const [up, res, stones] = (process.env.PLV || '100,10,2000').split(',').map(Number);
 const p = newProfile();
 for (const k of Object.keys(p.upgrades)) if (!UPGRADES[k].extra) p.upgrades[k] = UPGRADES[k].max !== undefined ? Math.min(UPGRADES[k].max, up) : up;
