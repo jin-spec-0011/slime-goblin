@@ -265,7 +265,7 @@ function slimeName(key) {
   const mega = key.endsWith('M') && key.length > 1 && !JOKES.some(j => j.key === key) ? key.slice(0, -1) : null;
   const base = mega || key;
   const f = JOKES.find(j => j.key === base) || RECIPES.find(r => r.key === base) || FUSIONS.find(v => v.key === base) || ELEMENTS.find(e => e.sym === base);
-  const nm = f ? `${f.label || base}${f.name && f.name !== f.label ? ' · ' + f.name : ''}` : base;
+  const lb = f ? (f.label || f.sym || base) : base, nm = f ? `${lb}${f.name && f.name !== lb ? ' · ' + f.name : ''}` : base;
   return mega ? `🌀 메가 ${nm}` : nm;
 }
 async function loadUsage(force = true) {
@@ -282,7 +282,7 @@ async function loadUsage(force = true) {
   if (sample) $('usList').innerHTML = list.map(([k, a], i) => `<tr><td class="num">${i + 1}</td><td>${esc(slimeName(k))}</td><td class="num">${a.users}명 <small>(${Math.round(a.users / sample * 100)}%)</small></td><td class="num">${a.total.toLocaleString()}</td><td class="num">${(a.total / a.users).toFixed(1)}</td></tr>`).join('');
   const dk = {}; let dn = 0;
   for (const p of players) { const d = p.stats && typeof p.stats.deck === 'string' ? p.stats.deck.split(',').filter(Boolean) : null; if (!d || !d.length) continue; dn++; for (const k of new Set(d)) dk[k] = (dk[k] || 0) + 1; }
-  $('usDeck').innerHTML = dn ? Object.entries(dk).sort((a, b) => b[1] - a[1]).map(([k, n]) => { const e = ELEMENTS.find(v => v.sym === k); return `<tr><td>${esc(e ? `${e.label}` : k)}</td><td class="num">${n}명</td><td class="num">${Math.round(n / dn * 100)}%</td></tr>`; }).join('') : '<tr><td class="empty" colspan="3">덱 정보가 있는 플레이어가 없습니다.</td></tr>';
+  $('usDeck').innerHTML = dn ? Object.entries(dk).sort((a, b) => b[1] - a[1]).map(([k, n]) => { const e = ELEMENTS.find(v => v.sym === k); return `<tr><td>${esc(e ? `${e.sym}${e.name ? ' · ' + e.name : ''}` : k)}</td><td class="num">${n}명</td><td class="num">${Math.round(n / dn * 100)}%</td></tr>`; }).join('') : '<tr><td class="empty" colspan="3">덱 정보가 있는 플레이어가 없습니다.</td></tr>';
 }
 $('usReload').onclick = () => loadUsage(true);
 
