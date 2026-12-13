@@ -887,3 +887,19 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .megashow img { width: 140px; height: auto; display: block; margin: 0 auto 4px; animation: megapop 1.2s ease-out; filter: drop-shadow(0 0 10px rgba(255,211,77,.8)); }
 .megashow b { display: block; font-size: 16px; color: #ffd34d; } .megashow small { color: var(--sub); }
 @keyframes megapop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+
+/* v2.104.0 홈 화면 꽉 찬 화면 (홈만) */
+.modal.full { padding: 0; background: #121826; align-items: stretch; justify-content: center; }
+.modal.full .mcard { width: 100vw; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: transparent; }
+.modal.full h2 { max-width: 560px; width: 100%; margin: 0 auto 10px; }
+.modal.full #mBody { width: 100%; max-width: 560px; margin: 0 auto; }
+.modal.full .mbtns { display: none; }
+/* v2.104.0 📮 우체통 */
+.mailrow { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.mailrow.has { border-color: #ffb020; color: #ffd36a; }
+.mbadge { background: #ff4d4d; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 12px; }
+.mailc { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: rgba(255,255,255,.03); }
+.mailc .mh { display: flex; justify-content: space-between; align-items: baseline; }
+.mailc .mh small { color: var(--sub); }
+.mailc .mm { color: var(--sub); margin: 4px 0; }
+.mailc .btn { width: 100%; min-height: 44px; margin-top: 6px; }

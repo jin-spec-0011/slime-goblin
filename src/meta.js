@@ -78,6 +78,28 @@ export function buyPit(p, cleared = () => false) {
   p.crystals -= nx.cost; p.pitLv = nx.lv;
   return { ok: true, msg: `🕳 구덩이 확장 Lv${nx.lv} (입구에서 ${nx.cells}칸)` };
 }
+// v2.104.0 📮 우체통: 운영자 지급을 받을 때까지 프로필에 보관 (최대 MAIL_MAX통, 가장 오래된 것부터 밀려남)
+export const MAIL_MAX = 100;
+export function sanitizeMail(arr) {
+  const out = [];
+  if (!Array.isArray(arr)) return out;
+  for (const m of arr) {
+    if (!m || typeof m !== 'object' || !(+m.at > 0) || typeof m.id !== 'string' || !m.id) continue;
+    const n = (v, max) => Math.max(0, Math.min(max, Math.floor(+v || 0)));
+    const o = { id: m.id.slice(0, 20), at: +m.at, gold: n(m.gold, 1e9), crystals: n(m.crystals, 10000), stones: n(m.stones, 1000), boxes: n(m.boxes, 9999), emerald: n(m.emerald, 100), raid: !!m.raid, memo: String(m.memo || '').slice(0, 120) };
+    if (m.titles && typeof m.titles === 'object') { const t = {}; for (const [k, v] of Object.entries(m.titles)) { const c = n(v, 10); if (c && /^[a-z0-9]{1,8}$/.test(k)) t[k] = c; } if (Object.keys(t).length) o.titles = t; }
+    if (m.recipes && typeof m.recipes === 'object') { const r = {}; for (const [k, v] of Object.entries(m.recipes)) if (v && /^[\w+-]{1,16}$/.test(k)) r[k] = true; if (Object.keys(r).length) o.recipes = r; }
+    if (!out.some(x => x.id === o.id)) out.push(o);
+  }
+  return out.slice(-MAIL_MAX);
+}
+export function addMail(p, g) {
+  p.mail = sanitizeMail(p.mail);
+  const id = String(Math.floor(+g?.at || 0)); if (!(+id > 0)) return false;
+  if (p.mail.some(m => m.id === id)) return false;
+  p.mail = sanitizeMail([...p.mail, { ...g, id, at: +g.at }]);
+  return true;
+}
 export function newProfile() {
   return {
     v: 1, gold: 0, crystals: 0, stones: 0, prestiges: 0, recipes: null,   // recipes: 보유 비밀 레시피 키 (v2.38.0, null = 아직 이전 전)
@@ -85,6 +107,7 @@ export function newProfile() {
     research: Object.fromEntries(Object.keys(ATTRS).map(k => [k, 0])),
     deck: ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'], deckSlots: [null, null, null, null, null], cxFav: [],
     towerBest: 0, totalGold: 0, goldRate: 0, lastSeen: Date.now(),
+    mail: [],   // v2.104.0 📮 우체통 (받기 전 운영자 지급)
     pitLv: 0,   // v2.100.0 구덩이 확장 레벨
     use: {}, useRuns: 0,   // v2.98.0 슬라임 사용 횟수 { 키: 만든 횟수 } · 집계한 판 수 (운영자 사용 현황용)
     codex: [], codexTier: 0,   // v2.65.0 도감 완성도: 만들어 본(필드에 나온) 슬라임 키 · 받은 20% 단계 수
@@ -121,6 +144,7 @@ export function loadProfile(storage) {
     for (const sym of DECK_POOL) { if (out.deck.length >= DECK_SIZE) break; if (!out.deck.includes(sym)) out.deck.push(sym); } // 항상 8종
     out.codex = Array.isArray(out.codex) ? [...new Set(out.codex.filter(k => typeof k === 'string'))] : [];
     out.codexTier = Math.max(0, Math.min(5, out.codexTier | 0));
+    out.mail = sanitizeMail(out.mail);   // v2.104.0
     out.pitLv = Math.max(0, Math.min(PIT_UP.max, out.pitLv | 0));   // v2.100.0
     out.use = sanitizeUse(out.use); out.useRuns = Math.max(0, out.useRuns | 0);   // v2.98.0
     sanitizeTitles(out);   // v2.68.0 칭호

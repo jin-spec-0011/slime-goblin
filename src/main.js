@@ -4,7 +4,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
+  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.103.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.104.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -891,6 +891,7 @@ function showModal(title, html, opts = {}) {
   $('mAlt').classList.toggle('hidden', !opts.altText);
   document.querySelector('#modal .mbtns').classList.toggle('hidden', opts.noOk === true && !opts.altText); // 버튼이 없으면 하단 줄도 숨김
   modalOk = opts.onOk || null; modalAlt = opts.onAlt || null;
+  $('modal').classList.toggle('full', opts.full === true);   // v2.104.0 홈 화면은 꽉 찬 화면
   $('modal').classList.remove('hidden');
   if (!same) $('mBody').scrollTop = 0;   // 다른 화면을 열면 항상 맨 위부터 (보이게 한 뒤에 적용: 숨김 상태에서는 무시됨)
 }
@@ -1337,6 +1338,52 @@ async function checkCloud(after = showHome, tries = 0) {
       altText: '📱 이 기기 유지', onAlt: () => { ok(); pushCloud(true); after(); } });   // 창을 그냥 닫으면 아무 쪽도 덮어쓰지 않음 (다음 실행 때 다시 물음)
 }
 // v2.34.0 운영자 개별 지급: users/{uid}/grant 를 받아 적용하고 지운다. ☁ 비교(불러오기)가 끝난 뒤에만 적용 → 불러오기로 덮어써지지 않게
+// v2.104.0 📮 우체통: 운영자가 보낸 지급 한 건 = 우편 한 통. 받기를 누르면 그때 적용 (받기 전에는 계정에 저장되어 기기를 바꿔도 남음)
+function mailItems(m) {
+  const out = [];
+  if (+m.gold > 0) out.push(`💰 ${(+m.gold).toLocaleString()}`);
+  if (+m.crystals > 0) out.push(`💎 ${+m.crystals}`);
+  if (+m.stones > 0) out.push(`🔮 ${+m.stones}`);
+  if (+m.boxes > 0) out.push(`${CHEST_IMG} 박스 ${+m.boxes}`);
+  if (m.raid) out.push('⚔ 오늘 레이드 도전 3회 다시 채움');
+  if (+m.emerald > 0) out.push(`${EM_IMG} 에메랄드 ${+m.emerald}`);
+  if (m.titles && typeof m.titles === 'object') for (const t of TITLES) { const k = Math.floor(+m.titles[t.id] || 0); if (k > 0) out.push(`👑 ${escHtml(t.name)}${k > 1 ? ` (+${k})` : ''}`); }
+  if (m.recipes && typeof m.recipes === 'object') for (const j of JOKES) if (m.recipes[j.key]) out.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피`);
+  return out;
+}
+// 우편 한 통을 계정에 적용하고 받은 내용 목록을 돌려준다
+function applyMail(g) {
+  const gold = Math.max(0, +g.gold || 0), crys = Math.max(0, +g.crystals || 0), stones = Math.max(0, +g.stones || 0);
+  PROF.gold += gold; PROF.crystals = (PROF.crystals || 0) + crys; PROF.stones = (PROF.stones || 0) + stones;
+  const boxes = Math.max(0, Math.min(9999, Math.floor(+g.boxes || 0)));
+  if (boxes) questState(PROF, envDay()).boxes += boxes;
+  if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
+  const tGot = [];
+  const emG = Math.max(0, Math.min(100, Math.floor(+g.emerald || 0))); if (emG) { addEmerald(PROF, emG); tGot.push(`${EM_IMG} 에메랄드 ${emG} (칭호 보관함에서 칭호로 교환)`); }
+  if (g.titles && typeof g.titles === 'object') for (const t of TITLES) { const k = Math.max(0, Math.min(10, Math.floor(+g.titles[t.id] || 0))); if (k) { const r = grantTitle(PROF, t.id, k); if (r) tGot.push(`👑 ${escHtml(r.name)}${k > 1 ? ` (+${k})` : ''}`); } }
+  if (g.recipes && typeof g.recipes === 'object') {
+    const have = ensureRecipes();
+    for (const j of JOKES) if (g.recipes[j.key]) { if (!have.includes(j.key)) { PROF.recipes.push(j.key); if (PROF.rpieces) delete PROF.rpieces[j.key]; tGot.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피 (${escHtml(needText(j.need))})`); } else tGot.push(`🧪 ${escHtml(j.label)} 레시피 (이미 알고 있음)`); }
+  }
+  return [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...tGot].filter(Boolean);
+}
+const mailDate = at => { const d = new Date(+at || 0); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function claimMails(ids) {
+  const got = [];
+  for (const id of ids) {
+    const i = (PROF.mail || []).findIndex(m => m.id === id); if (i < 0) continue;
+    const m = PROF.mail[i]; got.push(...applyMail(m)); PROF.mail.splice(i, 1);
+  }
+  if (got.length) { saveProf(true); setMods(ui.g, modsOf(PROF)); pushCloud(true); pushStats(true); }
+  return got;
+}
+function showMail(after = showHome) {
+  const list = PROF.mail || [];
+  const cards = list.map(m => `<article class="mailc"><div class="mh"><b>📮 운영자 선물</b><small>${mailDate(m.at)}</small></div><p class="grantlist"><b>${mailItems(m).join('<br>') || '—'}</b></p>${m.memo ? `<p class="mm">${escHtml(m.memo)}</p>` : ''}<button class="btn" data-mail="${escHtml(m.id)}">받기</button></article>`).join('');
+  showModal('📮 우체통', list.length ? `<p style="color:var(--sub)">운영자가 보낸 선물 ${list.length}통 · 받기를 눌러야 적용됩니다. 받기 전에는 계정에 남아 있습니다.</p>${cards}` : `<p style="color:var(--sub);text-align:center;padding:30px 0">📭 우체통이 비어 있습니다.</p>`,
+    list.length ? { okText: `모두 받기 (${list.length})`, onOk: () => { const got = claimMails(list.map(m => m.id)); showModal('🎁 받았습니다', `<p class="grantlist"><b>${got.join('<br>') || '—'}</b></p>`, { okText: '확인', onOk: () => showMail(after) }); }, altText: '닫기', onAlt: after } : { okText: '닫기', onOk: after });
+  for (const b of document.querySelectorAll('[data-mail]')) b.onclick = () => { const got = claimMails([b.dataset.mail]); showModal('🎁 받았습니다', `<p class="grantlist"><b>${got.join('<br>') || '—'}</b></p>`, { okText: '확인', onOk: () => showMail(after) }); };
+}
 let grantBusy = false;
 async function checkGrant(tries = 0) {
   if (!ACC || grantBusy) return;
@@ -1346,23 +1393,10 @@ async function checkGrant(tries = 0) {
   try {
     const r = await fetchGrant(ACC); if (r.account) setAcc({ ...ACC, ...r.account });
     const g = r.ok ? r.grant : null;
-    if (g && +g.at > (PROF.grantAt || 0)) {
-      const gold = Math.max(0, +g.gold || 0), crys = Math.max(0, +g.crystals || 0), stones = Math.max(0, +g.stones || 0);
-      PROF.gold += gold; PROF.crystals = (PROF.crystals || 0) + crys; PROF.stones = (PROF.stones || 0) + stones;
-      const boxes = Math.max(0, Math.min(9999, Math.floor(+g.boxes || 0)));   // v2.57.0 (v2.61.0 50개 제한 해제) 📦 박스: 홈 오늘의 퀘스트 박스에 더함
-      if (boxes) questState(PROF, envDay()).boxes += boxes;
-      if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
-      const tGot = [];   // v2.68.0 👑 칭호 지급 { id: 개수 }
-      const emG = Math.max(0, Math.min(100, Math.floor(+g.emerald || 0))); if (emG) { addEmerald(PROF, emG); tGot.push(`${EM_IMG} 에메랄드 ${emG} (칭호 보관함에서 칭호로 교환)`); }   // v2.69.0
-      if (g.titles && typeof g.titles === 'object') for (const t of TITLES) { const k = Math.max(0, Math.min(10, Math.floor(+g.titles[t.id] || 0))); if (k) { const r = grantTitle(PROF, t.id, k); if (r) tGot.push(`👑 ${escHtml(r.name)}${k > 1 ? ` (+${k})` : ''}`); } }
-      if (g.recipes && typeof g.recipes === 'object') {   // v2.97.0 🧪 비밀 슬라임 레시피 지급 (이미 아는 것은 건너뜀)
-        const have = ensureRecipes();
-        for (const j of JOKES) if (g.recipes[j.key] && !have.includes(j.key)) { PROF.recipes.push(j.key); if (PROF.rpieces) delete PROF.rpieces[j.key]; tGot.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피 (${escHtml(needText(j.need))})`); }
-      }
-      PROF.grantAt = +g.at; saveProf(true);
-      const items = [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...tGot].filter(Boolean);
-      showModal('🎁 운영자 지급', `<p>운영자가 보낸 선물이 도착했습니다.</p><p class="grantlist"><b>${items.join('<br>')}</b></p>${g.memo ? `<p style="color:var(--sub)">${escHtml(g.memo)}</p>` : ''}`, { okText: '받기', onOk: showHome });
+    if (g && +g.at > (PROF.grantAt || 0)) {   // v2.104.0 📮 운영자 지급은 팝업 대신 우체통에 쌓이고, 받기를 눌러야 적용됨
+      addMail(PROF, g); PROF.grantAt = +g.at; saveProf(true);   // 먼저 저장한 뒤 서버 지급 표시를 지움 (중간에 끊겨도 중복 · 유실 없음)
       pushCloud(true); pushStats(true);
+      if (!$('modal').classList.contains('hidden') && $('mTitle').textContent === 'Element Slime Defense') showHome();   // 홈이면 우체통 배지만 갱신
     }
     if (g) await clearGrant(ACC);
   } catch { /* 오프라인: 다음 실행 때 */ }
@@ -1538,7 +1572,8 @@ function showHome() {
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CORE_CHAPTERS} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${raidOn ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${raidOn ? `${raidOpen() ? `이번 주 보스 ${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name} · 토 17:00 마감 · 깎은 체력만큼 보상` : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${RAID_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 이번 주 순위 보기</span></button>
-    <div class="hrow"><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true });
+    <div class="hrow"><button class="btn mailrow${(PROF.mail || []).length ? ' has' : ''}" id="hMail">📮 우체통${(PROF.mail || []).length ? ` <b class="mbadge">${PROF.mail.length}</b>` : ''}</button><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true, full: true });
+  $('hMail').onclick = () => { closeModal(); showMail(showHome); };
   $('hIntro').onclick = () => { closeModal(); showIntro(); };
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
   if ($('hBox')) $('hBox').onclick = () => { closeModal(); openQuestBox(); };

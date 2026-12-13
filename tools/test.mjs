@@ -1892,6 +1892,18 @@ for (const c of CHAPTERS) {
       const rg = createGame(3, { raid: 'king', mods: { pitMega: 25 }, knownJokes: [] }); t('v2.100.0 레이드는 구덩이 확장 제외', (rg.mods.pitMega || 0) === 25 && ENG.__pitCellsForTest(rg) === 0 && ENG.__pitCellsForTest(createGame(3, { mods: { pitMega: 25 }, knownJokes: [] })) === 25);
     }
     t('v2.99.0 기본값은 꺼짐 (CFG.PIT_MEGA 0)', CFG.PIT_MEGA === 0 && (cg(1).mods.pitMega ?? 0) === 0); }
+  { // v2.104.0 📮 우체통
+    const p = META.newProfile(); t('v2.104.0 새 프로필: 우체통 비어 있음', Array.isArray(p.mail) && p.mail.length === 0);
+    t('v2.104.0 addMail: 지급 한 건이 우편 한 통으로 쌓임', META.addMail(p, { gold: 500, crystals: 3, memo: '점검 보상', at: 1700000000000 }) && p.mail.length === 1 && p.mail[0].gold === 500 && p.mail[0].memo === '점검 보상');
+    t('v2.104.0 addMail: 같은 지급(at)은 중복으로 쌓이지 않음', !META.addMail(p, { gold: 500, at: 1700000000000 }) && p.mail.length === 1);
+    META.addMail(p, { stones: 5, recipes: { BARB: true }, titles: { t50: 2 }, at: 1700000100000 });
+    t('v2.104.0 레시피 · 칭호도 우편에 보관', p.mail.length === 2 && p.mail[1].recipes.BARB === true && p.mail[1].titles.t50 === 2);
+    t('v2.104.0 sanitizeMail: 잘못된 항목 제거 · 값 상한', META.sanitizeMail([null, 5, { id: 'x' }, { id: 'a', at: 1, gold: 9e12, memo: 'm'.repeat(500) }]).length === 1 && META.sanitizeMail([{ id: 'a', at: 1, gold: 9e12, memo: 'm'.repeat(500) }])[0].gold === 1e9 && META.sanitizeMail([{ id: 'a', at: 1, memo: 'm'.repeat(500) }])[0].memo.length === 120);
+    const many = []; for (let i = 1; i <= 130; i++) many.push({ id: 'm' + i, at: i, gold: 1 });
+    t('v2.104.0 우편은 최대 100통 (오래된 것부터 밀림)', META.sanitizeMail(many).length === META.MAIL_MAX && META.sanitizeMail(many)[0].id === 'm31');
+    const store = { getItem: () => JSON.stringify({ v: 1, mail: [{ id: 'z', at: 5, gold: 7 }, 'bad'] }), setItem() {} };
+    t('v2.104.0 저장된 우편은 불러올 때 정리됨', META.loadProfile(store).mail.length === 1 && META.loadProfile(store).mail[0].gold === 7);
+  }
   { // v2.101.0 방벽 슬라임 5종
     const J = (s, key, x, y) => ENG.__putJokeForTest(s, key, x, y, 1);
     const { ULT_ASSIGN } = await import('../src/data.js');

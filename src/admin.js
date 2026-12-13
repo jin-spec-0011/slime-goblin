@@ -252,7 +252,7 @@ $('pList').addEventListener('click', async e => {
   b.disabled = true; out.textContent = '보내는 중…'; out.classList.add('ok');
   const r = await sendGrant(acc, card.dataset.uid, g); if (r.account) keep(r.account); restore(b);
   out.classList.toggle('ok', !!r.ok);
-  out.textContent = r.ok ? `보냈습니다${r.merged ? ' (받기 전 지급과 합산)' : ''}. 플레이어가 홈 화면에서 받습니다.` : r.msg;
+  out.textContent = r.ok ? `보냈습니다${r.merged ? ' (받기 전 지급과 합산)' : ''}. 플레이어의 홈 화면 📮 우체통에 도착합니다.` : r.msg;
   if (r.ok) card.querySelectorAll('.gpanel input').forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = ''; });   // 칭호 선택(select)은 유지
 });
 $('pReload').onclick = () => loadPlayers(true);
