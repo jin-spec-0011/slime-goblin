@@ -177,17 +177,23 @@ function progressRows(p) {
     <span>⏱ 7일 <b>${a ? mins(a.sec) : '-'}</b> · ⚔ <b>${a ? a.raid : 0}회</b></span><span>☁ 저장 <b>${s.cloudAt ? fmtTime(s.cloudAt) : '-'}</b></span>
     <span class="full">${questText(s, has)}</span><span class="full">${gtxt}</span>`;
 }
+// v2.104.2 오늘의 미션 상태: done(클리어) · going(진행 중) · none(미진행 / 새 버전 미접속)
+function questState3(p) {
+  const s = p.stats; if (!s || s.qDay !== envDay()) return 'none';
+  return s.qDone ? 'done' : ((s.qRaid | 0) + (s.qChap | 0)) > 0 ? 'going' : 'none';
+}
+const questBadge = p => { const k = questState3(p); return k === 'done' ? '<span class="pill on" title="오늘의 미션 클리어">🎯 ✅ 클리어</span>' : k === 'going' ? '<span class="pill exp" title="오늘의 미션 진행 중">🎯 진행 중</span>' : '<span class="pill off" title="오늘의 미션 미진행">🎯 미진행</span>'; };
 function renderPlayers() {
-  const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value, flagOnly = $('pFlagOnly').checked;
+  const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value, flagOnly = $('pFlagOnly').checked, qf = $('pQFilter')?.value || '';
   const val = p => (key === 'online' ? (presence[p.uid] || p.stats?.at || 0) : key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : key === 'play7' ? act7[p.uid]?.sec : p.stats?.[key]) || 0;
-  const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q)) && (!flagOnly || p.flags.length)).sort((a, b) => val(b) - val(a));
+  const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q)) && (!flagOnly || p.flags.length) && (!qf || questState3(p) === qf)).sort((a, b) => val(b) - val(a));
   $('pCount').textContent = `· ${list.length} / ${players.length}명`;
   queueMicrotask(updatePresence);
   { const td = envDay(), done = players.filter(p => p.stats?.qDay === td && p.stats?.qDone).length, going = players.filter(p => p.stats?.qDay === td && !p.stats?.qDone && ((p.stats.qRaid | 0) + (p.stats.qChap | 0)) > 0).length; $('pQuest').textContent = ` · 🎯 오늘 완료 ${done}명 · 진행 중 ${going}명`; }
   $('pList').innerHTML = list.length ? list.map(p => {
     const s = p.stats;
     return `<div class="pcard${p.flags.length ? ' flag' : ''}" data-uid="${esc(p.uid)}">
-      <div class="pc-id"><span class="pdot ${presenceState(presence[p.uid])}" title="접속 상태"></span><b>${esc(p.nick)}</b><span class="pstate ${presenceState(presence[p.uid])}">${presLabel(presence[p.uid]).text}</span>${p.flags.length ? '<span class="pill off">⚠ 이상치</span>' : ''}${s ? '' : '<span class="pill exp">미동기화</span>'}</div>
+      <div class="pc-id"><span class="pdot ${presenceState(presence[p.uid])}" title="접속 상태"></span><b>${esc(p.nick)}</b><span class="pstate ${presenceState(presence[p.uid])}">${presLabel(presence[p.uid]).text}</span>${questBadge(p)}${p.flags.length ? '<span class="pill off">⚠ 이상치</span>' : ''}${s ? '' : '<span class="pill exp">미동기화</span>'}</div>
       <div class="pc-stats"><span>💰 골드 <b>${num(s?.gold)}</b></span><span>🗼 탑 <b>${s ? `${s.towerBest}F` : '-'}</b></span><span>💎 다이아 <b>${num(s?.crystals)}</b></span><span>🔮 돌 <b>${num(s?.stones)}</b></span></div>
       <div class="pc-more">${progressRows(p)}</div>
       <div class="pc-time">🆕 가입 ${p.joined ? fmtDate(p.joined) : '-'} · 🕒 최종 접속 ${s?.at ? since(s.at) : '-'}</div>
@@ -259,6 +265,7 @@ $('pReload').onclick = () => loadPlayers(true);
 $('pSearch').addEventListener('input', renderPlayers);
 $('pSort').addEventListener('change', renderPlayers);
 $('pFlagOnly').addEventListener('change', renderPlayers);
+$('pQFilter').addEventListener('change', renderPlayers);
 
 // ---------- 🧬 슬라임 사용 현황 (v2.98.0) ----------
 function slimeName(key) {
