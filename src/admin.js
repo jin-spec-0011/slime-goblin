@@ -5,11 +5,11 @@ import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode
 import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
 import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
-import { JOKES, RECIPES, FUSIONS, ELEMENTS } from './data.js';
+import { JOKES, RECIPES, FUSIONS, ELEMENTS, CFG } from './data.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, FIXED_TITLES, titleName, parseUse } from './meta.js';
-import { fetchTitles, parseTitleCode } from './online.js';
+import { fetchTitles, parseTitleCode, fetchSaveAdmin } from './online.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -198,7 +198,8 @@ function renderPlayers() {
       <div class="pc-more">${progressRows(p)}</div>
       <div class="pc-time">🆕 가입 ${p.joined ? fmtDate(p.joined) : '-'} · 🕒 최종 접속 ${s?.at ? since(s.at) : '-'}</div>
       ${p.flags.length ? `<div class="reasons">${p.flags.map(esc).join('<br>')}</div>` : ''}
-      <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button><button class="sm warn" data-act="del" type="button">🗑 삭제</button></div>
+      <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button><button class="sm" data-act="save" type="button">☁ 저장 확인</button><button class="sm warn" data-act="del" type="button">🗑 삭제</button></div>
+      <div class="savebox hidden" data-save></div>
       <div class="gpanel hidden">
         <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>📦 박스<input data-f="boxes" type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="0"></label></div>
         <div class="g3 gt"><label>💚 에메랄드 <small>1개 = 무작위 칭호 1개</small><input data-f="emerald" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0"></label></div>
@@ -244,12 +245,36 @@ function openDelete(p) {
   };
   inp.focus();
 }
+// v2.105.1 ☁ 저장 확인: 플레이어의 클라우드 저장(saves/{uid})을 읽기 전용으로 보여 준다 (복구 가능 여부 판단 · 백업용 JSON 복사)
+const savesRaw = {};
+async function showSave(b, card) {
+  const box = card.querySelector('[data-save]'), uid = card.dataset.uid;
+  box.classList.remove('hidden'); box.innerHTML = '<p class="hint">불러오는 중…</p>'; b.disabled = true;
+  let r; try { r = await fetchSaveAdmin(acc, uid); } catch (e) { r = { ok: false, msg: String(e?.message || e) }; }
+  b.disabled = false; if (r.account) keep(r.account);
+  if (!r.ok) { box.innerHTML = `<p class="empty">확인하지 못했습니다. ${esc(r.msg || '')}</p>`; return; }
+  if (r.empty) { box.innerHTML = '<p class="empty">☁ 저장이 없습니다. (한 번도 저장하지 않았거나 이미 삭제됨 — 복구할 클라우드 데이터 없음)</p>'; return; }
+  savesRaw[uid] = r.raw;
+  const d = r.data || {}, p = d.prof || {}, best = d.best || {};
+  const cleared = Object.values(best).filter(v => +v > CFG.ROUNDS).length;
+  const rec = Array.isArray(p.recipes) ? p.recipes.length : 0;
+  const when = new Date(r.at), ts = r.at ? `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}` : '-';
+  const up = p.upgrades && typeof p.upgrades === 'object' ? Object.values(p.upgrades).reduce((s, v) => s + (+v || 0), 0) : 0;
+  box.innerHTML = `<div class="savesum"><b>☁ 저장 있음</b> · ${ts} (${since(r.at)}) · ${num(r.size)}자${r.legacy ? ' · 예전 위치' : ''}
+    <div class="g3" style="margin-top:6px"><span>💰 <b>${num(p.gold || 0)}</b></span><span>💎 <b>${num(p.crystals || 0)}</b></span><span>🔮 <b>${num(p.stones || 0)}</b></span>
+    <span>🗼 탑 <b>${num(p.towerBest || 0)}F</b></span><span>🗺 챕터 <b>${cleared}/10</b> <small>(열림 ${esc(String(d.unlocked || 1))})</small></span><span>📜 레시피 <b>${rec}</b></span>
+    <span>⬆ 강화 <b>${up}</b></span><span>🔁 환생 <b>${num(p.prestiges || 0)}</b></span><span>📅 접속 <b>${Array.isArray(p.att?.days) ? p.att.days.length : (typeof p.att === 'number' ? p.att : '-')}일</b></span></div>
+    <p class="hint" style="margin:6px 0">복구: 플레이어가 같은 계정으로 로그인 → "☁ 계정 진행 불러오기"에서 <b>☁ 계정 불러오기</b> 선택. 이 화면은 읽기 전용이며 아무것도 바꾸지 않습니다.</p>
+    <button class="sm" data-act="savecopy" type="button">📋 백업 JSON 복사</button></div>`;
+}
 $('pList').addEventListener('click', async e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const card = b.closest('.pcard'), panel = card.querySelector('.gpanel'), out = card.querySelector('[data-msg]');
   if (b.dataset.act === 'grant') { panel.classList.toggle('hidden'); return; }
   if (b.dataset.act === 'del') { openDelete(players.find(p => p.uid === card.dataset.uid)); return; }
   if (b.dataset.act === 'close') { panel.classList.add('hidden'); return; }
+  if (b.dataset.act === 'save') { showSave(b, card); return; }
+  if (b.dataset.act === 'savecopy') { const raw = savesRaw[card.dataset.uid]; if (!raw) return; try { await navigator.clipboard.writeText(raw); b.textContent = '✅ 복사됨'; } catch { b.textContent = '복사 실패 (브라우저 권한)'; } return; }
   const f = k => card.querySelector(`[data-f="${k}"]`);
   const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, boxes: +f('boxes').value || 0, emerald: +f('emerald').value || 0, raid: f('raid').checked, quest: f('quest').checked, memo: f('memo').value };
   const tid = f('title').value, tn = Math.floor(+f('titleN').value || 0); if (tid && tn) g.titles = { [tid]: tn };   // v2.68.0 👑 칭호 (1단계 = 메가 +5%, 합산 최대 +30%)

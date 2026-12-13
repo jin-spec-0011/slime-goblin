@@ -217,6 +217,16 @@ export async function loadCloud(acc) {
   try { return { ok: true, at: +r.body.at || 0, data: JSON.parse(r.body.json), account: t.account }; } catch { return { ok: false, msg: '저장 데이터가 손상되었습니다.', account: t.account }; }
 }
 
+// v2.105.1 운영자: 플레이어의 ☁ 저장 읽기 전용 확인 (saves/{uid} 는 운영자 읽기 허용). 쓰기 · 삭제는 하지 않는다
+export async function fetchSaveAdmin(acc, uid) {
+  const t = await freshToken(acc); if (!t.ok) return t;
+  let r = await req(dbUrl(`saves/${uid}`, t.account.idToken)), legacy = false;
+  if (r.ok && !r.body) { r = await req(dbUrl(`users/${uid}/save`, t.account.idToken)); legacy = true; }
+  if (!r.ok) return { ok: false, msg: dbErr(r), account: t.account };
+  if (!r.body || typeof r.body.json !== 'string') return { ok: true, empty: true, account: t.account };
+  try { return { ok: true, at: +r.body.at || 0, size: r.body.json.length, raw: r.body.json, data: JSON.parse(r.body.json), legacy, account: t.account }; } catch { return { ok: false, msg: '저장 데이터가 손상되었습니다.', size: r.body.json.length, raw: r.body.json, account: t.account }; }
+}
+
 // ---------- 보스 레이드 랭킹 (v2.31.0) ----------
 // 서버 구조: raid/{king|giant|glutton}/{uid} = { nick, sec(처치 시간 1~180초, 더 빠를 때만 갱신), at }
 export const RAID_BOSSES = ['king', 'giant', 'glutton', 'shield'];

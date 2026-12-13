@@ -1895,6 +1895,18 @@ for (const c of CHAPTERS) {
       const rg = createGame(3, { raid: 'king', mods: { pitMega: 25 }, knownJokes: [] }); t('v2.100.0 레이드는 구덩이 확장 제외', (rg.mods.pitMega || 0) === 25 && ENG.__pitCellsForTest(rg) === 0 && ENG.__pitCellsForTest(createGame(3, { mods: { pitMega: 25 }, knownJokes: [] })) === 25);
     }
     t('v2.99.0 기본값은 꺼짐 (CFG.PIT_MEGA 0)', CFG.PIT_MEGA === 0 && (cg(1).mods.pitMega ?? 0) === 0); }
+  { // v2.105.1 ☁ 운영자: 플레이어 저장 확인 (읽기 전용)
+    const realFetch = globalThis.fetch, calls = [], db = { 'saves/u1': { v: 1, at: 1764590000000, json: JSON.stringify({ v: 1, prof: { gold: 777, towerBest: 12 }, unlocked: '4', best: { 1: '11' } }) }, 'saves/u3': { v: 1, at: 5, json: '{broken' } };
+    globalThis.fetch = async (url, o = {}) => { const path = String(url).split('.firebasedatabase.app/')[1]?.split('.json')[0]; calls.push(o.method || 'GET'); return { ok: true, status: 200, json: async () => db[path] ?? null, text: async () => '' }; };
+    const acc = { uid: 'adm', idToken: 'x', exp: Date.now() + 3e6 };
+    try {
+      const r1 = await ON.fetchSaveAdmin(acc, 'u1'), r2 = await ON.fetchSaveAdmin(acc, 'u2'), r3 = await ON.fetchSaveAdmin(acc, 'u3');
+      t('v2.105.1 저장 확인: 저장 있음 → 내용 · 시각 · 크기', r1.ok && !r1.empty && r1.data.prof.gold === 777 && r1.at === 1764590000000 && r1.size > 0);
+      t('v2.105.1 저장 확인: 저장 없음 → empty', r2.ok && r2.empty === true);
+      t('v2.105.1 저장 확인: 손상된 JSON → 오류 (원본은 보존)', !r3.ok && r3.raw === '{broken');
+      t('v2.105.1 저장 확인은 읽기 전용 (GET만)', calls.every(m => m === 'GET'));
+    } finally { globalThis.fetch = realFetch; }
+  }
   { // v2.104.3 🎯 운영자: 오늘의 미션 클리어 처리
     const p = META.newProfile(), D = 20010;
     const r1 = META.questForceClear(p, D);
