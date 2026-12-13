@@ -382,7 +382,7 @@ export function buyMergePass(p, now = Date.now()) {
 }
 // v2.51.0 🎯 일일 퀘스트: 하루(08:00 한국 시간 기준 envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(같은 챕터 반복 가능)를 모두 하면 출석 도장 1개.
 //   v2.84.0: 별(도장) 1개 = 📦 박스 1개 · 한 주(월요일 08:00 한국 시간 시작)에 별 5개(박스 5개)까지. 별은 주가 바뀌면 0으로, 박스는 열 때까지 유지된다.
-export const QUEST = { raid: 3, chap: 3, stamps: 5 };   // stamps = 이번 주에 받을 수 있는 별(박스) 수
+export const QUEST = { raid: 0, chap: 5, stamps: 5 };   // v2.105.0 레이드는 퀘스트에서 제외(raid 0) · 챕터 5회 클리어 → 별 1개   // stamps = 이번 주에 받을 수 있는 별(박스) 수
 // 주 번호: envDay(08:00 KST 기준 날짜) 0 = 1970-01-01(목) → 월요일마다 +1
 export const questWeek = day => Math.floor((day + 3) / 7);
 // v2.62.0 무한의 탑 박스: 층을 클리어할 때마다 3% 확률로 📦 1개 (하루 최대 3개 · 같은 날 envDay 기준). 받은 박스는 퀘스트 박스에 더해진다

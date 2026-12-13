@@ -41,7 +41,8 @@ const LS_BEST = 'esd.bestRound';
 const LS_UNLOCK = 'esd.unlockedChapter'; // 열린 최고 챕터 번호
 const lsBest = n => `esd.best.${n}`;     // 챕터별 최고 기록 (라운드 수, 11 = 클리어)
 const unlocked = () => (isAdminNow() ? CHAPTERS.length : Math.min(CHAPTERS.length + 1, Math.max(1, +(lsGet(LS_UNLOCK) || 1)))); // 열린 다음 챕터 번호. CORE_CHAPTERS(5) 클리어(6 이상) = 무한의 탑 · 레이드 열림 (v2.36.0 챕터 6~10)
-const towerUnlocked = () => unlocked() > CORE_CHAPTERS;   // 무한의 탑: 챕터 5 클리어
+const TOWER_UNLOCK_CH = 3;
+const towerUnlocked = () => unlocked() > TOWER_UNLOCK_CH;   // v2.105.0 무한의 탑: 챕터 3 클리어 (이전 챕터 5)
 const RAID_UNLOCK_CH = 3;
 const raidUnlocked = () => unlocked() > RAID_UNLOCK_CH;   // v2.54.0 보스 레이드: 챕터 3 클리어 (순위는 잠겨 있어도 볼 수 있음)
 // v2.37.0 챕터 디버프 문구 (플레이어 쪽 약화만 · 고블린 보정은 표시 안 함)
@@ -80,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.104.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.105.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1480,8 +1481,8 @@ const CHEST_IMG = '<img class="chesticon" src="assets/chest.svg" alt="박스">';
 // 하루(envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(반복 가능) → 출석 도장 1개 · 도장 5개 = 📦 박스 1개 (홈에서 열기)
 const secureRnd = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch { return Math.random(); } };
 function questTick(kind) {   // 진행 +1 → 화면에 보여 줄 안내 문장 (없으면 '')
-  const r = questProgress(PROF, envDay(), kind, raidNeeded()), q = r.q; saveProf(true); pushStats(true);
-  const prog = `🎯 오늘의 퀘스트 · ${raidNeeded() ? `⚔ 레이드 ${q.raid}/${QUEST.raid} · ` : ''}🗺 챕터 ${q.chap}/${QUEST.chap}`;
+  const r = questProgress(PROF, envDay(), kind, false), q = r.q; saveProf(true); pushStats(true);
+  const prog = `🎯 오늘의 퀘스트 · 🗺 챕터 ${q.chap}/${QUEST.chap}`;
   if (r.box) return `${prog}<br>🎉 오늘의 퀘스트 완료! ⭐ 이번 주 <b>${q.stamps}/${QUEST.stamps}</b> · <b>${CHEST_IMG} 박스 1개 획득</b> (홈에서 열 수 있어요)`;
   if (r.capped) return `${prog}<br>🎉 오늘의 퀘스트 완료! 이번 주 박스 ${QUEST.stamps}개를 모두 받았어요 (월요일 08:00에 초기화)`;
   return prog;
@@ -1539,10 +1540,10 @@ function questCardHtml() {
   const q = questState(PROF, envDay());
   const stamps = Array.from({ length: QUEST.stamps }, (_, i) => `<i class="${i < q.stamps ? 'on' : ''}">${i < q.stamps ? '★' : '☆'}</i>`).join('');
   return `<div class="questcard"><div class="qhead"><b>🎯 오늘의 퀘스트</b><span class="${q.done ? 'ok' : ''}">${q.done ? '✅ 오늘 완료' : '진행 중'}</span></div>
-    <div class="qrow"><span class="${q.raid >= QUEST.raid || !raidNeeded() ? 'ok' : ''}">${raidNeeded() ? `⚔ 레이드 도전 <b>${q.raid}/${QUEST.raid}</b>` : raidUnlocked() ? `⚔ 레이드 🌙 <small>(휴식 중 · 챕터만 진행)</small>` : `⚔ 레이드 🔒 <small>(챕터 ${RAID_UNLOCK_CH} 클리어 후)</small>`}</span><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
+    <div class="qrow"><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
     <div class="qstamps">${stamps}<small>이번 주 별 ${q.stamps}/${QUEST.stamps} · ⭐ 1개 = ${CHEST_IMG} 박스 1개 · 월요일 08:00 초기화</small>${q.boxes ? `<button class="btn sm" id="hBox">${CHEST_IMG} 열기 (${q.boxes})</button>${q.boxes > 1 ? `<button class="btn sm" id="hBoxAll">모두 열기</button>` : ''}` : ''}</div>
     <details><summary>📊 박스 확률 · 규칙</summary>${boxOddsHtml()}
-    <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 (레이드가 잠겨 있거나 휴식 중일 때(토 17:00 ~ 월 05:00)는 챕터 3회만)  하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 </p></details></div>`;
+    <p class="boxnote">챕터를 하루 5회 클리어(같은 챕터 반복 가능)하면 하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 </p></details></div>`;
 }
 function showHome() {
   ui.inGame = false;
@@ -1573,7 +1574,7 @@ function showHome() {
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
     <button class="bigbtn intro" id="hIntro"><span class="tag">${introDone()}/${INTRO_STAGES.length}</span><b>🌱 입문 코스</b><span>작은 판에서 합체 · 조합을 연습합니다 · 보상 · 기록에 영향 없음</span></button>
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
-    <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${CORE_CHAPTERS} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
+    <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${TOWER_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${raidOn ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${raidOn ? `${raidOpen() ? `이번 주 보스 ${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name} · 토 17:00 마감 · 깎은 체력만큼 보상` : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${RAID_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 이번 주 순위 보기</span></button>
     <div class="hrow"><button class="btn mailrow${(PROF.mail || []).length ? ' has' : ''}" id="hMail">📮 우체통${(PROF.mail || []).length ? ` <b class="mbadge">${PROF.mail.length}</b>` : ''}</button><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true, full: true });
   $('hMail').onclick = () => { closeModal(); showMail(showHome); };
@@ -1771,7 +1772,7 @@ function showTower(force = false) {
     <div>🧩 10층마다 조각 1<small>10개 = 환생 기회 1회</small></div><div>🔮 10층부터 기록 보상<small>환생할 때 현자의 돌</small></div>
     <div>🏕 20층마다 쉼터<small>거점 30% 회복</small></div><div>${CHEST_IMG} 층마다 ${Math.round(TOWER_BOX.p * 100)}% 확률<small>박스 · 오늘 ${Math.max(0, tbLeft)}/${TOWER_BOX.perDay}개 남음</small></div></div></div>`;
   showModal('♾ 무한의 탑', `${towerRew}${mine}
-    ${open ? '' : `<p class="tnote">🔒 챕터 ${CORE_CHAPTERS}를 클리어하면 도전할 수 있습니다. 랭킹은 지금도 볼 수 있어요.</p>`}
+    ${open ? '' : `<p class="tnote">🔒 챕터 ${TOWER_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 랭킹은 지금도 볼 수 있어요.</p>`}
     <div class="rhead"><b>전체 랭킹 TOP 100</b><button class="lnk" id="tRefresh">↻ 새로고침</button></div>
     <ol class="rank" id="tRank"><li class="empty">불러오는 중…</li></ol>
     <p class="tnote" id="tInfo">같은 층이면 먼저 도달한 사람이 위 · 60초마다 갱신</p>
@@ -2126,7 +2127,6 @@ const raidLeftText = () => (isAdminNow() ? '∞' : String(raidLeftToday()));
 const weeklyBoss = () => raidBossOfSeason(seasonId());   // v2.50.0 이번 주 레이드 보스
 const raidBossesNow = () => (isAdminNow() ? RAID_BOSSES : [weeklyBoss()]);   // 운영자는 3보스 모두
 const raidOpenFor = () => isAdminNow() || raidOpen();
-const raidNeeded = () => raidUnlocked() && raidOpen();   // v2.104.1 레이드 휴식(토 17:00 ~ 월 05:00)에는 챕터 3회만으로 별 1개   // 운영자는 휴식 시간에도 가능
 // v2.35.0 누적 접속일 (앱을 연 날 수, 08:00 기준) → 레이드 💰 기본값
 function attTick() { const d = envDay(); if (PROF.attDay !== d) { PROF.att = (PROF.att | 0) + 1; PROF.attDay = d; saveProf(true); } return PROF.att | 0; }
 const goldCfg = () => (validGoldCfg(CONF?.raidGold) ? CONF.raidGold : GOLD_DEFAULT);
@@ -2227,7 +2227,7 @@ function startRaid(boss, after) {
   if (!raidOpenFor()) { showModal('⚔ 보스 레이드', `<p>🌙 지금은 레이드 휴식 시간입니다 (토 17:00 ~ 월 05:00). 다음 시즌은 <b>월요일 05:00</b>에 시작합니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 08:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftText()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
-    onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); const ql = questTick('raid'); newGame(CORE_CHAPTERS, 1, boss); if (ql) ui.msg = ql.replace(/<br>/g, ' · ').replace(/<\/?b>/g, ''); } });   // v2.51.0 일일 퀘스트: 레이드 도전 +1
+    onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); newGame(CORE_CHAPTERS, 1, boss); } });   // v2.105.0 레이드는 오늘의 퀘스트에서 제외
 }
 // v2.35.0 레이드 결과: 깎은 체력 % → 단계 보상 · 주간 점수 (처치는 최단 기록도 등록)
 function raidEnd(g) {
@@ -2307,7 +2307,7 @@ function checkEnd() {
       : `<p class="burnline ${bn.to > bn.from ? 'up' : 'down'}">🔥 골드 버닝 ${bn.from} → <b>${bn.to}단계</b> (챕터 골드 ×${BURN_MULS[bn.to]})${bn.to === BURN_MAX ? ' MAX' : ''}</p>`;
     const best = Math.max(+(lsGet(lsBest(n)) || 0), won ? CFG.ROUNDS + 1 : g.round);
     lsSet(lsBest(n), String(best));
-    const next = won ? n + 1 : 0, last = n >= CHAPTERS.length, tw = won && n === CORE_CHAPTERS, rw = won && n === RAID_UNLOCK_CH;   // v2.54.0: 챕터 3 클리어 = 보스 레이드 · 챕터 5 클리어 = 무한의 탑 + 챕터 6 열림
+    const next = won ? n + 1 : 0, last = n >= CHAPTERS.length, tw = won && n === TOWER_UNLOCK_CH, rw = won && n === RAID_UNLOCK_CH;   // v2.54.0: 챕터 3 클리어 = 보스 레이드 · 챕터 5 클리어 = 무한의 탑 + 챕터 6 열림
     if (next && unlocked() < next) lsSet(LS_UNLOCK, String(next));
     // v2.36.0 에메랄드 → v2.68.0 👑 칭호 '챕터 10 정복자': 챕터 10 클리어 시 환생 회차마다 1단계 (환생해도 유지 · 메가 공격 · 체력 +5%씩, 최대 +30%)
     // v2.39.2 챕터 승리 시 RECIPE_DROP(5%) 확률로 📜 레시피 조각 1개 · 4개 모이면 레시피 1개

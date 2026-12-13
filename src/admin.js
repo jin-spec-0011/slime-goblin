@@ -162,9 +162,9 @@ async function loadPlayers(force = true) {
 // v2.54.0 오늘의 퀘스트 진척 (레이드 3회 도전 + 챕터 3회 클리어 → 도장 5개 = 박스)
 function questText(s, has) {
   if (!has || s.qDay === undefined) return '🎯 오늘 퀘스트 <b>-</b> <small>(새 버전 미접속)</small>';
-  if (s.qDay !== envDay()) return `🎯 오늘 퀘스트 <b>미진행</b> <small>(⚔ 0/3 · 🗺 0/3)</small> · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
+  if (s.qDay !== envDay()) return `🎯 오늘 퀘스트 <b>미진행</b> <small>(🗺 0/5)</small> · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
   const mark = (v, n) => `<b${v >= n ? ' style="color:var(--ok)"' : ''}>${v}/${n}</b>`;
-  return `🎯 오늘 퀘스트 ${s.qDone ? '<span class="pill on">✅ 완료</span>' : '<span class="pill exp">진행 중</span>'} ⚔ ${mark(s.qRaid | 0, 3)} · 🗺 ${mark(s.qChap | 0, 3)} · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
+  return `🎯 오늘 퀘스트 ${s.qDone ? '<span class="pill on">✅ 완료</span>' : '<span class="pill exp">진행 중</span>'} 🗺 ${mark(s.qChap | 0, 5)} · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
 }
 // v2.40.0 진행 현황 줄 (v2.40.0 이전 버전 플레이어는 '-')
 function progressRows(p) {
@@ -180,7 +180,7 @@ function progressRows(p) {
 // v2.104.2 오늘의 미션 상태: done(클리어) · going(진행 중) · none(미진행 / 새 버전 미접속)
 function questState3(p) {
   const s = p.stats; if (!s || s.qDay !== envDay()) return 'none';
-  return s.qDone ? 'done' : ((s.qRaid | 0) + (s.qChap | 0)) > 0 ? 'going' : 'none';
+  return s.qDone ? 'done' : (s.qChap | 0) > 0 ? 'going' : 'none';
 }
 const questBadge = p => { const k = questState3(p); return k === 'done' ? '<span class="pill on" title="오늘의 미션 클리어">🎯 ✅ 클리어</span>' : k === 'going' ? '<span class="pill exp" title="오늘의 미션 진행 중">🎯 진행 중</span>' : '<span class="pill" style="background:var(--card2,#2a3347);color:var(--sub)" title="오늘의 미션 미진행">🎯 미진행</span>'; };
 function renderPlayers() {
@@ -189,7 +189,7 @@ function renderPlayers() {
   const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q)) && (!flagOnly || p.flags.length) && (!qf || questState3(p) === qf)).sort((a, b) => val(b) - val(a));
   $('pCount').textContent = `· ${list.length} / ${players.length}명`;
   queueMicrotask(updatePresence);
-  { const td = envDay(), done = players.filter(p => p.stats?.qDay === td && p.stats?.qDone).length, going = players.filter(p => p.stats?.qDay === td && !p.stats?.qDone && ((p.stats.qRaid | 0) + (p.stats.qChap | 0)) > 0).length; $('pQuest').textContent = ` · 🎯 오늘 완료 ${done}명 · 진행 중 ${going}명`; }
+  { const td = envDay(), done = players.filter(p => p.stats?.qDay === td && p.stats?.qDone).length, going = players.filter(p => p.stats?.qDay === td && !p.stats?.qDone && (p.stats.qChap | 0) > 0).length; $('pQuest').textContent = ` · 🎯 오늘 완료 ${done}명 · 진행 중 ${going}명`; }
   $('pList').innerHTML = list.length ? list.map(p => {
     const s = p.stats;
     return `<div class="pcard${p.flags.length ? ' flag' : ''}" data-uid="${esc(p.uid)}">
