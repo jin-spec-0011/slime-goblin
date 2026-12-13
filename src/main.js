@@ -8,7 +8,7 @@ import {
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
-  QUEST, questState, questProgress, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
+  QUEST, questState, questProgress, questForceClear, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.104.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.104.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1346,6 +1346,7 @@ function mailItems(m) {
   if (+m.stones > 0) out.push(`🔮 ${+m.stones}`);
   if (+m.boxes > 0) out.push(`${CHEST_IMG} 박스 ${+m.boxes}`);
   if (m.raid) out.push('⚔ 오늘 레이드 도전 3회 다시 채움');
+  if (m.quest) out.push('🎯 오늘의 퀘스트 클리어 처리');
   if (+m.emerald > 0) out.push(`${EM_IMG} 에메랄드 ${+m.emerald}`);
   if (m.titles && typeof m.titles === 'object') for (const t of TITLES) { const k = Math.floor(+m.titles[t.id] || 0); if (k > 0) out.push(`👑 ${escHtml(t.name)}${k > 1 ? ` (+${k})` : ''}`); }
   if (m.recipes && typeof m.recipes === 'object') for (const j of JOKES) if (m.recipes[j.key]) out.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피`);
@@ -1358,6 +1359,8 @@ function applyMail(g) {
   const boxes = Math.max(0, Math.min(9999, Math.floor(+g.boxes || 0)));
   if (boxes) questState(PROF, envDay()).boxes += boxes;
   if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
+  const qGot = [];
+  if (g.quest) { const r = questForceClear(PROF, envDay()); qGot.push(r.already ? '🎯 오늘의 퀘스트는 이미 완료 상태입니다' : r.box ? `🎯 오늘의 퀘스트 클리어 · ⭐ 이번 주 ${r.q.stamps}/${QUEST.stamps} · ${CHEST_IMG} 박스 1개` : `🎯 오늘의 퀘스트 클리어 (이번 주 별 ${QUEST.stamps}/${QUEST.stamps} 상한이라 박스는 없음)`); }
   const tGot = [];
   const emG = Math.max(0, Math.min(100, Math.floor(+g.emerald || 0))); if (emG) { addEmerald(PROF, emG); tGot.push(`${EM_IMG} 에메랄드 ${emG} (칭호 보관함에서 칭호로 교환)`); }
   if (g.titles && typeof g.titles === 'object') for (const t of TITLES) { const k = Math.max(0, Math.min(10, Math.floor(+g.titles[t.id] || 0))); if (k) { const r = grantTitle(PROF, t.id, k); if (r) tGot.push(`👑 ${escHtml(r.name)}${k > 1 ? ` (+${k})` : ''}`); } }
@@ -1365,7 +1368,7 @@ function applyMail(g) {
     const have = ensureRecipes();
     for (const j of JOKES) if (g.recipes[j.key]) { if (!have.includes(j.key)) { PROF.recipes.push(j.key); if (PROF.rpieces) delete PROF.rpieces[j.key]; tGot.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피 (${escHtml(needText(j.need))})`); } else tGot.push(`🧪 ${escHtml(j.label)} 레시피 (이미 알고 있음)`); }
   }
-  return [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...tGot].filter(Boolean);
+  return [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...qGot, ...tGot].filter(Boolean);
 }
 const mailDate = at => { const d = new Date(+at || 0); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function claimMails(ids) {

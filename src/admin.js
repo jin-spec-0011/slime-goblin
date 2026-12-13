@@ -170,7 +170,7 @@ function questText(s, has) {
 function progressRows(p) {
   const s = p.stats || {}, has = s.recipes !== undefined || s.chCleared !== undefined, d = v => (has ? num(v || 0) : '-');
   const a = act7[p.uid], g = p.grant;
-  const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.boxes && `📦${g.boxes}`, g.recipes && `🧪${Object.keys(g.recipes).length}`, g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
+  const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.boxes && `📦${g.boxes}`, g.recipes && `🧪${Object.keys(g.recipes).length}`, g.quest && '🎯미션', g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
   return `<span>🗺 챕터 <b>${d(s.chCleared)}/10</b>${s.chOpen ? ` <small>(열림 ${s.chOpen})</small>` : ''}</span><span>📜 레시피 <b>${d(s.recipes)}/${JOKES.length}</b> <small>조각 ${d(s.rpiece)}개</small></span>
     <span>👑 칭호 <b>${d(s.emerald)}</b>단계 · 💚 <b>${d(s.emStock)}</b> · 🌀 메가 <b>Lv${d(s.megaUp)}</b> · 🔁 환생 <b>${d(s.prestiges)}</b></span><span>🧩 기회 <b>${d(s.preChance)}</b> <small>조각 ${d(s.frag)}/10</small></span>
     <span>📅 접속 <b>${d(s.att)}일</b></span><span>⬆ 강화 <b>${d(s.upSum)}</b> · 🔥 <b>${d(s.burn)}</b></span>
@@ -205,6 +205,7 @@ function renderPlayers() {
         <div class="g3 gt"><label>👑 칭호<select data-f="title"><option value="">지급 안 함</option>${FIXED_TITLES.filter(t => !t.hidden).map(t => `<option value="${t.id}"${t.id === 'gm' ? ' selected' : ''}>${t.icon} ${esc(t.name)}</option>`).join('')}</select></label><label>👑 단계 수<input data-f="titleN" type="number" min="0" max="10" step="1" inputmode="numeric" placeholder="0"></label></div>
         <div class="g3 gt"><label>🧪 비밀 슬라임 레시피 <small>선택한 슬라임의 조합식을 바로 알려 줍니다</small><select data-f="recipe"><option value="">지급 안 함</option>${JOKES.map(j => `<option value="${j.key}">${esc(j.label)} · ${esc(j.name)}</option>`).join('')}</select></label></div>
         <label class="chk"><input data-f="raid" type="checkbox"> ⚔ 오늘 레이드 도전 3회 다시 채우기</label>
+        <label class="chk"><input data-f="quest" type="checkbox"> 🎯 오늘의 미션 클리어 처리 <small>(별 1개 · 박스 1개, 받는 날 기준 · 이미 완료면 무시)</small></label>
         <label>메시지 <small>플레이어에게 표시 · 60자</small><input data-f="memo" maxlength="60" placeholder="예: 오류 보상입니다"></label>
         <div class="row"><button class="go sm" data-act="send" type="button">보내기</button><button class="sm" data-act="close" type="button">닫기</button></div>
         <p class="msg" data-msg></p>
@@ -250,7 +251,7 @@ $('pList').addEventListener('click', async e => {
   if (b.dataset.act === 'del') { openDelete(players.find(p => p.uid === card.dataset.uid)); return; }
   if (b.dataset.act === 'close') { panel.classList.add('hidden'); return; }
   const f = k => card.querySelector(`[data-f="${k}"]`);
-  const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, boxes: +f('boxes').value || 0, emerald: +f('emerald').value || 0, raid: f('raid').checked, memo: f('memo').value };
+  const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, boxes: +f('boxes').value || 0, emerald: +f('emerald').value || 0, raid: f('raid').checked, quest: f('quest').checked, memo: f('memo').value };
   const tid = f('title').value, tn = Math.floor(+f('titleN').value || 0); if (tid && tn) g.titles = { [tid]: tn };   // v2.68.0 👑 칭호 (1단계 = 메가 +5%, 합산 최대 +30%)
   const rk = f('recipe').value; if (rk) g.recipes = { [rk]: true };   // v2.97.0 🧪 비밀 슬라임
   const nick = players.find(p => p.uid === card.dataset.uid)?.nick || '';

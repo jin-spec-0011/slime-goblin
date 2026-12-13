@@ -86,7 +86,7 @@ export function sanitizeMail(arr) {
   for (const m of arr) {
     if (!m || typeof m !== 'object' || !(+m.at > 0) || typeof m.id !== 'string' || !m.id) continue;
     const n = (v, max) => Math.max(0, Math.min(max, Math.floor(+v || 0)));
-    const o = { id: m.id.slice(0, 20), at: +m.at, gold: n(m.gold, 1e9), crystals: n(m.crystals, 10000), stones: n(m.stones, 1000), boxes: n(m.boxes, 9999), emerald: n(m.emerald, 100), raid: !!m.raid, memo: String(m.memo || '').slice(0, 120) };
+    const o = { id: m.id.slice(0, 20), at: +m.at, gold: n(m.gold, 1e9), crystals: n(m.crystals, 10000), stones: n(m.stones, 1000), boxes: n(m.boxes, 9999), emerald: n(m.emerald, 100), raid: !!m.raid, quest: !!m.quest, memo: String(m.memo || '').slice(0, 120) };
     if (m.titles && typeof m.titles === 'object') { const t = {}; for (const [k, v] of Object.entries(m.titles)) { const c = n(v, 10); if (c && /^[a-z0-9]{1,8}$/.test(k)) t[k] = c; } if (Object.keys(t).length) o.titles = t; }
     if (m.recipes && typeof m.recipes === 'object') { const r = {}; for (const [k, v] of Object.entries(m.recipes)) if (v && /^[\w+-]{1,16}$/.test(k)) r[k] = true; if (Object.keys(r).length) o.recipes = r; }
     if (!out.some(x => x.id === o.id)) out.push(o);
@@ -413,6 +413,14 @@ export function questProgress(p, day, kind, needRaid = true) {
     else capped = true;
   }
   return { stamped, box, capped, q };
+}
+// v2.104.3 운영자 지급: 오늘의 퀘스트를 강제로 클리어 처리 (오류로 완료되지 못한 플레이어용) → 오늘 아직 안 끝났다면 별 1개 · 박스 1개 (주 5개 상한)
+export function questForceClear(p, day) {
+  const q = questState(p, day);
+  if (q.done) return { ok: false, already: true, q };
+  q.done = true; q.total++; q.raid = Math.max(q.raid, QUEST.raid); q.chap = Math.max(q.chap, QUEST.chap);
+  let box = false; if (q.stamps < QUEST.stamps) { q.stamps++; q.boxes++; box = true; }
+  return { ok: true, box, capped: !box, q };
 }
 // 게임 엔진에 넘길 보정값
 // 챕터 골드 버닝 (v2.18.0): 챕터를 이기면 +1단계, 지면 -1단계 (0~5) · 챕터 골드에만 적용

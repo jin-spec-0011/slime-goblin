@@ -1897,6 +1897,18 @@ for (const c of CHAPTERS) {
       const rg = createGame(3, { raid: 'king', mods: { pitMega: 25 }, knownJokes: [] }); t('v2.100.0 레이드는 구덩이 확장 제외', (rg.mods.pitMega || 0) === 25 && ENG.__pitCellsForTest(rg) === 0 && ENG.__pitCellsForTest(createGame(3, { mods: { pitMega: 25 }, knownJokes: [] })) === 25);
     }
     t('v2.99.0 기본값은 꺼짐 (CFG.PIT_MEGA 0)', CFG.PIT_MEGA === 0 && (cg(1).mods.pitMega ?? 0) === 0); }
+  { // v2.104.3 🎯 운영자: 오늘의 미션 클리어 처리
+    const p = META.newProfile(), D = 20010;
+    const r1 = META.questForceClear(p, D);
+    t('v2.104.3 미션 강제 클리어: 별 1 · 박스 1 · 완료', r1.ok && r1.box && p.quest.done && p.quest.stamps === 1 && p.quest.boxes === 1);
+    const r2 = META.questForceClear(p, D);
+    t('v2.104.3 이미 완료면 무시 (별 중복 없음)', !r2.ok && r2.already && p.quest.stamps === 1 && p.quest.boxes === 1);
+    const q = META.newProfile(); META.questState(q, D); q.quest.stamps = 5;
+    const r3 = META.questForceClear(q, D);
+    t('v2.104.3 주 5개 상한: 완료는 되지만 박스 없음', r3.ok && !r3.box && q.quest.done && q.quest.boxes === 0);
+    t('v2.104.3 우편에 quest 보존', META.sanitizeMail([{ id: 'q', at: 1, quest: true }])[0].quest === true);
+    t('v2.104.3 지급 검증: quest 만으로도 유효', ON.validGrant({ quest: true }).ok && ON.validGrant({ quest: true }).grant.quest === true && !ON.validGrant({}).ok);
+  }
   { // v2.104.0 📮 우체통
     const p = META.newProfile(); t('v2.104.0 새 프로필: 우체통 비어 있음', Array.isArray(p.mail) && p.mail.length === 0);
     t('v2.104.0 addMail: 지급 한 건이 우편 한 통으로 쌓임', META.addMail(p, { gold: 500, crystals: 3, memo: '점검 보상', at: 1700000000000 }) && p.mail.length === 1 && p.mail[0].gold === 500 && p.mail[0].memo === '점검 보상');

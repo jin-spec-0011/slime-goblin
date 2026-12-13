@@ -283,7 +283,7 @@ export const clearBurn = acc => adminPut(acc, 'config/burn', null, 'DELETE');
 export const BOX_GIFT_MAX = 9999;   // v2.61.0 운영자 지원 · 쿠폰 📦 박스 50개 제한 해제 (입력 실수 방지용 상한만)
 export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000, boxes: BOX_GIFT_MAX, titles: 10, emerald: 100 };
 export function validGrant(g) {
-  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), boxes: Math.floor(+g?.boxes || 0), emerald: Math.floor(+g?.emerald || 0), raid: !!g?.raid, memo: String(g?.memo || '').trim().slice(0, 60) };
+  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), boxes: Math.floor(+g?.boxes || 0), emerald: Math.floor(+g?.emerald || 0), raid: !!g?.raid, quest: !!g?.quest, memo: String(g?.memo || '').trim().slice(0, 60) };
   for (const k of ['gold', 'crystals', 'stones', 'boxes', 'emerald']) if (!(out[k] >= 0 && out[k] <= GRANT_MAX[k])) return { ok: false, msg: `${k} 값은 0~${GRANT_MAX[k].toLocaleString()} 사이여야 합니다.` };
   const titles = {};   // v2.68.0 👑 칭호 { id: 단계 수 (1~10) }
   if (g?.titles && typeof g.titles === 'object') for (const [id, v] of Object.entries(g.titles)) {
@@ -300,7 +300,7 @@ export function validGrant(g) {
     rcp[k] = true;
   }
   if (Object.keys(rcp).length) out.recipes = rcp;
-  if (!out.gold && !out.crystals && !out.stones && !out.boxes && !out.emerald && !out.raid && !out.titles && !out.recipes) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
+  if (!out.gold && !out.crystals && !out.stones && !out.boxes && !out.emerald && !out.raid && !out.quest && !out.titles && !out.recipes) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
   return { ok: true, grant: out };
 }
 // 받기 전에 또 보내면 합산 (레이드 초기화는 OR)
@@ -308,7 +308,7 @@ export async function sendGrant(acc, uid, g) {
   const v = validGrant(g); if (!v.ok) return v;
   const t = await freshToken(acc); if (!t.ok) return t;
   const cur = await req(dbUrl(`users/${uid}/grant`, t.account.idToken)), c = cur.ok && cur.body ? cur.body : {};
-  const n = v.grant, merged = { gold: Math.min(GRANT_MAX.gold, (+c.gold || 0) + n.gold), crystals: Math.min(GRANT_MAX.crystals, (+c.crystals || 0) + n.crystals), stones: Math.min(GRANT_MAX.stones, (+c.stones || 0) + n.stones), raid: !!c.raid || n.raid, memo: n.memo || String(c.memo || ''), at: { '.sv': 'timestamp' } };
+  const n = v.grant, merged = { gold: Math.min(GRANT_MAX.gold, (+c.gold || 0) + n.gold), crystals: Math.min(GRANT_MAX.crystals, (+c.crystals || 0) + n.crystals), stones: Math.min(GRANT_MAX.stones, (+c.stones || 0) + n.stones), raid: !!c.raid || n.raid, quest: !!c.quest || n.quest, memo: n.memo || String(c.memo || ''), at: { '.sv': 'timestamp' } };
   const bx = Math.min(GRANT_MAX.boxes, (+c.boxes || 0) + n.boxes); if (bx > 0) merged.boxes = bx;   // 0이면 항목 자체를 안 씀
   const tl = {}; for (const id of TITLE_IDS) { const v = Math.min(GRANT_MAX.titles, (Math.floor(+c.titles?.[id]) || 0) + (n.titles?.[id] || 0)); if (v > 0) tl[id] = v; }
   if (Object.keys(tl).length) merged.titles = tl;
