@@ -268,20 +268,24 @@ function slimeName(key) {
   const lb = f ? (f.label || f.sym || base) : base, nm = f ? `${lb}${f.name && f.name !== lb ? ' · ' + f.name : ''}` : base;
   return mega ? `🌀 메가 ${nm}` : nm;
 }
+// 취합에서 제외할 아이디 (운영자 본인 계정): 슬라임 사용 · 덱 채택률에 섞이지 않게 한다
+const USAGE_EXCLUDE = ['김진세'].map(n => n.normalize('NFC').trim().toLowerCase());
+const usageOk = p => !USAGE_EXCLUDE.includes(String(p?.nick || '').normalize('NFC').trim().toLowerCase());
 async function loadUsage(force = true) {
   msg('usMsg', ''); $('usList').innerHTML = '<tr><td class="empty" colspan="5">불러오는 중…</td></tr>'; $('usDeck').innerHTML = '';
   const r = await getPlayers(force);
   if (!r.ok) { $('usList').innerHTML = `<tr><td class="empty" colspan="5">불러오지 못했습니다. ${esc(r.msg)}</td></tr>`; return; }
-  const rows = players.filter(p => p.stats && typeof p.stats.use === 'string' && p.stats.use);
-  const sample = rows.length, all = players.filter(p => p.stats).length;
-  $('usTot').textContent = `집계 ${sample}명 / 전체 ${all}명`;
+  const pool = players.filter(usageOk);   // 운영자 계정 제외
+  const rows = pool.filter(p => p.stats && typeof p.stats.use === 'string' && p.stats.use);
+  const sample = rows.length, all = pool.filter(p => p.stats).length;
+  $('usTot').textContent = `집계 ${sample}명 / 전체 ${all}명 (운영자 계정 제외)`;
   if (!sample) { $('usList').innerHTML = '<tr><td class="empty" colspan="5">아직 집계된 플레이어가 없습니다. 새 버전으로 판을 끝낸 플레이어부터 쌓입니다.</td></tr>'; }
   const agg = {};
   for (const p of rows) for (const [k, n] of Object.entries(parseUse(p.stats.use))) { const a = agg[k] || (agg[k] = { users: 0, total: 0 }); a.users++; a.total += n; }
   const list = Object.entries(agg).sort((a, b) => b[1].total - a[1].total).slice(0, 60);
   if (sample) $('usList').innerHTML = list.map(([k, a], i) => `<tr><td class="num">${i + 1}</td><td>${esc(slimeName(k))}</td><td class="num">${a.users}명 <small>(${Math.round(a.users / sample * 100)}%)</small></td><td class="num">${a.total.toLocaleString()}</td><td class="num">${(a.total / a.users).toFixed(1)}</td></tr>`).join('');
   const dk = {}; let dn = 0;
-  for (const p of players) { const d = p.stats && typeof p.stats.deck === 'string' ? p.stats.deck.split(',').filter(Boolean) : null; if (!d || !d.length) continue; dn++; for (const k of new Set(d)) dk[k] = (dk[k] || 0) + 1; }
+  for (const p of pool) { const d = p.stats && typeof p.stats.deck === 'string' ? p.stats.deck.split(',').filter(Boolean) : null; if (!d || !d.length) continue; dn++; for (const k of new Set(d)) dk[k] = (dk[k] || 0) + 1; }
   $('usDeck').innerHTML = dn ? Object.entries(dk).sort((a, b) => b[1] - a[1]).map(([k, n]) => { const e = ELEMENTS.find(v => v.sym === k); return `<tr><td>${esc(e ? `${e.sym}${e.name ? ' · ' + e.name : ''}` : k)}</td><td class="num">${n}명</td><td class="num">${Math.round(n / dn * 100)}%</td></tr>`; }).join('') : '<tr><td class="empty" colspan="3">덱 정보가 있는 플레이어가 없습니다.</td></tr>';
 }
 $('usReload').onclick = () => loadUsage(true);
