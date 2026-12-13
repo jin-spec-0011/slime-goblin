@@ -182,7 +182,7 @@ function questState3(p) {
   const s = p.stats; if (!s || s.qDay !== envDay()) return 'none';
   return s.qDone ? 'done' : ((s.qRaid | 0) + (s.qChap | 0)) > 0 ? 'going' : 'none';
 }
-const questBadge = p => { const k = questState3(p); return k === 'done' ? '<span class="pill on" title="오늘의 미션 클리어">🎯 ✅ 클리어</span>' : k === 'going' ? '<span class="pill exp" title="오늘의 미션 진행 중">🎯 진행 중</span>' : '<span class="pill off" title="오늘의 미션 미진행">🎯 미진행</span>'; };
+const questBadge = p => { const k = questState3(p); return k === 'done' ? '<span class="pill on" title="오늘의 미션 클리어">🎯 ✅ 클리어</span>' : k === 'going' ? '<span class="pill exp" title="오늘의 미션 진행 중">🎯 진행 중</span>' : '<span class="pill" style="background:var(--card2,#2a3347);color:var(--sub)" title="오늘의 미션 미진행">🎯 미진행</span>'; };
 function renderPlayers() {
   const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value, flagOnly = $('pFlagOnly').checked, qf = $('pQFilter')?.value || '';
   const val = p => (key === 'online' ? (presence[p.uid] || p.stats?.at || 0) : key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : key === 'play7' ? act7[p.uid]?.sec : p.stats?.[key]) || 0;
