@@ -80,7 +80,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.104.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.104.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1477,8 +1477,8 @@ const CHEST_IMG = '<img class="chesticon" src="assets/chest.svg" alt="박스">';
 // 하루(envDay)마다 ⚔ 레이드 3회 도전 + 🗺 챕터 3회 클리어(반복 가능) → 출석 도장 1개 · 도장 5개 = 📦 박스 1개 (홈에서 열기)
 const secureRnd = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch { return Math.random(); } };
 function questTick(kind) {   // 진행 +1 → 화면에 보여 줄 안내 문장 (없으면 '')
-  const r = questProgress(PROF, envDay(), kind, raidUnlocked()), q = r.q; saveProf(true); pushStats(true);
-  const prog = `🎯 오늘의 퀘스트 · ${raidUnlocked() ? `⚔ 레이드 ${q.raid}/${QUEST.raid} · ` : ''}🗺 챕터 ${q.chap}/${QUEST.chap}`;
+  const r = questProgress(PROF, envDay(), kind, raidNeeded()), q = r.q; saveProf(true); pushStats(true);
+  const prog = `🎯 오늘의 퀘스트 · ${raidNeeded() ? `⚔ 레이드 ${q.raid}/${QUEST.raid} · ` : ''}🗺 챕터 ${q.chap}/${QUEST.chap}`;
   if (r.box) return `${prog}<br>🎉 오늘의 퀘스트 완료! ⭐ 이번 주 <b>${q.stamps}/${QUEST.stamps}</b> · <b>${CHEST_IMG} 박스 1개 획득</b> (홈에서 열 수 있어요)`;
   if (r.capped) return `${prog}<br>🎉 오늘의 퀘스트 완료! 이번 주 박스 ${QUEST.stamps}개를 모두 받았어요 (월요일 08:00에 초기화)`;
   return prog;
@@ -1536,10 +1536,10 @@ function questCardHtml() {
   const q = questState(PROF, envDay());
   const stamps = Array.from({ length: QUEST.stamps }, (_, i) => `<i class="${i < q.stamps ? 'on' : ''}">${i < q.stamps ? '★' : '☆'}</i>`).join('');
   return `<div class="questcard"><div class="qhead"><b>🎯 오늘의 퀘스트</b><span class="${q.done ? 'ok' : ''}">${q.done ? '✅ 오늘 완료' : '진행 중'}</span></div>
-    <div class="qrow"><span class="${q.raid >= QUEST.raid || !raidUnlocked() ? 'ok' : ''}">${raidUnlocked() ? `⚔ 레이드 도전 <b>${q.raid}/${QUEST.raid}</b>` : `⚔ 레이드 🔒 <small>(챕터 ${RAID_UNLOCK_CH} 클리어 후)</small>`}</span><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
+    <div class="qrow"><span class="${q.raid >= QUEST.raid || !raidNeeded() ? 'ok' : ''}">${raidNeeded() ? `⚔ 레이드 도전 <b>${q.raid}/${QUEST.raid}</b>` : raidUnlocked() ? `⚔ 레이드 🌙 <small>(휴식 중 · 챕터만 진행)</small>` : `⚔ 레이드 🔒 <small>(챕터 ${RAID_UNLOCK_CH} 클리어 후)</small>`}</span><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
     <div class="qstamps">${stamps}<small>이번 주 별 ${q.stamps}/${QUEST.stamps} · ⭐ 1개 = ${CHEST_IMG} 박스 1개 · 월요일 08:00 초기화</small>${q.boxes ? `<button class="btn sm" id="hBox">${CHEST_IMG} 열기 (${q.boxes})</button>${q.boxes > 1 ? `<button class="btn sm" id="hBoxAll">모두 열기</button>` : ''}` : ''}</div>
     <details><summary>📊 박스 확률 · 규칙</summary>${boxOddsHtml()}
-    <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 (레이드가 열리기 전에는 챕터 3회만)  하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 </p></details></div>`;
+    <p class="boxnote">레이드 3회 도전(성공 여부 무관) + 챕터 3회 클리어(같은 챕터 반복 가능)를 하면 (레이드가 잠겨 있거나 휴식 중일 때(토 17:00 ~ 월 05:00)는 챕터 3회만)  하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 </p></details></div>`;
 }
 function showHome() {
   ui.inGame = false;
@@ -2122,7 +2122,8 @@ const raidLeftToday = () => (isAdminNow() ? 999 : Math.max(0, CFG.RAID_PER_DAY -
 const raidLeftText = () => (isAdminNow() ? '∞' : String(raidLeftToday()));
 const weeklyBoss = () => raidBossOfSeason(seasonId());   // v2.50.0 이번 주 레이드 보스
 const raidBossesNow = () => (isAdminNow() ? RAID_BOSSES : [weeklyBoss()]);   // 운영자는 3보스 모두
-const raidOpenFor = () => isAdminNow() || raidOpen();   // 운영자는 휴식 시간에도 가능
+const raidOpenFor = () => isAdminNow() || raidOpen();
+const raidNeeded = () => raidUnlocked() && raidOpen();   // v2.104.1 레이드 휴식(토 17:00 ~ 월 05:00)에는 챕터 3회만으로 별 1개   // 운영자는 휴식 시간에도 가능
 // v2.35.0 누적 접속일 (앱을 연 날 수, 08:00 기준) → 레이드 💰 기본값
 function attTick() { const d = envDay(); if (PROF.attDay !== d) { PROF.att = (PROF.att | 0) + 1; PROF.attDay = d; saveProf(true); } return PROF.att | 0; }
 const goldCfg = () => (validGoldCfg(CONF?.raidGold) ? CONF.raidGold : GOLD_DEFAULT);

@@ -1507,6 +1507,11 @@ for (const c of CHAPTERS) {
   for (let i = 0; i < N; i++) { const b = S.rollBox(rnd, 10000); cnt[b.id] = (cnt[b.id] || 0) + 1; gold += b.gold; dia += b.crystals; frag += b.frag; rp += b.rpiece; }
   t('박스: 실제 추첨 비율이 표와 ±1%p 이내', S.BOX_TABLE.every(r => Math.abs(cnt[r.id] / N * 100 - r.w) < 1), JSON.stringify(cnt));
   t(`박스: 기대값 (💰 기본의 ${(gold / N / 10000).toFixed(1)}배 · 💎 ${(dia / N).toFixed(2)} · 🧩 ${(frag / N).toFixed(2)} · 📜 ${(rp / N).toFixed(2)})`, gold / N / 10000 < 5 && dia / N < 2 && frag / N < 2 && rp / N < 0.5);
+  { const q0 = M.newProfile(); const Ds = 20009; let r0;   // 일요일: 레이드 휴식 → 챕터 3회만으로 별 1개
+    M.questProgress(q0, Ds, 'chap', false); M.questProgress(q0, Ds, 'chap', false); r0 = M.questProgress(q0, Ds, 'chap', false);
+    t('v2.104.1 레이드 휴식(needRaid=false): 챕터 3회만으로 별 1개 + 박스 1개', r0.stamped && r0.box && q0.quest.stamps === 1 && q0.quest.boxes === 1);
+    const q1 = M.newProfile(); M.questProgress(q1, Ds, 'chap', true); M.questProgress(q1, Ds, 'chap', true); const r1 = M.questProgress(q1, Ds, 'chap', true);
+    t('v2.104.1 레이드 열림(needRaid=true): 챕터 3회만으로는 별 없음', !r1.stamped && q1.quest.stamps === 0); }
   const p = M.newProfile(); const D = 20003;   // 월요일 (v2.84.0 주 단위)
   M.questProgress(p, D, 'raid'); M.questProgress(p, D, 'raid'); M.questProgress(p, D, 'chap');
   t('퀘스트: 한쪽만 채우면 도장 없음', p.quest.stamps === 0 && !p.quest.done);
