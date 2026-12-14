@@ -9,6 +9,9 @@ import { ELEMENTS, RECIPES, FUSIONS, JOKES, STATUS } from './data.js';
 export const SLIME_TR_STEP = 0.02;
 const FX_SCALE = ['guard', 'auraAtk', 'thorns', 'thornsRanged', 'auraDef', 'killGold', 'dodge', 'roundGold', 'regen', 'railMul', 'eliteDmg', 'execute', 'focus', 'union', 'auraJoke'];
 const FX_CAP = { dodge: 0.6, guard: 0.8, execute: 0.5 };
+// v2.107.0 골드 효과(처치 골드 · 라운드 골드)는 강화 1회당 +1% (나머지는 +2%)
+export const GOLD_FX = ['killGold', 'roundGold'];
+export const GOLD_RATE = 0.5;
 const ST_SCALE = ['mul', 'val'];
 
 const stList = st => (Array.isArray(st) ? st : st ? [st] : []).filter(x => x && x.name);
@@ -56,7 +59,8 @@ export function boostStatus(status, n) {
 export function boostFx(fx, n) {
   if (!(n > 0) || !fx) return fx;
   const f = trMul(n), o = { ...fx };
-  for (const k of FX_SCALE) if (typeof o[k] === 'number') o[k] = FX_CAP[k] ? Math.min(FX_CAP[k], o[k] * f) : o[k] * f;
+  const fg = 1 + (f - 1) * GOLD_RATE;   // v2.107.0 골드 효과는 절반 효율 (+1%)
+  for (const k of FX_SCALE) if (typeof o[k] === 'number') { const m = GOLD_FX.includes(k) ? fg : f; o[k] = FX_CAP[k] ? Math.min(FX_CAP[k], o[k] * m) : o[k] * m; }
   if (o.rage) o.rage = { ...o.rage, step: o.rage.step * f, max: o.rage.max * f };
   if (o.crowd) o.crowd = { ...o.crowd, mul: 1 + (o.crowd.mul - 1) * f };
   return o;
@@ -76,6 +80,21 @@ export function rollSlimeTrait(p, rnd = Math.random) {
   p.slimeTr = p.slimeTr && typeof p.slimeTr === 'object' ? p.slimeTr : {};
   const n = Math.min(999, (p.slimeTr[t.key] | 0) + 1); p.slimeTr[t.key] = n;
   return { key: t.key, name: t.name, kind: t.kind, kindName: TRAIT_KIND[t.kind], effect: traitEffect(t.key), n, pct: Math.round(SLIME_TR_STEP * n * 100) };
+}
+// v2.107.0 🎯 지정한 슬라임에 +1회 (지정이 없거나 유효하지 않으면 무작위) → rollSlimeTrait와 같은 결과 + before/after
+export function applySlimeTrait(p, key, rnd = Math.random) {
+  const pool = traitPoolFor(p), t = pool.find(x => x.key === key);
+  const before = p.slimeTr && typeof p.slimeTr === 'object' ? (p.slimeTr[key] | 0) : 0;
+  if (!t) { const r = rollSlimeTrait(p, rnd); return { ...r, picked: false, beforePct: Math.round(SLIME_TR_STEP * (r.n - 1) * 100) }; }
+  p.slimeTr = p.slimeTr && typeof p.slimeTr === 'object' ? p.slimeTr : {};
+  const n = Math.min(999, before + 1); p.slimeTr[key] = n;
+  return { key, name: t.name, kind: t.kind, kindName: TRAIT_KIND[t.kind], effect: traitEffect(key), n, pct: Math.round(SLIME_TR_STEP * n * 100), picked: true, beforePct: Math.round(SLIME_TR_STEP * before * 100) };
+}
+export function sanitizeSlimeTarget(p) {
+  const k = typeof p.slimeTarget === 'string' ? p.slimeTarget : '';
+  const pool = Array.isArray(p.recipes) ? traitPoolFor(p) : TRAIT_POOL;   // 레시피 미이전(null)이면 비밀 족보 지정을 지우지 않음
+  p.slimeTarget = pool.some(t => t.key === k) ? k : '';
+  return p;
 }
 export function sanitizeSlimeTr(p) {
   const src = p.slimeTr && typeof p.slimeTr === 'object' ? p.slimeTr : {}, out = {};

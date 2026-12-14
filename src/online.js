@@ -529,6 +529,8 @@ export const statsOf = p => ({
   upSum: nn(p?.upSum), burn: nn(p?.burn), cloudAt: nn(p?.cloudAt),
   // v2.98.0 덱(원소 8종) · 슬라임 사용 현황 (문자열 하나씩, 길이 제한)
   deck: String(p?.deckStr || '').slice(0, 80), use: String(p?.useStr || '').slice(0, 600), useRuns: nn(p?.useRuns),
+  // v2.107.0 🎯 효과 강화 분포: 상위 12종 'KEY:횟수' · 총 횟수 · 지정 대상
+  trStr: String(p?.trStr || '').slice(0, 160), trTot: nn(p?.trTot), trTarget: String(p?.trTarget || '').slice(0, 24),
   // v2.54.0 오늘의 퀘스트 진척 (운영자 페이지)
   qDay: nn(p?.quest?.day), qRaid: nn(p?.quest?.raid), qChap: nn(p?.quest?.chap), qDone: p?.quest?.done ? 1 : 0, qStamps: nn(p?.quest?.stamps), qBoxes: nn(p?.quest?.boxes),
 });

@@ -916,3 +916,9 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .tier .row .btn.arm { border-color: #ffd54a; color: #ffd54a; }
 .tier .tag { background: #1e3a2c; color: #5be39a; border-radius: 99px; padding: 1px 8px; font-size: 11px; margin-left: 6px; font-weight: 600; }
 .wallet { display: flex; justify-content: space-between; color: var(--sub); font-size: 13px; margin-bottom: 4px; }
+/* v2.107.0 🎯 효과 강화 대상 */
+.mtimg{width:32px;height:32px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;flex:none}
+.mtarget{margin-top:6px}
+.mtlist{max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.mtrow.sel{outline:2px solid var(--accent,#7cf);border-radius:8px}
+.mtrow .tx{min-width:0}

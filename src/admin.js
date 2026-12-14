@@ -320,6 +320,12 @@ async function loadUsage(force = true) {
   const dk = {}; let dn = 0;
   for (const p of pool) { const d = p.stats && typeof p.stats.deck === 'string' ? p.stats.deck.split(',').filter(Boolean) : null; if (!d || !d.length) continue; dn++; for (const k of new Set(d)) dk[k] = (dk[k] || 0) + 1; }
   $('usDeck').innerHTML = dn ? Object.entries(dk).sort((a, b) => b[1] - a[1]).map(([k, n]) => { const e = ELEMENTS.find(v => v.sym === k); return `<tr><td>${esc(e ? `${e.sym}${e.name ? ' · ' + e.name : ''}` : k)}</td><td class="num">${n}명</td><td class="num">${Math.round(n / dn * 100)}%</td></tr>`; }).join('') : '<tr><td class="empty" colspan="3">덱 정보가 있는 플레이어가 없습니다.</td></tr>';
+{ const ta = {}, tg = {}; let tn = 0, tt = 0;
+  for (const p of pool) { const st = p.stats; if (!st || typeof st.trStr !== 'string') continue; tn++; tt += st.trTot | 0;
+    for (const kv of st.trStr.split(',').filter(Boolean)) { const [k, n] = kv.split(':'); const a = ta[k] || (ta[k] = { users: 0, total: 0 }); a.users++; a.total += +n || 0; }
+    if (st.trTarget) tg[st.trTarget] = (tg[st.trTarget] || 0) + 1; }
+  $('usTrTot').textContent = tn ? `집계 ${tn}명 · 총 강화 ${tt.toLocaleString()}회` : '아직 집계된 플레이어가 없습니다. (새 버전 접속 후 쌓임)';
+  $('usTr').innerHTML = Object.entries(ta).sort((a, b) => b[1].total - a[1].total).slice(0, 30).map(([k, a]) => `<tr><td>${esc(slimeName(k))}</td><td class="num">${a.users}명</td><td class="num">${a.total}</td><td class="num">${tg[k] || 0}명</td></tr>`).join('') || '<tr><td class="empty" colspan="4">없음</td></tr>'; }
 }
 $('usReload').onclick = () => loadUsage(true);
 

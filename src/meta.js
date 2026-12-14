@@ -2,8 +2,8 @@
 // DOM 의존 없음 (Node 시뮬레이터·테스트에서도 사용). 저장은 호출측이 storage 객체로 넘긴다.
 import { CFG, ELEMENTS, ATTRS } from './data.js';
 import { RANDOM_TITLES } from './titles.js';
-import { rollSlimeTrait, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor } from './slimetrait.js';
-export { rollSlimeTrait, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor };
+import { rollSlimeTrait, applySlimeTrait, sanitizeSlimeTarget, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor } from './slimetrait.js';
+export { rollSlimeTrait, applySlimeTrait, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor };
 
 export const PROFILE_KEY = 'esd.profile.v1';
 export const DECK_SIZE = 8;                 // 덱 편성 장수
@@ -348,6 +348,7 @@ export function sanitizeTitles(p) {
   // v2.73.0 🎰 이미 메가 강화 Lv6 이상이면 성공했던 단계만큼 슬라임 특성 1회 소급 (안내용 목록은 slimeTrNew)
   sanitizeSlimeTr(p);
   if (!p.slimeTrRetro) { const got = retroSlimeTraits(p); if (got.length) p.slimeTrNew = got; }
+  sanitizeSlimeTarget(p);
   if (!p.t50Retro && (p.towerBest | 0) >= 50) { p.t50Retro = titleLv(p, 't50') ? -1 : Date.now(); if (p.t50Retro > 0) grantTitle(p, 't50'); }
   return p;
 }
@@ -381,6 +382,12 @@ export function retroSlimeTraits(p, rnd = Math.random) {
   for (let l = TRAIT_FROM; l <= megaUpLv(p); l++) out.push(rollSlimeTrait(p, rnd));
   return out;
 }
+// v2.107.0 🎯 효과 강화 대상 지정 (무료 · 언제든 변경 · '' = 무작위)
+export function setSlimeTarget(p, key) {
+  if (!key) { p.slimeTarget = ''; return { ok: true }; }
+  if (!traitPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '지정할 수 없는 슬라임입니다.' };
+  p.slimeTarget = key; return { ok: true };
+}
 export function buyMegaUp(p, rnd = Math.random()) {
   if ((p.crystals | 0) < MEGA_UP.cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${MEGA_UP.cost} 필요)` };
   const lv = megaUpLv(p), rate = megaUpRate(p);
@@ -388,7 +395,8 @@ export function buyMegaUp(p, rnd = Math.random()) {
   if (rnd < rate) {
     const before = megaUpBonus(p);
     p.megaUp = lv + 1; p.megaFail = 0;
-    const trait = lv + 1 >= TRAIT_FROM ? rollSlimeTrait(p) : null;
+    if (p.slimeTarget) sanitizeSlimeTarget(p);
+    const trait = lv + 1 >= TRAIT_FROM ? applySlimeTrait(p, p.slimeTarget) : null;
     return { ok: true, success: true, rate, trait, fromLv: lv, toLv: lv + 1, from: before, to: megaUpBonus(p),
       msg: `✨ 메가 강화 성공! Lv${lv} → Lv${lv + 1} (메가 +${Math.round(before * 100)}% → +${Math.round(megaUpBonus(p) * 100)}%)${trait ? ` · 🎰 ${trait.name} ${trait.effect} +2% (누적 +${trait.pct}%)` : ''}` };
   }

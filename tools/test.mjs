@@ -1126,6 +1126,24 @@ for (const c of CHAPTERS) {
     META.grantTitle(q, 'ch10', 10); t('v2.72.0 합계 18단계 → +30% 상한', Math.abs(META.modsOf(q).megaMul - 1.3) < 1e-9);
     const ld = META.loadProfile({ getItem: () => JSON.stringify({ v: 1, titles: { ch10: 7 }, emerald: 5 }) });
     t('v2.72.0 불러올 때 효과 단계 재계산 (7단계 = +14%)', ld.emerald === 7 && Math.abs(META.modsOf(ld).megaMul - 1.14) < 1e-9); }
+  { const ST = await import('../src/slimetrait.js');   // v2.107.0 🎯 효과 강화 대상 지정
+    const q = META.newProfile(); q.megaUp = 5; q.crystals = 1000; q.recipes = [];
+    t('v2.107.0 지정: 풀에 없는 키 거부', !META.setSlimeTarget(q, 'NOPE').ok && !q.slimeTarget);
+    t('v2.107.0 지정: 보유하지 않은 비밀 족보 거부', (() => { const j = ST.TRAIT_POOL.find(x => x.kind === 'joke'); return !META.setSlimeTarget(q, j.key).ok; })());
+    const key = ST.TRAIT_POOL.find(x => x.kind === 'element').key;
+    t('v2.107.0 지정: 원소 지정 성공', META.setSlimeTarget(q, key).ok && q.slimeTarget === key);
+    const rA = META.buyMegaUp(q, 0), rB = (q.megaUp = 6, META.buyMegaUp(q, 0)), rF = (q.megaUp = 6, META.buyMegaUp(q, 0.99));
+    t('v2.107.0 성공 시 지정 슬라임에 +2% (누적 · 상한 없음)', rA.trait.key === key && rA.trait.picked && rA.trait.beforePct === 0 && rA.trait.pct === 2 && rB.trait.key === key && q.slimeTr[key] === 2 && rB.trait.beforePct === 2);
+    t('v2.107.0 실패해도 지정 유지', !rF.success && q.slimeTarget === key);
+    const q3 = META.newProfile(); q3.megaUp = 5; q3.crystals = 100; q3.recipes = [];
+    const rR = META.buyMegaUp(q3, 0); t('v2.107.0 지정 없으면 무작위 (picked=false)', rR.trait && rR.trait.picked === false && q3.slimeTr[rR.trait.key] === 1);
+    const q4 = META.newProfile(); q4.recipes = []; q4.slimeTarget = ST.TRAIT_POOL.find(x => x.kind === 'joke').key; ST.sanitizeSlimeTarget(q4);
+    t('v2.107.0 비밀 족보 레시피가 없으면 지정 해제', q4.slimeTarget === '');
+    const q5 = META.newProfile(); q5.recipes = null; q5.slimeTarget = ST.TRAIT_POOL.find(x => x.kind === 'joke').key; ST.sanitizeSlimeTarget(q5);
+    t('v2.107.0 레시피 미이전(null)이면 지정 유지', q5.slimeTarget !== '');
+    const g1 = ST.boostFx({ killGold: 1, dodge: 0.2, roundGold: 100 }, 10);
+    t('v2.107.0 골드 효과는 절반 효율 (n=10: 골드 +10% · 회피 +20%)', Math.abs(g1.killGold - 1.1) < 1e-9 && Math.abs(g1.roundGold - 110) < 1e-9 && Math.abs(g1.dodge - 0.24) < 1e-9);
+    t('v2.107.0 statsOf 강화 분포 필드', ON.statsOf({ trStr: 'H:3,He:1', trTot: 4, trTarget: 'H' }).trStr === 'H:3,He:1' && ON.statsOf({ trTot: 4 }).trTot === 4); }
   { const ST = await import('../src/slimetrait.js');
     const q = META.newProfile(); q.megaUp = 5; q.crystals = 1000;
     const r1 = META.buyMegaUp(q, 0);

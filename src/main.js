@@ -1,10 +1,10 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
-import { boostedStatusInfo, traitEffect } from './slimetrait.js';
+import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp,
+  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.106.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.107.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -955,12 +955,20 @@ function showUpgrades(tab = 'up', after = null) {
         const chip = ([k, n]) => `<span class="on" title="${escHtml(traitName(k))} ${escHtml(traitEffect(k))} +${Math.round(SLIME_TR_STEP * n * 100)}%"><i>${escHtml(traitName(k))} <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></i><em>${escHtml(traitEffect(k) || '고유 능력')}</em></span>`;
         return `<h4 class="ressec">🌀 메가 강화 + 🎰 효과 강화</h4>
           <ul class="resdesc"><li>💎 ${MEGA_UP.cost}개로 도전 · 성공하면 <b>메가 공격 · 체력 +${Math.round(MEGA_UP.step * 100)}%</b></li>
-          <li><b>Lv${TRAIT_FROM}부터</b> 성공할 때마다 슬라임 ${traitPoolFor(PROF).length}종 중 <b>무작위 1종의 효과 +${Math.round(SLIME_TR_STEP * 100)}%</b> (같은 슬라임이 또 뽑히면 계속 쌓임 · 레시피 없는 비밀 족보는 제외)</li>
+          <li><b>Lv${TRAIT_FROM}부터</b> 성공할 때마다 슬라임 ${traitPoolFor(PROF).length}종 중 <b>🎯 지정한 슬라임 1종의 효과 +${Math.round(SLIME_TR_STEP * 100)}%</b> (지정하지 않으면 무작위 · 상한 없음 · 지정은 무료로 언제든 변경 · 💰 처치/라운드 골드 효과는 +1%씩 · 레시피 없는 비밀 족보는 제외)</li>
           <li>화상 · 독 · 연쇄 · 폭발 → <b>피해</b> · 감속 · 질식 · 빙결 · 기절 → <b>지속 시간</b> · 방깎 → <b>효과량</b> · 회피 · 피해 감소 · 회복 등 → <b>특수 능력</b></li>
           <li>강화된 효과는 그 슬라임과 그 슬라임의 메가에 적용됩니다. (재료 슬라임에는 적용 안 됨)</li></ul>
           <div class="megaup"><div class="uprow"><span class="ic">🌀</span><span class="tx"><b>메가 강화 Lv${lv}</b><span>메가 공격 · 체력 +${Math.round(megaUpBonus(PROF) * 100)}%${emeraldBonus(PROF) ? ` <small>(👑 칭호 +${Math.round(emeraldBonus(PROF) * 100)}% 별도)</small>` : ''}</span></span>
           <button class="btn ${PROF.crystals < MEGA_UP.cost ? 'cant' : ''}" id="megaUpBtn">💎 ${MEGA_UP.cost}</button></div>
           <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%)${lv + 1 >= TRAIT_FROM ? ' + 🎰 효과 1종' : ''} · <b>성공률 ${Math.round(rate * 100)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +1%p, 최대 ${Math.round((MEGA_UP.high + MEGA_UP.pity * MEGA_UP.pityMax) * 100)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small>
+          ${lv + 1 >= TRAIT_FROM ? (() => {
+            const tg = PROF.slimeTarget, cur = tg ? (PROF.slimeTr || {})[tg] | 0 : 0;
+            const step = Math.round(SLIME_TR_STEP * 100);
+            return `<div class="uprow mtarget"><span class="ic">🎯</span><span class="tx"><b>효과 강화 대상</b>${tg
+              ? `<span><img src="assets/slime_${escHtml(tg)}.png" alt="" class="mtimg" data-hide-on-error> ${escHtml(traitName(tg))} · ${escHtml(traitEffect(tg) || '고유 능력')} <b>+${Math.round(SLIME_TR_STEP * cur * 100)}% → +${Math.round(SLIME_TR_STEP * (cur + 1) * 100)}%</b> <small>(성공 시)</small></span>`
+              : `<span>지정 안 함 · 성공하면 무작위 1종 +${step}%</span>`}</span>
+            <button class="btn" id="mtPick">${tg ? '변경' : '지정'}</button></div>`;
+          })() : ''}
           <details class="mtraits" id="mtFold"${mtOpen() ? ' open' : ''}><summary>🎰 강화된 효과 보기 <small>${tr.length}종 · 총 ${tot}회</small></summary>
           ${tr.length ? `<div>${tr.map(chip).join('')}</div>` : `<small style="color:var(--sub);display:block">아직 강화된 효과가 없습니다. 메가 강화 Lv${TRAIT_FROM}부터 성공하면 생깁니다.</small>`}</details></div>`;
       })() +
@@ -1001,6 +1009,7 @@ function showUpgrades(tab = 'up', after = null) {
   for (const b of document.querySelectorAll('[data-res]')) b.onclick = () => reopen(buyResearch(PROF, b.dataset.res), 'res');
   for (const b of document.querySelectorAll('[data-pit]')) b.onclick = () => reopen(buyPit(PROF, chapterCleared), 'res');   // v2.100.0
   const mtf = document.getElementById('mtFold'); if (mtf) mtf.addEventListener('toggle', () => { try { localStorage.setItem('esd-mtfold', mtf.open ? '1' : '0'); } catch { /* 저장 불가: 무시 */ } });
+  const mtp = document.getElementById('mtPick'); if (mtp) mtp.onclick = () => { closeModal(); showTargetPicker(after); };   // v2.107.0 🎯
   const mub = document.getElementById('megaUpBtn');
   if (mub) mub.onclick = async () => {   // v2.49.0 결과는 먼저 확정 · 저장하고, 연출을 보여 준 뒤 화면을 갱신 (설정 '이펙트 넘기기'로 생략 가능)
     if (mub.disabled) return; mub.disabled = true;
@@ -1014,7 +1023,7 @@ function showUpgrades(tab = 'up', after = null) {
       const t = r.trait, pctOf = v => Math.round(v * 100);
       showModal('✨ 메가 강화 성공!', `<div class="mures"><p class="lv">Lv${r.fromLv} → <b>Lv${r.toLv}</b></p>
         <p>🌀 메가 공격 · 체력 <b>+${pctOf(r.from)}% → +${pctOf(r.to)}%</b> <em>(+${pctOf(r.to - r.from)}%p)</em></p>
-        ${t ? `<div class="mutr"><img src="assets/slime_${escHtml(t.key)}.png" alt="" data-hide-on-error><div><small>🎰 효과 강화 · ${escHtml(t.kindName)}</small><b>${escHtml(t.name)}</b><span>${escHtml(t.effect || '고유 능력')} <b>+${Math.round(SLIME_TR_STEP * 100)}%</b></span><small>누적 +${t.pct}% (${t.n}회)</small></div></div>`
+        ${t ? `<div class="mutr"><img src="assets/slime_${escHtml(t.key)}.png" alt="" data-hide-on-error><div><small>🎰 효과 강화 · ${escHtml(t.kindName)}</small><b>${escHtml(t.name)}</b><span>${escHtml(t.effect || '고유 능력')} <b>+${t.beforePct}% → +${t.pct}%</b></span><small>${t.picked ? '🎯 지정한 슬라임 · 지정은 그대로 유지됩니다' : '🎲 지정 안 함 → 무작위'} · ${t.n}회</small></div></div>`
           : `<p class="sub">메가 강화 Lv${TRAIT_FROM}부터는 성공할 때마다 🎰 효과 강화도 함께 받습니다.</p>`}</div>`,
         { okText: '확인', onOk: () => showUpgrades('res', after) });
       return;
@@ -1026,6 +1035,25 @@ function showUpgrades(tab = 'up', after = null) {
     const r = prestige(PROF); ui.msg = r.msg;
     if (r.ok) { saveProf(true); syncFloor(); closeModal(); showModal('🔮 환생 완료', `<p>현자의 돌 <b>+${r.gain}</b> (총 ${PROF.stones}개)</p><p>더 강해졌습니다. 다시 성장해 보세요!</p>`, { okText: '새로 시작', onOk: () => { newGame(1); showHome(); } }); }
   };
+}
+
+// v2.107.0 🎯 효과 강화 대상 고르기: 종류 탭 + 검색 · 지정은 무료, 언제든 변경
+function showTargetPicker(after, kind = 'element', q = '') {
+  ensureRecipes();
+  const pool = traitPoolFor(PROF), kinds = Object.keys(TRAIT_KIND);
+  const cnt = k => pool.filter(t => t.kind === k).length, qq = q.trim().toLowerCase();
+  const list = pool.filter(t => t.kind === kind && (!qq || t.name.toLowerCase().includes(qq) || (traitEffect(t.key) || '').includes(qq)));
+  const tabs = `<div class="tabs">${kinds.map(k => `<button class="btn ${k === kind ? 'on' : ''}" data-tk="${k}">${TRAIT_KIND[k]} ${cnt(k)}</button>`).join('')}</div>`;
+  const rows = list.map(t => { const n = (PROF.slimeTr || {})[t.key] | 0, on = PROF.slimeTarget === t.key;
+    return `<div class="uprow mtrow ${on ? 'sel' : ''}"><img src="assets/slime_${escHtml(t.key)}.png" alt="" class="mtimg" data-hide-on-error><span class="tx"><b>${escHtml(t.name)}</b><span>${escHtml(traitEffect(t.key) || '고유 능력')} · 현재 <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></span></span>
+      <button class="btn ${on ? 'cant' : ''}" data-tp="${escHtml(t.key)}">${on ? '지정됨' : '지정'}</button></div>`; }).join('') || '<p style="color:var(--sub)">검색 결과가 없습니다.</p>';
+  showModal('🎯 효과 강화 대상', `${tabs}<input id="mtQ" type="search" placeholder="슬라임 · 효과 검색" value="${escHtml(q)}" style="width:100%;margin:6px 0;min-height:40px;box-sizing:border-box">
+    <div class="mtlist">${rows}</div>
+    ${PROF.slimeTarget ? '<button class="btn" id="mtClear" style="width:100%;margin-top:6px">지정 해제 (무작위)</button>' : ''}`, { okText: '돌아가기', onOk: () => showUpgrades('res', after) });
+  for (const b of document.querySelectorAll('[data-tk]')) b.onclick = () => { closeModal(); showTargetPicker(after, b.dataset.tk, ''); };
+  const qi = document.getElementById('mtQ'); if (qi) qi.onchange = () => { closeModal(); showTargetPicker(after, kind, qi.value); };
+  for (const b of document.querySelectorAll('[data-tp]')) b.onclick = () => { const r = setSlimeTarget(PROF, b.dataset.tp); if (r.ok) { saveProf(true); pushStats(true); } closeModal(); showUpgrades('res', after); };
+  const mc = document.getElementById('mtClear'); if (mc) mc.onclick = () => { setSlimeTarget(PROF, ''); saveProf(true); pushStats(true); closeModal(); showUpgrades('res', after); };
 }
 
 // ---------- 덱 편성 ----------
@@ -1312,7 +1340,8 @@ async function syncFloor(force = false) {
 function statsExtra() {
   return { ...PROF, megaUp: megaUpLv(PROF), pitLv: pitLv(PROF), rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
     upSum: Object.values(PROF.upgrades || {}).reduce((a, v) => a + (v | 0), 0), burn: burnLevel(PROF),
-    deckStr: (PROF.deck || []).join(','), useStr: useString(PROF), useRuns: PROF.useRuns | 0 };   // v2.98.0 덱 · 슬라임 사용 현황
+    deckStr: (PROF.deck || []).join(','), useStr: useString(PROF), useRuns: PROF.useRuns | 0,
+    trStr: Object.entries(PROF.slimeTr || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${k}:${n}`).join(','), trTot: Object.values(PROF.slimeTr || {}).reduce((a, v) => a + (v | 0), 0), trTarget: PROF.slimeTarget || '' };   // v2.98.0 덱 · 슬라임 사용 현황
 }
 async function pushStats(force = false) {
   if (!ACC) return;
