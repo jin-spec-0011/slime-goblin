@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.107.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.107.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1040,17 +1040,19 @@ function showUpgrades(tab = 'up', after = null) {
 // v2.107.0 🎯 효과 강화 대상 고르기: 종류 탭 + 검색 · 지정은 무료, 언제든 변경
 function showTargetPicker(after, kind = 'element', q = '') {
   ensureRecipes();
+  sanitizeCxFav(PROF); const fav = new Set(PROF.cxFav);   // 도감 ⭐ 즐겨찾기 연동
   const pool = traitPoolFor(PROF), kinds = Object.keys(TRAIT_KIND);
-  const cnt = k => pool.filter(t => t.kind === k).length, qq = q.trim().toLowerCase();
-  const list = pool.filter(t => t.kind === kind && (!qq || t.name.toLowerCase().includes(qq) || (traitEffect(t.key) || '').includes(qq)));
-  const tabs = `<div class="tabs">${kinds.map(k => `<button class="btn ${k === kind ? 'on' : ''}" data-tk="${k}">${TRAIT_KIND[k]} ${cnt(k)}</button>`).join('')}</div>`;
+  const cnt = k => k === 'fav' ? pool.filter(t => fav.has(t.key)).length : pool.filter(t => t.kind === k).length, qq = q.trim().toLowerCase();
+  const list = pool.filter(t => (kind === 'fav' ? fav.has(t.key) : t.kind === kind) && (!qq || t.name.toLowerCase().includes(qq) || (traitEffect(t.key) || '').includes(qq)));
+  const tabs = `<div class="tabs">${['fav', ...kinds].map(k => `<button class="btn ${k === kind ? 'on' : ''}" data-tk="${k}">${k === 'fav' ? '⭐ 즐겨찾기' : TRAIT_KIND[k]} ${cnt(k)}</button>`).join('')}</div>`;
   const rows = list.map(t => { const n = (PROF.slimeTr || {})[t.key] | 0, on = PROF.slimeTarget === t.key;
     return `<div class="uprow mtrow ${on ? 'sel' : ''}"><img src="assets/slime_${escHtml(t.key)}.png" alt="" class="mtimg" data-hide-on-error><span class="tx"><b>${escHtml(t.name)}</b><span>${escHtml(traitEffect(t.key) || '고유 능력')} · 현재 <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></span></span>
-      <button class="btn ${on ? 'cant' : ''}" data-tp="${escHtml(t.key)}">${on ? '지정됨' : '지정'}</button></div>`; }).join('') || '<p style="color:var(--sub)">검색 결과가 없습니다.</p>';
+      <button class="btn" data-tf="${escHtml(t.key)}" title="도감 즐겨찾기" style="min-width:40px">${fav.has(t.key) ? '⭐' : '☆'}</button><button class="btn ${on ? 'cant' : ''}" data-tp="${escHtml(t.key)}">${on ? '지정됨' : '지정'}</button></div>`; }).join('') || `<p style="color:var(--sub)">${kind === 'fav' ? '즐겨찾기한 슬라임이 없습니다. 도감이나 ☆로 추가하세요.' : kind === 'joke' ? '레시피를 얻은 비밀 슬라임만 표시됩니다.' : '검색 결과가 없습니다.'}</p>`;
   showModal('🎯 효과 강화 대상', `${tabs}<input id="mtQ" type="search" placeholder="슬라임 · 효과 검색" value="${escHtml(q)}" style="width:100%;margin:6px 0;min-height:40px;box-sizing:border-box">
     <div class="mtlist">${rows}</div>
     ${PROF.slimeTarget ? '<button class="btn" id="mtClear" style="width:100%;margin-top:6px">지정 해제 (무작위)</button>' : ''}`, { okText: '돌아가기', onOk: () => showUpgrades('res', after) });
   for (const b of document.querySelectorAll('[data-tk]')) b.onclick = () => { closeModal(); showTargetPicker(after, b.dataset.tk, ''); };
+  for (const b of document.querySelectorAll('[data-tf]')) b.onclick = () => { toggleCxFav(PROF, b.dataset.tf); saveProf(true); sfx('click'); closeModal(); showTargetPicker(after, kind, q); };
   const qi = document.getElementById('mtQ'); if (qi) qi.onchange = () => { closeModal(); showTargetPicker(after, kind, qi.value); };
   for (const b of document.querySelectorAll('[data-tp]')) b.onclick = () => { const r = setSlimeTarget(PROF, b.dataset.tp); if (r.ok) { saveProf(true); pushStats(true); } closeModal(); showUpgrades('res', after); };
   const mc = document.getElementById('mtClear'); if (mc) mc.onclick = () => { setSlimeTarget(PROF, ''); saveProf(true); pushStats(true); closeModal(); showUpgrades('res', after); };
