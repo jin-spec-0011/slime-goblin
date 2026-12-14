@@ -936,6 +936,12 @@ function buildSpawn(s, round) {
 }
 
 export const __putJokeForTest = (s, key, x, y, lv = CFG.MAX_LV) => { const j = JOKES.find(q => q.key === key); if (!j || s.cells[0][y][x]) return null; const sl = makeJoke(s, j, lv); s.cells[0][y][x] = sl; return sl; };   // 테스트 · 측정용
+export const __putAnyForTest = (s, key, x, y, lv = CFG.MAX_LV) => {   // 측정용 (tools/trait_sim.mjs): 원소 · 화학 · 속성 합성 · 비밀 족보 어느 슬라임이든 한 칸에 놓는다
+  if (s.cells[0][y][x]) return null;
+  const el = ELEMENTS.find(e => e.sym === key), rc = RECIPES.find(r => r.key === key), fu = FUSIONS.find(f => f.key === key), jk = JOKES.find(j => j.key === key);
+  const sl = el ? makeElement(s, el.sym, lv) : rc ? makeCompound(s, rc, lv) : fu ? makeFusion(s, fu, lv) : jk ? makeJoke(s, jk, lv) : null;
+  if (sl) s.cells[0][y][x] = sl; return sl;
+};
 export const __removeSlimeForTest = (s, sl) => removeSlime(s, sl);   // 테스트용
 export const __megaDownForTest = (s, m) => megaDown(s, m);   // 테스트용
 export const __pitCellsForTest = s => pitMegaCells(s);   // 테스트용
