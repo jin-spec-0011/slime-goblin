@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.111.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.112.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -670,8 +670,8 @@ window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghos
 
 // ---------- 버튼 ----------
 $('bStart').onclick = () => { flash(skipPrep(ui.g)); ui.acc = CFG.TICK_MS; render(); };
-// v2.106.0 ⏩ 배속 이용권: ×1 · ×2 · ×3 무료 · ×5 / ×20 / ×50 / ×100 은 1일 · 7일 이용권(골드). 보유한 가장 높은 등급까지 순환하고, 쓰던 배속은 기억한다.
-const MAX_TICKS_PER_FRAME = 12;   // ×100에서도 한 프레임에 돌리는 틱 상한 (저사양 기기 보호)
+// v2.106.0 ⏩ 배속 이용권: ×1 · ×2 · ×3 무료 · ×5 / ×10 은 1일 · 7일 이용권(골드). 보유한 가장 높은 등급까지 순환하고, 쓰던 배속은 기억한다.
+const MAX_TICKS_PER_FRAME = 12;   // ×10에서도 한 프레임에 돌리는 틱 상한 (저사양 기기 보호)
 function setSpeed(v, remember = true) {
   ui.speed = v;
   if (remember && !ui.g?.intro) lsSet('esd.lastSpeed', String(v));
@@ -1494,7 +1494,7 @@ function showSettings(after = showHome) {
     <div class="sndrow" style="margin-top:8px"><button class="btn sm" id="sFxMode">${fxModeTxt()}</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">합체 · 조합 이펙트의 강도입니다. <b>화려</b>는 입자 · 번쩍임 · 흔들림이 더해지며, ×3 배속과 자동 모드에서는 자동으로 보통이 됩니다.</p>
     <h4 style="margin:16px 0 8px">⏩ 기본 배속</h4>
-    <div class="sndrow" style="margin:8px 0 4px"><button class="btn sm" id="sSpeedShop">🎟 배속 이용권 (×5 · ×20 · ×50 · ×100)</button></div>
+    <div class="sndrow" style="margin:8px 0 4px"><button class="btn sm" id="sSpeedShop">🎟 배속 이용권 (×5 · ×10)</button></div>
     <p style="color:var(--sub);font-size:12px;margin:0 0 6px">×1 · ×2 · ×3은 무료입니다. 전투 화면의 ×버튼을 누르면 보유한 배속을 차례로 순환하고, <b>길게 누르면</b> 배속을 고를 수 있습니다. <b>유지(기억)</b>를 고르면 마지막에 쓴 배속으로 시작합니다.</p>
     <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">${v === 'keep' ? '유지(기억)' : `×${v}`}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>

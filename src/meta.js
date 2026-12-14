@@ -62,12 +62,13 @@ export function parseUse(str) {
 // v2.100.0 🕳 구덩이 확장 (연구): 메가 구역 칸에 구덩이가 두 층이 된다 (슬라임층 + 메가층 = 칸당 최대 2마리)
 //   레벨마다 입구에서 5칸씩 열림 (Lv1 5칸 … Lv5 25칸) · 챕터 6~10을 차례로 클리어해야 해금 · 확률 없음 · 환생해도 유지
 export const PIT_UP = { max: 5, cells: [0, 5, 10, 15, 20, 25], cost: [200, 500, 1250, 3100, 7800], chapter: [6, 7, 8, 9, 10] };
-// v2.106.0 ⏩ 배속 이용권: ×1·×2·×3 무료, ×5 · ×20 · ×50 · ×100 은 이용권(1일 / 7일)을 골드로 구매. 상위 등급은 하위 배속을 모두 포함한다.
-//   p.speedPass = { 5: 만료 시각(ms), 20: …, 50: …, 100: … } · 같은 등급을 또 사면 남은 기간 뒤로 이어서 늘어남
+// v2.106.0 ⏩ 배속 이용권: ×1·×2·×3 무료, ×5 · ×10 은 이용권(1일 / 7일)을 골드로 구매. 상위 등급은 하위 배속을 모두 포함한다.
+//   p.speedPass = { 5: 만료 시각(ms), 10: … } · 같은 등급을 또 사면 남은 기간 뒤로 이어서 늘어남
 export const SPEED_FREE = [1, 2, 3];
-export const SPEED_TIERS = [5, 20, 50, 100];
+export const SPEED_TIERS = [5, 10];   // v2.112.0 최대 ×10 (이전 ×20 · ×50 · ×100 이용권은 ×10으로 이관)
+const SPEED_LEGACY = [20, 50, 100];
 export const SPEED_PASS_MS = { day: 86400000, week: 7 * 86400000 };
-export const SPEED_PASS_PRICE = { 5: { day: 2000000, week: 10000000 }, 20: { day: 18000000, week: 90000000 }, 50: { day: 50000000, week: 250000000 }, 100: { day: 100000000, week: 500000000 } };
+export const SPEED_PASS_PRICE = { 5: { day: 2000000, week: 10000000 }, 10: { day: 5000000, week: 25000000 } };
 export const speedUntil = (p, tier) => { const v = +p?.speedPass?.[tier]; return v > 0 && Number.isFinite(v) ? v : 0; };
 export const speedLeftMs = (p, tier, now = Date.now()) => Math.max(0, speedUntil(p, tier) - now);
 // 지금 쓸 수 있는 가장 높은 등급 (없으면 0)
@@ -88,6 +89,8 @@ export function buySpeedPass(p, tier, kind, now = Date.now()) {
 export function sanitizeSpeedPass(sp, now = Date.now()) {
   const out = {}; if (!sp || typeof sp !== 'object') return out;
   for (const t of SPEED_TIERS) { const v = +sp[t]; if (v > now && v < now + 400 * 86400000) out[t] = Math.floor(v); }   // 만료됐거나 비정상(1년 이상)인 값은 버림
+  // v2.112.0 이전 ×20 · ×50 · ×100 이용권은 남은 기간 그대로 ×10으로 이관 (이미 ×10이 있으면 더 긴 쪽)
+  for (const t of SPEED_LEGACY) { const v = +sp[t]; if (v > now && v < now + 400 * 86400000) out[10] = Math.max(out[10] || 0, Math.floor(v)); }
   return out;
 }
 export const pitLv = p => Math.max(0, Math.min(PIT_UP.max, p?.pitLv | 0));
