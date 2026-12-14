@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.110.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.111.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1878,7 +1878,7 @@ function introEnd(g) {
   if (won && introDone() < n) lsSet('esd.introDone', String(n));
   let rewardHtml = '';
   if (won && n === INTRO_STAGES.length && !PROF.introReward) {   // v2.85.0 3단계 클리어: 히든 슬라임 (계정당 1회)
-    const j = grantRecipe();
+    const j = grantRecipe('HEHE');   // v2.111.0 입문 보상은 HeHe 고정 (He×2 · 가장 쉬운 비밀 족보)
     PROF.introReward = j ? j.key : 'none'; saveProf(true);
     rewardHtml = j ? `<div class="rw-card"><div class="rw-tile gold"><div class="rw-ic"><img src="assets/slime_${j.key}.png" alt=""></div><b>🎁 히든 슬라임 ${escHtml(j.label)}</b><small>${escHtml(j.name)} · 도감에 등록되었습니다</small></div></div>` : '<p>🎁 이미 모든 히든 슬라임을 보유하고 있습니다.</p>';
   } else if (won && n === INTRO_STAGES.length && PROF.introReward && PROF.introReward !== 'none') rewardHtml = '<p style="color:var(--sub)">🎁 히든 슬라임 보상은 이미 받았습니다.</p>';
@@ -2009,9 +2009,9 @@ migratePieces();
 markAtt();   // v2.86.0 월간 출석
 codexGain([...foundJokes()]);   // v2.65.0 예전에 만든 비밀 족보를 도감 완성도에 반영
 const ownedJokes = () => new Set(ensureRecipes());
-function grantRecipe() {
+function grantRecipe(prefer = '') {   // v2.111.0 prefer: 아직 없으면 이 레시피를 먼저 지급 (입문 보상 = HeHe)
   const left = JOKES.filter(j => !ensureRecipes().includes(j.key)); if (!left.length) return null;
-  const j = left[Math.floor(Math.random() * left.length)]; PROF.recipes.push(j.key); saveProf(true); return j;
+  const j = left.find(x => x.key === prefer) || left[Math.floor(Math.random() * left.length)]; PROF.recipes.push(j.key); saveProf(true); return j;
 }
 function discoverJoke(key, quiet = false) {
   const found = foundJokes(), j = JOKES.find(x => x.key === key); if (!j) return;

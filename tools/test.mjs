@@ -1456,6 +1456,8 @@ for (const c of CHAPTERS) {
   t('메가 강화 연출 그림 105장 있음', miss.length === 0, miss.join(','));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   t('연출 모듈 · 그림이 오프라인 캐시 목록에 포함', sw.includes('./src/megafx.js') && Array.from({ length: 105 }, (_, i) => `./assets/megafx/m${String(i).padStart(3, '0')}.png`).every(p => sw.includes(p)));
+  { const mm = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');   // v2.111.0 입문 3단계 보상 = HeHe 고정 (이미 있으면 무작위)
+    t('v2.111.0 입문 보상: HeHe 우선 지급 · 없으면 무작위 대체', /grantRecipe\('HEHE'\)/.test(mm) && /left\.find\(x => x\.key === prefer\) \|\| left\[/.test(mm) && JOKES.some(j => j.key === 'HEHE' && j.need.He === 2)); }
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   t('레이드: 시작 전 상점 → 닫으면 준비 5초', main.includes('ui.raidPre = true; showShop(') && main.includes('ui.g.prepLeft = Math.min(ui.g.prepLeft, 5)'));
   t('운영자: 챕터 10까지 · 레이드 횟수 무제한 · 탑 500층', main.includes('isAdminNow() ? CHAPTERS.length') && main.includes('isAdminNow() ? 999') && main.includes('ADMIN_TOWER_MAX = 500'));
