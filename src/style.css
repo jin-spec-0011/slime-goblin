@@ -922,3 +922,14 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .mtlist{max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
 .mtrow.sel{outline:2px solid var(--accent,#7cf);border-radius:8px}
 .mtrow .tx{min-width:0}
+/* v2.108.0 홈에서 연 페이지: 뒷배경 고정 · 이달의 출석 카드 */
+.modal.pg { background: #121826; }
+.attcard { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; margin: 8px 0; padding: 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.04); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.attcard span { flex: 1; color: var(--sub); font-size: 13px; }
+.attcard.can { border-color: #ffb020; }
+.attcard.can span { color: #ffd36a; }
+.attcard em { font-style: normal; color: var(--sub); }
+/* v2.108.0 박스 확률표가 좁은 화면에서 잘리지 않게 */
+table.odds { max-width: 100%; }
+table.odds th.p, table.odds td.p { width: 4.6em; padding-right: 8px; }
+table.odds tbody th { width: 6.4em; }

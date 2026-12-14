@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.107.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.108.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -929,6 +929,7 @@ function showModal(title, html, opts = {}) {
   document.querySelector('#modal .mbtns').classList.toggle('hidden', opts.noOk === true && !opts.altText); // 버튼이 없으면 하단 줄도 숨김
   modalOk = opts.onOk || null; modalAlt = opts.onAlt || null;
   $('modal').classList.toggle('full', opts.full === true);   // v2.104.0 홈 화면은 꽉 찬 화면
+  $('modal').classList.toggle('pg', opts.full !== true && !ui.inGame);   // v2.108.0 홈에서 연 페이지는 뒷배경(전투 화면)이 비치지 않게 · 전투 중에는 전투 화면 그대로
   $('modal').classList.remove('hidden');
   if (!same) $('mBody').scrollTop = 0;   // 다른 화면을 열면 항상 맨 위부터 (보이게 한 뒤에 적용: 숨김 상태에서는 무시됨)
 }
@@ -1498,9 +1499,15 @@ function showSettings(after = showHome) {
     <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.</p>
     <div class="sndrow" style="margin-top:6px"><button class="btn sm" id="sAutoCfg">🤖 자동 세부 설정 (지금: ${autoName()})</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">메가 · 조합을 자동이 할지 고릅니다. 게임 화면의 [자동] 버튼을 길게 눌러도 열립니다.</p>
+    <h4 style="margin:16px 0 8px">📖 도움말</h4>
+    <div class="setchips" id="sHelp"><button class="btn sm" id="sBox">📊 박스 확률 · 규칙</button><button class="btn sm" id="sGuide">📋 자세한 설명 · 표</button><button class="btn sm" id="sComic">📖 6컷 만화</button></div>
     ${ACC ? `<h4 style="margin:16px 0 8px">🗑 계정</h4>
     <div class="sndrow"><button class="btn sm" id="sPw">🔑 비밀번호 변경</button><button class="btn sm" id="sDelAcc">🗑 계정 삭제</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0"><b>${escHtml(ACC.nick)}</b> 계정과 서버 기록(닉네임 · 랭킹 · ☁ 저장 · 레이드 · 시즌 · 접속 기록)을 지웁니다.</p>` : ''}`, { okText: '◀ 홈', onOk: after });
+  const sBack = () => showSettings(after);
+  $('sBox').onclick = () => { sfx('click'); showBoxInfo(sBack); };
+  $('sGuide').onclick = () => { sfx('click'); closeModal(); showHelp(sBack, '◀ 설정'); };
+  $('sComic').onclick = () => { sfx('click'); showComic(sBack, '◀ 설정'); };
   if ($('sDelAcc')) $('sDelAcc').onclick = () => { sfx('click'); showDeleteAccount(after); };
   if ($('sPw')) $('sPw').onclick = () => { sfx('click'); showChangePassword(after); };
   const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
@@ -1633,14 +1640,23 @@ function boxOddsHtml() {
     return rs.map((r, i) => `<tr${i === 0 ? ' class="g1"' : ''}>${i === 0 ? `<th rowspan="${rs.length}" scope="rowgroup"><span>${KIND[k][0]}</span> ${KIND[k][1]}<small>합계 ${sum}%</small></th>` : ''}<td>${detail(r)}</td><td class="p">${r.w}%</td></tr>`).join(''); }).join('');
   return `<table class="odds"><thead><tr><th>종류</th><th>내용</th><th class="p">확률</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
+// v2.108.0 박스 확률 · 규칙 (⚙ 설정 → 도움말)
+function showBoxInfo(after = showHome) {
+  showModal('📊 박스 확률 · 규칙', `${boxOddsHtml()}
+    <p class="boxnote">챕터를 하루 ${QUEST.chap}회 클리어(같은 챕터 반복 가능)하면 하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위</p>`, { okText: '◀ 설정', onOk: after });
+}
+// v2.108.0 📅 이달의 출석 카드 (오늘의 퀘스트 위) → 누르면 출석 페이지
+function attCardHtml() {
+  const a = attMonth(), dt = attDateOf(envDay()), last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate(), can = attClaimable().length;
+  return `<button class="attcard${can ? ' can' : ''}" id="hAtt"><b>📅 이달의 출석</b><span>${a.days.length}/${last}일${can ? ` · 🎁 받을 보상 ${can}개` : ''}</span><em>›</em></button>`;
+}
 function questCardHtml() {
   const q = questState(PROF, envDay());
   const stamps = Array.from({ length: QUEST.stamps }, (_, i) => `<i class="${i < q.stamps ? 'on' : ''}">${i < q.stamps ? '★' : '☆'}</i>`).join('');
   return `<div class="questcard"><div class="qhead"><b>🎯 오늘의 퀘스트</b><span class="${q.done ? 'ok' : ''}">${q.done ? '✅ 오늘 완료' : '진행 중'}</span></div>
     <div class="qrow"><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
     <div class="qstamps">${stamps}<small>이번 주 별 ${q.stamps}/${QUEST.stamps} · ⭐ 1개 = ${CHEST_IMG} 박스 1개 · 월요일 08:00 초기화</small>${q.boxes ? `<button class="btn sm" id="hBox">${CHEST_IMG} 열기 (${q.boxes})</button>${q.boxes > 1 ? `<button class="btn sm" id="hBoxAll">모두 열기</button>` : ''}` : ''}</div>
-    <details><summary>📊 박스 확률 · 규칙</summary>${boxOddsHtml()}
-    <p class="boxnote">챕터를 하루 5회 클리어(같은 챕터 반복 가능)하면 하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위 </p></details></div>`;
+    <small class="boxnote">📊 박스 확률 · 규칙 · 도움말은 ⚙ 설정 → 📖 도움말에 있습니다.</small></div>`;
 }
 function showHome() {
   ui.inGame = false;
@@ -1667,18 +1683,19 @@ function showHome() {
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
   const wallet = `<div class="wallet${PROF.emStock ? ' w4' : ''}"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span>${PROF.emStock ? `<span id="wEm" class="tap" title="에메랄드 ${PROF.emStock}개 · 누르면 칭호 보관함 (1개 = 무작위 칭호 1개)">${EM_IMG} <b>${PROF.emStock}</b></span>` : ''}</div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
-  showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}${questCardHtml()}
+  showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}${attCardHtml()}${questCardHtml()}
     ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
     <button class="bigbtn intro" id="hIntro"><span class="tag">${introDone()}/${INTRO_STAGES.length}</span><b>🌱 입문 코스</b><span>작은 판에서 합체 · 조합을 연습합니다 · 보상 · 기록에 영향 없음</span></button>
     <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${TOWER_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${raidOn ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${raidOn ? `${raidOpen() ? `이번 주 보스 ${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name} · 토 17:00 마감 · 깎은 체력만큼 보상` : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${RAID_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 이번 주 순위 보기</span></button>
     <div class="hrow"><button class="btn mailrow${(PROF.mail || []).length ? ' has' : ''}" id="hMail">📮 우체통${(PROF.mail || []).length ? ` <b class="mbadge">${PROF.mail.length}</b>` : ''}</button><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true, full: true });
+  $('hAtt').onclick = () => { closeModal(); showTitles(showHome); };   // v2.108.0
   $('hMail').onclick = () => { closeModal(); showMail(showHome); };
   $('hIntro').onclick = () => { closeModal(); showIntro(); };
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
-  if ($('hBox')) $('hBox').onclick = () => { closeModal(); openQuestBox(); };
-  if ($('hBoxAll')) $('hBoxAll').onclick = () => { closeModal(); openAllBoxes(); };   // v2.61.0 일괄 열기
+  if ($('hBox')) $('hBox').onclick = () => openQuestBox();   // v2.108.0 홈을 닫지 않고 연출 (뒷배경 유지)
+  if ($('hBoxAll')) $('hBoxAll').onclick = () => openAllBoxes();   // v2.61.0 일괄 열기
   $('wCrys').onclick = () => { closeModal(); showUpgrades('res', showHome); };   // v2.38.0 💎 → 강화 · 연구
   $('wStone').onclick = () => { closeModal(); showUpgrades('pre', showHome); };  // v2.38.0 🔮 → 강화 · 환생
   $('hTower').onclick = () => { closeModal(); showTower(); };
