@@ -1895,6 +1895,26 @@ for (const c of CHAPTERS) {
       const rg = createGame(3, { raid: 'king', mods: { pitMega: 25 }, knownJokes: [] }); t('v2.100.0 레이드는 구덩이 확장 제외', (rg.mods.pitMega || 0) === 25 && ENG.__pitCellsForTest(rg) === 0 && ENG.__pitCellsForTest(createGame(3, { mods: { pitMega: 25 }, knownJokes: [] })) === 25);
     }
     t('v2.99.0 기본값은 꺼짐 (CFG.PIT_MEGA 0)', CFG.PIT_MEGA === 0 && (cg(1).mods.pitMega ?? 0) === 0); }
+  { // v2.105.2 🔑 비밀번호 변경
+    const realFetch = globalThis.fetch, seen = [];
+    globalThis.fetch = async (url, o = {}) => {
+      const u = String(url), body = o.body ? JSON.parse(o.body) : {}; seen.push({ u, body });
+      const ok = b => ({ ok: true, status: 200, json: async () => b, text: async () => JSON.stringify(b) });
+      if (u.includes('accounts:signInWithPassword')) return body.password === 'oldpass' ? ok({ idToken: 'T1', refreshToken: 'R1', localId: 'u9', expiresIn: '3600' }) : { ok: false, status: 400, json: async () => ({ error: { message: 'INVALID_LOGIN_CREDENTIALS' } }), text: async () => '' };
+      if (u.includes('accounts:update')) return ok({ idToken: 'T2', refreshToken: 'R2', localId: 'u9', expiresIn: '3600' });
+      return ok({});
+    };
+    const acc = { uid: 'u9', nick: 'KHJ', idToken: 'x', refreshToken: 'r', exp: 0, submitted: 3 };
+    try {
+      t('v2.105.2 비밀번호 변경: 새 비밀번호가 짧으면 거부 (서버 호출 없음)', !(await ON.changePassword(acc, 'oldpass', '12345')).ok && seen.length === 0);
+      t('v2.105.2 비밀번호 변경: 현재와 같으면 거부', !(await ON.changePassword(acc, 'oldpass', 'oldpass')).ok);
+      t('v2.105.2 비밀번호 변경: 현재 비밀번호가 틀리면 거부 · 갱신 요청 없음', !(await ON.changePassword(acc, 'wrong1', 'newpass1')).ok && !seen.some(s => s.u.includes('accounts:update')));
+      const r = await ON.changePassword(acc, 'oldpass', 'newpass1');
+      const up = seen.find(s => s.u.includes('accounts:update'));
+      t('v2.105.2 비밀번호 변경: 성공 → 새 토큰 · uid/닉네임/기록 유지', r.ok && r.account.idToken === 'T2' && r.account.refreshToken === 'R2' && r.account.uid === 'u9' && r.account.nick === 'KHJ' && r.account.submitted === 3 && up.body.password === 'newpass1' && up.body.idToken === 'T1');
+      t('v2.105.2 비밀번호 변경: 로그인 없이는 거부', !(await ON.changePassword(null, 'a', 'newpass1')).ok);
+    } finally { globalThis.fetch = realFetch; }
+  }
   { // v2.105.1 ☁ 운영자: 플레이어 저장 확인 (읽기 전용)
     const realFetch = globalThis.fetch, calls = [], db = { 'saves/u1': { v: 1, at: 1764590000000, json: JSON.stringify({ v: 1, prof: { gold: 777, towerBest: 12 }, unlocked: '4', best: { 1: '11' } }) }, 'saves/u3': { v: 1, at: 5, json: '{broken' } };
     globalThis.fetch = async (url, o = {}) => { const path = String(url).split('.firebasedatabase.app/')[1]?.split('.json')[0]; calls.push(o.method || 'GET'); return { ok: true, status: 200, json: async () => db[path] ?? null, text: async () => '' }; };

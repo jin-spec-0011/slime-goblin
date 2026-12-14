@@ -10,7 +10,7 @@ import {
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, questForceClear, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.105.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.105.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1432,9 +1432,10 @@ function showSettings(after = showHome) {
     <div class="sndrow" style="margin-top:6px"><button class="btn sm" id="sAutoCfg">🤖 자동 세부 설정 (지금: ${autoName()})</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">메가 · 조합을 자동이 할지 고릅니다. 게임 화면의 [자동] 버튼을 길게 눌러도 열립니다.</p>
     ${ACC ? `<h4 style="margin:16px 0 8px">🗑 계정</h4>
-    <div class="sndrow"><button class="btn sm" id="sDelAcc">🗑 계정 삭제</button></div>
+    <div class="sndrow"><button class="btn sm" id="sPw">🔑 비밀번호 변경</button><button class="btn sm" id="sDelAcc">🗑 계정 삭제</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0"><b>${escHtml(ACC.nick)}</b> 계정과 서버 기록(닉네임 · 랭킹 · ☁ 저장 · 레이드 · 시즌 · 접속 기록)을 지웁니다.</p>` : ''}`, { okText: '◀ 홈', onOk: after });
   if ($('sDelAcc')) $('sDelAcc').onclick = () => { sfx('click'); showDeleteAccount(after); };
+  if ($('sPw')) $('sPw').onclick = () => { sfx('click'); showChangePassword(after); };
   const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
   $('sFxMode').onclick = () => { lsSet('esd.fxMode', lsGet('esd.fxMode') === 'fancy' ? 'normal' : 'fancy'); $('sFxMode').textContent = fxModeTxt(); sfx('click'); };
   $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
@@ -1445,6 +1446,35 @@ function showSettings(after = showHome) {
   $('sSnd').onclick = () => { setSound(!soundOn()); $('sSnd').textContent = soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; $('sVol').disabled = !soundOn(); sfx('click'); };
   $('sVol').oninput = () => setSound(true, +$('sVol').value / 100);
   $('sVol').onchange = () => sfx('merge');
+}
+// v2.105.2 🔑 비밀번호 변경: 현재 비밀번호 확인 + 새 비밀번호 두 번 입력
+function showChangePassword(after = showHome) {
+  if (!ACC) { showSettings(after); return; }
+  showModal('🔑 비밀번호 변경', `<form id="pwForm" class="aform" autocomplete="off">
+      <p class="tnote" style="margin:0"><b>${escHtml(ACC.nick)}</b> 계정의 비밀번호를 바꿉니다. 진행 · 기록은 그대로 유지됩니다.</p>
+      <label>현재 비밀번호<input id="pwOld" type="password" autocomplete="current-password" required></label>
+      <label>새 비밀번호 <small>6자 이상</small><input id="pwNew" type="password" autocomplete="new-password" minlength="6" maxlength="128" required></label>
+      <label>새 비밀번호 확인<input id="pwNew2" type="password" autocomplete="new-password" minlength="6" maxlength="128" required></label>
+      <p class="astat" id="pwMsg"></p>
+      <button class="btn go" id="pwSubmit" type="submit">비밀번호 변경</button>
+    </form>`, { noOk: true, altText: '취소', onAlt: () => showSettings(after) });
+  const msg = (t, ok = false) => { $('pwMsg').textContent = t; $('pwMsg').classList.toggle('ok', ok); };
+  let busy = false;
+  $('pwForm').addEventListener('submit', async e => {
+    e.preventDefault(); if (busy) return;
+    const o = $('pwOld').value, n = $('pwNew').value, n2 = $('pwNew2').value;
+    if (!o) return msg('현재 비밀번호를 입력하세요.');
+    if (n.length < 6) return msg('새 비밀번호는 6자 이상이어야 합니다.');
+    if (n !== n2) return msg('새 비밀번호 확인이 일치하지 않습니다.');
+    busy = true; $('pwSubmit').disabled = true; msg('변경 중…', true);
+    let r;
+    try { r = await changePassword(ACC, o, n); } catch { r = { ok: false, msg: '알 수 없는 오류가 발생했습니다. 다시 시도해 주세요.' }; }
+    busy = false; if ($('pwSubmit')) $('pwSubmit').disabled = false;
+    if (!r.ok) return msg(r.msg);
+    setAcc(r.account);
+    showModal('🔑 비밀번호 변경 완료', `<p>비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 사용하세요.</p>`, { okText: '확인', onOk: () => showSettings(after) });
+  });
+  setTimeout(() => { try { $('pwOld').focus({ preventScroll: true }); } catch { /* 무시 */ } }, 50);
 }
 // v2.52.0 🗑 계정 삭제 (Google Play 정책: 앱 안에서 계정 · 데이터 삭제) — 비밀번호 재확인 + '삭제' 입력
 function showDeleteAccount(after = showHome) {

@@ -643,6 +643,21 @@ export async function deleteMyAccount(acc, pw, dayOf, sidOf, now = Date.now()) {
   if (!d.ok) return { ok: false, partial: true, msg: `게임 기록은 삭제됐지만 로그인 계정 삭제에 실패했습니다 (${authErr(d)}). 다시 로그인해 한 번 더 삭제해 주세요.` };
   return { ok: true, msg: '계정과 서버 기록을 모두 삭제했습니다.' };
 }
+// v2.105.2 🔑 비밀번호 변경: 현재 비밀번호로 다시 로그인해 본인 확인 → 새 비밀번호로 갱신 (uid · 서버 기록은 그대로). 새 토큰을 돌려준다
+export async function changePassword(acc, oldPw, newPw) {
+  if (!acc?.uid || !acc.nick) return { ok: false, msg: '로그인이 필요합니다.' };
+  if (!oldPw) return { ok: false, msg: '현재 비밀번호를 입력하세요.' };
+  if (String(newPw).length < PW_MIN) return { ok: false, msg: `새 비밀번호는 ${PW_MIN}자 이상이어야 합니다.` };
+  if (String(newPw).length > 128) return { ok: false, msg: '새 비밀번호가 너무 깁니다.' };
+  if (String(newPw) === String(oldPw)) return { ok: false, msg: '현재 비밀번호와 다른 비밀번호를 입력하세요.' };
+  const a = await req(authUrl('signInWithPassword'), json('POST', { email: nickEmail(acc.nick), password: String(oldPw), returnSecureToken: true }));
+  if (!a.ok) return { ok: false, msg: a.body?.error?.message ? '현재 비밀번호가 틀렸습니다.' : authErr(a) };
+  if (!a.body?.idToken || a.body.localId !== acc.uid) return { ok: false, msg: '로그인 정보가 맞지 않습니다. 다시 로그인해 주세요.' };
+  const u = await req(authUrl('update'), json('POST', { idToken: a.body.idToken, password: String(newPw), returnSecureToken: true }));
+  if (!u.ok) return { ok: false, msg: authErr(u) };
+  const d = u.body?.idToken ? u.body : a.body;
+  return { ok: true, account: { ...acc, idToken: d.idToken, refreshToken: d.refreshToken || acc.refreshToken, exp: Date.now() + (+d.expiresIn || 3600) * 1000 - 60000 }, msg: '비밀번호를 바꿨습니다.' };
+}
 // 이 계정이 삭제 표시되었는지 (로그인 · 앱 시작 시 확인)
 export async function isDeleted(acc) {
   const r = await req(dbUrl(`deleted/${acc.uid}`, acc.idToken));
