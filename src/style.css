@@ -933,3 +933,9 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 table.odds { max-width: 100%; }
 table.odds th.p, table.odds td.p { width: 4.6em; padding-right: 8px; }
 table.odds tbody th { width: 6.4em; }
+/* v2.109.0 칭호 보관함 접기 */
+.ttlfold > summary { cursor: pointer; font-weight: 800; padding: 10px 2px; min-height: 40px; list-style: none; }
+.ttlfold > summary::-webkit-details-marker { display: none; }
+.ttlfold > summary::before { content: '▸ '; }
+.ttlfold[open] > summary::before { content: '▾ '; }
+.ttlfold > summary small { color: var(--sub); font-weight: 600; }

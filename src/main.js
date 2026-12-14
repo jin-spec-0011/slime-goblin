@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.108.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.109.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1482,7 +1482,10 @@ async function checkAdmin() {
 }
 // v2.46.0 ⚙ 설정: 소리 켜기/끄기 · 음량 (홈의 소리 줄을 옮김)
 function showSettings(after = showHome) {
-  showModal('⚙ 설정', `<h4 style="margin:0 0 8px">🔊 소리</h4>
+  showModal('⚙ 설정', `    ${ACC ? `<h4 style="margin:0 0 8px">👤 계정</h4>
+    <div class="sndrow"><button class="btn sm" id="sPw">🔑 비밀번호 변경</button><button class="btn sm" id="sDelAcc">🗑 계정 삭제</button></div>
+    <p style="color:var(--sub);font-size:12px;margin:4px 0 0"><b>${escHtml(ACC.nick)}</b> 계정과 서버 기록(닉네임 · 랭킹 · ☁ 저장 · 레이드 · 시즌 · 접속 기록)을 지웁니다.</p>` : ''}
+    <h4 style="margin:16px 0 8px">🔊 소리</h4>
     <div class="sndrow"><button class="btn sm" id="sSnd">${soundOn() ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><input type="range" id="sVol" min="0" max="100" step="5" value="${Math.round(soundVol() * 100)}" aria-label="음량" ${soundOn() ? '' : 'disabled'}></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">음량 슬라이더를 움직이면 바로 적용됩니다.</p>
     <h4 style="margin:16px 0 8px">✨ 연출</h4>
@@ -1501,9 +1504,7 @@ function showSettings(after = showHome) {
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">메가 · 조합을 자동이 할지 고릅니다. 게임 화면의 [자동] 버튼을 길게 눌러도 열립니다.</p>
     <h4 style="margin:16px 0 8px">📖 도움말</h4>
     <div class="setchips" id="sHelp"><button class="btn sm" id="sBox">📊 박스 확률 · 규칙</button><button class="btn sm" id="sGuide">📋 자세한 설명 · 표</button><button class="btn sm" id="sComic">📖 6컷 만화</button></div>
-    ${ACC ? `<h4 style="margin:16px 0 8px">🗑 계정</h4>
-    <div class="sndrow"><button class="btn sm" id="sPw">🔑 비밀번호 변경</button><button class="btn sm" id="sDelAcc">🗑 계정 삭제</button></div>
-    <p style="color:var(--sub);font-size:12px;margin:4px 0 0"><b>${escHtml(ACC.nick)}</b> 계정과 서버 기록(닉네임 · 랭킹 · ☁ 저장 · 레이드 · 시즌 · 접속 기록)을 지웁니다.</p>` : ''}`, { okText: '◀ 홈', onOk: after });
+`, { okText: '◀ 홈', onOk: after });
   const sBack = () => showSettings(after);
   $('sBox').onclick = () => { sfx('click'); showBoxInfo(sBack); };
   $('sGuide').onclick = () => { sfx('click'); closeModal(); showHelp(sBack, '◀ 설정'); };
@@ -1676,8 +1677,8 @@ function showHome() {
     return `<i class="${best > CFG.ROUNDS ? 'ok' : c.id > open ? 'lock' : ''}">${c.id > open ? '🔒' : c.id}${best > CFG.ROUNDS ? '✓' : ''}</i>`;
   }).join('');
   const acct = ACC
-    ? `<div class="acct"><button class="who" id="hTitles" title="계정 · 출석 · 칭호">👤 <b>${escHtml(ACC.nick)}</b>${attClaimable().length ? '<small>🎁</small>' : ''}${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button></div>`
-    : `<div class="acct"><button class="who" id="hTitles" title="계정 · 출석 · 칭호">👤 게스트${attClaimable().length ? '<small>🎁</small>' : ''}${titleTag() || ' <small>☁ 로그인하면 기기를 바꿔도 이어서 할 수 있어요</small>'}</button><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
+    ? `<div class="acct"><button class="who" id="hTitles" title="계정 · 칭호">👤 <b>${escHtml(ACC.nick)}</b>${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button></div>`
+    : `<div class="acct"><button class="who" id="hTitles" title="계정 · 칭호">👤 게스트${titleTag() || ' <small>☁ 로그인하면 기기를 바꿔도 이어서 할 수 있어요</small>'}</button><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
@@ -1690,7 +1691,7 @@ function showHome() {
     <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${TOWER_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
     <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${raidOn ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${raidOn ? `${raidOpen() ? `이번 주 보스 ${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name} · 토 17:00 마감 · 깎은 체력만큼 보상` : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${RAID_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 이번 주 순위 보기</span></button>
     <div class="hrow"><button class="btn mailrow${(PROF.mail || []).length ? ' has' : ''}" id="hMail">📮 우체통${(PROF.mail || []).length ? ` <b class="mbadge">${PROF.mail.length}</b>` : ''}</button><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true, full: true });
-  $('hAtt').onclick = () => { closeModal(); showTitles(showHome); };   // v2.108.0
+  $('hAtt').onclick = () => { closeModal(); showAttendance(showHome); };   // v2.108.0
   $('hMail').onclick = () => { closeModal(); showMail(showHome); };
   $('hIntro').onclick = () => { closeModal(); showIntro(); };
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
@@ -1747,6 +1748,11 @@ function attHtml() {
     return `<button type="button" class="attchip${done ? ' done' : can ? ' can' : ''}" data-attclaim="${n}"${can ? '' : ' disabled'}><b>${n}일</b><small>${attRewardTxt(r)}</small><span>${done ? '✔ 받음' : can ? '받기' : `${n - a.days.length}일 남음`}</span></button>`; }).join('');
   return `<div class="attbox"><h4 class="ttlh">📅 이번 달 출석 <small>${a.days.length}/${last}일 · 5일마다 보상 · 매달 1일 초기화</small></h4><div class="attgrid">${cells.join('')}</div><div class="attchips">${chips}</div></div>`;
 }
+// v2.109.0 📅 이달의 출석 전용 페이지 (계정 · 칭호 페이지에서 분리)
+function showAttendance(after = showHome) {
+  showModal('📅 이달의 출석', attHtml(), { okText: '닫기', onOk: after });
+  document.querySelectorAll('[data-attclaim]').forEach(b => { b.onclick = () => { const n = +b.dataset.attclaim; if (claimAtt(n)) { ui.msg = `📅 ${n}일 출석 보상: ${attRewardTxt(ATT_REWARDS[n])}`; ui.msgAt = performance.now(); closeModal(); showAttendance(after); } }; });
+}
 function showTitles(after = showHome, got = null) {
   const cnt = titleEffCount(PROF), raw = titleCount(PROF), bonus = Math.round(emeraldBonus(PROF) * 100), cap = Math.round(EMERALD_MAX * 100), em = PROF.emStock | 0;
   const row = t => {
@@ -1756,13 +1762,12 @@ function showTitles(after = showHome, got = null) {
   const fixed = FIXED_TITLES.filter(t => !t.hidden || titleLv(PROF, t.id)).map(row).join('');
   const mine = RANDOM_TITLES.filter(t => titleLv(PROF, t.id));
   const gotLine = got ? `<p class="ttlgot">🎉 <b>${escHtml(got.name)}</b> ${got.first ? '획득!' : '단계 상승!'}</p>` : '';
-  showModal('👑 계정', `${attHtml()}${gotLine}<h4 class="ttlh">👑 칭호 보관함</h4><p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호도 계속 쌓임 · 최대 +${cap}%)</small></p>
+  showModal('👑 계정', `${gotLine}<details class="ttlfold"${got ? ' open' : ''}><summary>👑 칭호 보관함 <small>효과 ${cnt}단계 · 공격·체력 +${bonus}%</small></summary><p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호도 계속 쌓임 · 최대 +${cap}%)</small></p>
     <div class="emtrade">${EM_IMG} 에메랄드 <b>${em}</b>개<button class="btn sm${em < EM_TRADE ? ' cant' : ''}" id="tTrade"${em < EM_TRADE ? ' disabled' : ''}>칭호 뽑기 (${EM_IMG} ${EM_TRADE})</button></div>
     <div class="ttllist">${fixed}</div>
     <h4 class="ttlh">${EM_IMG} 교환 칭호 <small>${mine.length}/${RANDOM_TITLES.length}</small></h4>
     <div class="ttllist">${mine.length ? mine.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">에메랄드로 무작위 칭호를 뽑아 보세요. 아직 없는 칭호가 먼저 나옵니다.</p>'}</div>
-    <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 같은 칭호도 단계마다 효과가 쌓입니다 (합계 최대 +${cap}%). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p>`, { okText: '닫기', onOk: after });
-  document.querySelectorAll('[data-attclaim]').forEach(b => { b.onclick = () => { const n = +b.dataset.attclaim; if (claimAtt(n)) { ui.msg = `📅 ${n}일 출석 보상: ${attRewardTxt(ATT_REWARDS[n])}`; ui.msgAt = performance.now(); closeModal(); showTitles(after, got); } }; });
+    <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 같은 칭호도 단계마다 효과가 쌓입니다 (합계 최대 +${cap}%). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p></details>`, { okText: '닫기', onOk: after });
   document.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { PROF.titleOn = b.dataset.ttl; saveProf(true); pushStats(true); closeModal(); showTitles(after); }; });   // pushStats → ☁ 저장 + 👑 랭킹 칭호
   $('tTrade').onclick = () => {
     const r = tradeEmerald(PROF, secureRnd);
