@@ -939,3 +939,8 @@ table.odds tbody th { width: 6.4em; }
 .ttlfold > summary::before { content: '▸ '; }
 .ttlfold[open] > summary::before { content: '▾ '; }
 .ttlfold > summary small { color: var(--sub); font-weight: 600; }
+/* v2.110.0 계정 페이지 진행 현황 */
+.progbox { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 4px; }
+.progbox > div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; background: rgba(255,255,255,.04); }
+.progbox small { display: block; color: var(--sub); font-size: 11px; }
+.progbox b { font-size: 16px; }

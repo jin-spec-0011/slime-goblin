@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.109.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.110.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1753,6 +1753,25 @@ function showAttendance(after = showHome) {
   showModal('📅 이달의 출석', attHtml(), { okText: '닫기', onOk: after });
   document.querySelectorAll('[data-attclaim]').forEach(b => { b.onclick = () => { const n = +b.dataset.attclaim; if (claimAtt(n)) { ui.msg = `📅 ${n}일 출석 보상: ${attRewardTxt(ATT_REWARDS[n])}`; ui.msgAt = performance.now(); closeModal(); showAttendance(after); } }; });
 }
+// v2.110.0 ☁ 계정 동기화: 수동 저장 · 불러오기 (먼저 서버와 이 기기를 비교해 보여 주고, 확인해야 덮어씀)
+async function showCloudManual(kind, after) {
+  if (!ACC) return;
+  ui.msg = '☁ 계정 확인 중…'; ui.msgAt = performance.now();
+  let r; try { r = await loadCloud(ACC); } catch { r = { ok: false, msg: '네트워크 오류' }; }
+  if (r.account) setAcc({ ...ACC, ...r.account });
+  const back = () => showTitles(after);
+  if (!r.ok) { showModal('☁ 계정 동기화', `<p>서버에 연결하지 못했습니다.</p><p style="color:var(--sub)">${escHtml(r.msg || '잠시 뒤 다시 시도해 주세요.')}</p>`, { okText: '확인', onOk: back }); return; }
+  const cmp = `<div class="cloudcmp"><div><b>☁ 계정</b><span>${r.empty ? '저장된 진행 없음' : progressText(r.data?.prof)}</span><small>${r.empty ? '-' : `저장 ${timeText(r.at)}`}</small></div>
+    <div><b>📱 이 기기</b><span>${progressText(PROF)}</span><small>마지막 ${timeText(PROF.lastSeen || 0)}</small></div></div>`;
+  if (kind === 'load') {
+    if (r.empty) { showModal('☁ 불러오기', '<p>계정에 저장된 진행이 아직 없습니다. 먼저 저장해 주세요.</p>', { okText: '확인', onOk: back }); return; }
+    showModal('☁ 계정 → 이 기기 불러오기', `${cmp}<p style="color:var(--sub);font-size:12px">이 기기의 진행이 계정 진행으로 <b>바뀝니다</b>. 일시정지한 판은 이 기기에만 남습니다.</p>`,
+      { okText: '⬇ 불러오기', onOk: () => { cloudChecked = true; applyCloud(r.data, r.at); ui.msg = '☁ 계정 진행을 불러왔습니다.'; showTitles(after); }, altText: '취소', onAlt: back });
+    return;
+  }
+  showModal('☁ 이 기기 → 계정 저장', `${cmp}<p style="color:var(--sub);font-size:12px">${r.empty ? '' : '계정에 저장된 진행이 이 기기 진행으로 <b>덮어써집니다</b>. 다른 기기에서 더 진행했다면 먼저 불러오기를 하세요.'}</p>`,
+    { okText: '⬆ 저장', onOk: async () => { cloudChecked = true; const before = PROF.cloudAt | 0; await pushCloud(true); ui.msg = (PROF.cloudAt | 0) !== before ? `☁ 저장했습니다 (${timeText(PROF.cloudAt)})` : '☁ 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; ui.msgAt = performance.now(); showTitles(after); }, altText: '취소', onAlt: back });
+}
 function showTitles(after = showHome, got = null) {
   const cnt = titleEffCount(PROF), raw = titleCount(PROF), bonus = Math.round(emeraldBonus(PROF) * 100), cap = Math.round(EMERALD_MAX * 100), em = PROF.emStock | 0;
   const row = t => {
@@ -1762,12 +1781,20 @@ function showTitles(after = showHome, got = null) {
   const fixed = FIXED_TITLES.filter(t => !t.hidden || titleLv(PROF, t.id)).map(row).join('');
   const mine = RANDOM_TITLES.filter(t => titleLv(PROF, t.id));
   const gotLine = got ? `<p class="ttlgot">🎉 <b>${escHtml(got.name)}</b> ${got.first ? '획득!' : '단계 상승!'}</p>` : '';
-  showModal('👑 계정', `${gotLine}<details class="ttlfold"${got ? ' open' : ''}><summary>👑 칭호 보관함 <small>효과 ${cnt}단계 · 공격·체력 +${bonus}%</small></summary><p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호도 계속 쌓임 · 최대 +${cap}%)</small></p>
+  const recN = (ensureRecipes() || []).length, cl = chaptersCleared();
+  const prog = `<div class="progbox"><div><small>🗺 챕터 클리어</small><b>${cl}/${CHAPTERS.length}</b></div><div><small>♾ 탑 최고</small><b>${PROF.towerBest | 0}층</b></div><div><small>🔮 환생</small><b>${PROF.prestiges | 0}회</b></div><div><small>🌀 메가 강화</small><b>Lv${megaUpLv(PROF)}</b></div><div><small>🧪 보유 레시피</small><b>${recN}개</b></div></div>`;
+  const sync = ACC
+    ? `<h4 class="ttlh">☁ 계정 동기화</h4><p class="ttlsum">마지막 동기화 <b>${timeText(PROF.cloudAt)}</b> <small>(진행은 자동으로도 저장됩니다)</small></p><div class="sndrow"><button class="btn sm" id="tCloudSave">⬆ 지금 저장</button><button class="btn sm" id="tCloudLoad">⬇ 불러오기</button></div>`
+    : `<h4 class="ttlh">☁ 계정 동기화</h4><p class="ttlsum">로그인하면 기기를 바꿔도 진행을 이어서 할 수 있어요.</p><div class="sndrow"><button class="btn sm" id="tLogin">로그인 · 가입</button></div>`;
+  showModal('👑 계정', `<p class="ttlsum" style="margin-top:0">${ACC ? `👤 <b>${escHtml(ACC.nick)}</b> ${titleTag()}` : '👤 <b>게스트</b>'}</p><h4 class="ttlh">📈 진행 현황</h4>${prog}${sync}${gotLine}<details class="ttlfold"${got ? ' open' : ''}><summary>👑 칭호 보관함 <small>효과 ${cnt}단계 · 공격·체력 +${bonus}%</small></summary><p class="ttlsum">효과 칭호 <b>${cnt}</b>단계${raw > cnt ? ` <small>(모은 ${raw}단계)</small>` : ''} · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호도 계속 쌓임 · 최대 +${cap}%)</small></p>
     <div class="emtrade">${EM_IMG} 에메랄드 <b>${em}</b>개<button class="btn sm${em < EM_TRADE ? ' cant' : ''}" id="tTrade"${em < EM_TRADE ? ' disabled' : ''}>칭호 뽑기 (${EM_IMG} ${EM_TRADE})</button></div>
     <div class="ttllist">${fixed}</div>
     <h4 class="ttlh">${EM_IMG} 교환 칭호 <small>${mine.length}/${RANDOM_TITLES.length}</small></h4>
     <div class="ttllist">${mine.length ? mine.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">에메랄드로 무작위 칭호를 뽑아 보세요. 아직 없는 칭호가 먼저 나옵니다.</p>'}</div>
     <p style="color:var(--sub);font-size:12px">${EM_IMG} 에메랄드는 퀘스트 박스(0.25%)와 운영자 선물로 얻습니다. 같은 칭호를 다시 얻으면 단계가 올라갑니다 (Ⅱ, Ⅲ …). 같은 칭호도 단계마다 효과가 쌓입니다 (합계 최대 +${cap}%). 장착한 칭호는 홈 아이디 옆에 표시되며, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다. 환생해도 칭호는 유지됩니다.</p></details>`, { okText: '닫기', onOk: after });
+  if ($('tCloudSave')) $('tCloudSave').onclick = () => showCloudManual('save', after);
+  if ($('tCloudLoad')) $('tCloudLoad').onclick = () => showCloudManual('load', after);
+  if ($('tLogin')) $('tLogin').onclick = () => { closeModal(); showAccount('login', showHome); };
   document.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { PROF.titleOn = b.dataset.ttl; saveProf(true); pushStats(true); closeModal(); showTitles(after); }; });   // pushStats → ☁ 저장 + 👑 랭킹 칭호
   $('tTrade').onclick = () => {
     const r = tradeEmerald(PROF, secureRnd);
