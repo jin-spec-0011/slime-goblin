@@ -8,7 +8,7 @@ import {
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
-  QUEST, questState, questProgress, questForceClear, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
+  QUEST, questState, questProgress, questForceClear, SPEED_FREE, SPEED_TIERS, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.105.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.106.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -537,7 +537,7 @@ function renderHud() {
   // v2.46.0 조합 버튼 하나로 조합 · 메가 (메가는 Lv5 같은 슬라임 3개 선택 시 자동 판별)
   $('bCombo').textContent = ui.combo ? '조합 실행' : '조합';
   $('bCombo').classList.toggle('on', ui.combo);
-  $('bSpeed').textContent = ui.speed >= 4 ? `×${ui.speed} ${speedPay() === 'dia' ? '💎' : '💰'}` : `×${ui.speed}`;
+  $('bSpeed').textContent = `×${ui.speed}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
   $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').classList.toggle('merge', !!ui.auto && !ui.autoCfg.mega && !ui.autoCfg.combo); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
@@ -670,28 +670,64 @@ window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghos
 
 // ---------- 버튼 ----------
 $('bStart').onclick = () => { flash(skipPrep(ui.g)); ui.acc = CFG.TICK_MS; render(); };
-// v2.90.0 ⏩ ×4 · ×5 배속: 켜 둔 시간만큼 분당 요금 (골드 또는 💎, ⚙ 설정에서 선택). 💎 1 = 💰 50,000
-const SPEED_FEE = { 4: 20000, 5: 40000 }, DIA_GOLD = 50000;   // 분당 💰 (×4 = 💎 0.4 · ×5 = 💎 0.8 상당)
-const speedPay = () => (lsGet('esd.speedPay') === 'dia' ? 'dia' : 'gold');
-const speedFeeTxt = v => (speedPay() === 'dia' ? `💎 ${(SPEED_FEE[v] / DIA_GOLD).toFixed(1)}` : `💰 ${SPEED_FEE[v].toLocaleString()}`) + '/분';
-const canPaySpeed = v => (speedPay() === 'dia' ? (PROF.crystals | 0) >= 1 : PROF.gold >= SPEED_FEE[v]);
-ui.speedDebt = 0;
-function chargeSpeed(dt) {   // 판이 실제로 진행되는 동안(정지 · 팝업 제외)만 실시간으로 계산
-  if (ui.speed < 4 || ui.g?.intro) return;
-  ui.speedDebt += SPEED_FEE[ui.speed] * dt / 60000;
-  let ok = true;
-  if (speedPay() === 'gold') { const u = Math.floor(ui.speedDebt / 1000) * 1000; if (u) { if (PROF.gold >= u) { PROF.gold -= u; ui.speedDebt -= u; } else ok = false; } }
-  else if (ui.speedDebt >= DIA_GOLD) { if ((PROF.crystals | 0) >= 1) { PROF.crystals -= 1; ui.speedDebt -= DIA_GOLD; } else ok = false; }
-  if (!ok) { ui.speed = 3; ui.msg = `⏩ ${speedPay() === 'dia' ? '💎' : '골드'}가 부족해 ×3으로 낮췄습니다.`; ui.msgAt = performance.now(); sfx('error'); }
+// v2.106.0 ⏩ 배속 이용권: ×1 · ×2 · ×3 무료 · ×5 / ×20 / ×50 / ×100 은 1일 · 7일 이용권(골드). 보유한 가장 높은 등급까지 순환하고, 쓰던 배속은 기억한다.
+const MAX_TICKS_PER_FRAME = 12;   // ×100에서도 한 프레임에 돌리는 틱 상한 (저사양 기기 보호)
+function setSpeed(v, remember = true) {
+  ui.speed = v;
+  if (remember && !ui.g?.intro) lsSet('esd.lastSpeed', String(v));
 }
+function checkSpeedPass() {   // 이용권이 끝나면 ×3으로 (쓸 수 있는 가장 높은 무료/등급 배속)
+  if (ui.g?.intro || ui.speed <= 3) return;
+  if (allowedSpeeds(PROF).includes(ui.speed)) return;
+  setSpeed(clampSpeed(PROF, ui.speed));
+  ui.msg = `⏩ 배속 이용권이 끝나 ×${ui.speed}로 낮췄습니다.`; ui.msgAt = performance.now(); sfx('error');
+}
+const speedLeftTxt = ms => { const m = Math.ceil(ms / 60000); if (m >= 1440) return `${Math.floor(m / 1440)}일 ${Math.floor((m % 1440) / 60)}시간`; if (m >= 60) return `${Math.floor(m / 60)}시간 ${m % 60}분`; return `${Math.max(1, m)}분`; };
 $('bSpeed').onclick = () => {
-  if (ui.g?.intro) { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1; render(); return; }
-  const next = ui.speed >= 5 ? 1 : ui.speed + 1;
-  if (next >= 4 && !canPaySpeed(next)) { ui.speed = 1; ui.msg = `⏩ ×${next} 배속은 ${speedFeeTxt(next)}이 필요합니다. (${speedPay() === 'dia' ? '💎' : '골드'} 부족 → ×1)`; ui.msgAt = performance.now(); sfx('error'); render(); return; }
-  ui.speed = next;
-  if (next >= 4) { ui.msg = `⏩ ×${next} 배속: ${speedFeeTxt(next)} (켜 둔 시간만큼)`; ui.msgAt = performance.now(); }
+  if (spdLong) { spdLong = false; return; }
+  if (ui.g?.intro) { setSpeed(ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1, false); render(); return; }
+  const list = allowedSpeeds(PROF), i = list.indexOf(ui.speed);
+  setSpeed(list[(i + 1) % list.length]);
   render();
 };
+// 길게 누르면 배속 선택창
+let spdLong = false;
+{
+  let tm = null; const cancel = () => { if (tm) { clearTimeout(tm); tm = null; } };
+  $('bSpeed').addEventListener('pointerdown', () => { spdLong = false; cancel(); tm = setTimeout(() => { spdLong = true; tm = null; sfx('click'); if (!ui.g?.intro) showSpeedPicker(); }, 500); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('bSpeed').addEventListener(ev, cancel);
+  $('bSpeed').addEventListener('contextmenu', e => e.preventDefault());
+}
+function showSpeedPicker() {
+  const allowed = allowedSpeeds(PROF), all = [...SPEED_FREE, ...SPEED_TIERS];
+  showModal('⏩ 배속 선택', `<div class="setchips" id="spdPick">${all.map(v => `<button class="btn sm ${v === ui.speed ? 'on' : ''}" data-v="${v}" ${allowed.includes(v) ? '' : 'disabled'}>×${v}${allowed.includes(v) ? '' : ' 🔒'}</button>`).join('')}</div>
+    <p style="color:var(--sub);font-size:12px;margin:8px 0 0">×1 · ×2 · ×3은 무료입니다. ×5 이상은 🎟 이용권이 있어야 쓸 수 있고, 버튼을 누르면 보유한 배속을 차례로 순환합니다.</p>
+    <div class="sndrow" style="margin-top:10px"><button class="btn sm" id="spdShop">🎟 이용권 구매</button></div>`, { okText: '닫기', onOk: () => {} });
+  document.querySelectorAll('#spdPick button').forEach(b => { b.onclick = () => { if (b.disabled) return; setSpeed(+b.dataset.v); closeModal(); render(); }; });
+  $('spdShop').onclick = () => { sfx('click'); showSpeedShop(() => closeModal()); };
+}
+function showSpeedShop(after = () => {}) {
+  const now = Date.now(), mx = speedMaxTier(PROF, now);
+  const kindTxt = { day: '1일', week: '7일' };
+  const tiers = SPEED_TIERS.map(tr => {
+    const left = speedLeftMs(PROF, tr, now), has = left > 0, incl = !has && tr <= mx;
+    const inc = [...SPEED_FREE, ...SPEED_TIERS.filter(x => x <= tr)].map(x => `×${x}`).join(' · ');
+    const btn = k => `<button class="btn sm" data-buy="${tr}:${k}">${kindTxt[k]}${k === 'week' ? ' <small>−29%</small>' : ''}<br><b>💰 ${SPEED_PASS_PRICE[tr][k].toLocaleString()}</b></button>`;
+    return `<div class="tier${has ? ' has' : ''}"><div class="th"><b>×${tr}${has ? ` <span class="tag">보유 · ${speedLeftTxt(left)}</span>` : incl ? ' <span class="tag">상위 등급에 포함</span>' : ''}</b><small>×${tr}까지</small></div><div class="inc">${inc}</div><div class="row">${btn('day')}${btn('week')}</div></div>`;
+  }).join('');
+  showModal('🎟 배속 이용권', `<div class="wallet"><span>💰 ${PROF.gold.toLocaleString()}</span><span>무료 ×1 · ×2 · ×3</span></div>${tiers}
+    <p style="color:var(--sub);font-size:12px;margin:8px 0 0">같은 등급을 다시 사면 남은 기간 뒤로 이어서 늘어납니다. 기간이 끝나면 자동으로 ×3으로 내려갑니다.</p><p class="astat" id="spdMsg"></p>`, { okText: '닫기', onOk: after });
+  let armed = '', armTm = null;
+  document.querySelectorAll('[data-buy]').forEach(b => { b.onclick = () => {
+    const key = b.dataset.buy, [tr, k] = key.split(':');
+    if (armed !== key) { armed = key; document.querySelectorAll('[data-buy]').forEach(x => x.classList.remove('arm')); b.classList.add('arm'); $('spdMsg').textContent = `한 번 더 누르면 ×${tr} ${kindTxt[k]} 이용권을 💰 ${SPEED_PASS_PRICE[tr][k].toLocaleString()}에 구매합니다.`; $('spdMsg').classList.remove('ok'); clearTimeout(armTm); armTm = setTimeout(() => { armed = ''; b.classList.remove('arm'); if ($('spdMsg')) $('spdMsg').textContent = ''; }, 4000); return; }
+    const r = buySpeedPass(PROF, +tr, k);
+    if (!r.ok) { $('spdMsg').textContent = r.msg; $('spdMsg').classList.remove('ok'); sfx('error'); return; }
+    saveProf(true); pushCloud(true); sfx('win');
+    showSpeedShop(after);
+    $('spdMsg').textContent = `✅ ×${tr} ${kindTxt[k]} 이용권을 구매했습니다.`; $('spdMsg').classList.add('ok');
+  }; });
+}
 // v2.87.0 안드로이드 뒤로 가기 (TWA = 브라우저 기록): 게임 중 첫 번째 = 일시정지, 일시정지 창에서 한 번 더 = 홈
 let backArmed = false;
 function armBack() { if (backArmed) return; try { history.pushState({ esd: 1 }, ''); backArmed = true; } catch { /* 미지원 */ } }
@@ -801,15 +837,15 @@ function applyAutoCfg(g = ui.g) {
   g.megaFirst = false; g.autoNoMega = !ui.autoCfg.mega; g.autoNoCombo = !ui.autoCfg.combo; g.autoMergeOnly = !ui.autoCfg.mega && !ui.autoCfg.combo;
 }
 // v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 켬) — 새 판을 시작하거나 이어할 때 적용
-const SPEED_CHOICES = [1, 2, 3], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '켬']];
+const SPEED_CHOICES = [1, 2, 3, 'keep'], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '켬']];
 const autoChoices = () => AUTO_CHOICES;
 const fxFancy = () => lsGet('esd.fxMode') === 'fancy' && ui.speed < 3 && !ui.auto;   // v2.81.0 ⚙ 화려 이펙트 (기본 꺼짐 · ×3 배속 · 자동 모드에서는 보통으로)
 const fxModeTxt = () => (lsGet('esd.fxMode') === 'fancy' ? '✨ 합체 이펙트: 화려' : '🙂 합체 이펙트: 보통');
 const skipFx = () => lsGet('esd.skipFx') === '1';   // v2.49.0 ⚙ 설정: 이펙트 넘기기
-const defSpeed = () => { const v = +lsGet('esd.defSpeed'); return SPEED_CHOICES.includes(v) ? v : 1; };
+const defSpeed = () => { const raw = lsGet('esd.defSpeed'); if (raw === null || raw === 'keep' || raw === '') return 'keep'; const v = +raw; return SPEED_CHOICES.includes(v) ? v : 'keep'; };   // v2.106.0 기본값 = 마지막에 쓴 배속 기억
 const defAuto = () => { const v = lsGet('esd.defAuto') === '2' ? '1' : lsGet('esd.defAuto'); return autoChoices().some(([k]) => k === v) ? v : 'keep'; };
 function applyPlayDefaults() {
-  ui.speed = defSpeed();
+  { const d = defSpeed(); ui.speed = clampSpeed(PROF, d === 'keep' ? (+lsGet('esd.lastSpeed') || 1) : d); }
   applyAutoCfg();
   const da = defAuto(); if (da === 'keep') return;                    // 유지: 마지막으로 쓴 자동 상태 그대로
   ui.auto = +da; if (!ui.auto && ui.g) ui.g.autoMode = false;
@@ -1423,9 +1459,9 @@ function showSettings(after = showHome) {
     <div class="sndrow" style="margin-top:8px"><button class="btn sm" id="sFxMode">${fxModeTxt()}</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">합체 · 조합 이펙트의 강도입니다. <b>화려</b>는 입자 · 번쩍임 · 흔들림이 더해지며, ×3 배속과 자동 모드에서는 자동으로 보통이 됩니다.</p>
     <h4 style="margin:16px 0 8px">⏩ 기본 배속</h4>
-    <div class="sndrow" style="margin:8px 0 4px"><button class="btn sm" id="sSpeedPay">${speedPay() === 'dia' ? '💎 ×4 · ×5 배속 요금: 다이아' : '💰 ×4 · ×5 배속 요금: 골드'}</button></div>
-    <p style="color:var(--sub);font-size:12px;margin:0 0 6px">전투 화면의 ×버튼을 계속 누르면 ×4 · ×5까지 올라갑니다. 켜 둔 시간만큼 요금이 나갑니다 (×4 = 분당 💰 20,000 · ×5 = 분당 💰 40,000 · 💎 1 = 💰 50,000). 정지 · 팝업 중에는 계산하지 않고, 부족하면 ×3으로 내려갑니다.</p>
-    <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">×${v}</button>`).join('')}</div>
+    <div class="sndrow" style="margin:8px 0 4px"><button class="btn sm" id="sSpeedShop">🎟 배속 이용권 (×5 · ×20 · ×50 · ×100)</button></div>
+    <p style="color:var(--sub);font-size:12px;margin:0 0 6px">×1 · ×2 · ×3은 무료입니다. 전투 화면의 ×버튼을 누르면 보유한 배속을 차례로 순환하고, <b>길게 누르면</b> 배속을 고를 수 있습니다. <b>유지(기억)</b>를 고르면 마지막에 쓴 배속으로 시작합니다.</p>
+    <div class="setchips" id="sSpeed">${SPEED_CHOICES.map(v => `<button class="btn sm ${v === defSpeed() ? 'on' : ''}" data-v="${v}">${v === 'keep' ? '유지(기억)' : `×${v}`}</button>`).join('')}</div>
     <h4 style="margin:16px 0 8px">🤖 기본 자동 모드</h4>
     <div class="setchips" id="sAuto">${autoChoices().map(([k, n]) => `<button class="btn sm ${k === defAuto() ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
     <p style="color:var(--sub);font-size:12px;margin:6px 0 0"><b>새 판을 시작하거나 이어할 때</b> 적용됩니다. <b>유지</b>는 마지막에 쓴 자동 상태 그대로 시작합니다.</p>
@@ -1439,7 +1475,7 @@ function showSettings(after = showHome) {
   const chips = (id, key, fn) => document.querySelectorAll(`#${id} button`).forEach(b => { b.onclick = () => { lsSet(key, b.dataset.v); document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); sfx('click'); if (fn) fn(); }; });
   $('sFxMode').onclick = () => { lsSet('esd.fxMode', lsGet('esd.fxMode') === 'fancy' ? 'normal' : 'fancy'); $('sFxMode').textContent = fxModeTxt(); sfx('click'); };
   $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
-  $('sSpeedPay').onclick = () => { lsSet('esd.speedPay', speedPay() === 'dia' ? 'gold' : 'dia'); $('sSpeedPay').textContent = speedPay() === 'dia' ? '💎 ×4 · ×5 배속 요금: 다이아' : '💰 ×4 · ×5 배속 요금: 골드'; sfx('click'); };
+  $('sSpeedShop').onclick = () => { sfx('click'); showSpeedShop(() => showSettings(after)); };
   chips('sSpeed', 'esd.defSpeed');
   chips('sAuto', 'esd.defAuto');
   $('sAutoCfg').onclick = () => { sfx('click'); showAutoSettings(() => showSettings(after)); };
@@ -2507,8 +2543,8 @@ function frame(t) {
   const modalOpen = (anyModal && !(ui.liveShop && g.raid)) || overlay;   // 팝업이 열려 있으면 시간 정지 (v2.62.0 레이드 진행 중 상점은 예외)
   if (!ui.paused && !modalOpen && g.phase !== 'over' && g.phase !== 'won' && !document.hidden) {
     actTick(dt);                                       // v2.34.0 오늘 플레이 시간 (이용 지표)
-    chargeSpeed(dt);                                   // v2.90.0 ×4 · ×5 배속 요금
-    ui.acc += dt * ui.speed;
+    checkSpeedPass();                                  // v2.106.0 이용권 만료 시 ×3으로
+    ui.acc = Math.min(ui.acc + dt * ui.speed, CFG.TICK_MS * MAX_TICKS_PER_FRAME);
     while (ui.acc >= CFG.TICK_MS) {
       ui.acc -= CFG.TICK_MS; step(g); flushFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
       if (ui.auto && !ui.combo) runAuto();   // v2.77.0 직접 조합을 고르는 동안은 자동 잠시 멈춤

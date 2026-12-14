@@ -62,6 +62,34 @@ export function parseUse(str) {
 // v2.100.0 🕳 구덩이 확장 (연구): 메가 구역 칸에 구덩이가 두 층이 된다 (슬라임층 + 메가층 = 칸당 최대 2마리)
 //   레벨마다 입구에서 5칸씩 열림 (Lv1 5칸 … Lv5 25칸) · 챕터 6~10을 차례로 클리어해야 해금 · 확률 없음 · 환생해도 유지
 export const PIT_UP = { max: 5, cells: [0, 5, 10, 15, 20, 25], cost: [200, 500, 1250, 3100, 7800], chapter: [6, 7, 8, 9, 10] };
+// v2.106.0 ⏩ 배속 이용권: ×1·×2·×3 무료, ×5 · ×20 · ×50 · ×100 은 이용권(1일 / 7일)을 골드로 구매. 상위 등급은 하위 배속을 모두 포함한다.
+//   p.speedPass = { 5: 만료 시각(ms), 20: …, 50: …, 100: … } · 같은 등급을 또 사면 남은 기간 뒤로 이어서 늘어남
+export const SPEED_FREE = [1, 2, 3];
+export const SPEED_TIERS = [5, 20, 50, 100];
+export const SPEED_PASS_MS = { day: 86400000, week: 7 * 86400000 };
+export const SPEED_PASS_PRICE = { 5: { day: 2000000, week: 10000000 }, 20: { day: 18000000, week: 90000000 }, 50: { day: 50000000, week: 250000000 }, 100: { day: 100000000, week: 500000000 } };
+export const speedUntil = (p, tier) => { const v = +p?.speedPass?.[tier]; return v > 0 && Number.isFinite(v) ? v : 0; };
+export const speedLeftMs = (p, tier, now = Date.now()) => Math.max(0, speedUntil(p, tier) - now);
+// 지금 쓸 수 있는 가장 높은 등급 (없으면 0)
+export const speedMaxTier = (p, now = Date.now()) => SPEED_TIERS.reduce((m, t) => (speedUntil(p, t) > now ? t : m), 0);
+// 순환 · 선택에 쓰는 허용 배속 목록: 무료 + 보유한 가장 높은 등급까지의 모든 등급
+export const allowedSpeeds = (p, now = Date.now()) => { const mx = speedMaxTier(p, now); return [...SPEED_FREE, ...SPEED_TIERS.filter(t => t <= mx)]; };
+// 기억해 둔 배속이 지금도 쓸 수 있으면 그대로, 아니면 쓸 수 있는 가장 가까운 낮은 배속
+export const clampSpeed = (p, v, now = Date.now()) => { const a = allowedSpeeds(p, now); v = +v; if (a.includes(v)) return v; return [...a].reverse().find(x => x <= v) || 1; };
+export function buySpeedPass(p, tier, kind, now = Date.now()) {
+  const price = SPEED_PASS_PRICE[tier]?.[kind];
+  if (!price) return { ok: false, msg: '알 수 없는 이용권입니다.' };
+  if ((p.gold || 0) < price) return { ok: false, msg: `골드가 부족합니다. (💰 ${price.toLocaleString()} 필요)` };
+  p.gold -= price;
+  const sp = p.speedPass && typeof p.speedPass === 'object' ? p.speedPass : (p.speedPass = {});
+  sp[tier] = Math.max(now, speedUntil(p, tier)) + SPEED_PASS_MS[kind];
+  return { ok: true, until: sp[tier], price };
+}
+export function sanitizeSpeedPass(sp, now = Date.now()) {
+  const out = {}; if (!sp || typeof sp !== 'object') return out;
+  for (const t of SPEED_TIERS) { const v = +sp[t]; if (v > now && v < now + 400 * 86400000) out[t] = Math.floor(v); }   // 만료됐거나 비정상(1년 이상)인 값은 버림
+  return out;
+}
 export const pitLv = p => Math.max(0, Math.min(PIT_UP.max, p?.pitLv | 0));
 export const pitCells = p => PIT_UP.cells[pitLv(p)];
 // 다음 단계 정보: cleared(챕터번호) = 그 챕터를 클리어했는지
@@ -109,6 +137,7 @@ export function newProfile() {
     towerBest: 0, totalGold: 0, goldRate: 0, lastSeen: Date.now(),
     mail: [],   // v2.104.0 📮 우체통 (받기 전 운영자 지급)
     pitLv: 0,   // v2.100.0 구덩이 확장 레벨
+    speedPass: {},   // v2.106.0 ⏩ 배속 이용권 { 등급: 만료 ms }
     use: {}, useRuns: 0,   // v2.98.0 슬라임 사용 횟수 { 키: 만든 횟수 } · 집계한 판 수 (운영자 사용 현황용)
     codex: [], codexTier: 0,   // v2.65.0 도감 완성도: 만들어 본(필드에 나온) 슬라임 키 · 받은 20% 단계 수
     titles: {}, titleOn: '', t50Cycle: false, t100Cycle: false, emStock: 0,   // v2.68.0 👑 칭호 · v2.69.0 💚 보유 에메랄드
@@ -146,6 +175,7 @@ export function loadProfile(storage) {
     out.codexTier = Math.max(0, Math.min(5, out.codexTier | 0));
     out.mail = sanitizeMail(out.mail);   // v2.104.0
     out.pitLv = Math.max(0, Math.min(PIT_UP.max, out.pitLv | 0));   // v2.100.0
+    out.speedPass = sanitizeSpeedPass(out.speedPass);   // v2.106.0
     out.use = sanitizeUse(out.use); out.useRuns = Math.max(0, out.useRuns | 0);   // v2.98.0
     sanitizeTitles(out);   // v2.68.0 칭호
     sanitizeDeckSlots(out); sanitizeCxFav(out);   // v2.77.0 덱 슬롯 · 도감 즐겨찾기

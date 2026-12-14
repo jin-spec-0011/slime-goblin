@@ -1895,6 +1895,24 @@ for (const c of CHAPTERS) {
       const rg = createGame(3, { raid: 'king', mods: { pitMega: 25 }, knownJokes: [] }); t('v2.100.0 레이드는 구덩이 확장 제외', (rg.mods.pitMega || 0) === 25 && ENG.__pitCellsForTest(rg) === 0 && ENG.__pitCellsForTest(createGame(3, { mods: { pitMega: 25 }, knownJokes: [] })) === 25);
     }
     t('v2.99.0 기본값은 꺼짐 (CFG.PIT_MEGA 0)', CFG.PIT_MEGA === 0 && (cg(1).mods.pitMega ?? 0) === 0); }
+  { // v2.106.0 ⏩ 배속 이용권
+    const M = META, now = 1e12, p = M.newProfile();
+    t('v2.106.0 이용권 없음: 1·2·3만', JSON.stringify(M.allowedSpeeds(p, now)) === '[1,2,3]' && M.speedMaxTier(p, now) === 0);
+    p.gold = 100000000;
+    const r = M.buySpeedPass(p, 20, 'day', now);
+    t('v2.106.0 ×20 1일: 18,000,000 차감 · 1,2,3,5,20 순환', r.ok && p.gold === 82000000 && JSON.stringify(M.allowedSpeeds(p, now + 1000)) === '[1,2,3,5,20]');
+    t('v2.106.0 만료되면 다시 3까지', JSON.stringify(M.allowedSpeeds(p, now + 86400000 + 1)) === '[1,2,3]' && M.clampSpeed(p, 20, now + 86400000 + 1) === 3);
+    p.gold = 200000000;
+    const r2 = M.buySpeedPass(p, 20, 'week', now + 1000);
+    t('v2.106.0 같은 등급 재구매: 남은 기간 뒤로 이어서 늘어남 · 90,000,000 차감', r2.ok && M.speedUntil(p, 20) === now + 86400000 + 7 * 86400000 && p.gold === 110000000);
+    const q = M.newProfile(); q.gold = 1000;
+    const rb = M.buySpeedPass(q, 5, 'day', now);
+    t('v2.106.0 골드 부족이면 구매 거부 · 골드 그대로', !rb.ok && q.gold === 1000 && M.speedUntil(q, 5) === 0);
+    t('v2.106.0 가격표: ×5 2M/10M · ×20 18M/90M · ×50 50M/250M · ×100 100M/500M', M.SPEED_PASS_PRICE[5].day === 2e6 && M.SPEED_PASS_PRICE[5].week === 1e7 && M.SPEED_PASS_PRICE[20].day === 18e6 && M.SPEED_PASS_PRICE[20].week === 9e7 && M.SPEED_PASS_PRICE[50].day === 5e7 && M.SPEED_PASS_PRICE[50].week === 2.5e8 && M.SPEED_PASS_PRICE[100].day === 1e8 && M.SPEED_PASS_PRICE[100].week === 5e8);
+    const h = M.newProfile(); h.gold = 1e9; M.buySpeedPass(h, 100, 'week', now);
+    t('v2.106.0 ×100 보유: 1,2,3,5,20,50,100 (하위 등급 포함)', JSON.stringify(M.allowedSpeeds(h, now + 1)) === '[1,2,3,5,20,50,100]' && M.clampSpeed(h, 100, now + 1) === 100 && M.clampSpeed(h, 7, now + 1) === 5);
+    t('v2.106.0 저장 정리: 만료 · 비정상 값 제거', JSON.stringify(M.sanitizeSpeedPass({ 5: now - 1, 20: now + 5000, 50: 'x', 100: now + 999 * 86400000 }, now)) === JSON.stringify({ 20: now + 5000 }));
+  }
   { // v2.105.2 🔑 비밀번호 변경
     const realFetch = globalThis.fetch, seen = [];
     globalThis.fetch = async (url, o = {}) => {
