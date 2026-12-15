@@ -557,7 +557,8 @@ export function fmt(n) {
 // 보상 골드도 늘어난다. 기준보다 약할 때는 쉬워지지 않는다 (성장해서 깨는 구조 유지).
 export const PLAN_LV = { 1: 1, 2: 2, 3: 5, 4: 8, 5: 12 };
 export const ADAPT_ALPHA = 0.65;                  // 고블린 체력 배율 = (전투력 비율)^(ALPHA + CURVE x ln 비율) · tools/tune_adapt.mjs로 보정
-export const ADAPT_FOLLOW = 0.8;                 // v2.122.0 챕터 1~5: 기준 이상 구간에서 고블린 배율 증가분(로그)의 80%만 반영
+const FOLLOW_ENV = typeof process !== 'undefined' && process.env ? process.env.FOLLOW : '';
+export const ADAPT_FOLLOW = FOLLOW_ENV ? +FOLLOW_ENV : 0.95;                 // v2.122.0 챕터 1~5: 기준 이상 구간에서 고블린 배율 증가분(로그)의 95%만 반영
 export const ADAPT_CURVE = 0.04;                  // 기준보다 훨씬 강할수록 조금 더 강하게 따라감
 export function planMods(lv) {
   const p = newProfile();
