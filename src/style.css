@@ -944,3 +944,54 @@ table.odds tbody th { width: 6.4em; }
 .progbox > div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; background: rgba(255,255,255,.04); }
 .progbox small { display: block; color: var(--sub); font-size: 11px; }
 .progbox b { font-size: 16px; }
+
+/* ---------- v2.116.0 🏠 홈 개편 (대표 슬라임 허브 · 따뜻한 우드/그린/골드) ---------- */
+.modal.hubmode { background: #2a1d0f url(../assets/bg_meadow.webp) center / cover no-repeat; }
+.modal.hubmode::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(26,58,26,.55) 0%, rgba(0,0,0,0) 32%, rgba(0,0,0,0) 52%, rgba(30,20,8,.88) 100%); }
+.modal.hubmode h2 { display: none; }
+.modal.hubmode .mcard { position: relative; padding-top: calc(10px + env(safe-area-inset-top)); }
+.hub { min-height: 100%; display: flex; flex-direction: column; gap: 10px; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.45); }
+.hubtop { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.hwho { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hwho .who { background: rgba(58,38,20,.82); border: 2px solid #e0b06088; border-radius: 16px; padding: 5px 11px; font: inherit; font-size: 13px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 5px; max-width: 220px; overflow: hidden; white-space: nowrap; cursor: pointer; }
+.hwho .who b { color: #ffe9a0; overflow: hidden; text-overflow: ellipsis; }
+.hwho .who .ttl { color: #ffd23a; font-size: 11px; }
+.hwho .who small { color: #e9d9b0; font-size: 11px; }
+.hwho .lnk { background: none; border: 0; color: #f3e6c8; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 4px; }
+.hub .wallet { display: flex; gap: 5px; margin: 0; }
+.hub .wallet span { background: linear-gradient(#7a5530, #4e3419); border: 2px solid #e0b060; border-radius: 16px; padding: 4px 10px; font-size: 13px; font-weight: 800; box-shadow: 0 2px 0 rgba(0,0,0,.45); white-space: nowrap; }
+.hub .wallet b { color: #fff; }
+.hub .notice { background: rgba(58,38,20,.85); border: 1px solid #e0b060; border-radius: 12px; padding: 8px 10px; font-size: 12px; }
+.hubmid { position: relative; flex: 1 1 auto; min-height: 250px; display: flex; align-items: center; justify-content: center; }
+.hside { position: absolute; right: 0; top: 6px; display: flex; flex-direction: column; gap: 16px; z-index: 2; }
+.hib { position: relative; width: 54px; height: 54px; border-radius: 50%; border: 3px solid #fff3c4; background: radial-gradient(circle at 35% 30%, #ffe9a0, #f0a030 70%); box-shadow: 0 3px 0 #8a5a10, 0 0 14px rgba(255,210,58,.4); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; font: inherit; color: #fff; }
+.hib .ic { font-size: 25px; line-height: 1; } .hib .ic img { width: 32px; height: 32px; }
+.hib small { position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; background: #3a2614; border: 1px solid #e0b060; border-radius: 8px; padding: 1px 6px; white-space: nowrap; }
+.hib i { position: absolute; top: -4px; right: -4px; min-width: 19px; padding: 0 5px; text-align: center; background: #ff3b3b; border: 2px solid #fff; border-radius: 10px; font-style: normal; font-size: 10px; font-weight: 800; }
+.hhero { display: flex; flex-direction: column; align-items: center; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; max-width: 78%; }
+.hhero img { width: min(52vw, 210px); height: min(52vw, 210px); object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 12px 6px rgba(0,0,0,.4)) drop-shadow(0 0 22px rgba(255,210,58,.75)); animation: hhfloat 2.2s ease-in-out infinite alternate; }
+@keyframes hhfloat { to { transform: translateY(-9px); } }
+@media (prefers-reduced-motion: reduce) { .hhero img { animation: none; } }
+.hhero .plate { margin-top: 6px; background: linear-gradient(#3a2a1a, #241a10); border: 2px solid #d9a441; border-radius: 14px; padding: 6px 14px; box-shadow: 0 3px 0 rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 1px; text-shadow: none; }
+.hhero .plate b { font-size: 15px; color: #ffe9a0; } .hhero .plate b em { font-style: normal; font-size: 11px; color: #ffd23a; margin-left: 4px; }
+.hhero .plate span { font-size: 11px; color: #e9d9b0; }
+.hcoll { display: block; width: 100%; text-align: left; background: rgba(58,38,20,.82); border: 2px solid #e0b06099; border-radius: 14px; padding: 8px 12px; color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.hcoll .r1, .hcoll .r2 { display: flex; justify-content: space-between; gap: 8px; }
+.hcoll .r2 { color: #d9c7a0; font-size: 10.5px; }
+.hcoll .bar { height: 9px; border-radius: 6px; background: #2a1c0e; border: 1px solid #e0b06088; margin: 5px 0 3px; overflow: hidden; }
+.hcoll .bar i { display: block; height: 100%; background: linear-gradient(#9bff9b, #3ac04a); }
+.hub .bigbtn.resume { margin: 0; }
+.hdock { display: flex; flex-direction: column; gap: 10px; }
+.hcta { height: 70px; border-radius: 22px; border: 3px solid #fff0b8; background: linear-gradient(#ffb347, #ee5a1c); box-shadow: 0 5px 0 #8a2a08, 0 0 20px rgba(255,138,58,.7); color: #fff; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0 8px; }
+.hcta b { font-size: 24px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 3px 0 #8a2a08; }
+.hcta small { font-size: 11.5px; font-weight: 700; text-shadow: none; opacity: .95; }
+.hcta:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a2a08; }
+.hgates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hgate { height: 66px; border-radius: 16px; border: 2px solid #f0c878; background: linear-gradient(#8a6238, #573a1c); box-shadow: 0 3px 0 rgba(0,0,0,.6); color: #fff; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0 2px; }
+.hgate .ic { font-size: 19px; line-height: 1.1; } .hgate b { font-size: 11.5px; } .hgate small { font-size: 10.5px; color: #ffe9a0; }
+.hgate:active { transform: translateY(2px); }
+.htabs { display: flex; justify-content: space-around; gap: 6px; }
+.htabs button { flex: 1; min-height: 40px; background: rgba(58,38,20,.7); border: 1px solid #e0b06077; border-radius: 12px; color: #f3e6c8; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.hmore { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; text-shadow: none; }
+.hmore .hrow { grid-template-columns: repeat(3, 1fr); }
+.hmore .questcard, .hmore .evtbanner { background-color: rgba(58,38,20,.88); }

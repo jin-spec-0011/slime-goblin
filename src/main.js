@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.115.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.116.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -929,6 +929,7 @@ function showModal(title, html, opts = {}) {
   $('mAlt').classList.toggle('hidden', !opts.altText);
   document.querySelector('#modal .mbtns').classList.toggle('hidden', opts.noOk === true && !opts.altText); // 버튼이 없으면 하단 줄도 숨김
   modalOk = opts.onOk || null; modalAlt = opts.onAlt || null;
+  $('modal').classList.remove('hubmode');
   $('modal').classList.toggle('full', opts.full === true);   // v2.104.0 홈 화면은 꽉 찬 화면
   $('modal').classList.toggle('pg', opts.full !== true && !ui.inGame);   // v2.108.0 홈에서 연 페이지는 뒷배경(전투 화면)이 비치지 않게 · 전투 중에는 전투 화면 그대로
   $('modal').classList.remove('hidden');
@@ -1693,25 +1694,53 @@ function showHome() {
     return;
   }
   const open = unlocked(), towerOpen = towerUnlocked(), raidOn = raidUnlocked(), cleared = chaptersCleared();
-  const chips = CHAPTERS.map(c => {
-    const best = +(lsGet(lsBest(c.id)) || 0);
-    return `<i class="${best > CFG.ROUNDS ? 'ok' : c.id > open ? 'lock' : ''}">${c.id > open ? '🔒' : c.id}${best > CFG.ROUNDS ? '✓' : ''}</i>`;
-  }).join('');
-  const acct = ACC
-    ? `<div class="acct"><button class="who" id="hTitles" title="계정 · 칭호">👤 <b>${escHtml(ACC.nick)}</b>${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button></div>`
-    : `<div class="acct"><button class="who" id="hTitles" title="계정 · 칭호">👤 게스트${titleTag() || ' <small>☁ 로그인하면 기기를 바꿔도 이어서 할 수 있어요</small>'}</button><button class="lnk" id="hLogin">로그인 · 가입</button></div>`;
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
   const wallet = `<div class="wallet"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * PROF.stones)}% · 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * PROF.stones)}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span></div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
-  showModal('Element Slime Defense', `${notice}${acct}${wallet}${resume}${attCardHtml()}${questCardHtml()}
-    ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
-    <button class="bigbtn intro" id="hIntro"><span class="tag">${introDone()}/${INTRO_STAGES.length}</span><b>🌱 입문 코스</b><span>작은 판에서 합체 · 조합을 연습합니다 · 보상 · 기록에 영향 없음</span></button>
-    <button class="bigbtn ch" id="hChap"><span class="tag">${cleared}/${CHAPTERS.length}</span><b>⚔ 챕터</b><span>고블린 숲부터 고블린 황제의 탑까지 ${CHAPTERS.length}개 챕터 (6~10 고난도)</span><span class="chips">${chips}</span></button>
-    <button class="bigbtn tw" id="hTower"><span class="tag">${towerOpen ? `${PROF.towerBest}F` : '🔒'}</span><b>♾ 무한의 탑</b><span>${towerOpen ? '층마다 강해지는 끝없는 도전 · 💎다이아 · 🔮환생 기록' : `챕터 ${TOWER_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 전체 랭킹 보기</span></button>
-    <button class="bigbtn raidbtn" id="hRaid"><span class="tag">${raidOn ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒'}</span><b>⚔ 보스 레이드</b><span>${raidOn ? `${raidOpen() ? `이번 주 보스 ${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name} · 토 17:00 마감 · 깎은 체력만큼 보상` : '🌙 휴식 중 · 월요일 05:00 시즌 시작'}` : `챕터 ${RAID_UNLOCK_CH} 클리어 시 도전 가능`}</span><span class="gold">🏆 이번 주 순위 보기</span></button>
-    <div class="hrow"><button class="btn mailrow${(PROF.mail || []).length ? ' has' : ''}" id="hMail">📮 우체통${(PROF.mail || []).length ? ` <b class="mbadge">${PROF.mail.length}</b>` : ''}</button><button class="btn" id="hSet">⚙ 설정</button><button class="btn" id="hUpg">⬆ 강화</button><button class="btn" id="hCodex">📚 도감</button><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>`, { noOk: true, full: true });
+  // v2.116.0 🏠 홈 개편(A안): 대표 슬라임 허브 — 버튼 id · 동작은 그대로
+  const who = ACC
+    ? `<button class="who" id="hTitles" title="계정 · 칭호">👤 <b>${escHtml(ACC.nick)}</b>${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button>`
+    : `<button class="who" id="hTitles" title="계정 · 칭호">👤 게스트${titleTag() || ''}</button><button class="lnk" id="hLogin">로그인 · 가입</button>`;
+  const q = questState(PROF, envDay()), canAtt = attClaimable().length, mailN = (PROF.mail || []).length;
+  const tg = PROF.slimeTarget, trN = tg ? (PROF.slimeTr || {})[tg] | 0 : 0, rcp = ensureRecipes() || [];
+  const heroKey = tg || (PROF.deck && PROF.deck[0]) || 'FIRE';
+  const made = new Set(PROF.codex || []), cxAll = CODEX_KEYS(), cxN = [...cxAll].filter(k => made.has(k)).length, cxPct = Math.floor(cxN / Math.max(1, cxAll.size) * 1000) / 10;
+  const nextT = Math.min(100, (Math.floor(cxPct / CODEX_STEP) + 1) * CODEX_STEP), jokeN = JOKES.length, jokeHave = JOKES.filter(j => rcp.includes(j.key)).length;
+  const chNow = CHAPTERS[Math.max(0, Math.min(CHAPTERS.length, open) - 1)];
+  const raidTag = raidOn ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒';
+  showModal('Element Slime Defense', `<div class="hub">
+    <div class="hubtop"><div class="hwho">${who}</div>${wallet}</div>${notice}
+    <div class="hubmid">
+      <div class="hside">
+        <button class="hib" id="hAtt"><span class="ic">📅</span><small>출석</small>${canAtt ? `<i>${canAtt}</i>` : ''}</button>
+        <button class="hib" id="hQBtn"><span class="ic">${CHEST_IMG}</span><small>퀘스트</small>${q.boxes ? `<i>${q.boxes}</i>` : ''}</button>
+        <button class="hib" id="hMail"><span class="ic">📮</span><small>우체통</small>${mailN ? `<i>${mailN}</i>` : ''}</button>
+      </div>
+      <button class="hhero" id="hHero" aria-label="효과 강화 대상 슬라임 선택"><img src="assets/slime_${escHtml(heroKey)}.png" alt="" data-hide-on-error>
+        <span class="plate"><b>${tg ? `${escHtml(traitName(tg))} <em>고유 능력 +${Math.round(SLIME_TR_STEP * 100 * trN)}%</em>` : '효과 강화 대상 없음'}</b><span>${tg ? '🎯 효과 강화 대상 · 누르면 변경' : '🎯 누르면 대상 슬라임을 고를 수 있어요'} · 🌀 메가 Lv${megaUpLv(PROF)}</span></span></button>
+    </div>
+    <button class="hcoll" id="hColl"><div class="r1"><b>🧪 비밀 슬라임 수집</b><span>${jokeHave} / ${jokeN}</span></div><div class="bar"><i style="width:${Math.round(jokeHave / Math.max(1, jokeN) * 100)}%"></i></div><div class="r2"><span>📚 도감 ${cxPct}%</span><span>${cxPct >= 100 ? '도감 완성!' : `${nextT}% 달성 시 📦 박스 ${CODEX_BOX}개`}</span></div></button>
+    ${resume}
+    <div class="hdock">
+      <button class="hcta" id="hChap"><b>▶ 챕터 도전</b><small>${chNow ? `챕터 ${chNow.id} · ${escHtml(chNow.name)}` : ''} · ${cleared}/${CHAPTERS.length} 클리어</small></button>
+      <div class="hgates">
+        <button class="hgate" id="hTower"><span class="ic">♾</span><b>무한의 탑</b><small>${towerOpen ? `${PROF.towerBest}F` : '🔒 챕터 ' + TOWER_UNLOCK_CH}</small></button>
+        <button class="hgate" id="hRaid"><span class="ic">⚔</span><b>보스 레이드</b><small>${raidTag}</small></button>
+        <button class="hgate" id="hIntro"><span class="ic">🌱</span><b>입문 코스</b><small>${introDone()}/${INTRO_STAGES.length}</small></button>
+      </div>
+      <div class="htabs"><button id="hUpg">⬆ 강화</button><button id="hCodex">📚 도감</button><button id="hSet">⚙ 설정</button></div>
+    </div>
+    <div class="hmore">
+      ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
+      ${questCardHtml()}
+      <div class="hrow"><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>
+    </div></div>`, { noOk: true, full: true });
+  $('modal').classList.add('hubmode');   // 홈 전용 배경 (showModal 이 다른 화면을 열 때 지움)
+  $('hQBtn').onclick = () => document.querySelector('.hub .questcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('hHero').onclick = () => { closeModal(); showTargetPicker(showHome); };
+  $('hColl').onclick = () => { closeModal(); showCodex(showHome); };
   $('hAtt').onclick = () => { closeModal(); showAttendance(showHome); };   // v2.108.0
   $('hMail').onclick = () => { closeModal(); showMail(showHome); };
   $('hIntro').onclick = () => { closeModal(); showIntro(); };
