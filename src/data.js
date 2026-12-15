@@ -32,6 +32,8 @@ export const CFG = {
   TRAP_FATIGUE_STEP: 0.005,     // 포획 피로: 매초 최대 체력의 0.5%씩 누적 증가
   MEGA_ROUND: 1,                // 메가 가능 라운드 (v2.20.0: 5 → 1, 챕터 1라운드부터)
   TOWER_GROWTH: 1.14,           // 무한의 탑: 층마다 고블린 체력 x1.14
+  TOWER_GEM_REPEAT_EVERY: 25,   // v2.125.0 이미 도달한 층의 💎: 이 층수마다 1개 (신기록 층은 5층마다 1개 그대로)
+  TOWER_GEM_REPEAT_DAILY: 20,   // v2.125.0 이미 도달한 층에서 받는 💎 하루 한도
   TOWER_STEEP_FROM: 100,        // v2.122.0 100층 이후 더 가파르게: 101층부터 층마다 x1.16
   TOWER_GROWTH_STEEP: 1.16,
   TOWER_ATK_EXP: 0.42,          // v2.42.0 탑 고블린 공격 성장 = 체력 성장^0.42 (기존 0.5 → 50층 이상 슬라임이 한 대에 녹던 문제 완화)
@@ -529,3 +531,12 @@ export const INTRO_STAGES = [
   { n: 3, name: '입문 3 · 메가', pathLabel: '작은 ㄹ자 12칸', path: 'in3', learn: 'Lv5 같은 슬라임 3마리로 메가 슬라임을 만듭니다 · 메가 2마리 (🛒 상점 Lv5 슬라임 무료)', catalysts: 0, deck: ['Fe'], goal: [['mega', 2]],
     goalText: ['🌀 메가 슬라임 2마리'], how: ['<b>🛒 상점</b>을 열어 <b>Lv5 슬라임</b>을 <b>3번</b> 구매합니다 (입문에서는 무료, 같은 슬라임 Fe가 나옵니다). 메가를 한 번 만들 때마다 3마리씩 필요해요.', '<b>[조합]</b> 버튼을 누르고 → Lv5 슬라임 <b>3마리를 차례로 탭</b>해 고른 뒤 → 다시 <b>[조합]</b> 버튼을 누르면 메가가 됩니다.', '메가 슬라임은 <b>3×3 구역</b>을 지키며 훨씬 강합니다. 아래 [추천 조합]의 🌀 버튼으로도 만들 수 있어요.', '메가를 <b>2마리</b> 만들면 클리어! 변신한 메가의 모습을 보여드리고, 클리어 보상으로 <b>히든 슬라임</b>을 드립니다.'], rounds: [[['normal', 8]], [['normal', 8], ['fighter', 4]], [['normal', 8], ['fighter', 6], ['gasmask', 2]]] },
 ].map(c => ({ ...c, id: 0, hpMul: 4, atkMul: 1.6, boost: {}, goldMul: 0, unlockAll: true, color: '#2f3a50', intro: true }));
+
+// v2.125.0 탑 다이아: 5층 돌파마다 💎1은 신기록 층(시작 시점 최고 층 초과)에서만 그대로 · 이미 도달한 층은 25층마다 💎1, 하루 한도까지
+export function towerGemAt(round, best, left) {
+  const r = round | 0, b = Math.max(0, best | 0), l = Math.max(0, left | 0);
+  if (r <= 0 || r % 5 !== 0) return { gem: 0, rep: 0 };
+  if (r > b) return { gem: 1, rep: 0 };
+  if (r % CFG.TOWER_GEM_REPEAT_EVERY === 0 && l > 0) return { gem: 1, rep: 1 };
+  return { gem: 0, rep: 0 };
+}

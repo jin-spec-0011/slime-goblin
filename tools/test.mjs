@@ -1,5 +1,5 @@
 // 핵심 규칙 단위 테스트: node tools/test.mjs
-import { CFG, ROUND_TABLE, GOBLINS, CHAPTERS, FUSIONS, RECIPES, ATTRS, JOKES, ELEMENTS } from '../src/data.js';
+import { towerGemAt, CFG, ROUND_TABLE, GOBLINS, CHAPTERS, FUSIONS, RECIPES, ATTRS, JOKES, ELEMENTS } from '../src/data.js';
 const ELEMENTS_U = ELEMENTS.find(e => e.sym === 'U');
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -453,6 +453,16 @@ for (const c of CHAPTERS) {
       const z = META.newProfile(); z.crystals = 50; const rz = META.doSweep(z, 2, '20000', { cleared: true, rnd: 0.99, est: META.estimateClear(z, 2, META.modsOf(z), null) });
       t('v2.124.1 기록 없는 챕터: 추정 보상 지급 · 챕터가 높을수록 큼 · 보수적(×0.9)', e.est && e.gold > 0 && e.gold < 795 && e5.gold > e.gold && e10.gold > e5.gold && rz.ok && rz.base > 0 && z.crystals === 50 - 20 + rz.crys && !(z.clearRef && z.clearRef[2])); }
     const bad = { clearRef: { 3: [{ g: -5, c: 'x' }], 99: [{ g: 1 }], __proto__x: 1 }, sweep: { d: 5, n: 999 } }; META.sweepProfileClean(bad);
+    { const G = towerGemAt;
+      t('v2.125.0 탑 💎 신기록 층은 5층마다 1개', G(90, 85, 0).gem === 1 && G(90, 85, 0).rep === 0 && G(5, 0, 0).gem === 1 && G(92, 85, 0).gem === 0);
+      t('v2.125.0 탑 💎 이미 도달한 층은 25층마다 1개 · 그 외 0', G(25, 87, 20).gem === 1 && G(25, 87, 20).rep === 1 && G(50, 87, 20).gem === 1 && G(30, 87, 20).gem === 0 && G(85, 87, 20).gem === 0);
+      t('v2.125.0 탑 💎 하루 한도 소진 시 반복분 0 · 신기록은 계속', G(25, 87, 0).gem === 0 && G(90, 87, 0).gem === 1);
+      let used = 0, tot = 0; for (let run = 0; run < 100; run++) for (let f = 5; f <= 85; f += 5) { const r = G(f, 87, 20 - used); tot += r.gem; used += r.rep; }
+      t('v2.125.0 87층 정체 100런 하루 💎20 상한', tot === 20 && used === 20);
+      const q = META.newProfile(); q.towerGem = { d: '100', n: 7 };
+      t('v2.125.0 하루 남은 한도 · 날짜 바뀌면 초기화', META.towerGemLeft(q, '100') === 13 && META.towerGemLeft(q, '101') === 20 && META.towerGemLeft({}, '1') === 20);
+      const bad = { towerGem: { d: 5, n: 99999 } }; META.sweepProfileClean(bad); t('v2.125.0 저장값 정리', bad.towerGem.n === 999);
+    }
     t('v2.124.0 저장값 정리', bad.clearRef['3'][0].g === 0 && !bad.clearRef['99'] && bad.sweep.n === 99); }
   t('적응형: 무한의 탑은 적용 안 함', META.adaptiveDiff(META.planMods(30), 6, null).diffHp === 1);
   const g1 = createGame(95, { chapter: 4, autoField: false }), g2 = createGame(95, { chapter: 4, autoField: false, mods: { diffHp: 2, diffAtk: 1.4, diffGold: 1.4 } });

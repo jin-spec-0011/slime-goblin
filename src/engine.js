@@ -1,5 +1,5 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
-import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
+import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS, towerGemAt } from './data.js';
 import { boostStatus, boostFx, boostHeal } from './slimetrait.js';   // v2.73.0 🎰 슬라임 고유 특성 강화
 
 // 경로는 챕터마다 바뀐다. 다른 모듈이 같은 배열을 참조하므로 내용만 교체한다
@@ -37,6 +37,7 @@ export function createGame(seed = Date.now(), opts = {}) {
   const s = {
     seed, rs: seed | 0, tick: 0, round: tower || 1, phase: 'prep', prepLeft: CFG.FIRST_PREP,
     envBoost: tower ? { ...(ch.boost || {}) } : chapterBoost(ch, opts.now ?? Date.now()), event: null, shop: { cat: 0, repair: 0, slime: 0 }, baseHp: mods.baseHp, catalysts: CFG.CATALYST_START, mods, deck: opts.deck || null, tower: !!tower,
+    gemBest: opts.towerGem ? Math.max(0, opts.towerGem.best | 0) : -1, gemLeft: opts.towerGem ? Math.max(0, opts.towerGem.left | 0) : 0, gemRep: 0,
     gold: 0, crystals: 0, dropAcc: 0, autoRounds: new Set(),
     cells: Array.from({ length: CFG.D }, () => Array.from({ length: CFG.H }, () => Array(CFG.W).fill(null))),
     queue: [], goblins: [], spawnList: [], megas: [], made: {}, nextId: 1, kills: 0, lost: 0,
@@ -1670,7 +1671,14 @@ export function step(s) {
       if (!s.hitRd && al.some(c => c.key === 'TITOOTH')) ctAdd(s, 'toothClean');
       if (al.some(c => c.key === 'LEAK' && c.hp > 0 && c.hp <= c.maxhp * 0.1)) ctAdd(s, 'leakLow'); s.hitRd = false; }
     if (s.tower) {
-      if (s.round % 5 === 0) { s.crystals += 1; say(s, `탑 ${s.round}층 돌파! 원소 결정 +1`); }
+      if (s.round % 5 === 0) {
+        if (s.gemBest < 0) { s.crystals += 1; say(s, `탑 ${s.round}층 돌파! 원소 결정 +1`); }   // 기록 정보 없이 만든 판(시뮬 · 테스트)은 기존 방식
+        else {
+          const r = towerGemAt(s.round, s.gemBest, s.gemLeft - s.gemRep);
+          if (r.gem) { s.crystals += r.gem; s.gemRep += r.rep; say(s, `탑 ${s.round}층 돌파! 원소 결정 +${r.gem}${r.rep ? ' (이미 도달한 층)' : ' (신기록)'}`); }
+          else say(s, `탑 ${s.round}층 돌파!`);
+        }
+      }
     } else if (boss) {
       const c = s.intro ? 0 : s.chapter * (manual ? 1.5 : 1);
       s.crystals += Math.round(c);

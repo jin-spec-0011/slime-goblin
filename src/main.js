@@ -5,7 +5,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
+  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -85,11 +85,15 @@ function commitEarnings(realDt) {
   const g = ui.g, dg = g.gold - ui.commitGold, dc = g.crystals - ui.commitCrys;
   if (dg > 0) { PROF.gold += dg; PROF.totalGold += dg; ui.commitGold = g.gold; ui.sessionGold += dg; }
   if (dc > 0) { PROF.crystals += dc; ui.commitCrys = g.crystals; }
+  if (g.tower && g.gemBest >= 0 && g.gemRep > (ui.commitRep | 0)) {   // v2.125.0 이미 도달한 층 💎 하루 사용량 반영
+    const day = String(envDay()), used = PROF.towerGem && PROF.towerGem.d === day ? PROF.towerGem.n | 0 : 0;
+    PROF.towerGem = { d: day, n: used + g.gemRep - (ui.commitRep | 0) }; ui.commitRep = g.gemRep;
+  }
   if (realDt) ui.sessionSec += realDt / 1000;
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.124.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.125.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1924,7 +1928,7 @@ function showIntroStage(n, onGo) {
 }
 function newIntro(n, retry = false) {
   ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { intro: n, mods: {}, knownJokes: [] });
-  ui.commitGold = 0; ui.commitCrys = 0;
+  ui.commitGold = 0; ui.commitCrys = 0; ui.commitRep = 0;
   resetUi(); applyPlayDefaults(); ui.auto = 0; ui.g.autoMode = false; ui.speed = 1;   // 입문은 직접 조작
   ui.msg = `🌱 ${ui.g.ch.name}: ${ui.g.ch.learn}`; ui.msgAt = performance.now();
   render();
@@ -2769,16 +2773,16 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
     const mods = modsOf(PROF), deck = PROF.deck.slice();
     ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods: { ...mods, pitMega: 0 }, deck, raidScale: raidScale(raid, mods, deck), knownJokes: playRecipes() });
-    ui.commitGold = 0; ui.commitCrys = 0; resetUi(); ui.msg = ''; applyPlayDefaults();
+    ui.commitGold = 0; ui.commitCrys = 0; ui.commitRep = 0; resetUi(); ui.msg = ''; applyPlayDefaults();
     ui.raidPre = true; showShop('⚔ 레이드 시작 전 상점입니다. 필요한 걸 사고 닫으면 <b>5초 뒤</b> 레이드가 시작됩니다.');   // v2.49.0 모든 플레이어: 상점 → 닫으면 5초 카운트
     return;
   }
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
   const diff = tower ? {} : adaptiveDiff(mods, chapter, deck);           // 챕터: 플레이어 전투력에 맞춘 난이도 (탑은 고정)
-  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON, knownJokes: playRecipes() });
+  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON, towerGem: tower ? { best: PROF.towerBest | 0, left: towerGemLeft(PROF, envDay()) } : null, knownJokes: playRecipes() });
   if (tower) ui.g.fragFrom = ui.g.round;
-  ui.commitGold = 0; ui.commitCrys = 0;
+  ui.commitGold = 0; ui.commitCrys = 0; ui.commitRep = 0;
   resetUi(); ui.msg = !tower && chDebuffText(chapter) ? `⚠ 챕터 ${chapter} 디버프: ${chDebuffText(chapter)}` : '';   // v2.37.0 시작 안내 (안내창)
   applyPlayDefaults();   // v2.47.0 기본 배속 · 기본 자동 모드
 }

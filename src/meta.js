@@ -515,6 +515,7 @@ export const BURN_BONUS_PER_FLOOR = BURN_BONUS_EVENT;   // (이전 호환) 이�
 //   버닝 보너스(현재 단계 기준) · 레시피 조각 확률은 실제 클리어처럼 적용. 챕터 기록 · 퀘스트 · 칭호 미션 · 버닝 단계에는 반영하지 않는다.
 export const SWEEP = { perDay: 5, costPer: 10, keep: 3 };
 export const sweepCost = ch => SWEEP.costPer * Math.max(1, Math.min(10, ch | 0));
+export const towerGemLeft = (p, day) => Math.max(0, CFG.TOWER_GEM_REPEAT_DAILY - (p?.towerGem && p.towerGem.d === String(day) ? Math.max(0, p.towerGem.n | 0) : 0));   // v2.125.0
 export const sweepUsed = (p, day) => (p?.sweep && p.sweep.d === String(day) ? Math.max(0, p.sweep.n | 0) : 0);
 export const sweepLeft = (p, day) => Math.max(0, SWEEP.perDay - sweepUsed(p, day));
 // 실제 클리어 때 호출: 판에서 번 골드 · 다이아를 최근 3회까지 보관
@@ -546,6 +547,7 @@ export function sweepProfileClean(p) {
     ref[k] = p.clearRef[k].slice(-SWEEP.keep).map(r => ({ g: Math.max(0, Math.min(1e12, Math.floor(+r?.g || 0))), c: Math.max(0, Math.min(1e6, Math.floor(+r?.c || 0))) }));
   }
   p.clearRef = ref;
+  p.towerGem = p.towerGem && typeof p.towerGem === 'object' ? { d: String(p.towerGem.d || '').slice(0, 12), n: Math.max(0, Math.min(999, Math.floor(+p.towerGem.n || 0))) } : { d: '', n: 0 };
   p.sweep = p.sweep && typeof p.sweep === 'object' ? { d: String(p.sweep.d || '').slice(0, 12), n: Math.max(0, Math.min(99, Math.floor(+p.sweep.n || 0))) } : { d: '', n: 0 };
 }
 // 빠른 클리어 실행. day = envDay 문자열 · cleared = 그 챕터를 클리어한 적이 있는가 · unowned = 아직 없는 비밀 레시피 키 · admin = 운영자(💎 무료 · 횟수 무제한)
