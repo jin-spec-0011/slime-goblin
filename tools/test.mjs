@@ -1295,6 +1295,7 @@ for (const c of CHAPTERS) {
   t('메가 강화: Lv5 이후 5%', Math.abs(M.megaUpRate(p) - 0.05) < 1e-9);
   for (let i = 0; i < 7; i++) M.buyMegaUp(p, 0.99);
   t('메가 강화: 실패마다 +1%p, 최대 10%', p.megaFail === 5 && Math.abs(M.megaUpRate(p) - 0.10) < 1e-9 && p.megaUp === 5);
+  { const z = { crystals: 999, megaUp: 30 }; M.buyMegaUp(z, 0.99); M.buyMegaUp(z, 0.99); t('v2.119.0 메가 강화 Lv30~: 실패 보정 1%p → 0.1%p', z.megaFail === 2 && Math.abs(M.megaUpRate(z) - 0.052) < 1e-9 && M.megaPity(29) === 0.01); for (let i = 0; i < 9; i++) M.buyMegaUp(z, 0.99); t('v2.119.0 Lv30~ 최대 5.5%', Math.abs(M.megaUpRate(z) - 0.055) < 1e-9); }
   t('메가 강화: 성공하면 실패 누적 초기화', M.buyMegaUp(p, 0.05).success && p.megaUp === 6 && p.megaFail === 0);
   t('메가 강화: 레벨당 메가 +5% (칭호 1%와 합산)', (() => { const q = M.newProfile(); q.megaUp = 4; q.emerald = 2; return Math.abs(M.modsOf(q).megaMul - 1.22) < 1e-9; })());
   t('메가 강화: 다이아 부족이면 실패 · 차감 없음', (() => { const q = M.newProfile(); q.crystals = 19; const r = M.buyMegaUp(q, 0); return !r.ok && q.crystals === 19 && !q.megaUp; })());

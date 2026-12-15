@@ -5,7 +5,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, buyMegaUp, setSlimeTarget,
+  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.118.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.119.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -963,7 +963,7 @@ function showUpgrades(tab = 'up', after = null) {
           <li>강화된 효과는 그 슬라임과 그 슬라임의 메가에 적용됩니다. (재료 슬라임에는 적용 안 됨)</li></ul>
           <div class="megaup"><div class="uprow"><span class="ic">🌀</span><span class="tx"><b>메가 강화 Lv${lv}</b><span>메가 공격 · 체력 +${Math.round(megaUpBonus(PROF) * 100)}%${emeraldBonus(PROF) ? ` <small>(👑 칭호 +${Math.round(emeraldBonus(PROF) * 100)}% 별도)</small>` : ''}</span></span>
           <button class="btn ${PROF.crystals < MEGA_UP.cost ? 'cant' : ''}" id="megaUpBtn">💎 ${MEGA_UP.cost}</button></div>
-          <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%)${lv + 1 >= TRAIT_FROM ? ' + 🎰 효과 1종' : ''} · <b>성공률 ${Math.round(rate * 100)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +1%p, 최대 ${Math.round((MEGA_UP.high + MEGA_UP.pity * MEGA_UP.pityMax) * 100)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small>
+          <small>성공 시 Lv${lv + 1} (메가 +${Math.round((megaUpBonus(PROF) + MEGA_UP.step) * 100)}%)${lv + 1 >= TRAIT_FROM ? ' + 🎰 효과 1종' : ''} · <b>성공률 ${+(rate * 100).toFixed(1)}%</b>${hi ? ` · 연속 실패 ${f}회 (실패마다 +${+(megaPity(lv) * 100).toFixed(1)}%p, 최대 ${+((MEGA_UP.high + megaPity(lv) * MEGA_UP.pityMax) * 100).toFixed(1)}%)` : ''} · 실패해도 레벨은 내려가지 않음</small>
           ${lv + 1 >= TRAIT_FROM ? (() => {
             const tg = PROF.slimeTarget, cur = tg ? (PROF.slimeTr || {})[tg] | 0 : 0;
             const step = Math.round(SLIME_TR_STEP * 100);

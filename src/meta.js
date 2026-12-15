@@ -372,13 +372,14 @@ export function sanitizeTitles(p) {
 }
 // v2.42.0 💎 메가 강화: 시도 1회 💎20 · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
 //   성공률: Lv0→1 100% · 1→2 80% · 2→3 60% · 3→4 40% · 4→5 20% · Lv5 이후 5% (실패마다 +1%p, 최대 10%, 성공하면 초기화)
-export const MEGA_UP = { cost: 20, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5 };
+export const MEGA_UP = { cost: 20, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5, pityHiFrom: 30, pityHi: 0.001 };   // v2.119.0 Lv30부터 실패 보정 +0.1%p
+export const megaPity = lv => (lv >= MEGA_UP.pityHiFrom ? MEGA_UP.pityHi : MEGA_UP.pity);
 export const megaUpLv = p => Math.max(0, p?.megaUp | 0);
 export const megaUpBonus = p => MEGA_UP.step * megaUpLv(p);
 export function megaUpRate(p) {
   const lv = megaUpLv(p);
   if (lv < MEGA_UP.rates.length) return MEGA_UP.rates[lv];
-  return MEGA_UP.high + MEGA_UP.pity * Math.min(MEGA_UP.pityMax, Math.max(0, p?.megaFail | 0));
+  return MEGA_UP.high + megaPity(lv) * Math.min(MEGA_UP.pityMax, Math.max(0, p?.megaFail | 0));
 }
 // v2.72.0 메가 특성 6종 → v2.73.0 🎰 슬라임 고유 특성 강화 (src/slimetrait.js)
 //   Lv6부터 강화에 성공할 때마다 전체 슬라임 중 무작위 1종의 고유 능력 +2% (기본 메가 +5%는 그대로)
@@ -410,7 +411,7 @@ export function buyMegaUp(p, rnd = Math.random()) {
       msg: `✨ 메가 강화 성공! Lv${lv} → Lv${lv + 1} (메가 +${Math.round(before * 100)}% → +${Math.round(megaUpBonus(p) * 100)}%)${trait ? ` · 🎰 ${trait.name} ${trait.effect} +2% (누적 +${trait.pct}%)` : ''}` };
   }
   if (lv >= MEGA_UP.rates.length) p.megaFail = Math.min(MEGA_UP.pityMax, (p.megaFail | 0) + 1);
-  return { ok: true, success: false, rate, msg: `💥 메가 강화 실패 (Lv${lv} 유지 · 다음 성공률 ${Math.round(megaUpRate(p) * 100)}%)` };
+  return { ok: true, success: false, rate, msg: `💥 메가 강화 실패 (Lv${lv} 유지 · 다음 성공률 ${+(megaUpRate(p) * 100).toFixed(1)}%)` };
 }
 // v2.43.0 🫧 겹치기 이용권: 💎price로 minutes분 동안 '겹치기 전용 자동' 사용 (남은 시간에 이어서 연장)
 //   운영자 페이지 config/mergePass = { price, minutes } 로 변경 (없거나 잘못되면 기본값)
