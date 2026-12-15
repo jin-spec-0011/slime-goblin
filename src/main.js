@@ -5,7 +5,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, sweepCost, sweepLeft, sweepExpect, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
+  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -89,7 +89,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.124.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.124.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1963,19 +1963,19 @@ function showChapterSelect() {
 // v2.124.0 ⚡ 빠른 클리어: 확인 창(예상 보상) → 결과 창
 function sweepCleared(ch) { return +(lsGet(lsBest(ch)) || 0) > CFG.ROUNDS; }
 function showSweepConfirm(ch) {
-  const c = CHAPTERS[ch - 1], adm = isAdminNow(), ex = sweepExpect(PROF, ch), cost = adm ? 0 : sweepCost(ch), left = adm ? SWEEP.perDay : sweepLeft(PROF, envDay());
+  const c = CHAPTERS[ch - 1], adm = isAdminNow(), ex = sweepExpect(PROF, ch) || estimateClear(PROF, ch, modsOf(PROF), PROF.deck), cost = adm ? 0 : sweepCost(ch), left = adm ? SWEEP.perDay : sweepLeft(PROF, envDay());
   const bonus = burnBonus(PROF.towerBest, burnLevel(PROF), ch);
-  const why = !ex ? '이 챕터를 직접 한 번 더 클리어하면 보상 기록이 저장되어 사용할 수 있습니다.' : left <= 0 ? `오늘 ${SWEEP.perDay}회를 모두 사용했습니다. (매일 08:00 초기화)` : PROF.crystals < cost ? `다이아가 부족합니다. (💎${cost} 필요 · 보유 💎${fmt(PROF.crystals)})` : '';
+  const why = left <= 0 ? `오늘 ${SWEEP.perDay}회를 모두 사용했습니다. (매일 08:00 초기화)` : PROF.crystals < cost ? `다이아가 부족합니다. (💎${cost} 필요 · 보유 💎${fmt(PROF.crystals)})` : '';
   showModal('⚡ 빠른 클리어', `<p>챕터 ${ch} <b>${escHtml(c.name)}</b>을(를) 바로 클리어합니다.</p>
     <div class="rw-card">
       <div class="rw-tile"><div class="rw-ic">💰</div><b>${ex ? fmt(ex.gold + bonus) : '-'}</b><small>${ex ? `예상 골드${bonus ? ` (🔥 ${fmt(bonus)} 포함)` : ''}` : '골드'}</small></div>
       <div class="rw-tile ${ex && ex.crys ? '' : 'none'}"><div class="rw-ic">💎</div><b>${ex ? ex.crys : '-'}</b><small>예상 다이아</small></div>
       <div class="rw-tile"><div class="rw-ic">📜</div><b>${Math.round(recipeDropRate(ch) * 100)}%</b><small>레시피 조각 확률</small></div></div>
-    <p style="color:var(--sub);font-size:12px">비용 <b>💎${cost}</b> · 오늘 남은 횟수 <b>${left}/${SWEEP.perDay}</b>${ex ? ` · 최근 ${ex.n}회 클리어 평균 기준` : ''}<br>퀘스트 · 칭호 미션 · 기록 · 버닝 단계에는 반영되지 않습니다.</p>${why ? `<p class="err">${why}</p>` : ''}`,
+    <p style="color:var(--sub);font-size:12px">비용 <b>💎${cost}</b> · 오늘 남은 횟수 <b>${left}/${SWEEP.perDay}</b>${ex.est ? ' · 클리어 기록이 없어 <b>추정 보상</b>(보수적)' : ` · 최근 ${ex.n}회 클리어 평균 기준`}<br>퀘스트 · 칭호 미션 · 기록 · 버닝 단계에는 반영되지 않습니다.</p>${why ? `<p class="err">${why}</p>` : ''}`,
     { okText: `⚡ 💎${cost} 사용`, onOk: () => runSweep(ch), altText: '취소', onAlt: showChapterSelect, ...(why ? { noOk: true } : {}) });
 }
 function runSweep(ch) {
-  const r = doSweep(PROF, ch, String(envDay()), { cleared: sweepCleared(ch), unowned: JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)), admin: isAdminNow() });
+  const r = doSweep(PROF, ch, String(envDay()), { cleared: sweepCleared(ch), unowned: JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)), admin: isAdminNow(), est: estimateClear(PROF, ch, modsOf(PROF), PROF.deck) });
   if (!r.ok) { showModal('⚡ 빠른 클리어', `<p class="err">${escHtml(r.msg)}</p>`, { okText: '확인', onOk: showChapterSelect }); return; }
   saveProf(true); pushStats(true); sfx('win');
   const rj = r.rd.key ? JOKES.find(j => j.key === r.rd.key) : null;

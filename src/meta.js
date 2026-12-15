@@ -1,6 +1,6 @@
 // 성장(메타) 시스템: 재화·강화·연구·덱·무한의 탑·환생·오프라인 보상
 // DOM 의존 없음 (Node 시뮬레이터·테스트에서도 사용). 저장은 호출측이 storage 객체로 넘긴다.
-import { CFG, ELEMENTS, ATTRS } from './data.js';
+import { CFG, ELEMENTS, ATTRS, CHAPTERS } from './data.js';
 import { RANDOM_TITLES } from './titles.js';
 import { HOW, MISSIONS, sanitizeSt } from './titlemissions.js';
 import { rollSlimeTrait, applySlimeTrait, sanitizeSlimeTarget, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor } from './slimetrait.js';
@@ -530,6 +530,15 @@ export function sweepExpect(p, ch) {
   const n = arr.length, g = arr.reduce((a, r) => a + (+r.g || 0), 0) / n, c = arr.reduce((a, r) => a + (+r.c || 0), 0) / n;
   return { gold: Math.floor(g), crys: Math.floor(c), n };
 }
+// 기록이 없는 챕터(이 기능 이전에 클리어)용 보수적 추정 보상: 시뮬레이션(강화 60 · 자동 모드)의 챕터별 평균 골드 · 다이아 × 내 골드 배율 · 버닝 · 적응형 골드 × 0.9
+const CLEAR_BASE = { 1: [795, 2.1], 2: [1373, 3.4], 3: [1927, 4.5], 4: [2723, 5.1], 5: [4175, 6.4] };
+export function estimateClear(p, ch, mods, deck) {
+  ch = Math.max(1, Math.min(10, Math.floor(+ch) || 1));
+  const gm = CHAPTERS[ch - 1]?.goldMul || 1, b = CLEAR_BASE[ch] || [928 * gm, 6.4 * Math.sqrt(gm / 4.5)];
+  const diff = ch <= 5 ? adaptiveDiff(mods, ch, deck).diffGold : 1;
+  const gold = b[0] * (mods.goldMul || 1) * diff * (BURN_MULS[burnLevel(p)] || 1) * 0.9;
+  return { gold: Math.max(0, Math.floor(gold)), crys: Math.max(0, Math.floor(b[1] * 0.9)), n: 0, est: true };
+}
 export function sweepProfileClean(p) {
   const ref = {};
   if (p.clearRef && typeof p.clearRef === 'object' && !Array.isArray(p.clearRef)) for (const k of Object.keys(p.clearRef)) {
@@ -540,10 +549,10 @@ export function sweepProfileClean(p) {
   p.sweep = p.sweep && typeof p.sweep === 'object' ? { d: String(p.sweep.d || '').slice(0, 12), n: Math.max(0, Math.min(99, Math.floor(+p.sweep.n || 0))) } : { d: '', n: 0 };
 }
 // 빠른 클리어 실행. day = envDay 문자열 · cleared = 그 챕터를 클리어한 적이 있는가 · unowned = 아직 없는 비밀 레시피 키 · admin = 운영자(💎 무료 · 횟수 무제한)
-export function doSweep(p, ch, day, { cleared = false, unowned = [], rnd = Math.random(), rnd2 = Math.random(), admin = false, now = Date.now() } = {}) {
+export function doSweep(p, ch, day, { cleared = false, unowned = [], rnd = Math.random(), rnd2 = Math.random(), admin = false, now = Date.now(), est = null } = {}) {
   ch = Math.floor(+ch); if (!(ch >= 1 && ch <= 10)) return { ok: false, msg: '알 수 없는 챕터입니다.' };
   if (!cleared) return { ok: false, msg: '클리어한 챕터만 빠른 클리어를 할 수 있습니다.' };
-  const ex = sweepExpect(p, ch); if (!ex) return { ok: false, msg: '이 챕터를 직접 한 번 더 클리어하면 보상 기록이 저장되어 빠른 클리어를 쓸 수 있습니다.' };
+  const ex = sweepExpect(p, ch) || est; if (!ex) return { ok: false, msg: '보상 기록이 없어 빠른 클리어를 쓸 수 없습니다.' };
   if (!admin && sweepLeft(p, day) <= 0) return { ok: false, msg: `오늘 빠른 클리어를 모두 사용했습니다. (하루 ${SWEEP.perDay}회)` };
   const cost = admin ? 0 : sweepCost(ch);
   if ((p.crystals | 0) < cost) return { ok: false, msg: `다이아가 부족합니다 (💎${cost} 필요)` };
