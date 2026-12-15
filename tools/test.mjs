@@ -1138,7 +1138,15 @@ for (const c of CHAPTERS) {
         TM.mergeCombat(z, { ct: { decayBurst: 25, decayMax: 3 } }); TM.recordWin(z, [[[{ key: 'RAIL' }, { key: 'RAIL' }, { key: 'RAIL' }], [{ key: 'LEAK' }, { key: 'LEAK' }, { key: 'LEAK' }]]], 1, 20);
         t('v2.115.2 붕괴 20회↑ 판 · 일렬 RAIL 3 · 누전 3 · 거점 10% 이하', z.st.ct.decay20 === 1 && z.st.ct.decayMax === 3 && z.st.winRail3 === 1 && z.st.winLeak3 === 1 && z.st.winLow === 1 && z.st.winDef0 === 0); }
       TM.mergeCombat(w, { ct: { powder3: 3, healTooth: 500, hack: 9 }, kk: { R_TIPAN: 2 } });
-      t('v2.115.0 효과 카운터 저장: 허용 이름만 · 슬라임 반사 처치', w.st.ct.powder3 === 3 && w.st.ct.healTooth === 500 && !('hack' in w.st.ct) && w.st.kk.R_TIPAN === 2 && TM.statValue(w, 'ct.powder3') === 3 && TM.MISSIONS.r29 && Object.keys(TM.MISSIONS).length === 80);
+      t('v2.115.0 효과 카운터 저장: 허용 이름만 · 슬라임 반사 처치', w.st.ct.powder3 === 3 && w.st.ct.healTooth === 500 && !('hack' in w.st.ct) && w.st.kk.R_TIPAN === 2 && TM.statValue(w, 'ct.powder3') === 3 && TM.MISSIONS.r29 && Object.keys(TM.MISSIONS).length === 85);
+      { const u = {}; TM.recordBoxes(u, 1, { day: '20000', kinds: [{ kind: 'gold', w: 3 }] }); TM.recordBoxes(u, 1, { day: '20001', kinds: [{ kind: 'gold', w: 3 }] }); TM.recordBoxes(u, 1, { day: '20001', kinds: [{ kind: 'gold', w: 3 }] }); TM.recordBoxes(u, 1, { day: '20003', kinds: [{ kind: 'gold', w: 3 }] });
+        t('v2.118.0 r22 희귀 보상 연속 일수: 같은 날 중복 제외 · 하루 건너뛰면 초기화', u.st.rareDaysBest === 2 && u.st.rareDays === 1);
+        const v = {}; TM.recordTry(v, false, 5); TM.recordTry(v, false, 5); TM.recordTry(v, false, 5); TM.recordTry(v, true, 5); TM.recordTry(v, false, 5); TM.recordTry(v, false, 5); TM.recordTry(v, false, 9); TM.recordTry(v, false, 9); TM.recordTry(v, false, 9); TM.recordTry(v, true, 5);
+        t('v2.118.0 r68 3연패 후 같은 덱 승리만 인정', v.st.revenge === 1 && v.st.lossRun === 0);
+        const c1 = { key: 'COIN', attrs: ['x'] }, w = {}; TM.recordWin(w, [[[c1, c1]]], 5, 20, 5);
+        const f1 = { key: 'FIRE', attrs: ['fire'] }, f2 = { key: 'H', attrs: ['fire'] }, f3 = { key: 'O', attrs: ['wind'] }, x = {}, y = {};
+        TM.recordWin(x, [[[f1, f2]]], 5, 20, 5); TM.recordWin(y, [[[f1, f3]]], 5, 20, 5);
+        t('v2.118.0 r24 COIN만 · r69 챕터5 단일 속성', w.st.winCoinOnly === 1 && w.st.winMono5 === 1 && x.st.winMono5 === 1 && y.st.winMono5 === 0 && !x.st.winCoinOnly && TM.MISSIONS.r92 && TM.MISSIONS.r68); }
       const mk = (key, kind = 'joke') => ({ key, kind }), grid = [[[mk('ALCH'), mk('ALCH'), mk('ALCH'), mk('COIN'), mk('LEAK'), mk('TITOOTH'), mk('PASTE'), mk('RAGE'), mk('RARE')]]];
       TM.recordWin(w, grid, 1); t('v2.114.0 클리어 기록: 연금 3 · COIN+연금+누전 · 서로 다른 족보 6 · 치과 · 거점 1', w.st.winAlch3 === 1 && w.st.winTrio === 1 && w.st.winJoke6 === 1 && w.st.winDent === 1 && w.st.winEdge === 1 && w.st.winCoin4 === 0); }
     t('v2.113.0 칭호 st 정리: 음수 · 쓰레기값 보정', TM.sanitizeSt({ boxes: -5, boxGold: 'x', day: { d: 'a', n: 3 } }).boxes === 0 && TM.sanitizeSt(null).day.n === 0); }

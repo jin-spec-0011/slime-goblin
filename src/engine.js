@@ -1227,6 +1227,7 @@ function stompBy(s, g, x, y) {
 
 const hitsOf = (s, fx) => (fx.hits || 1) * (s.ult?.t?.haste > 0 ? ULT_CFG.hasteMul : 1);   // v2.82.0 가속 필살기
 // v2.64.0 티타늄 방어 효과: 슬라임이 받는 피해 (무적 · 회피 · 피해 감소 · 반사). 0 = 막음
+const fieldHasBoth = (s, a, b) => { let ha = false, hb = false; for (const sl of s.cells.flat(2)) { if (!sl) continue; if (sl.key === a) ha = true; else if (sl.key === b) hb = true; } return ha && hb; };
 function hitSlime(s, g, t, raw, ranged = false) {
   const f = t.fx || {};
   if (f.invuln && s.tick % f.invuln.every < f.invuln.dur) { s.fx.push({ k: 'block', idx: g.idx }); if (t.key === 'TINCAN' && isBossGob(s, g)) ctAdd(s, 'canBoss'); return 0; }
@@ -1234,6 +1235,7 @@ function hitSlime(s, g, t, raw, ranged = false) {
   const th = (ranged && f.thornsRanged) || f.thorns;
   if (th && !g.dead) {
     if (t.key === 'TIFOIL' && ranged && f.thornsRanged) ctAdd(s, 'foilRanged');
+    if ((t.key === 'TIFOIL' || t.key === 'TIPAN') && fieldHasBoth(s, 'TIFOIL', 'TIPAN')) ctAdd(s, 'reflectBoth');
     const prev = s.atkBy; s.atkBy = typeof t.key === 'string' && /^[\w+-]{1,14}$/.test(t.key) ? 'R_' + t.key : null;   // 반사로 잡은 적은 R_키 로 기록
     hurt(s, g, raw * th); s.atkBy = prev;
   }

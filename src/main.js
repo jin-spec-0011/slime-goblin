@@ -1,5 +1,5 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
-import { MISSIONS, HOW, statValue, missionLv, recordBoxes, isSecretHidden, mergeCombat, recordWin, checkTitleMissions, sanitizeSt } from './titlemissions.js';
+import { MISSIONS, HOW, statValue, missionLv, recordBoxes, isSecretHidden, mergeCombat, recordWin, recordTry, checkTitleMissions, sanitizeSt } from './titlemissions.js';
 import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.117.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.118.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2473,7 +2473,7 @@ function checkEnd() {
     ui.endShown = true;
     if (g.intro) { sfx(g.phase === 'won' ? 'win' : 'lose'); if (g.phase === 'won' && g.ch.goal[0][0] === 'mega') { ui.msg = '🌀 메가 슬라임으로 변신했어요!'; ui.msgAt = performance.now(); setTimeout(() => introEnd(g), 2200); } else introEnd(g); return; }   // v2.95.0 메가 단계: 변신한 모습을 잠깐 보여준 뒤 클리어   // v2.83.0 입문: 저장 · 통계 · 기록을 건드리지 않음 (일시정지 저장본도 그대로)
     tallyUse(PROF, g.made);   // v2.98.0 이 판에서 만든 슬라임 집계 (입문 판은 위에서 이미 반환)
-    try { mergeCombat(PROF, g.cs); if (g.phase === 'won' && !g.tower && !g.raid) recordWin(PROF, g.cells, g.baseHp, g.mods?.baseHp || 0); } catch { /* 기록 실패는 무시 */ }   // v2.114.0 칭호 미션
+    try { mergeCombat(PROF, g.cs); if (g.phase === 'won' && !g.tower && !g.raid) { recordWin(PROF, g.cells, g.baseHp, g.mods?.baseHp || 0, g.chapter | 0); } if (!g.tower && !g.raid && !g.intro) recordTry(PROF, g.phase === 'won', [...(g.deck || [])].sort().join(',').split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1000000007, 7)); } catch { /* 기록 실패는 무시 */ }   // v2.114.0 칭호 미션
     commitEarnings(0); saveProf(true); pushStats(); clearSave();
     sfx(g.phase === 'won' ? 'win' : 'lose');
     if (g.raid) { raidEnd(g); return; }                 // v2.31.0 보스 레이드 결과

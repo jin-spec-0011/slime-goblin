@@ -128,6 +128,8 @@ export const MISSIONS = {
   r16: M('ct.coin4', [30, 60, 90]), r99: M('randomTotal', [1000, 2000, 3000]), r34: M('ct.rageMax', [20, 40, 60]), r35: M('ct.rail4', [50, 100, 150]),
   r78: M('ct.panBurn', [100, 200, 300]), r32: M('ct.decayMax', [30, 60, 90]), r43: M('ct.decay20', [1, 3, 5], '판'), r38: M('ct.alchGold', [10000, 30000, 60000], '골드'),
   r57: M('ct.few2', [10, 20, 30]), r31: M('ct.toothClean', [10, 20, 30]), r48: M('ct.leakLow', [5, 10, 15]), r55: M('st.raid3', [1, 3, 5]),
+  // v2.118.0 5차
+  r22: M('st.rareDaysBest', [7, 14, 21], '일'), r24: M('st.winCoinOnly', FIRST), r68: M('st.revenge', [1, 3, 5]), r69: M('st.winMono5', FIRST), r92: M('ct.reflectBoth', [100, 200, 300]),
   r52: M('st.winLow', [1, 3, 5]), r64: M('st.winDef0', [1, 3, 5]), r91: M('st.winLeak3', [1, 5, 10]), r93: M('st.winRail3', [1, 5, 10]),
   r28: M('use.ALCH', [30, 60, 90]), r41: M('use.POWDER', [50, 100, 150]), r44: M('use.RAIL', [30, 60, 90]),
   r81: M('use.PASTE', [33, 66, 99]), r83: M('use.CLCL', [30, 60, 90]), r76: M('use.LEAK', [50, 100, 150]),
@@ -140,10 +142,11 @@ export const CYCLE_TITLES = ['ch10', 't50', 't100'];
 export const ST_KEYS = ['boxes', 'boxBulk', 'boxGold', 'boxRp', 'boxLeg', 'qBox', 'boxDayBest',
   'legMax', 'rareRun', 'rareRunBest', 'dry', 'dryBest', 'goldRun', 'goldRunBest', 'kGold', 'kFrag', 'kRp', 'kDia', 'boxNight', 'bulk10',
   'winAlch3', 'winTrio', 'winJoke6', 'winCoin4', 'winDent', 'winEdge',
-  'norm', 'norm10', 'bulkRare', 'boxWatch', 'raid3', 'winLow', 'winDef0', 'winLeak3', 'winRail3'];
+  'norm', 'norm10', 'bulkRare', 'boxWatch', 'raid3', 'winLow', 'winDef0', 'winLeak3', 'winRail3',
+  'rareDayLast', 'rareDays', 'rareDaysBest', 'winCoinOnly', 'winMono5', 'lossRun', 'lossSig', 'revenge'];
 const MAP_KEYS = ['kk', 'ek', 'gk', 'ct'], MAP_MAX = 80;
 const CT_KEYS = new Set(['lastCell', 'powder3', 'exec', 'stop', 'leakSelf', 'canBoss', 'foilRanged', 'unseal', 'unsealOnsen', 'unsealPaste', 'flash5', 'healTooth',
-  'coinRoll', 'coin4', 'rageMax', 'rail4', 'panBurn', 'decayMax', 'decay20', 'alchGold', 'few2', 'toothClean', 'leakLow']);
+  'coinRoll', 'coin4', 'rageMax', 'rail4', 'panBurn', 'decayMax', 'decay20', 'alchGold', 'few2', 'toothClean', 'leakLow', 'reflectBoth']);
 const KILL_KEYS = new Set(['RAGE', 'LEAK', 'ALCH', 'RARE', 'GLOW', 'SS', 'R_TIPAN']);   // 미션에 쓰는 슬라임만 저장 (저장 용량 절약)
 const cleanMap = m => { const o = {}; if (m && typeof m === 'object' && !Array.isArray(m)) for (const [k, v] of Object.entries(m)) { const n = Math.floor(+v); if (/^[\w+-]{1,16}$/.test(k) && n > 0 && Object.keys(o).length < MAP_MAX) o[k] = Math.min(1e9, n); } return o; };
 export function sanitizeSt(st) {
@@ -172,6 +175,9 @@ export function recordBoxes(p, n, { day = '', bulk = false, gold = 0, rp = 0, le
   }
   if (kinds.length >= 10 && kinds.filter(r => r.w <= 5).length * 2 >= kinds.length) s.bulkRare += 1;
   if (hour >= 0 && hour < 2) s.boxNight += n;
+  // 5차: 희귀 이상 보상을 받은 날이 연속 며칠인지 (envDay 기준)
+  const dn = Math.floor(+day);
+  if (dn > 0 && kinds.some(r => r.w <= 5) && s.rareDayLast !== dn) { s.rareDays = s.rareDayLast === dn - 1 ? s.rareDays + 1 : 1; s.rareDayLast = dn; s.rareDaysBest = Math.max(s.rareDaysBest, s.rareDays); }
   if (bulk && pre >= 10) s.bulk10 += 1;
 }
 // 판 끝에 슬라임별 처치 기록(g.cs)을 합산
@@ -181,8 +187,15 @@ export function mergeCombat(p, cs) {
   cs = { ...cs, ct: { ...(cs.ct || {}), decay20: (cs.ct && cs.ct.decayBurst >= 20) ? 1 : 0 } };   // 한 판에 붕괴 폭발 20회 이상
   for (const k of MAP_KEYS) { const add = cleanMap(cs[k]); for (const key of Object.keys(add)) if (!(k === 'ct' ? CT_KEYS : KILL_KEYS).has(key)) delete add[key]; for (const [key, v] of Object.entries(add)) { if (!(key in p.st[k]) && Object.keys(p.st[k]).length >= MAP_MAX) continue; p.st[k][key] = Math.min(1e9, (p.st[k][key] || 0) + v); } }
 }
+// 챕터 도전 결과 기록 (연패 → 같은 덱으로 재도전 승리). sig = 덱 구성 해시
+export function recordTry(p, won, sig = 0) {
+  p.st = sanitizeSt(p.st); const s = p.st, h = Math.floor(+sig) || 0;
+  if (!won) { if (s.lossSig === h && s.lossRun > 0) s.lossRun++; else { s.lossSig = h; s.lossRun = 1; } return; }
+  if (s.lossRun >= 3 && s.lossSig === h) s.revenge++;
+  s.lossRun = 0; s.lossSig = 0;
+}
 // 챕터 클리어 시 필드 구성 기록: cells = 3차원 배열(g.cells), baseHp = 남은 거점 체력
-export function recordWin(p, cells, baseHp, baseMax = 0) {
+export function recordWin(p, cells, baseHp, baseMax = 0, chapter = 0) {
   p.st = sanitizeSt(p.st); const s = p.st, cnt = {}, jokes = new Set();
   for (const f of cells || []) for (const row of f || []) for (const c of row || []) if (c && c.key) { cnt[c.key] = (cnt[c.key] || 0) + 1; if (c.kind === 'joke') jokes.add(c.key); }
   if ((cnt.ALCH | 0) >= 3) s.winAlch3++;
@@ -194,6 +207,8 @@ export function recordWin(p, cells, baseHp, baseMax = 0) {
   if (baseHp > 0 && baseMax > 0 && baseHp <= baseMax * 0.1) s.winLow++;
   const keys = Object.keys(cnt); if (keys.length && keys.every(k => k === 'SONIC' || k === 'LEAK' || k === 'RAGE')) s.winDef0++;
   if ((cnt.LEAK | 0) >= 3) s.winLeak3++;
+  if (keys.length && keys.every(k => k === 'COIN')) s.winCoinOnly++;
+  if (chapter === 5) { const at = new Set(); let multi = false, any = false; for (const f of cells || []) for (const row of f || []) for (const c of row || []) if (c && c.key) { any = true; if ((c.attrs || []).length !== 1) multi = true; else at.add(c.attrs[0]); } if (any && !multi && at.size === 1) s.winMono5++; }
   for (const f of cells || []) for (const row of f || []) for (let x = 0; x + 2 < (row || []).length; x++) if (row[x]?.key === 'RAIL' && row[x + 1]?.key === 'RAIL' && row[x + 2]?.key === 'RAIL') { s.winRail3++; return; }
 }
 export function statValue(p, stat, ctx = {}) {
