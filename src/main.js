@@ -89,7 +89,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.121.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.121.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2621,7 +2621,7 @@ function renderTut() {
     b.innerHTML = mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
       : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`;
     b.onclick = () => {
-      if (ui.auto && ui.autoCfg.combo) { ui.msg = '자동 조합 중에는 추천 조합을 쓸 수 없습니다. (🤖 자동 설정에서 조합을 끄면 가능)'; render(); return; }
+      // v2.121.1 자동·조합 중에도 추천 조합을 직접 누를 수 있다 (엔진은 한 틱씩 동기 처리라 충돌 없음)
       ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
       const r = mega ? makeMega(ui.g, c.list) : combine(ui.g, c.list); flash(r);
       if (r.ok && r.joke) discoverJoke(r.joke);
