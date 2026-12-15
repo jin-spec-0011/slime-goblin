@@ -118,6 +118,11 @@ export const MISSIONS = {
   r33: M('ek.RARE', [50, 100, 150], '마리'), r36: M('gk.GLOW', [30, 60, 90], '마리'), r40: M('kk.SS', [30, 60, 90], '마리'),
   r47: M('st.winAlch3', FIRST), r54: M('st.winTrio', FIRST), r59: M('st.winJoke6', FIRST), r88: M('st.winCoin4', FIRST),
   r79: M('st.winDent', [10, 20, 30]), r53: M('st.winEdge', [1, 3, 5]),
+  // v2.114.1 3차: 전투 중 효과 발동 카운터
+  r29: M('ct.powder3', [50, 100, 150]), r61: M('ct.exec', [100, 200, 300]), r67: M('ct.stop', [50, 100, 150]), r51: M('ct.leakSelf', [10000, 30000, 60000], '피해'),
+  r56: M('ct.canBoss', [20, 40, 60]), r45: M('ct.foilRanged', [30, 60, 90]), r26: M('ct.unsealOnsen', [30, 60, 90]), r37: M('ct.unsealPaste', [40, 80, 120]),
+  r42: M('ct.unseal', [100, 200, 300]), r39: M('ct.flash5', [20, 40, 60]), r46: M('ct.healTooth', [50000, 100000, 150000], '회복'),
+  r71: M('ct.lastCell', [10, 20, 30]), r30: M('kk.R_TIPAN', [50, 100, 150], '마리'),
   r28: M('use.ALCH', [30, 60, 90]), r41: M('use.POWDER', [50, 100, 150]), r44: M('use.RAIL', [30, 60, 90]),
   r81: M('use.PASTE', [33, 66, 99]), r83: M('use.CLCL', [30, 60, 90]), r76: M('use.LEAK', [50, 100, 150]),
   r77: M('use.ALCH', FIRST), r80: M('use.GLOW', FIRST), r84: M('use.POWDER', FIRST), r85: M('use.ONSEN', FIRST), r89: M('use.RARE', FIRST),
@@ -129,8 +134,9 @@ export const CYCLE_TITLES = ['ch10', 't50', 't100'];
 export const ST_KEYS = ['boxes', 'boxBulk', 'boxGold', 'boxRp', 'boxLeg', 'qBox', 'boxDayBest',
   'legMax', 'rareRun', 'rareRunBest', 'dry', 'dryBest', 'goldRun', 'goldRunBest', 'kGold', 'kFrag', 'kRp', 'kDia', 'boxNight', 'bulk10',
   'winAlch3', 'winTrio', 'winJoke6', 'winCoin4', 'winDent', 'winEdge'];
-const MAP_KEYS = ['kk', 'ek', 'gk'], MAP_MAX = 80;
-const KILL_KEYS = new Set(['RAGE', 'LEAK', 'ALCH', 'RARE', 'GLOW', 'SS']);   // 미션에 쓰는 슬라임만 저장 (저장 용량 절약)
+const MAP_KEYS = ['kk', 'ek', 'gk', 'ct'], MAP_MAX = 80;
+const CT_KEYS = new Set(['lastCell', 'powder3', 'exec', 'stop', 'leakSelf', 'canBoss', 'foilRanged', 'unseal', 'unsealOnsen', 'unsealPaste', 'flash5', 'healTooth']);
+const KILL_KEYS = new Set(['RAGE', 'LEAK', 'ALCH', 'RARE', 'GLOW', 'SS', 'R_TIPAN']);   // 미션에 쓰는 슬라임만 저장 (저장 용량 절약)
 const cleanMap = m => { const o = {}; if (m && typeof m === 'object' && !Array.isArray(m)) for (const [k, v] of Object.entries(m)) { const n = Math.floor(+v); if (/^[\w+-]{1,16}$/.test(k) && n > 0 && Object.keys(o).length < MAP_MAX) o[k] = Math.min(1e9, n); } return o; };
 export function sanitizeSt(st) {
   const o = {}; if (st && typeof st === 'object') for (const k of ST_KEYS) o[k] = Math.max(0, Math.min(1e12, Math.floor(+st[k] || 0)));
@@ -162,7 +168,7 @@ export function recordBoxes(p, n, { day = '', bulk = false, gold = 0, rp = 0, le
 export function mergeCombat(p, cs) {
   if (!cs || typeof cs !== 'object') return;
   p.st = sanitizeSt(p.st);
-  for (const k of MAP_KEYS) { const add = cleanMap(cs[k]); for (const key of Object.keys(add)) if (!KILL_KEYS.has(key)) delete add[key]; for (const [key, v] of Object.entries(add)) { if (!(key in p.st[k]) && Object.keys(p.st[k]).length >= MAP_MAX) continue; p.st[k][key] = Math.min(1e9, (p.st[k][key] || 0) + v); } }
+  for (const k of MAP_KEYS) { const add = cleanMap(cs[k]); for (const key of Object.keys(add)) if (!(k === 'ct' ? CT_KEYS : KILL_KEYS).has(key)) delete add[key]; for (const [key, v] of Object.entries(add)) { if (!(key in p.st[k]) && Object.keys(p.st[k]).length >= MAP_MAX) continue; p.st[k][key] = Math.min(1e9, (p.st[k][key] || 0) + v); } }
 }
 // 챕터 클리어 시 필드 구성 기록: cells = 3차원 배열(g.cells), baseHp = 남은 거점 체력
 export function recordWin(p, cells, baseHp) {
@@ -177,7 +183,7 @@ export function recordWin(p, cells, baseHp) {
 }
 export function statValue(p, stat, ctx = {}) {
   if (stat.startsWith('st.')) return (sanitizeSt(p.st)[stat.slice(3)]) | 0;
-  if (/^(kk|ek|gk)\./.test(stat)) return (sanitizeSt(p.st)[stat.slice(0, 2)][stat.slice(3)]) | 0;
+  if (/^(kk|ek|gk|ct)\./.test(stat)) return (sanitizeSt(p.st)[stat.slice(0, 2)][stat.slice(3)]) | 0;
   if (stat.startsWith('use.')) return (p.use && p.use[stat.slice(4)]) | 0;
   switch (stat) {
     case 'kindMin': { const t = sanitizeSt(p.st); return Math.min(t.kGold, t.kFrag, t.kRp, t.kDia); }

@@ -1131,6 +1131,8 @@ for (const c of CHAPTERS) {
       t('v2.114.0 박스 연속 기록: 골드 연속 · 희귀 연속 · 미출현 · 심야 · 12개 일괄', w.st.goldRunBest === 2 && w.st.rareRunBest === 3 && w.st.dryBest === 2 && w.st.boxNight === 5 && w.st.bulk10 === 1 && w.st.legMax === 2 && w.st.kGold === 2 && w.st.kDia === 2 && w.st.kFrag === 1);
       TM.mergeCombat(w, { kk: { RAGE: 4, C: 9, 'bad key!': 3 }, ek: { RARE: 2 }, gk: { GLOW: 1 } }); TM.mergeCombat(w, { kk: { RAGE: 1 } });
       t('v2.114.0 처치 기록: 미션 슬라임만 저장 · 합산', w.st.kk.RAGE === 5 && !('C' in w.st.kk) && w.st.ek.RARE === 2 && w.st.gk.GLOW === 1 && TM.statValue(w, 'kk.RAGE') === 5);
+      TM.mergeCombat(w, { ct: { powder3: 3, healTooth: 500, hack: 9 }, kk: { R_TIPAN: 2 } });
+      t('v2.115.0 효과 카운터 저장: 허용 이름만 · 슬라임 반사 처치', w.st.ct.powder3 === 3 && w.st.ct.healTooth === 500 && !('hack' in w.st.ct) && w.st.kk.R_TIPAN === 2 && TM.statValue(w, 'ct.powder3') === 3 && TM.MISSIONS.r29 && Object.keys(TM.MISSIONS).length === 60);
       const mk = (key, kind = 'joke') => ({ key, kind }), grid = [[[mk('ALCH'), mk('ALCH'), mk('ALCH'), mk('COIN'), mk('LEAK'), mk('TITOOTH'), mk('PASTE'), mk('RAGE'), mk('RARE')]]];
       TM.recordWin(w, grid, 1); t('v2.114.0 클리어 기록: 연금 3 · COIN+연금+누전 · 서로 다른 족보 6 · 치과 · 거점 1', w.st.winAlch3 === 1 && w.st.winTrio === 1 && w.st.winJoke6 === 1 && w.st.winDent === 1 && w.st.winEdge === 1 && w.st.winCoin4 === 0); }
     t('v2.113.0 칭호 st 정리: 음수 · 쓰레기값 보정', TM.sanitizeSt({ boxes: -5, boxGold: 'x', day: { d: 'a', n: 3 } }).boxes === 0 && TM.sanitizeSt(null).day.n === 0); }

@@ -638,6 +638,8 @@ export function combine(s, list) {
 }
 
 // v2.98.0 판 안에서 만든 슬라임 집계 (운영자 사용 현황용): 조합 결과(혼합물 제외)와 메가를 만들 때마다 +1
+// v2.114.1 칭호 미션: 판 안 카운터 (s.cs.ct) — 저장되는 이름은 titlemissions.js 의 CT_KEYS 만
+const ctAdd = (s, k, n = 1) => { const c = (s.cs ||= { kk: {}, ek: {}, gk: {} }); (c.ct ||= {})[k] = (c.ct[k] || 0) + n; };
 export const tallyMade = (s, key) => { if (!key) return; s.made = s.made || {}; s.made[key] = (s.made[key] || 0) + 1; };
 const COMBO_KINDS = ['compound', 'fusion', 'joke'];
 export const isComboMegaable = sl => !!sl && COMBO_KINDS.includes(sl.kind);
@@ -1074,7 +1076,8 @@ function hurt(s, g, dmg, aff = 1) {
   g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff });
   if (g.hp <= 0) {
     g.dead = true; s.kills++; s.fx.push({ k: 'kill', idx: g.idx, type: g.type });
-    if (s.atkBy) { const c = (s.cs ||= { kk: {}, ek: {}, gk: {} }), k = s.atkBy; c.kk[k] = (c.kk[k] || 0) + 1; if (isBossGob(s, g) || ELITE_GOB.has(g.type)) c.ek[k] = (c.ek[k] || 0) + 1; if (g.type === 'glutton') c.gk[k] = (c.gk[k] || 0) + 1; }   // v2.114.0 칭호 미션: 슬라임별 처치 기록
+    if (s.atkBy) { const c = (s.cs ||= { kk: {}, ek: {}, gk: {} }), k = s.atkBy; c.kk[k] = (c.kk[k] || 0) + 1; if (isBossGob(s, g) || ELITE_GOB.has(g.type)) c.ek[k] = (c.ek[k] || 0) + 1; if (g.type === 'glutton') c.gk[k] = (c.gk[k] || 0) + 1; }
+    if (isBossGob(s, g) && g.idx >= PATH.length - 1) ctAdd(s, 'lastCell');   // v2.114.0 칭호 미션: 슬라임별 처치 기록
     s.gold += goldFor(s, (g.leak + 1) * (s.ult?.t?.gold > 0 ? ULT_CFG.goldMul : 1));   // v2.82.0 보너스 필살기
     if (g.type === 'giant' || g.type === 'glutton') {                  // 보스 처치 보상 (v2.22.0): 골드 x20 + 💎1
       s.gold += goldFor(s, (g.leak + 1) * (CFG.BOSS_BOUNTY - 1)); s.crystals += 1;
@@ -1100,6 +1103,7 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
       const crowd = sl.fx?.crowd, near = crowd ? s.goblins.filter(o => !o.dead && Math.abs(PATH[o.idx][0] - x) + Math.abs(PATH[o.idx][1] - y) <= 1).length : 0;
       const cm = crowd && near >= crowd.min ? crowd.mul : 1;   // v2.39.0 화약통: 주변에 고블린이 몰리면 폭발 피해 ×2
       st = cm > 1 ? { ...st, mul: (st.mul || 1) * cm } : st;
+      if (cm > 1 && sl.key === 'POWDER') ctAdd(s, 'powder3');
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const ni = PATH.findIndex(p => p[0] === x + dx && p[1] === y + dy);
         if (ni < 0) continue;
@@ -1225,10 +1229,14 @@ const hitsOf = (s, fx) => (fx.hits || 1) * (s.ult?.t?.haste > 0 ? ULT_CFG.hasteM
 // v2.64.0 티타늄 방어 효과: 슬라임이 받는 피해 (무적 · 회피 · 피해 감소 · 반사). 0 = 막음
 function hitSlime(s, g, t, raw, ranged = false) {
   const f = t.fx || {};
-  if (f.invuln && s.tick % f.invuln.every < f.invuln.dur) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
+  if (f.invuln && s.tick % f.invuln.every < f.invuln.dur) { s.fx.push({ k: 'block', idx: g.idx }); if (t.key === 'TINCAN' && isBossGob(s, g)) ctAdd(s, 'canBoss'); return 0; }
   if (f.dodge && s.rng() < f.dodge) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
   const th = (ranged && f.thornsRanged) || f.thorns;
-  if (th && !g.dead) hurt(s, g, raw * th);
+  if (th && !g.dead) {
+    if (t.key === 'TIFOIL' && ranged && f.thornsRanged) ctAdd(s, 'foilRanged');
+    const prev = s.atkBy; s.atkBy = typeof t.key === 'string' && /^[\w+-]{1,14}$/.test(t.key) ? 'R_' + t.key : null;   // 반사로 잡은 적은 R_키 로 기록
+    hurt(s, g, raw * th); s.atkBy = prev;
+  }
   let dmg = Math.max(1, Math.round(raw * (1 - (f.guard || 0)) - t.def));
   if (f.purify && dmg > 1) {   // v2.96.0 세정(오존수): 받는 피해의 일부를 치유로 변환 → 주변(상하좌우) 슬라임에게 분배
     let pos = null; for (let z = 0; z < CFG.D && !pos; z++) for (let y = 0; y < CFG.H && !pos; y++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x] === t) { pos = { x, y }; break; }
@@ -1284,13 +1292,14 @@ function fight(s, g, x, y) {
         for (const o of behind) { hurt(s, o, Math.max(1, Math.round(top.atk * b.atk * fx.railMul))); if (!o.dead) for (const st of top.status) if (st.name === 'decay') applyStatus(o, st, top); }
         if (behind.length) s.fx.push({ k: 'rail', idx: g.idx });
       }
-      if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) { hurt(s, g, g.hp + 1); say(s, `🎬 ${top.name}: ${g.name} 강제 종료!`); }
+      if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) { hurt(s, g, g.hp + 1); ctAdd(s, 'exec'); say(s, `🎬 ${top.name}: ${g.name} 강제 종료!`); }
       if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);   // 코인: 처치 시 추가 골드
       if (!g.dead) slimeStatus(s, top, g, x, y, aff);
-      if (!g.dead && fx.stopFast && (g.spd > 1 || g.type === 'rider')) applyStatus(g, { name: 'stun', dur: fx.stopFast }, { lv: top.lv, atk: top.atk });
+      if (!g.dead && fx.stopFast && (g.spd > 1 || g.type === 'rider')) { applyStatus(g, { name: 'stun', dur: fx.stopFast }, { lv: top.lv, atk: top.atk }); if (top.key === 'UHUH') ctAdd(s, 'stop'); }
       if (!g.dead && fx.knock && top.cd % fx.knock === 0 && !isBossGob(s, g)) { g.pit = false; g.trapT = 0; g.idx = Math.max(0, g.idx - 1); s.fx.push({ k: 'knock', idx: g.idx }); }
     }
     s.atkBy = null;
+    if (top.key === 'LEAK') ctAdd(s, 'leakSelf', Math.ceil(top.maxhp * 0.05));
     if (top.key === 'U' || top.decay) top.hp -= Math.ceil(top.maxhp * 0.05);
   }
   // 고블린 반격 (일반 고블린은 공격 불가) · 레이드 보스는 공격 속도(atkSpd)만큼 여러 번 (소수점은 확률)
@@ -1604,12 +1613,13 @@ export function step(s) {
   ultDecay(s);
   // v2.39.0 정화(셰프 · 온천 · 치약): 자신과 상하좌우 봉인 해제 · 플래시(찰칵): 주기마다 주변 고블린 기절
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) for (const src of columnSlimes(s, x, y)) {
-    if (src.fx?.cleanse) for (const o of [src, ...neighborSlimes(s, x, y)]) if (o.sealed > 0) o.sealed = 0;
+    if (src.fx?.cleanse) for (const o of [src, ...neighborSlimes(s, x, y)]) if (o.sealed > 0) { o.sealed = 0; ctAdd(s, 'unseal'); if (src.key === 'ONSEN') ctAdd(s, 'unsealOnsen'); else if (src.key === 'PASTE') ctAdd(s, 'unsealPaste'); }
     const fl = src.fx?.flash;
     if (fl && s.phase === 'run' && (src.flashT = (src.flashT || 0) + 1) % fl.every === 0) {
       let n = 0;
       for (const g of s.goblins) if (!g.dead && Math.abs(PATH[g.idx][0] - x) + Math.abs(PATH[g.idx][1] - y) <= fl.range) { applyStatus(g, { name: 'stun', dur: fl.dur }, { lv: src.lv, atk: src.atk }); n++; }
       if (n) s.fx.push({ k: 'flash', x, y });
+      if (n >= 5 && src.key === 'CLCL') ctAdd(s, 'flash5');
     }
   }
   // 회복 오라(전기밥솥): 상하좌우 슬라임과 자신을 최대 체력 비율만큼 회복
@@ -1619,7 +1629,7 @@ export function step(s) {
       const o = s.cells[0][y + dy]?.[x + dx]; if (o && o.hp < o.maxhp) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * src.healAura * (src.ampT > 0 ? ULT_CFG.ampMul : 1));
     }
   }
-  for (const sl of s.cells.flat(2)) if (sl?.fx?.regen && sl.hp < sl.maxhp) sl.hp = Math.min(sl.maxhp, sl.hp + sl.maxhp * sl.fx.regen);   // v2.64.0 임플란트: 자가 회복
+  for (const sl of s.cells.flat(2)) if (sl?.fx?.regen && sl.hp < sl.maxhp) { const before = sl.hp; sl.hp = Math.min(sl.maxhp, sl.hp + sl.maxhp * sl.fx.regen); if (sl.key === 'TITOOTH') ctAdd(s, 'healTooth', Math.round(sl.hp - before)); }   // v2.64.0 임플란트: 자가 회복
   megaSupport(s);
   for (const m of s.megas) if (m.sealed > 0) m.sealed--;
   s.goblins = s.goblins.filter(g => !g.dead);
