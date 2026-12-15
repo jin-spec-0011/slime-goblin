@@ -11,7 +11,7 @@ export const NOTES_ALL = [
   {
     v: 'v2.120.0-admin', date: '2026-12-15', title: '🔬 속성 연구 확률 (운영)', admin: true,
     items: [
-      ['🔬', 'Lv30 이상 기본 성공률 50% · 속성별 실패 누적 +1%p(최대 5회 → 55%) · 성공 시 초기화. 값은 <code>RESEARCH_PROB</code> (meta.js)에서 조정합니다.'],
+      ['🔬', 'Lv30 이상 기본 성공률 20% · 속성별 실패 누적 +1%p(최대 5회 → 25%) · 성공 시 초기화. 값은 <code>RESEARCH_PROB</code> (meta.js)에서 조정합니다.'],
     ],
   },
   {

@@ -35,7 +35,7 @@ export const dropEvery = lv => Math.max(1, CFG.DROP_EVERY - 0.5 * lv); // 4초 -
 export const RESEARCH_PER = 0.1;
 export const researchCost = lv => 1 + lv;
 // v2.120.0 Lv30부터 확률 진행 (메가 강화 방식): 기본 성공률 + 실패마다 보정(최대 pityMax회) · 실패해도 레벨 유지, 💎은 소모 · 속성별 실패 횟수 p.resFail
-export const RESEARCH_PROB = { from: 30, rate: 0.5, pity: 0.01, pityMax: 5 };
+export const RESEARCH_PROB = { from: 30, rate: 0.2, pity: 0.01, pityMax: 5 };
 export const researchRate = (p, attr) => {
   const lv = Math.max(0, p?.research?.[attr] | 0); if (lv < RESEARCH_PROB.from) return 1;
   return Math.min(1, RESEARCH_PROB.rate + RESEARCH_PROB.pity * Math.min(RESEARCH_PROB.pityMax, Math.max(0, p?.resFail?.[attr] | 0)));

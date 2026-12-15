@@ -1296,9 +1296,9 @@ for (const c of CHAPTERS) {
   for (let i = 0; i < 7; i++) M.buyMegaUp(p, 0.99);
   t('메가 강화: 실패마다 +1%p, 최대 10%', p.megaFail === 5 && Math.abs(M.megaUpRate(p) - 0.10) < 1e-9 && p.megaUp === 5);
   { const z = { crystals: 999, megaUp: 30 }; M.buyMegaUp(z, 0.99); M.buyMegaUp(z, 0.99); t('v2.119.0 메가 강화 Lv30~: 실패 보정 1%p → 0.1%p', z.megaFail === 2 && Math.abs(M.megaUpRate(z) - 0.052) < 1e-9 && M.megaPity(29) === 0.01); for (let i = 0; i < 9; i++) M.buyMegaUp(z, 0.99); t('v2.119.0 Lv30~ 최대 5.5%', Math.abs(M.megaUpRate(z) - 0.055) < 1e-9); }
-  { const r = M.newProfile ? M.newProfile() : null; if (r) { r.crystals = 9999; r.research.fire = 29; const a = M.buyResearch(r, 'fire', 0.99); t('v2.120.0 속성 연구 Lv29→30은 100%', a.success && r.research.fire === 30 && M.researchRate(r, 'fire') === 0.5);
-    const b = M.buyResearch(r, 'fire', 0.5); t('v2.120.0 Lv30~ 실패: 레벨 유지 · 💎 소모 · 보정 +1%p', !b.success && r.research.fire === 30 && r.resFail.fire === 1 && Math.abs(M.researchRate(r, 'fire') - 0.51) < 1e-9 && r.crystals === 9999 - 30 - 31);
-    for (let i = 0; i < 8; i++) M.buyResearch(r, 'fire', 0.99); t('v2.120.0 보정 최대 5회(55%)', Math.abs(M.researchRate(r, 'fire') - 0.55) < 1e-9);
+  { const r = M.newProfile ? M.newProfile() : null; if (r) { r.crystals = 9999; r.research.fire = 29; const a = M.buyResearch(r, 'fire', 0.99); t('v2.120.0 속성 연구 Lv29→30은 100%', a.success && r.research.fire === 30 && M.researchRate(r, 'fire') === 0.2);
+    const b = M.buyResearch(r, 'fire', 0.5); t('v2.120.0 Lv30~ 실패: 레벨 유지 · 💎 소모 · 보정 +1%p', !b.success && r.research.fire === 30 && r.resFail.fire === 1 && Math.abs(M.researchRate(r, 'fire') - 0.21) < 1e-9 && r.crystals === 9999 - 30 - 31);
+    for (let i = 0; i < 8; i++) M.buyResearch(r, 'fire', 0.99); t('v2.120.0 보정 최대 5회(25%)', Math.abs(M.researchRate(r, 'fire') - 0.25) < 1e-9);
     t('v2.120.0 성공하면 보정 초기화', M.buyResearch(r, 'fire', 0.1).success && r.research.fire === 31 && r.resFail.fire === 0); } }
   t('메가 강화: 성공하면 실패 누적 초기화', M.buyMegaUp(p, 0.05).success && p.megaUp === 6 && p.megaFail === 0);
   t('메가 강화: 레벨당 메가 +5% (칭호 1%와 합산)', (() => { const q = M.newProfile(); q.megaUp = 4; q.emerald = 2; return Math.abs(M.modsOf(q).megaMul - 1.22) < 1e-9; })());
