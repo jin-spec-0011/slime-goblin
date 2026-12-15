@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.112.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.112.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1883,7 +1883,7 @@ function introEnd(g) {
     PROF.introReward = j ? j.key : 'none'; saveProf(true);
     rewardHtml = j ? `<div class="rw-card"><div class="rw-tile gold"><div class="rw-ic"><img src="assets/slime_${j.key}.png" alt=""></div><b>🎁 히든 슬라임 ${escHtml(j.label)}</b><small>${escHtml(j.name)} · 도감에 등록되었습니다</small></div></div>` : '<p>🎁 이미 모든 히든 슬라임을 보유하고 있습니다.</p>';
   } else if (won && n === INTRO_STAGES.length && PROF.introReward && PROF.introReward !== 'none') rewardHtml = '<p style="color:var(--sub)">🎁 히든 슬라임 보상은 이미 받았습니다.</p>';
-  const mg = g.megas[0], megaShow = won && g.ch.goal[0][0] === 'mega' && mg ? `<div class="megashow"><img src="assets/slime_${escHtml(mg.key || 'Fe')}.png" alt=""><b>🌀 ${escHtml(mg.name || '메가 슬라임')}</b><small>3×3 구역을 지키는 메가 슬라임으로 변신!</small></div>` : '';
+  const mg = g.megas[0], megaShow = won && g.ch.goal[0][0] === 'mega' && mg ? `<div class="megashow"><img src="assets/slime_${escHtml(mg.artKey || mg.els?.[0] || 'Fe')}.png" alt="" data-hide-on-error><b>🌀 ${escHtml(mg.name || '메가 슬라임')}</b><small>3×3 구역을 지키는 메가 슬라임으로 변신!</small></div>` : '';
   const body = won ? `${megaShow}<p>🎉 <b>${escHtml(g.ch.name)}</b> 클리어! 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>${rewardHtml}${nxt ? `<p style="color:var(--sub)">다음: ${escHtml(nxt.name)} — ${escHtml(nxt.learn)}</p>` : '<p>입문 코스를 모두 마쳤습니다. 이제 ⚔ 챕터에 도전해 보세요!</p>'}`
     : `<p>거점이 함락되었습니다. 입문 코스는 몇 번이든 다시 해도 괜찮아요.</p><p style="color:var(--sub)">${escHtml(g.ch.learn)}</p>`;
   showModal(won ? '입문 클리어!' : '다시 해볼까요?', body,

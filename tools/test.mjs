@@ -1456,6 +1456,8 @@ for (const c of CHAPTERS) {
   t('메가 강화 연출 그림 105장 있음', miss.length === 0, miss.join(','));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   t('연출 모듈 · 그림이 오프라인 캐시 목록에 포함', sw.includes('./src/megafx.js') && Array.from({ length: 105 }, (_, i) => `./assets/megafx/m${String(i).padStart(3, '0')}.png`).every(p => sw.includes(p)));
+  { const mm = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');   // v2.112.2 입문 메가 클리어 그림 = 원본 슬라임 (FeM.png 없음)
+    t('v2.112.2 입문 메가 클리어 그림: 메가 키(FeM)가 아닌 원본 그림 사용', /mg\.artKey \|\| mg\.els\?\.\[0\]/.test(mm) && !/slime_\$\{escHtml\(mg\.key/.test(mm)); }
   { const mm = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');   // v2.111.0 입문 3단계 보상 = HeHe 고정 (이미 있으면 무작위)
     t('v2.111.0 입문 보상: HeHe 우선 지급 · 없으면 무작위 대체', /grantRecipe\('HEHE'\)/.test(mm) && /left\.find\(x => x\.key === prefer\) \|\| left\[/.test(mm) && JOKES.some(j => j.key === 'HEHE' && j.need.He === 2)); }
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
