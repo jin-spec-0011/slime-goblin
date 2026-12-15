@@ -5,7 +5,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
+  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.119.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.120.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -987,12 +987,12 @@ function showUpgrades(tab = 'up', after = null) {
           ${nx ? `<small style="color:var(--sub);display:block;margin:-2px 0 8px">다음 Lv${nx.lv}: 입구에서 ${nx.cells}칸 · 💎 ${fmt(nx.cost)}${nx.locked ? ` · ${escHtml(ChName(nx.chapter))}(챕터 ${nx.chapter}) 클리어 필요` : ''}</small>` : ''}`;
       })() +
       `<h4 class="ressec">⚔ 속성 강화 (속성 연구)</h4>
-      <ul class="resdesc"><li>1레벨당 그 속성 슬라임 <b>공격 +${Math.round(RESEARCH_PER * 100)}%</b> · 비용 💎 (현재 레벨 + 1)개 · 성공률 100%</li>
+      <ul class="resdesc"><li>1레벨당 그 속성 슬라임 <b>공격 +${Math.round(RESEARCH_PER * 100)}%</b> · 비용 💎 (현재 레벨 + 1)개 · 성공률 100% (<b>Lv${RESEARCH_PROB.from}부터 확률 진행</b> · 실패해도 레벨 유지, 💎은 소모)</li>
       <li>속성 8종: ${resTxt}</li>
       <li>조합 슬라임은 가진 속성들의 연구 레벨 <b>평균</b>이 적용됩니다. (효과 강화가 아니라 공격력 강화)</li></ul>` +
       Object.entries(ATTRS).map(([a, at]) => {
-        const lv = PROF.research[a], cost = researchCost(lv);
-        return `<div class="uprow"><span class="ic">${at.icon}</span><span class="tx"><b>${at.label} 연구 Lv${lv}</b><span>공격 +${Math.round(lv * RESEARCH_PER * 100)}%</span></span>
+        const lv = PROF.research[a], cost = researchCost(lv), rr = researchRate(PROF, a);
+        return `<div class="uprow"><span class="ic">${at.icon}</span><span class="tx"><b>${at.label} 연구 Lv${lv}</b><span>공격 +${Math.round(lv * RESEARCH_PER * 100)}%${rr < 1 ? ` · <b>성공률 ${+(rr * 100).toFixed(1)}%</b>${PROF.resFail?.[a] ? ` (연속 실패 ${PROF.resFail[a]}회)` : ''}` : ''}</span></span>
           <button class="btn ${PROF.crystals < cost ? 'cant' : ''}" data-res="${a}">💎 ${cost}</button></div>`;
       }).join('');
   } else {

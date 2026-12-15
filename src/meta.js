@@ -34,6 +34,12 @@ export const dropEvery = lv => Math.max(1, CFG.DROP_EVERY - 0.5 * lv); // 4초 -
 // 속성 연구 (원소 결정): 레벨당 해당 속성 슬라임 공격 +10%
 export const RESEARCH_PER = 0.1;
 export const researchCost = lv => 1 + lv;
+// v2.120.0 Lv30부터 확률 진행 (메가 강화 방식): 기본 성공률 + 실패마다 보정(최대 pityMax회) · 실패해도 레벨 유지, 💎은 소모 · 속성별 실패 횟수 p.resFail
+export const RESEARCH_PROB = { from: 30, rate: 0.5, pity: 0.01, pityMax: 5 };
+export const researchRate = (p, attr) => {
+  const lv = Math.max(0, p?.research?.[attr] | 0); if (lv < RESEARCH_PROB.from) return 1;
+  return Math.min(1, RESEARCH_PROB.rate + RESEARCH_PROB.pity * Math.min(RESEARCH_PROB.pityMax, Math.max(0, p?.resFail?.[attr] | 0)));
+};
 
 // v2.98.0 슬라임 사용 집계: 판이 끝날 때 그 판에서 만든 슬라임 수를 프로필에 더한다 (키는 영문·숫자·기호만, 칸 수 제한)
 export const USE_MAX_KEYS = 160, USE_MAX_COUNT = 999999;
@@ -167,6 +173,7 @@ export function loadProfile(storage) {
     if (!p || p.v !== 1) return newProfile();
     const base = newProfile();
     const out = { ...base, ...p, upgrades: { ...base.upgrades, ...p.upgrades }, research: { ...base.research, ...p.research } };
+    out.resFail = Object.fromEntries(Object.keys(base.research).map(k => [k, Math.max(0, Math.min(RESEARCH_PROB.pityMax, Math.floor(+(p.resFail && p.resFail[k]) || 0)))]));
     // v2.38.0 비밀 조합 감각(jsense) 폐지: 들인 골드를 돌려줌 (기본 5,000 · ×2.5)
     if (out.upgrades.jsense > 0) { let g = 0; for (let l = 0; l < out.upgrades.jsense; l++) g += Math.round(5000 * Math.pow(2.5, l)); out.gold = (out.gold || 0) + g; out.jsenseRefund = g; }
     delete out.upgrades.jsense;
@@ -201,11 +208,16 @@ export function buyUpgrade(p, key) {
   p.gold -= cost; p.upgrades[key] = lv + 1;
   return { ok: true, msg: `${UPGRADES[key].name} Lv${lv + 1}` };
 }
-export function buyResearch(p, attr) {
+export function buyResearch(p, attr, rnd = Math.random()) {
+  if (!p.research || !(attr in p.research)) return { ok: false, msg: '알 수 없는 속성입니다.' };
   const lv = p.research[attr], cost = researchCost(lv);
   if (p.crystals < cost) return { ok: false, msg: `원소 결정이 부족합니다 (${cost} 필요)` };
-  p.crystals -= cost; p.research[attr] = lv + 1;
-  return { ok: true, msg: `${ATTRS[attr].label} 연구 Lv${lv + 1}` };
+  const rate = researchRate(p, attr);
+  p.crystals -= cost;
+  if (!p.resFail || typeof p.resFail !== 'object') p.resFail = {};
+  if (rnd < rate) { p.research[attr] = lv + 1; p.resFail[attr] = 0; return { ok: true, success: true, rate, msg: `${ATTRS[attr].label} 연구 Lv${lv + 1}` }; }
+  p.resFail[attr] = Math.min(RESEARCH_PROB.pityMax, (p.resFail[attr] | 0) + 1);
+  return { ok: true, success: false, rate, msg: `💥 ${ATTRS[attr].label} 연구 실패 (Lv${lv} 유지 · 다음 성공률 ${+(researchRate(p, attr) * 100).toFixed(1)}%)` };
 }
 
 // ---------- 무한의 탑 시작층 구매 (골드 소모처) ----------
