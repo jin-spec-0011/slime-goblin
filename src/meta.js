@@ -557,6 +557,7 @@ export function fmt(n) {
 // 보상 골드도 늘어난다. 기준보다 약할 때는 쉬워지지 않는다 (성장해서 깨는 구조 유지).
 export const PLAN_LV = { 1: 1, 2: 2, 3: 5, 4: 8, 5: 12 };
 export const ADAPT_ALPHA = 0.65;                  // 고블린 체력 배율 = (전투력 비율)^(ALPHA + CURVE x ln 비율) · tools/tune_adapt.mjs로 보정
+export const ADAPT_FOLLOW = 0.8;                 // v2.122.0 챕터 1~5: 기준 이상 구간에서 고블린 배율 증가분(로그)의 80%만 반영
 export const ADAPT_CURVE = 0.04;                  // 기준보다 훨씬 강할수록 조금 더 강하게 따라감
 export function planMods(lv) {
   const p = newProfile();
@@ -612,8 +613,9 @@ export function adaptiveDiff(mods, chapter, deck, alpha = ADAPT_ALPHA, defExp = 
   const defRatio = defenseOf(mods) / defenseOf(plan), defAtk = defRatio > 1 ? Math.pow(defRatio, defExp) : 1;
   const diffBase = adaptBase(mods, chapter, ratio, baseExp), pts = ADAPT_TABLE[chapter];
   if (pts && pts.length >= 2) {
-    const m = Math.exp(tableAt(pts, Math.log(ratio))), m0 = Math.exp(tableAt(pts, 0));
-    return { diffHp: m, diffAtk: Math.sqrt(m) * defAtk, diffGold: Math.sqrt(m / m0), diffBase, ratio, defRatio };   // 골드는 기준 스펙 대비
+    const x = Math.log(ratio), y = tableAt(pts, x), y0 = tableAt(pts, 0), m = Math.exp(y), m0 = Math.exp(y0);
+    const mf = Math.exp(x > 0 ? y0 + ADAPT_FOLLOW * (y - y0) : y);   // v2.122.0 기준보다 강한 만큼만 ADAPT_FOLLOW 비율로 고블린이 따라온다 → 강해진 게 체감됨
+    return { diffHp: mf, diffAtk: Math.sqrt(mf) * defAtk, diffGold: Math.sqrt(m / m0), diffBase, ratio, defRatio };   // 골드는 기존 곡선 기준 스펙 대비 (보상은 그대로)
   }
   if (!(ratio > 1)) return { diffHp: 1, diffAtk: defAtk, diffGold: 1, diffBase, ratio, defRatio };
   const hp = Math.pow(ratio, alpha + ADAPT_CURVE * Math.log(ratio));

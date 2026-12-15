@@ -952,7 +952,7 @@ function makeGoblin(s, type) {
   const d = GOBLINS[type], r = s.tower ? CFG.ROUNDS - 1 : s.round - 1;
   // 챕터 배율은 라운드가 갈수록 커진다: 1라운드 30% 적용 -> 10라운드 100% (초반 붕괴 방지)
   const ramp = 0.3 + 0.7 * (r / (CFG.ROUNDS - 1));
-  const towerMul = s.tower ? Math.pow(CFG.TOWER_GROWTH, s.round - 1) : 1; // 무한의 탑: 층마다 성장
+  const towerMul = s.tower ? Math.pow(CFG.TOWER_GROWTH, Math.min(s.round, CFG.TOWER_STEEP_FROM) - 1) * Math.pow(CFG.TOWER_GROWTH_STEEP, Math.max(0, s.round - CFG.TOWER_STEEP_FROM)) : 1; // 무한의 탑: 층마다 성장 (100층 이후 더 가파름)
   let hpMul = (1 + (s.ch.hpMul - 1) * ramp) * towerMul, atkMul = (1 + (s.ch.atkMul - 1) * ramp) * Math.pow(towerMul, CFG.TOWER_ATK_EXP ?? 0.5);
   // 오우거(chAnchor): 챕터 1 배율을 기준점으로 나눈다 -> 챕터 1에서는 항상 기본 능력치(Lv5 약 5마리로 막힘),
   // 챕터 2~5는 챕터 1 대비 배율만큼만 강해진다. 챕터 밸런스를 다시 맞춰도 오우거 세기가 흔들리지 않음

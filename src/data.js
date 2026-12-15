@@ -32,6 +32,8 @@ export const CFG = {
   TRAP_FATIGUE_STEP: 0.005,     // 포획 피로: 매초 최대 체력의 0.5%씩 누적 증가
   MEGA_ROUND: 1,                // 메가 가능 라운드 (v2.20.0: 5 → 1, 챕터 1라운드부터)
   TOWER_GROWTH: 1.14,           // 무한의 탑: 층마다 고블린 체력 x1.14
+  TOWER_STEEP_FROM: 100,        // v2.122.0 100층 이후 더 가파르게: 101층부터 층마다 x1.16
+  TOWER_GROWTH_STEEP: 1.16,
   TOWER_ATK_EXP: 0.42,          // v2.42.0 탑 고블린 공격 성장 = 체력 성장^0.42 (기존 0.5 → 50층 이상 슬라임이 한 대에 녹던 문제 완화)
   TOWER_GOLD_GROWTH: 1.1,       // 무한의 탑: 층마다 골드 x1.1
   TOWER_PREP: 6,
@@ -422,9 +424,10 @@ function genRounds({ focus = [], chapter, unlockShift = 0 }) {
 //  EXT_BASE = 자동 플레이 기준 '탑 floor층 도달 전투력'으로 챕터 승률 약 50%가 되는 배율 (tools 시뮬레이션으로 보정)
 export const EXT_BASE = { floor: 41, hp: 580, atk: 11 };   // 시뮬레이션: 강화48 + 현자의 돌 60 (탑 약 41층) → 체력 ×580에서 승률 약 50%
 export const EXT_FLOOR = { 6: 60, 7: 70, 8: 80, 9: 90, 10: 100 };
+export const EXT_GROWTH = 1.15;   // v2.122.0 챕터 6 기준(탑 60층 상당)에서 챕터마다 더 가파르게 (기존 1.14): 챕터 10 체력 약 ×1.4
 function EXT_CHAPTERS() {
   const mk = (id, name, path, pathLabel, boost, goldMul, color, focus) => {
-    const k = Math.pow(1.14, EXT_FLOOR[id] - EXT_BASE.floor);
+    const k = Math.pow(1.14, EXT_FLOOR[6] - EXT_BASE.floor) * Math.pow(EXT_GROWTH, EXT_FLOOR[id] - EXT_FLOOR[6]);
     return { id, name, path, pathLabel, hpMul: +(EXT_BASE.hp * k).toFixed(1), atkMul: +(EXT_BASE.atk * Math.sqrt(k)).toFixed(2), boost, goldMul, unlockAll: true, color, floorEq: EXT_FLOOR[id], rounds: genRounds({ focus, chapter: id, unlockShift: 4 }) };
   };
   return [
