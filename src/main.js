@@ -8,7 +8,7 @@ import {
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, EM_TRADE, tradeEmerald, addEmerald, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
-  QUEST, questState, questProgress, questForceClear, SPEED_FREE, SPEED_TIERS, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
+  QUEST, questState, questProgress, questForceClear, SPEED_FREE, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.112.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.112.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -699,7 +699,7 @@ let spdLong = false;
   $('bSpeed').addEventListener('contextmenu', e => e.preventDefault());
 }
 function showSpeedPicker() {
-  const allowed = allowedSpeeds(PROF), all = [...SPEED_FREE, ...SPEED_TIERS];
+  const allowed = allowedSpeeds(PROF), all = [...SPEED_FREE, ...SPEED_ALL.filter(t => SPEED_TIERS.includes(t) || allowed.includes(t))];
   showModal('⏩ 배속 선택', `<div class="setchips" id="spdPick">${all.map(v => `<button class="btn sm ${v === ui.speed ? 'on' : ''}" data-v="${v}" ${allowed.includes(v) ? '' : 'disabled'}>×${v}${allowed.includes(v) ? '' : ' 🔒'}</button>`).join('')}</div>
     <p style="color:var(--sub);font-size:12px;margin:8px 0 0">×1 · ×2 · ×3은 무료입니다. ×5 이상은 🎟 이용권이 있어야 쓸 수 있고, 버튼을 누르면 보유한 배속을 차례로 순환합니다.</p>
     <div class="sndrow" style="margin-top:10px"><button class="btn sm" id="spdShop">🎟 이용권 구매</button></div>`, { okText: '닫기', onOk: () => {} });
@@ -715,7 +715,8 @@ function showSpeedShop(after = () => {}) {
     const btn = k => `<button class="btn sm" data-buy="${tr}:${k}">${kindTxt[k]}${k === 'week' ? ' <small>−29%</small>' : ''}<br><b>💰 ${SPEED_PASS_PRICE[tr][k].toLocaleString()}</b></button>`;
     return `<div class="tier${has ? ' has' : ''}"><div class="th"><b>×${tr}${has ? ` <span class="tag">보유 · ${speedLeftTxt(left)}</span>` : incl ? ' <span class="tag">상위 등급에 포함</span>' : ''}</b><small>×${tr}까지</small></div><div class="inc">${inc}</div><div class="row">${btn('day')}${btn('week')}</div></div>`;
   }).join('');
-  showModal('🎟 배속 이용권', `<div class="wallet"><span>💰 ${PROF.gold.toLocaleString()}</span><span>무료 ×1 · ×2 · ×3</span></div>${tiers}
+  const legacy = SPEED_LEGACY.filter(tr => speedLeftMs(PROF, tr, now) > 0).map(tr => `<div class="tier has"><div class="th"><b>×${tr} <span class="tag">보유 · ${speedLeftTxt(speedLeftMs(PROF, tr, now))}</span></b><small>판매 종료 · 만료일까지 그대로 사용</small></div></div>`).join('');
+  showModal('🎟 배속 이용권', `<div class="wallet"><span>💰 ${PROF.gold.toLocaleString()}</span><span>무료 ×1 · ×2 · ×3</span></div>${legacy}${tiers}
     <p style="color:var(--sub);font-size:12px;margin:8px 0 0">같은 등급을 다시 사면 남은 기간 뒤로 이어서 늘어납니다. 기간이 끝나면 자동으로 ×3으로 내려갑니다.</p><p class="astat" id="spdMsg"></p>`, { okText: '닫기', onOk: after });
   let armed = '', armTm = null;
   document.querySelectorAll('[data-buy]').forEach(b => { b.onclick = () => {

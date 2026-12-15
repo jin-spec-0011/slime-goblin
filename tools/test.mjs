@@ -1931,7 +1931,9 @@ for (const c of CHAPTERS) {
     t('v2.112.0 가격표: ×5 2M/10M · ×10 5M/25M · 상위 등급 없음', M.SPEED_PASS_PRICE[5].day === 2e6 && M.SPEED_PASS_PRICE[5].week === 1e7 && M.SPEED_PASS_PRICE[10].day === 5e6 && M.SPEED_PASS_PRICE[10].week === 2.5e7 && !M.SPEED_PASS_PRICE[20] && M.SPEED_TIERS.join() === '5,10');
     const h = M.newProfile(); h.gold = 1e9; M.buySpeedPass(h, 10, 'week', now);
     t('v2.112.0 ×10 보유: 1,2,3,5,10 (하위 등급 포함) · 최대 ×10', JSON.stringify(M.allowedSpeeds(h, now + 1)) === '[1,2,3,5,10]' && M.clampSpeed(h, 100, now + 1) === 10 && M.clampSpeed(h, 7, now + 1) === 5);
-    t('v2.112.0 저장 정리: 만료 · 비정상 제거, 예전 ×20 · ×50 · ×100은 ×10으로 이관(가장 긴 기간)', JSON.stringify(M.sanitizeSpeedPass({ 5: now - 1, 10: 'x', 20: now + 5000, 50: now + 9000, 100: now + 999 * 86400000 }, now)) === JSON.stringify({ 10: now + 9000 }) && JSON.stringify(M.sanitizeSpeedPass({ 10: now + 20000, 20: now + 5000 }, now)) === JSON.stringify({ 10: now + 20000 }));
+    t('v2.112.0 저장 정리: 만료 · 비정상 제거, 예전 ×20 · ×50 · ×100은 만료일까지 그대로 유지', JSON.stringify(M.sanitizeSpeedPass({ 5: now - 1, 10: 'x', 20: now + 5000, 50: now + 9000, 100: now + 999 * 86400000 }, now)) === JSON.stringify({ 20: now + 5000, 50: now + 9000 }));
+    const lg = M.newProfile(); lg.speedPass = { 50: now + 86400000 };
+    t('v2.112.0 기존 ×50 보유자: 만료 전까지 1,2,3,5,10,20,50 · 만료 후 3까지 · 새로 구매 불가', JSON.stringify(M.allowedSpeeds(lg, now + 1)) === '[1,2,3,5,10,20,50]' && M.clampSpeed(lg, 50, now + 1) === 50 && JSON.stringify(M.allowedSpeeds(lg, now + 86400000 + 1)) === '[1,2,3]' && !M.buySpeedPass((lg.gold = 1e9, lg), 50, 'day', now).ok);
   }
   { // v2.105.2 🔑 비밀번호 변경
     const realFetch = globalThis.fetch, seen = [];

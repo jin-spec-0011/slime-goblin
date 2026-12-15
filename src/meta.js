@@ -65,16 +65,17 @@ export const PIT_UP = { max: 5, cells: [0, 5, 10, 15, 20, 25], cost: [200, 500, 
 // v2.106.0 ⏩ 배속 이용권: ×1·×2·×3 무료, ×5 · ×10 은 이용권(1일 / 7일)을 골드로 구매. 상위 등급은 하위 배속을 모두 포함한다.
 //   p.speedPass = { 5: 만료 시각(ms), 10: … } · 같은 등급을 또 사면 남은 기간 뒤로 이어서 늘어남
 export const SPEED_FREE = [1, 2, 3];
-export const SPEED_TIERS = [5, 10];   // v2.112.0 최대 ×10 (이전 ×20 · ×50 · ×100 이용권은 ×10으로 이관)
-const SPEED_LEGACY = [20, 50, 100];
+export const SPEED_TIERS = [5, 10];   // v2.112.0 판매 등급: 최대 ×10
+export const SPEED_LEGACY = [20, 50, 100];   // 판매 종료: 이미 산 이용권은 만료일까지 그대로 사용 (새로 살 수 없음)
+export const SPEED_ALL = [...SPEED_TIERS, ...SPEED_LEGACY];
 export const SPEED_PASS_MS = { day: 86400000, week: 7 * 86400000 };
 export const SPEED_PASS_PRICE = { 5: { day: 2000000, week: 10000000 }, 10: { day: 5000000, week: 25000000 } };
 export const speedUntil = (p, tier) => { const v = +p?.speedPass?.[tier]; return v > 0 && Number.isFinite(v) ? v : 0; };
 export const speedLeftMs = (p, tier, now = Date.now()) => Math.max(0, speedUntil(p, tier) - now);
 // 지금 쓸 수 있는 가장 높은 등급 (없으면 0)
-export const speedMaxTier = (p, now = Date.now()) => SPEED_TIERS.reduce((m, t) => (speedUntil(p, t) > now ? t : m), 0);
+export const speedMaxTier = (p, now = Date.now()) => SPEED_ALL.reduce((m, t) => (speedUntil(p, t) > now ? Math.max(m, t) : m), 0);
 // 순환 · 선택에 쓰는 허용 배속 목록: 무료 + 보유한 가장 높은 등급까지의 모든 등급
-export const allowedSpeeds = (p, now = Date.now()) => { const mx = speedMaxTier(p, now); return [...SPEED_FREE, ...SPEED_TIERS.filter(t => t <= mx)]; };
+export const allowedSpeeds = (p, now = Date.now()) => { const mx = speedMaxTier(p, now); return [...SPEED_FREE, ...SPEED_ALL.filter(t => t <= mx)]; };
 // 기억해 둔 배속이 지금도 쓸 수 있으면 그대로, 아니면 쓸 수 있는 가장 가까운 낮은 배속
 export const clampSpeed = (p, v, now = Date.now()) => { const a = allowedSpeeds(p, now); v = +v; if (a.includes(v)) return v; return [...a].reverse().find(x => x <= v) || 1; };
 export function buySpeedPass(p, tier, kind, now = Date.now()) {
@@ -88,9 +89,7 @@ export function buySpeedPass(p, tier, kind, now = Date.now()) {
 }
 export function sanitizeSpeedPass(sp, now = Date.now()) {
   const out = {}; if (!sp || typeof sp !== 'object') return out;
-  for (const t of SPEED_TIERS) { const v = +sp[t]; if (v > now && v < now + 400 * 86400000) out[t] = Math.floor(v); }   // 만료됐거나 비정상(1년 이상)인 값은 버림
-  // v2.112.0 이전 ×20 · ×50 · ×100 이용권은 남은 기간 그대로 ×10으로 이관 (이미 ×10이 있으면 더 긴 쪽)
-  for (const t of SPEED_LEGACY) { const v = +sp[t]; if (v > now && v < now + 400 * 86400000) out[10] = Math.max(out[10] || 0, Math.floor(v)); }
+  for (const t of SPEED_ALL) { const v = +sp[t]; if (v > now && v < now + 400 * 86400000) out[t] = Math.floor(v); }   // 만료됐거나 비정상(1년 이상)인 값은 버림 (판매 종료 등급도 만료일까지 유지)
   return out;
 }
 export const pitLv = p => Math.max(0, Math.min(PIT_UP.max, p?.pitLv | 0));
