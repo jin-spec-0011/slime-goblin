@@ -995,3 +995,8 @@ table.odds tbody th { width: 6.4em; }
 .hmore { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; text-shadow: none; }
 .hmore .hrow { grid-template-columns: repeat(3, 1fr); }
 .hmore .questcard, .hmore .evtbanner { background-color: rgba(58,38,20,.88); }
+
+/* v2.124.0 ⚡ 빠른 클리어 */
+.chwrap { display: flex; flex-direction: column; gap: 4px; }
+.sweepbtn { align-self: stretch; font: inherit; font-size: 13px; font-weight: 800; color: #3a2a14; background: linear-gradient(#ffd84d, #f0b323); border: 2px solid #17110c; border-radius: 10px; padding: 7px 10px; cursor: pointer; }
+.sweepbtn small { font-weight: 600; opacity: .8; }

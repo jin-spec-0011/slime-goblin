@@ -177,6 +177,7 @@ export function loadProfile(storage) {
     if (!p || p.v !== 1) return newProfile();
     const base = newProfile();
     const out = { ...base, ...p, upgrades: { ...base.upgrades, ...p.upgrades }, research: { ...base.research, ...p.research } };
+    sweepProfileClean(out);   // v2.124.0 ⚡ 빠른 클리어 기록
     out.resFail = Object.fromEntries(Object.keys(base.research).map(k => [k, Math.max(0, Math.min(RESEARCH_PROB.pityMax, Math.floor(+(p.resFail && p.resFail[k]) || 0)))]));
     // v2.38.0 비밀 조합 감각(jsense) 폐지: 들인 골드를 돌려줌 (기본 5,000 · ×2.5)
     if (out.upgrades.jsense > 0) { let g = 0; for (let l = 0; l < out.upgrades.jsense; l++) g += Math.round(5000 * Math.pow(2.5, l)); out.gold = (out.gold || 0) + g; out.jsenseRefund = g; }
@@ -510,6 +511,51 @@ export const burnEventOn = (now = Date.now()) => now < BURN_CFG.end && BURN_CFG.
 export const burnBonusPerFloor = (now = Date.now()) => (now < BURN_CFG.end ? BURN_CFG.event : BURN_CFG.normal);
 export const burnEventTimes = () => +(BURN_CFG.event / BURN_UNIT).toFixed(1);
 export const BURN_BONUS_PER_FLOOR = BURN_BONUS_EVENT;   // (이전 호환) 이벤트 기준값
+// v2.124.0 ⚡ 빠른 클리어: 이미 클리어한 챕터를 💎(챕터 번호 × 10)로 바로 클리어 · 하루 5회 · 그 챕터의 최근 실제 클리어 보상(최대 3회 평균)을 지급
+//   버닝 보너스(현재 단계 기준) · 레시피 조각 확률은 실제 클리어처럼 적용. 챕터 기록 · 퀘스트 · 칭호 미션 · 버닝 단계에는 반영하지 않는다.
+export const SWEEP = { perDay: 5, costPer: 10, keep: 3 };
+export const sweepCost = ch => SWEEP.costPer * Math.max(1, Math.min(10, ch | 0));
+export const sweepUsed = (p, day) => (p?.sweep && p.sweep.d === String(day) ? Math.max(0, p.sweep.n | 0) : 0);
+export const sweepLeft = (p, day) => Math.max(0, SWEEP.perDay - sweepUsed(p, day));
+// 실제 클리어 때 호출: 판에서 번 골드 · 다이아를 최근 3회까지 보관
+export function recordClear(p, ch, gold, crys) {
+  const k = String(Math.max(1, Math.min(10, ch | 0)));
+  if (!p.clearRef || typeof p.clearRef !== 'object' || Array.isArray(p.clearRef)) p.clearRef = {};
+  const arr = Array.isArray(p.clearRef[k]) ? p.clearRef[k] : [];
+  arr.push({ g: Math.max(0, Math.floor(+gold || 0)), c: Math.max(0, Math.floor(+crys || 0)) });
+  p.clearRef[k] = arr.slice(-SWEEP.keep);
+}
+export function sweepExpect(p, ch) {
+  const arr = p?.clearRef?.[String(ch)]; if (!Array.isArray(arr) || !arr.length) return null;
+  const n = arr.length, g = arr.reduce((a, r) => a + (+r.g || 0), 0) / n, c = arr.reduce((a, r) => a + (+r.c || 0), 0) / n;
+  return { gold: Math.floor(g), crys: Math.floor(c), n };
+}
+export function sweepProfileClean(p) {
+  const ref = {};
+  if (p.clearRef && typeof p.clearRef === 'object' && !Array.isArray(p.clearRef)) for (const k of Object.keys(p.clearRef)) {
+    if (!/^([1-9]|10)$/.test(k) || !Array.isArray(p.clearRef[k])) continue;
+    ref[k] = p.clearRef[k].slice(-SWEEP.keep).map(r => ({ g: Math.max(0, Math.min(1e12, Math.floor(+r?.g || 0))), c: Math.max(0, Math.min(1e6, Math.floor(+r?.c || 0))) }));
+  }
+  p.clearRef = ref;
+  p.sweep = p.sweep && typeof p.sweep === 'object' ? { d: String(p.sweep.d || '').slice(0, 12), n: Math.max(0, Math.min(99, Math.floor(+p.sweep.n || 0))) } : { d: '', n: 0 };
+}
+// 빠른 클리어 실행. day = envDay 문자열 · cleared = 그 챕터를 클리어한 적이 있는가 · unowned = 아직 없는 비밀 레시피 키 · admin = 운영자(💎 무료 · 횟수 무제한)
+export function doSweep(p, ch, day, { cleared = false, unowned = [], rnd = Math.random(), rnd2 = Math.random(), admin = false, now = Date.now() } = {}) {
+  ch = Math.floor(+ch); if (!(ch >= 1 && ch <= 10)) return { ok: false, msg: '알 수 없는 챕터입니다.' };
+  if (!cleared) return { ok: false, msg: '클리어한 챕터만 빠른 클리어를 할 수 있습니다.' };
+  const ex = sweepExpect(p, ch); if (!ex) return { ok: false, msg: '이 챕터를 직접 한 번 더 클리어하면 보상 기록이 저장되어 빠른 클리어를 쓸 수 있습니다.' };
+  if (!admin && sweepLeft(p, day) <= 0) return { ok: false, msg: `오늘 빠른 클리어를 모두 사용했습니다. (하루 ${SWEEP.perDay}회)` };
+  const cost = admin ? 0 : sweepCost(ch);
+  if ((p.crystals | 0) < cost) return { ok: false, msg: `다이아가 부족합니다 (💎${cost} 필요)` };
+  p.crystals -= cost;
+  if (!admin) p.sweep = { d: String(day), n: sweepUsed(p, day) + 1 };
+  const bonus = burnBonus(p.towerBest, burnLevel(p), ch, now);
+  const rd = recipeDrop(p, rnd, unowned, ch, rnd2);
+  if (rd.complete) { p.recipes = Array.isArray(p.recipes) ? p.recipes : []; if (!p.recipes.includes(rd.key)) p.recipes.push(rd.key); }
+  const gold = ex.gold + bonus;
+  p.gold = (p.gold || 0) + gold; p.totalGold = (p.totalGold || 0) + gold; p.crystals += ex.crys;
+  return { ok: true, ch, cost, gold, base: ex.gold, bonus, crys: ex.crys, rd, left: admin ? SWEEP.perDay : sweepLeft(p, day) };
+}
 export const burnBonus = (towerBest, level, chapter, now = Date.now()) => Math.max(0, Math.round((towerBest | 0) * burnBonusPerFloor(now) * Math.max(0, level | 0) * Math.min(5, Math.max(1, chapter | 0)) / 5));
 export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0, Math.min(BURN_MAX, b0 + (won ? 1 : -1))); return { from: b0, to: p.burn }; }
 // 현자의 돌 1개당 골드 획득 보너스 (v2.15.4: 20% → 10% 하향)

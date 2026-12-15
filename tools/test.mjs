@@ -436,6 +436,21 @@ for (const c of CHAPTERS) {
     t('v2.123.0 탑 연동: 약한 스펙(기준 이하)은 영향 없음', META.adaptiveDiff({ ...META.planMods(1), towerBest: 10 }, 3, null).diffHp === META.adaptiveDiff(META.planMods(1), 3, null).diffHp && META.towerEquivLv(43) === 80); }
   { const m0 = META.planMods(45), d = tb => META.adaptiveDiff({ ...m0, towerBest: tb }, 8, null);
     t('v2.123.1 챕터 6~10 탑 연동: 탑 미개방 · 환산층 이상은 변화 없음, 탑 기록이 낮으면 완화', d(0).diffHp === 1 && d(60).diffHp === 1 && d(10).diffHp < d(24).diffHp && d(24).diffHp < 1 && d(10).diffAtk < 1); }
+  { const p = META.newProfile(); p.crystals = 1000; p.towerBest = 20; p.burn = 2;
+    const day = '20000', ok0 = META.doSweep(p, 3, day, { cleared: true });
+    t('v2.124.0 빠른 클리어: 보상 기록이 없으면 불가', !ok0.ok && p.crystals === 1000);
+    META.recordClear(p, 3, 1000, 2); META.recordClear(p, 3, 2000, 0); META.recordClear(p, 3, 3000, 4); META.recordClear(p, 3, 4000, 0);
+    t('v2.124.0 기록은 최근 3회 평균', JSON.stringify(META.sweepExpect(p, 3)) === JSON.stringify({ gold: 3000, crys: 1, n: 3 }));
+    t('v2.124.0 미클리어 챕터 불가', !META.doSweep(p, 3, day, { cleared: false }).ok);
+    const bonus = META.burnBonus(20, 2, 3), r = META.doSweep(p, 3, day, { cleared: true, rnd: 0.99 });
+    t('v2.124.0 비용 💎30 · 골드(기록 평균+버닝) · 다이아 지급 · 횟수 차감', r.ok && r.cost === 30 && r.gold === 3000 + bonus && p.crystals === 1000 - 30 + 1 && r.left === 4 && p.gold >= r.gold && p.burn === 2);
+    for (let i = 0; i < 4; i++) META.doSweep(p, 3, day, { cleared: true, rnd: 0.99 });
+    const r6 = META.doSweep(p, 3, day, { cleared: true, rnd: 0.99 }), left0 = META.sweepLeft(p, day), nextDay = META.doSweep(p, 3, '20001', { cleared: true, rnd: 0.99 });
+    t('v2.124.0 하루 5회 한도 · 다음 날 초기화', !r6.ok && left0 === 0 && nextDay.ok && nextDay.left === 4);
+    const q = META.newProfile(); q.crystals = 9; META.recordClear(q, 10, 5, 0);
+    t('v2.124.0 챕터 10 💎100 · 다이아 부족 시 거절 · 운영자는 무료 무제한', META.sweepCost(10) === 100 && META.sweepCost(1) === 10 && !META.doSweep(q, 10, day, { cleared: true }).ok && q.crystals === 9 && META.doSweep(q, 10, day, { cleared: true, admin: true }).ok && q.crystals === 9);
+    const bad = { clearRef: { 3: [{ g: -5, c: 'x' }], 99: [{ g: 1 }], __proto__x: 1 }, sweep: { d: 5, n: 999 } }; META.sweepProfileClean(bad);
+    t('v2.124.0 저장값 정리', bad.clearRef['3'][0].g === 0 && !bad.clearRef['99'] && bad.sweep.n === 99); }
   t('적응형: 무한의 탑은 적용 안 함', META.adaptiveDiff(META.planMods(30), 6, null).diffHp === 1);
   const g1 = createGame(95, { chapter: 4, autoField: false }), g2 = createGame(95, { chapter: 4, autoField: false, mods: { diffHp: 2, diffAtk: 1.4, diffGold: 1.4 } });
   for (const g of [g1, g2]) { g.round = 6; g.prepLeft = 1; step(g); g.goblins = []; g.spawnList = ['fighter']; step(g); }
