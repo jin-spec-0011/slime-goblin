@@ -1126,6 +1126,13 @@ for (const c of CHAPTERS) {
     const got = TM.checkTitleMissions(q, { chapters: 4, codexPct: 85, qTotal: 0 }, META.titleLv, META.setTitleLv), ids = got.map(x => x.id);
     t('v2.113.0 미션: 달성한 칭호만 지급 (연금 첫 조합 · 화약통 50 · 탑 50 · 도감 80%)', ['r77', 'r84', 'r41', 'r72', 'r98'].every(id => ids.includes(id)) && !ids.includes('r28') && !ids.includes('r94') && META.titleLv(q, 'r84') === 3 && META.titleLv(q, 'r77') === 2 && META.titleLv(q, 'r41') === 1 && TM.checkTitleMissions(q, { chapters: 4, codexPct: 85, qTotal: 0 }, META.titleLv, META.setTitleLv).length === 0);
     t('v2.113.0 미션 100종 문구 · 1차 미션 목록 정상', Object.keys(TM.HOW).length === 100 && Object.entries(TM.MISSIONS).every(([id, m]) => TM.HOW[id] && m.goals.length === 3 && m.goals[0] < m.goals[1] && m.goals[1] < m.goals[2]) && META.RANDOM_TITLES.slice(0, 100).every(t2 => t2.how === TM.HOW[t2.id]));
+    { const w = META.newProfile();
+      TM.recordBoxes(w, 5, { day: 'd', bulk: true, pre: 12, hour: 1, legend: 2, kinds: [{ kind: 'gold', w: 18 }, { kind: 'gold', w: 12 }, { kind: 'crystals', w: 5 }, { kind: 'crystals', w: 1 }, { kind: 'frag', w: 5 }] });
+      t('v2.114.0 박스 연속 기록: 골드 연속 · 희귀 연속 · 미출현 · 심야 · 12개 일괄', w.st.goldRunBest === 2 && w.st.rareRunBest === 3 && w.st.dryBest === 2 && w.st.boxNight === 5 && w.st.bulk10 === 1 && w.st.legMax === 2 && w.st.kGold === 2 && w.st.kDia === 2 && w.st.kFrag === 1);
+      TM.mergeCombat(w, { kk: { RAGE: 4, C: 9, 'bad key!': 3 }, ek: { RARE: 2 }, gk: { GLOW: 1 } }); TM.mergeCombat(w, { kk: { RAGE: 1 } });
+      t('v2.114.0 처치 기록: 미션 슬라임만 저장 · 합산', w.st.kk.RAGE === 5 && !('C' in w.st.kk) && w.st.ek.RARE === 2 && w.st.gk.GLOW === 1 && TM.statValue(w, 'kk.RAGE') === 5);
+      const mk = (key, kind = 'joke') => ({ key, kind }), grid = [[[mk('ALCH'), mk('ALCH'), mk('ALCH'), mk('COIN'), mk('LEAK'), mk('TITOOTH'), mk('PASTE'), mk('RAGE'), mk('RARE')]]];
+      TM.recordWin(w, grid, 1); t('v2.114.0 클리어 기록: 연금 3 · COIN+연금+누전 · 서로 다른 족보 6 · 치과 · 거점 1', w.st.winAlch3 === 1 && w.st.winTrio === 1 && w.st.winJoke6 === 1 && w.st.winDent === 1 && w.st.winEdge === 1 && w.st.winCoin4 === 0); }
     t('v2.113.0 칭호 st 정리: 음수 · 쓰레기값 보정', TM.sanitizeSt({ boxes: -5, boxGold: 'x', day: { d: 'a', n: 3 } }).boxes === 0 && TM.sanitizeSt(null).day.n === 0); }
   { const ST = await import('../src/slimetrait.js');   // v2.107.0 🎯 효과 강화 대상 지정
     const q = META.newProfile(); q.megaUp = 5; q.crystals = 1000; q.recipes = [];

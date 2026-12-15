@@ -1,5 +1,5 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
-import { MISSIONS, HOW, statValue, missionLv, recordBoxes, checkTitleMissions, sanitizeSt } from './titlemissions.js';
+import { MISSIONS, HOW, statValue, missionLv, recordBoxes, mergeCombat, recordWin, checkTitleMissions, sanitizeSt } from './titlemissions.js';
 import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.113.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.114.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1615,7 +1615,7 @@ async function openBoxes(want = 1) {
   const agg = { gold: 0, crystals: 0, frag: 0, rpiece: 0 };
   for (const b of rolls) for (const k of Object.keys(agg)) agg[k] += +b[k] || 0;
   const g0 = PROF.gold, c0 = PROF.crystals || 0, lines = applyBoxReward(agg);
-  recordBoxes(PROF, n, { day: envDay(), bulk: want > 1 && n > 1, gold: agg.gold, rp: lines.got | 0, legend: rolls.filter(b => (BOX_TABLE.find(r => r.id === b.id)?.w ?? 20) <= 1).length });   // v2.113.0 칭호 미션 기록
+  recordBoxes(PROF, n, { day: envDay(), bulk: want > 1 && n > 1, gold: agg.gold, rp: lines.got | 0, legend: rolls.filter(b => (BOX_TABLE.find(r => r.id === b.id)?.w ?? 20) <= 1).length, kinds: rolls.map(b => { const r = BOX_TABLE.find(x => x.id === b.id); return { kind: r?.kind, w: r?.w ?? 20 }; }), hour: new Date(Date.now() + 9 * 36e5).getUTCHours(), pre: n + (q.boxes | 0) });   // v2.113.0 칭호 미션 기록
   saveProf(true); pushCloud(true); pushStats(true);   // 결과를 먼저 저장 (새로고침으로 다시 뽑을 수 없게)
   const extra = lines.filter(l => l.includes('→') || l.includes('바뀌었습니다'));   // 👑 칭호 줄 포함   // 환생 기회 · 레시피 완성 · 레시피 모두 보유
   const total = `💰 골드 <b>${(PROF.gold - g0).toLocaleString()}</b> · 💎 다이아 <b>${(PROF.crystals || 0) - c0}</b> · 🧩 탑 조각 <b>${agg.frag}</b>개 · 📜 레시피 조각 <b>${lines.got | 0}</b>개`;
@@ -2442,6 +2442,7 @@ function checkEnd() {
     ui.endShown = true;
     if (g.intro) { sfx(g.phase === 'won' ? 'win' : 'lose'); if (g.phase === 'won' && g.ch.goal[0][0] === 'mega') { ui.msg = '🌀 메가 슬라임으로 변신했어요!'; ui.msgAt = performance.now(); setTimeout(() => introEnd(g), 2200); } else introEnd(g); return; }   // v2.95.0 메가 단계: 변신한 모습을 잠깐 보여준 뒤 클리어   // v2.83.0 입문: 저장 · 통계 · 기록을 건드리지 않음 (일시정지 저장본도 그대로)
     tallyUse(PROF, g.made);   // v2.98.0 이 판에서 만든 슬라임 집계 (입문 판은 위에서 이미 반환)
+    try { mergeCombat(PROF, g.cs); if (g.phase === 'won' && !g.tower && !g.raid) recordWin(PROF, g.cells, g.baseHp); } catch { /* 기록 실패는 무시 */ }   // v2.114.0 칭호 미션
     commitEarnings(0); saveProf(true); pushStats(); clearSave();
     sfx(g.phase === 'won' ? 'win' : 'lose');
     if (g.raid) { raidEnd(g); return; }                 // v2.31.0 보스 레이드 결과

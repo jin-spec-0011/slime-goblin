@@ -1074,6 +1074,7 @@ function hurt(s, g, dmg, aff = 1) {
   g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff });
   if (g.hp <= 0) {
     g.dead = true; s.kills++; s.fx.push({ k: 'kill', idx: g.idx, type: g.type });
+    if (s.atkBy) { const c = (s.cs ||= { kk: {}, ek: {}, gk: {} }), k = s.atkBy; c.kk[k] = (c.kk[k] || 0) + 1; if (isBossGob(s, g) || ELITE_GOB.has(g.type)) c.ek[k] = (c.ek[k] || 0) + 1; if (g.type === 'glutton') c.gk[k] = (c.gk[k] || 0) + 1; }   // v2.114.0 칭호 미션: 슬라임별 처치 기록
     s.gold += goldFor(s, (g.leak + 1) * (s.ult?.t?.gold > 0 ? ULT_CFG.goldMul : 1));   // v2.82.0 보너스 필살기
     if (g.type === 'giant' || g.type === 'glutton') {                  // 보스 처치 보상 (v2.22.0): 골드 x20 + 💎1
       s.gold += goldFor(s, (g.leak + 1) * (CFG.BOSS_BOUNTY - 1)); s.crystals += 1;
@@ -1269,6 +1270,7 @@ function fight(s, g, x, y) {
   // 슬라임(함정)이 먼저 공격
   if (top && !(top.sealed > 0) && !ignores(g, top)) {
     const b = bonus(s, top, row, x, y), aff = affinity(top, g), fx = top.fx || {};
+    s.atkBy = typeof top.key === 'string' && /^[\w+-]{1,16}$/.test(top.key) ? top.key : null;
     for (let h = 0; h < hitsOf(s, fx) && !g.dead; h++) {
       let mul = 1;
       if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];   // 코인: 떡상 · 떡락
@@ -1288,6 +1290,7 @@ function fight(s, g, x, y) {
       if (!g.dead && fx.stopFast && (g.spd > 1 || g.type === 'rider')) applyStatus(g, { name: 'stun', dur: fx.stopFast }, { lv: top.lv, atk: top.atk });
       if (!g.dead && fx.knock && top.cd % fx.knock === 0 && !isBossGob(s, g)) { g.pit = false; g.trapT = 0; g.idx = Math.max(0, g.idx - 1); s.fx.push({ k: 'knock', idx: g.idx }); }
     }
+    s.atkBy = null;
     if (top.key === 'U' || top.decay) top.hp -= Math.ceil(top.maxhp * 0.05);
   }
   // 고블린 반격 (일반 고블린은 공격 불가) · 레이드 보스는 공격 속도(atkSpd)만큼 여러 번 (소수점은 확률)

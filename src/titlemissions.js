@@ -111,6 +111,13 @@ export const MISSIONS = {
   r5: M('st.qBox', [30, 60, 90]), r9: M('st.boxGold', [100000, 1000000, 10000000], '골드'),
   r10: M('st.boxBulk', [50, 100, 150]), r11: M('st.boxDayBest', [50, 75, 100]), r14: M('st.boxRp', [100, 200, 300], '개'),
   r15: M('st.boxLeg', [10, 20, 30]), r18: M('st.boxLeg', [15, 30, 45]),
+  // v2.114.0 2차: 박스 연속 기록 · 슬라임별 처치 · 클리어 시 필드 구성
+  r2: M('st.boxLeg', [1, 5, 10]), r7: M('st.legMax', [2, 3, 4], '개'), r12: M('st.rareRunBest', [3, 4, 5], '연속'), r3: M('st.dryBest', [20, 30, 40], '연속'),
+  r87: M('st.goldRunBest', [15, 20, 25], '연속'), r19: M('kindMin', [10, 20, 30]), r95: M('st.boxNight', [10, 20, 30]), r97: M('st.bulk10', [10, 20, 30]),
+  r82: M('kk.RAGE', [300, 600, 900], '마리'), r27: M('kk.LEAK', [200, 400, 600], '마리'), r90: M('kk.ALCH', [10, 30, 50], '마리'),
+  r33: M('ek.RARE', [50, 100, 150], '마리'), r36: M('gk.GLOW', [30, 60, 90], '마리'), r40: M('kk.SS', [30, 60, 90], '마리'),
+  r47: M('st.winAlch3', FIRST), r54: M('st.winTrio', FIRST), r59: M('st.winJoke6', FIRST), r88: M('st.winCoin4', FIRST),
+  r79: M('st.winDent', [10, 20, 30]), r53: M('st.winEdge', [1, 3, 5]),
   r28: M('use.ALCH', [30, 60, 90]), r41: M('use.POWDER', [50, 100, 150]), r44: M('use.RAIL', [30, 60, 90]),
   r81: M('use.PASTE', [33, 66, 99]), r83: M('use.CLCL', [30, 60, 90]), r76: M('use.LEAK', [50, 100, 150]),
   r77: M('use.ALCH', FIRST), r80: M('use.GLOW', FIRST), r84: M('use.POWDER', FIRST), r85: M('use.ONSEN', FIRST), r89: M('use.RARE', FIRST),
@@ -119,25 +126,61 @@ export const MISSIONS = {
 };
 // 환생 회차마다 +1 누적하는 칭호 (챕터 10 · 탑 50층 · 탑 100층): 단계 = min(3, 누적 횟수)
 export const CYCLE_TITLES = ['ch10', 't50', 't100'];
-export const ST_KEYS = ['boxes', 'boxBulk', 'boxGold', 'boxRp', 'boxLeg', 'qBox', 'boxDayBest'];
+export const ST_KEYS = ['boxes', 'boxBulk', 'boxGold', 'boxRp', 'boxLeg', 'qBox', 'boxDayBest',
+  'legMax', 'rareRun', 'rareRunBest', 'dry', 'dryBest', 'goldRun', 'goldRunBest', 'kGold', 'kFrag', 'kRp', 'kDia', 'boxNight', 'bulk10',
+  'winAlch3', 'winTrio', 'winJoke6', 'winCoin4', 'winDent', 'winEdge'];
+const MAP_KEYS = ['kk', 'ek', 'gk'], MAP_MAX = 80;
+const KILL_KEYS = new Set(['RAGE', 'LEAK', 'ALCH', 'RARE', 'GLOW', 'SS']);   // 미션에 쓰는 슬라임만 저장 (저장 용량 절약)
+const cleanMap = m => { const o = {}; if (m && typeof m === 'object' && !Array.isArray(m)) for (const [k, v] of Object.entries(m)) { const n = Math.floor(+v); if (/^[\w+-]{1,16}$/.test(k) && n > 0 && Object.keys(o).length < MAP_MAX) o[k] = Math.min(1e9, n); } return o; };
 export function sanitizeSt(st) {
   const o = {}; if (st && typeof st === 'object') for (const k of ST_KEYS) o[k] = Math.max(0, Math.min(1e12, Math.floor(+st[k] || 0)));
   else for (const k of ST_KEYS) o[k] = 0;
   const d = st && typeof st === 'object' && st.day && typeof st.day === 'object' ? st.day : null;
+  for (const k of MAP_KEYS) o[k] = cleanMap(st && st[k]);
   o.day = d ? { d: String(d.d || '').slice(0, 12), n: Math.max(0, Math.min(1e9, Math.floor(+d.n || 0))) } : { d: '', n: 0 };
   return o;
 }
 // 박스 n개를 열었을 때 기록 (day = envDay 문자열 · legend = 전설 등급 보상 수 · gold/rp = 얻은 양)
-export function recordBoxes(p, n, { day = '', bulk = false, gold = 0, rp = 0, legend = 0 } = {}) {
+export function recordBoxes(p, n, { day = '', bulk = false, gold = 0, rp = 0, legend = 0, kinds = [], hour = 12, pre = 0 } = {}) {
   p.st = sanitizeSt(p.st); const s = p.st;
   s.boxes += n; if (bulk) s.boxBulk += 1; s.boxGold += Math.max(0, gold | 0); s.boxRp += Math.max(0, rp | 0); s.boxLeg += Math.max(0, legend | 0);
   if (s.day.d !== String(day)) s.day = { d: String(day), n: 0 };
   s.day.n += n; s.boxDayBest = Math.max(s.boxDayBest, s.day.n);
+  // 2차: kinds = 열린 순서대로 { kind, w } — 연속 기록 · 종류별 횟수
+  s.legMax = Math.max(s.legMax, legend | 0);
+  for (const r of kinds) {
+    const rare = r.w <= 5;   // 희귀 이상 = 확률 5% 이하 보상
+    s.rareRun = rare ? s.rareRun + 1 : 0; s.rareRunBest = Math.max(s.rareRunBest, s.rareRun);
+    s.dry = rare ? 0 : s.dry + 1; s.dryBest = Math.max(s.dryBest, s.dry);
+    s.goldRun = r.kind === 'gold' ? s.goldRun + 1 : 0; s.goldRunBest = Math.max(s.goldRunBest, s.goldRun);
+    if (r.kind === 'gold') s.kGold++; else if (r.kind === 'frag') s.kFrag++; else if (r.kind === 'rpiece') s.kRp++; else if (r.kind === 'crystals') s.kDia++;
+  }
+  if (hour >= 0 && hour < 2) s.boxNight += n;
+  if (bulk && pre >= 10) s.bulk10 += 1;
+}
+// 판 끝에 슬라임별 처치 기록(g.cs)을 합산
+export function mergeCombat(p, cs) {
+  if (!cs || typeof cs !== 'object') return;
+  p.st = sanitizeSt(p.st);
+  for (const k of MAP_KEYS) { const add = cleanMap(cs[k]); for (const key of Object.keys(add)) if (!KILL_KEYS.has(key)) delete add[key]; for (const [key, v] of Object.entries(add)) { if (!(key in p.st[k]) && Object.keys(p.st[k]).length >= MAP_MAX) continue; p.st[k][key] = Math.min(1e9, (p.st[k][key] || 0) + v); } }
+}
+// 챕터 클리어 시 필드 구성 기록: cells = 3차원 배열(g.cells), baseHp = 남은 거점 체력
+export function recordWin(p, cells, baseHp) {
+  p.st = sanitizeSt(p.st); const s = p.st, cnt = {}, jokes = new Set();
+  for (const f of cells || []) for (const row of f || []) for (const c of row || []) if (c && c.key) { cnt[c.key] = (cnt[c.key] || 0) + 1; if (c.kind === 'joke') jokes.add(c.key); }
+  if ((cnt.ALCH | 0) >= 3) s.winAlch3++;
+  if (cnt.COIN && cnt.ALCH && cnt.LEAK) s.winTrio++;
+  if (jokes.size >= 6) s.winJoke6++;
+  if ((cnt.COIN | 0) >= 4) s.winCoin4++;
+  if (cnt.TITOOTH && cnt.PASTE) s.winDent++;
+  if (baseHp > 0 && Math.ceil(baseHp) <= 1) s.winEdge++;
 }
 export function statValue(p, stat, ctx = {}) {
   if (stat.startsWith('st.')) return (sanitizeSt(p.st)[stat.slice(3)]) | 0;
+  if (/^(kk|ek|gk)\./.test(stat)) return (sanitizeSt(p.st)[stat.slice(0, 2)][stat.slice(3)]) | 0;
   if (stat.startsWith('use.')) return (p.use && p.use[stat.slice(4)]) | 0;
   switch (stat) {
+    case 'kindMin': { const t = sanitizeSt(p.st); return Math.min(t.kGold, t.kFrag, t.kRp, t.kDia); }
     case 'tower': return p.towerBest | 0;
     case 'chapters': return ctx.chapters | 0;
     case 'codexPct': return ctx.codexPct | 0;
