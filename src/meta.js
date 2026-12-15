@@ -83,7 +83,7 @@ export const speedLeftMs = (p, tier, now = Date.now()) => Math.max(0, speedUntil
 // v2.121.0 운영자 계정(서버에서 admins 등록 확인된 경우에만 main.js가 켬): 배속 ×100까지 이용권 없이 사용
 let ADMIN_MODE = false;
 export const setAdminMode = on => { ADMIN_MODE = !!on; };
-export const ADMIN_GOLD = 1e12, ADMIN_CRYSTALS = 1e6;
+export const ADMIN_GOLD = 1e24, ADMIN_CRYSTALS = 1e9;   // v2.121.2 비용이 1조를 넘어가므로 상향
 export const speedMaxTier = (p, now = Date.now()) => ADMIN_MODE ? Math.max(...SPEED_ALL) : SPEED_ALL.reduce((m, t) => (speedUntil(p, t) > now ? Math.max(m, t) : m), 0);
 // 순환 · 선택에 쓰는 허용 배속 목록: 무료 + 보유한 가장 높은 등급까지의 모든 등급
 export const allowedSpeeds = (p, now = Date.now()) => { const mx = speedMaxTier(p, now); return [...SPEED_FREE, ...SPEED_ALL.filter(t => t <= mx)]; };

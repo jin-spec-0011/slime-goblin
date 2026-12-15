@@ -1302,6 +1302,7 @@ for (const c of CHAPTERS) {
     t('v2.120.0 성공하면 보정 초기화', M.buyResearch(r, 'fire', 0.1).success && r.research.fire === 31 && r.resFail.fire === 0); } }
   { const q = M.newProfile(); const before = M.allowedSpeeds(q).includes(100); M.setAdminMode(true); const on = M.allowedSpeeds(q); M.setAdminMode(false);
     t('v2.121.0 운영자 모드: 배속 ×100까지 허용 · 해제하면 원래대로', !before && on.includes(100) && on.includes(50) && !M.allowedSpeeds(q).includes(5) && M.clampSpeed(q, 100) === 3); }
+  t('v2.121.2 운영자 잔고 바닥: 조 단위 비용을 감당', M.ADMIN_GOLD >= 1e21 && M.ADMIN_CRYSTALS >= 1e8);
   t('메가 강화: 성공하면 실패 누적 초기화', M.buyMegaUp(p, 0.05).success && p.megaUp === 6 && p.megaFail === 0);
   t('메가 강화: 레벨당 메가 +5% (칭호 1%와 합산)', (() => { const q = M.newProfile(); q.megaUp = 4; q.emerald = 2; return Math.abs(M.modsOf(q).megaMul - 1.22) < 1e-9; })());
   t('메가 강화: 다이아 부족이면 실패 · 차감 없음', (() => { const q = M.newProfile(); q.crystals = 19; const r = M.buyMegaUp(q, 0); return !r.ok && q.crystals === 19 && !q.megaUp; })());
