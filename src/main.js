@@ -89,7 +89,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.124.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.124.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1351,7 +1351,8 @@ async function syncFloor(force = false) {
 // 보유 현황(골드·다이아·현자의 돌·탑 최고) 서버 동기화: 운영자 페이지에서 조회 (로그인 플레이어만, 실패해도 게임은 계속)
 // v2.40.0 운영자 페이지에 보일 진행 현황 (챕터 · 레시피 · 에메랄드 · 환생 · 조각 · 접속일 · 강화 합계 · 버닝 · ☁ 저장 시각)
 function statsExtra() {
-  return { ...PROF, megaUp: megaUpLv(PROF), pitLv: pitLv(PROF), rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
+  const adm = (() => { try { return isAdminNow(); } catch { return false; } })();   // v2.124.2 운영자 계정은 무제한 잔고(1e24/1e9)를 통계에 올리지 않는다 (운영자 페이지 합계 · 이상 징후 오염 방지)
+  return { ...PROF, ...(adm ? { gold: 0, crystals: 0 } : {}), megaUp: megaUpLv(PROF), pitLv: pitLv(PROF), rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
     upSum: Object.values(PROF.upgrades || {}).reduce((a, v) => a + (v | 0), 0), burn: burnLevel(PROF),
     deckStr: (PROF.deck || []).join(','), useStr: useString(PROF), useRuns: PROF.useRuns | 0,
     trStr: Object.entries(PROF.slimeTr || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${k}:${n}`).join(','), trTot: Object.values(PROF.slimeTr || {}).reduce((a, v) => a + (v | 0), 0), trTarget: PROF.slimeTarget || '' };   // v2.98.0 덱 · 슬라임 사용 현황
