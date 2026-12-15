@@ -80,7 +80,11 @@ export const SPEED_PASS_PRICE = { 5: { day: 2000000, week: 10000000 }, 10: { day
 export const speedUntil = (p, tier) => { const v = +p?.speedPass?.[tier]; return v > 0 && Number.isFinite(v) ? v : 0; };
 export const speedLeftMs = (p, tier, now = Date.now()) => Math.max(0, speedUntil(p, tier) - now);
 // 지금 쓸 수 있는 가장 높은 등급 (없으면 0)
-export const speedMaxTier = (p, now = Date.now()) => SPEED_ALL.reduce((m, t) => (speedUntil(p, t) > now ? Math.max(m, t) : m), 0);
+// v2.121.0 운영자 계정(서버에서 admins 등록 확인된 경우에만 main.js가 켬): 배속 ×100까지 이용권 없이 사용
+let ADMIN_MODE = false;
+export const setAdminMode = on => { ADMIN_MODE = !!on; };
+export const ADMIN_GOLD = 1e12, ADMIN_CRYSTALS = 1e6;
+export const speedMaxTier = (p, now = Date.now()) => ADMIN_MODE ? Math.max(...SPEED_ALL) : SPEED_ALL.reduce((m, t) => (speedUntil(p, t) > now ? Math.max(m, t) : m), 0);
 // 순환 · 선택에 쓰는 허용 배속 목록: 무료 + 보유한 가장 높은 등급까지의 모든 등급
 export const allowedSpeeds = (p, now = Date.now()) => { const mx = speedMaxTier(p, now); return [...SPEED_FREE, ...SPEED_ALL.filter(t => t <= mx)]; };
 // 기억해 둔 배속이 지금도 쓸 수 있으면 그대로, 아니면 쓸 수 있는 가장 가까운 낮은 배속

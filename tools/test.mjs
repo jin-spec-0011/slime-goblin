@@ -1300,6 +1300,8 @@ for (const c of CHAPTERS) {
     const b = M.buyResearch(r, 'fire', 0.5); t('v2.120.0 Lv30~ 실패: 레벨 유지 · 💎 소모 · 보정 +1%p', !b.success && r.research.fire === 30 && r.resFail.fire === 1 && Math.abs(M.researchRate(r, 'fire') - 0.21) < 1e-9 && r.crystals === 9999 - 30 - 31);
     for (let i = 0; i < 8; i++) M.buyResearch(r, 'fire', 0.99); t('v2.120.0 보정 최대 5회(25%)', Math.abs(M.researchRate(r, 'fire') - 0.25) < 1e-9);
     t('v2.120.0 성공하면 보정 초기화', M.buyResearch(r, 'fire', 0.1).success && r.research.fire === 31 && r.resFail.fire === 0); } }
+  { const q = M.newProfile(); const before = M.allowedSpeeds(q).includes(100); M.setAdminMode(true); const on = M.allowedSpeeds(q); M.setAdminMode(false);
+    t('v2.121.0 운영자 모드: 배속 ×100까지 허용 · 해제하면 원래대로', !before && on.includes(100) && on.includes(50) && !M.allowedSpeeds(q).includes(5) && M.clampSpeed(q, 100) === 3); }
   t('메가 강화: 성공하면 실패 누적 초기화', M.buyMegaUp(p, 0.05).success && p.megaUp === 6 && p.megaFail === 0);
   t('메가 강화: 레벨당 메가 +5% (칭호 1%와 합산)', (() => { const q = M.newProfile(); q.megaUp = 4; q.emerald = 2; return Math.abs(M.modsOf(q).megaMul - 1.22) < 1e-9; })());
   t('메가 강화: 다이아 부족이면 실패 · 차감 없음', (() => { const q = M.newProfile(); q.crystals = 19; const r = M.buyMegaUp(q, 0); return !r.ok && q.crystals === 19 && !q.megaUp; })());

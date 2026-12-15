@@ -9,7 +9,7 @@ import {
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
-  QUEST, questState, questProgress, questForceClear, SPEED_FREE, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
+  QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
@@ -67,7 +67,15 @@ const TOWER_ID = CHAPTERS.length + 1;
 const STORE = { getItem: k => lsGet(k), setItem: (k, v) => lsSet(k, v) };
 const PROF = loadProfile(STORE);
 let lastSave = 0;
+// v2.121.0 운영자 계정: 골드 · 다이아 사실상 무제한 (바닥 이하로 내려가면 채움) + 배속 ×100
+function applyAdminPerks() {
+  let on = false; try { on = isAdminNow(); } catch { on = false; }
+  setAdminMode(on);
+  if (on && PROF) { if ((PROF.gold || 0) < ADMIN_GOLD) PROF.gold = ADMIN_GOLD; if ((PROF.crystals || 0) < ADMIN_CRYSTALS) PROF.crystals = ADMIN_CRYSTALS; }
+  return on;
+}
 function saveProf(force = false) {
+  applyAdminPerks();
   const now = performance.now();
   if (!force && now - lastSave < 2000) return;
   lastSave = now; PROF.lastSeen = Date.now(); saveProfile(STORE, PROF);
@@ -81,7 +89,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.120.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.121.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1476,7 +1484,7 @@ async function checkAdmin() {
   if (!ACC) return false;
   if (adminCache && adminCache.uid === ACC.uid) return adminCache.ok;
   const r = await isAdmin(ACC); if (r.account) setAcc({ ...ACC, ...r.account });
-  adminCache = { uid: ACC.uid, ok: !!(r.ok && r.admin) }; return adminCache.ok;
+  adminCache = { uid: ACC.uid, ok: !!(r.ok && r.admin) }; applyAdminPerks(); if (adminCache.ok) saveProf(true); return adminCache.ok;
 }
 // v2.46.0 ⚙ 설정: 소리 켜기/끄기 · 음량 (홈의 소리 줄을 옮김)
 function showSettings(after = showHome) {
@@ -1574,7 +1582,7 @@ function showDeleteAccount(after = showHome) {
     try { r = await deleteMyAccount(ACC, $('dPw').value, envDay, seasonId); } catch { r = { ok: false, msg: '알 수 없는 오류가 발생했습니다. 다시 시도해 주세요.' }; }
     busy = false; if ($('dSubmit')) $('dSubmit').disabled = false;
     if (!r.ok && !r.partial) return msg(r.msg);
-    setAcc(null); PROF.cloudAt = 0; cloudChecked = false; adminCache = null; saveProf(true);   // 부분 실패여도 이 기기에선 로그아웃 (다시 로그인해 재시도)
+    setAcc(null); PROF.cloudAt = 0; cloudChecked = false; adminCache = null; setAdminMode(false); saveProf(true);   // 부분 실패여도 이 기기에선 로그아웃 (다시 로그인해 재시도)
     showModal(r.ok ? '삭제 완료' : '일부만 삭제됨', `<p>${escHtml(r.msg)}</p><p style="color:var(--sub)">이 기기의 게임 진행은 남아 있어 게스트로 계속할 수 있습니다.${r.ok ? ' 같은 닉네임으로 다시 가입할 수도 있습니다.' : ''}</p>`, { okText: '확인', onOk: showHome });
   });
   setTimeout(() => { try { $('dPw').focus({ preventScroll: true }); } catch { /* 무시 */ } }, 50);
