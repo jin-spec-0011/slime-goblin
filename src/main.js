@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.116.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.117.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -147,14 +147,14 @@ function pixelText(ctx, text, x, y, size, fill, align = 'center') {
 }
 
 function hpBar(ctx, x, y, w, ratio, col) {
-  ctx.fillStyle = '#1b2130'; ctx.fillRect(x, y, w, 4);
+  ctx.fillStyle = '#2e251d'; ctx.fillRect(x, y, w, 4);
   ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.min(1, ratio)) * w, 4);
 }
 
 // v2.100.0 한 칸에 고블린 2마리: 체력바 하나를 반으로 잘라 왼쪽 = 슬라임층 · 오른쪽 = 메가층
 function hpBarSplit(ctx, x, y, w, rl, rr, col) {
   const h = w / 2;
-  ctx.fillStyle = '#1b2130'; ctx.fillRect(x, y, w, 4);
+  ctx.fillStyle = '#2e251d'; ctx.fillRect(x, y, w, 4);
   ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.min(1, rl)) * (h - 1), 4); ctx.fillRect(x + h + 1, y, Math.max(0, Math.min(1, rr)) * (h - 1), 4);
   ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x + h - 0.5, y - 1, 1, 6);
 }
@@ -171,7 +171,7 @@ function elemBadge(ctx, sl, X, Y, cw) {
   ctx.font = `bold ${fs}px sans-serif`;
   const bw = Math.max(22, ctx.measureText(txt).width + 10), bh = fs + 8;
   const bx = X + cw - bw - 4, by = Y + 4;
-  ctx.fillStyle = sl.color; ctx.strokeStyle = '#10151f'; ctx.lineWidth = 2;
+  ctx.fillStyle = sl.color; ctx.strokeStyle = '#1e1711'; ctx.lineWidth = 2;
   roundRect(ctx, bx, by, bw, bh, 6); ctx.fill(); ctx.stroke();
   pixelText(ctx, txt, bx + bw / 2, by + bh - 5, fs, '#ffffff');
 }
@@ -191,7 +191,7 @@ function lvTag(ctx, sl, X, Y) {
   const txt = `Lv${sl.lv}${sl.kind === 'compound' ? '★' : sl.kind === 'fusion' ? '✦' : sl.kind === 'joke' ? '♪' : sl.kind === 'mixture' ? '◇' : ''}`;
   ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'left';
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(16,21,31,.85)'; ctx.strokeText(txt, X + 5, Y + 14);
-  ctx.fillStyle = sl.lv >= 5 ? '#ffb347' : sl.kind === 'compound' ? '#ffd34d' : sl.kind === 'fusion' ? '#ff9de2' : sl.kind === 'mixture' ? '#c9b6ff' : '#e6ecf7';
+  ctx.fillStyle = sl.lv >= 5 ? '#ffb347' : sl.kind === 'compound' ? '#ffd34d' : sl.kind === 'fusion' ? '#ff9de2' : sl.kind === 'mixture' ? '#c9b6ff' : '#f5eee8';
   ctx.fillText(txt, X + 5, Y + 14);
 }
 
@@ -213,7 +213,7 @@ function bgOf(key) {
   if (!key) return null;
   let e = bgImgs.get(key);
   if (!e) {
-    e = { img: new Image(), ok: false, bar: '#28324a', cache: null };
+    e = { img: new Image(), ok: false, bar: '#47382b', cache: null };
     e.img.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(e.img, 0, 0, 1, 1); const [r, g2, b] = x.getImageData(0, 0, 1, 1).data; e.bar = `rgb(${Math.round(r * 0.3 + 26)},${Math.round(g2 * 0.3 + 32)},${Math.round(b * 0.3 + 46)})`; } catch { /* 색 추출 실패 시 기본 띠 색 */ } e.ok = true; };
     e.img.onerror = () => { e.ok = false; };
     e.img.src = `assets/bg_${key}.webp`; bgImgs.set(key, e);
@@ -228,7 +228,7 @@ function drawBoard() {
   if (bg) {   // v2.93.0 밝은 배경 그림: 판(5×5) 영역에 꽉 채우고, 위 정보 띠는 그림 평균색을 어둡게 섞은 색
     if (!bg.cache || bg.cache.width !== Math.round(w) || bg.cache.height !== Math.round(boardH)) { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(boardH); c.getContext('2d').drawImage(bg.img, 0, 0, c.width, c.height); bg.cache = c; }
     ctx.fillStyle = bg.bar; ctx.fillRect(0, 0, w, pad); ctx.drawImage(bg.cache, 0, pad);
-  } else { ctx.fillStyle = '#28324a'; ctx.fillRect(0, 0, w, pad); }
+  } else { ctx.fillStyle = '#47382b'; ctx.fillRect(0, 0, w, pad); }
   // 입구가 맨 윗줄이면 그 칸 위에 진입 표시 (맨 아래 입구는 칸 안 '입구' 표시만)
   if (PATH[0][1] === 0) pixelText(ctx, '▼ 고블린 진입', Math.min(w - 64, Math.max(64, PATH[0][0] * cw + cw / 2)), pad - 6, 14, '#9fe08a');   // v2.26.12: 크게
   pixelText(ctx, g.tower ? `♾ 무한의 탑 ${g.round}층` : g.intro ? `🌱 ${g.ch.name}` : `${g.chapter}. ${g.ch.name}`, w - 6, 16, 12, '#ffd34d', 'right');
@@ -243,14 +243,14 @@ function drawBoard() {
   // 메가 보유 현황 (원소 메가는 제한 없음, 조합 메가는 동시 COMBO_MEGA_MAX마리)
   // v2.31.1: 메가 이름 · ★ · 체력은 판 위 칸이 아니라 위쪽 정보줄에 (칸 글자와 겹치지 않게). 2줄까지, 나머지는 +n
   { const ms = g.megas;
-    if (!ms.length) pixelText(ctx, '메가 없음', 6, 16, 12, '#a9b6d0', 'left');
+    if (!ms.length) pixelText(ctx, '메가 없음', 6, 16, 12, '#cdbbac', 'left');
     if (ms.length <= 2) ms.forEach((m, i) => pixelText(ctx, `${m.name.replace('메가 ', '메가')}${m.star > 1 ? '★' + m.star : ''} ${Math.max(0, Math.round(m.hp))}/${m.maxhp}`, 6, 16 + i * 18, 12, m.color || '#ffd34d', 'left'));
     else ms.slice(0, 8).forEach((m, i) => {          // v2.31.2: 3개 이상이면 작은 칩(속성 아이콘 + ★ + 체력 막대), 한 줄에 4개 × 2줄
       const x = 6 + (i % 4) * 44, y = 15 + Math.floor(i / 4) * 19, nm = String(m.label || '').slice(0, 3);   // 원소 이름(불·전기·O·Fe…) + ★단계
       pixelText(ctx, `${nm}${m.star > 1 ? '★' + m.star : ''}`, x, y, 11, m.color || '#ffd34d', 'left');
-      ctx.fillStyle = '#1b2130'; ctx.fillRect(x, y + 3, 38, 3);
+      ctx.fillStyle = '#2e251d'; ctx.fillRect(x, y + 3, 38, 3);
       ctx.fillStyle = m.hp / m.maxhp > 0.3 ? '#6be08a' : '#ff6a5a'; ctx.fillRect(x, y + 3, 38 * Math.max(0, Math.min(1, m.hp / m.maxhp)), 3);
-      if (i === 7 && ms.length > 8) pixelText(ctx, `+${ms.length - 8}`, x + 40, y, 11, '#a9b6d0', 'left');
+      if (i === 7 && ms.length > 8) pixelText(ctx, `+${ms.length - 8}`, x + 40, y, 11, '#cdbbac', 'left');
     }); }
   ctx.save(); ctx.translate(0, pad); // 이하 좌표는 판(5x5) 기준
   { const sk = ui.shake, nowS = performance.now(); if (sk && nowS - sk.t0 < sk.dur) { const k = 1 - (nowS - sk.t0) / sk.dur; ctx.translate(Math.sin(nowS / 16) * sk.amp * k, Math.cos(nowS / 13) * sk.amp * k * 0.7); } else if (sk) ui.shake = null; }   // v2.81.0 화려: 짧은 흔들림
@@ -310,7 +310,7 @@ function drawBoard() {
     if (bg) {   // 밝은 배경 위: 반투명 흰 칸 + 옅은 테두리
       ctx.fillStyle = (x + y) % 2 ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.22)'; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.fill();
       ctx.strokeStyle = 'rgba(40,52,78,.28)'; ctx.lineWidth = 1.5; roundRect(ctx, X + 2.5, Y + 2.5, cw - 5, ch - 5, 7); ctx.stroke();
-    } else { ctx.fillStyle = (x + y) % 2 ? '#4b5672' : '#525e7b'; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.fill(); }
+    } else { ctx.fillStyle = (x + y) % 2 ? '#6f5e4e' : '#786555'; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.fill(); }
     ctx.fillStyle = bg ? 'rgba(40,52,78,.55)' : 'rgba(255,255,255,.28)'; ctx.font = '9px sans-serif'; ctx.textAlign = 'right';
     ctx.fillText(`${x + 1},${y + 1}`, X + cw - 5, Y + ch - 5);
     if (i === 0) { ctx.fillStyle = bg ? '#1f7a3a' : '#9fe08a'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('입구', X + cw - 5, Y + 13); }
@@ -435,7 +435,7 @@ function drawBoard() {
   ui.puffs = ui.puffs.filter(p => now - p.t0 < 450);
   for (const p of ui.puffs) {
     const [px, py] = PATH[Math.min(p.idx, PATH.length - 1)], a = (now - p.t0) / 450;
-    ctx.globalAlpha = 1 - a; ctx.fillStyle = '#d8dde8';
+    ctx.globalAlpha = 1 - a; ctx.fillStyle = '#e7e0d9';
     for (let k = 0; k < 6; k++) {
       const ang = k * Math.PI / 3 + p.seed, r = 4 + a * cw * 0.35;
       ctx.beginPath(); ctx.arc(px * cw + cw / 2 + Math.cos(ang) * r, py * ch + ch * 0.6 + Math.sin(ang) * r * 0.6, 3.5 * (1 - a) + 1, 0, Math.PI * 2); ctx.fill();
@@ -2255,7 +2255,7 @@ function collectFx() {
     if (f.k === 'dmg') {
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
       ui.floats.push({ idx: f.idx, text: (f.who === 'g' ? '-' : '▼') + f.v + (weak ? '!' : ''), t0: now, dx: (Math.random() - 0.5) * 18,
-        col: f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#9aa4b8' : '#ffd34d' });
+        col: f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#b6a89c' : '#ffd34d' });
     }
     if (f.k === 'kill') ui.puffs.push({ idx: f.idx, t0: now, seed: Math.random() * 6 });
     if (f.k === 'heal') ui.floats.push({ idx: f.idx, text: '+' + f.v, col: '#7dff9a', t0: now, dx: (Math.random() - 0.5) * 18 });
