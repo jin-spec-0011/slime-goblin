@@ -206,3 +206,12 @@ export function checkTitleMissions(p, ctx, titleLv, setLv) {
   }
   return out;
 }
+
+// v2.115.1 비밀 슬라임이 걸린 미션: 그 슬라임의 레시피를 알기 전에는 미션 내용(조합식 · 이름)을 숨긴다
+export const SECRET_OF = {
+  r28: 'ALCH', r77: 'ALCH', r90: 'ALCH', r47: 'ALCH', r41: 'POWDER', r84: 'POWDER', r29: 'POWDER', r44: 'RAIL', r81: 'PASTE', r37: 'PASTE',
+  r42: 'ONSEN', r83: 'CLCL', r39: 'CLCL', r76: 'LEAK', r27: 'LEAK', r51: 'LEAK', r80: 'GLOW', r36: 'GLOW', r85: 'ONSEN', r26: 'ONSEN',
+  r89: 'RARE', r33: 'RARE', r82: 'RAGE', r40: 'SS', r30: 'TIPAN', r45: 'TIFOIL', r46: 'TITOOTH', r79: 'TITOOTH', r56: 'TINCAN',
+  r61: 'FIN', r67: 'UHUH', r88: 'COIN', r54: 'COIN',
+};
+export const isSecretHidden = (id, recipes) => { const k = SECRET_OF[id]; return !!k && Array.isArray(recipes) && !recipes.includes(k); };

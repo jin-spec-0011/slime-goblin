@@ -1,5 +1,5 @@
 // UI · 렌더링 · 입력 (Canvas 2D)
-import { MISSIONS, HOW, statValue, missionLv, recordBoxes, mergeCombat, recordWin, checkTitleMissions, sanitizeSt } from './titlemissions.js';
+import { MISSIONS, HOW, statValue, missionLv, recordBoxes, isSecretHidden, mergeCombat, recordWin, checkTitleMissions, sanitizeSt } from './titlemissions.js';
 import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
@@ -81,7 +81,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.115.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.115.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1801,7 +1801,8 @@ function showTitles(after = showHome, got = null) {
     if (m) { const v = statValue(PROF, m.stat, ctx), nx = m.goals[lv]; sub += nx ? ` · 진행 <b>${v.toLocaleString()}</b> / ${nx.toLocaleString()}${m.unit}` : ' · 최고 단계 달성'; }
     return `<div class="ttlrow${lv ? '' : ' lock'}${on ? ' on' : ''}${got && got.id === t.id ? ' new' : ''}"><span class="ic">${lv ? t.icon : '🔒'}</span><span class="tx"><b>${escHtml(lv ? titleName(t.id, lv) : t.name)}</b><small>${sub}</small></span>${lv ? (on ? '<span class="eq">장착 중</span>' : `<button class="btn sm" data-ttl="${t.id}">장착</button>`) : ''}</div>`;
   };
-  const owned = TITLES.filter(t => titleLv(PROF, t.id)), todo = MISSION_TITLES.filter(t => titleLv(PROF, t.id) < TITLE_MAX_LV && !owned.includes(t));
+  const owned = TITLES.filter(t => titleLv(PROF, t.id)), rcp = ensureRecipes() || [], pend = MISSION_TITLES.filter(t => titleLv(PROF, t.id) < TITLE_MAX_LV && !owned.includes(t));
+  const hid = pend.filter(t => isSecretHidden(t.id, rcp)), todo = pend.filter(t => !hid.includes(t));   // 레시피를 모르는 비밀 슬라임 미션은 숨김
   const wait = RANDOM_TITLES.filter(t => !t.hidden && !MISSIONS[t.id] && !titleLv(PROF, t.id)).length;
   const gotLine = got ? `<p class="ttlgot">🎉 <b>${escHtml(got.name)}</b> ${got.first ? '획득!' : '단계 상승!'}</p>` : '';
   const recN = (ensureRecipes() || []).length, cl = chaptersCleared();
@@ -1813,7 +1814,7 @@ function showTitles(after = showHome, got = null) {
     <h4 class="ttlh">보유 칭호 <small>${owned.length}</small></h4>
     <div class="ttllist">${owned.length ? owned.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">아직 칭호가 없습니다. 아래 미션을 달성해 보세요.</p>'}</div>
     <h4 class="ttlh">도전 중인 미션 <small>${todo.length}</small></h4>
-    <div class="ttllist">${todo.map(row).join('')}</div>
+    <div class="ttllist">${todo.map(row).join('')}${hid.length ? `<div class="ttlrow lock"><span class="ic">🔒</span><span class="tx"><b>비밀 미션 ${hid.length}종</b><small>비밀 슬라임의 레시피를 얻으면 미션이 공개됩니다</small></span></div>` : ''}</div>
     <p style="color:var(--sub);font-size:12px">${wait ? `🔒 준비 중인 칭호 ${wait}종은 이후 업데이트에서 미션이 열립니다. ` : ''}칭호는 미션을 달성하면 자동으로 받고, 미션 수치를 더 채우면 Ⅱ · Ⅲ 단계로 오릅니다. 챕터 10 · 탑 50층 · 100층 칭호는 환생 회차마다 누적 1회씩 쌓이며 3회째에 Ⅲ이 됩니다. 장착한 칭호는 홈 아이디 옆에 표시되고, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다.</p></details>`, { okText: '닫기', onOk: after });
   if ($('tCloudSave')) $('tCloudSave').onclick = () => showCloudManual('save', after);
   if ($('tCloudLoad')) $('tCloudLoad').onclick = () => showCloudManual('load', after);
