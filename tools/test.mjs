@@ -430,6 +430,10 @@ for (const c of CHAPTERS) {
   { const gb = createGame(96, { tower: 0, chapter: 5, autoField: false, unlocked: 5, mods: { diffBase: 0.5 } }), ga = createGame(96, { chapter: 5, autoField: false, unlocked: 5 }), g0 = createGame(96, { chapter: 1, autoField: false, mods: { diffBase: 0.5 } }), g0b = createGame(96, { chapter: 1, autoField: false });
     const bx = c => Math.round(CFG.BASE_HP * (ENG.chapterDebuffOf(c)?.baseHp || 1));
     t('거점 범핑 없음: 적응형과 무관하게 강화 거점 × 챕터 디버프만', gb.baseHp === bx(5) && ga.baseHp === bx(5) && g0.baseHp === bx(1)); }
+  { const m0 = META.planMods(45), mk = tb => ({ ...m0, towerBest: tb }), base = META.adaptiveDiff(mk(0), 3, null).diffHp;
+    t('v2.123.0 탑 연동: 탑 미개방(0층) · 환산층 이상이면 변화 없음', META.adaptiveDiff(mk(4), 3, null).diffHp === base && META.adaptiveDiff(mk(60), 3, null).diffHp === base);
+    t('v2.123.0 탑 연동: 전투력보다 탑 기록이 낮으면 챕터가 쉬워짐 (낮을수록 더)', META.adaptiveDiff(mk(10), 3, null).diffHp < META.adaptiveDiff(mk(24), 3, null).diffHp && META.adaptiveDiff(mk(24), 3, null).diffHp < base);
+    t('v2.123.0 탑 연동: 약한 스펙(기준 이하)은 영향 없음', META.adaptiveDiff({ ...META.planMods(1), towerBest: 10 }, 3, null).diffHp === META.adaptiveDiff(META.planMods(1), 3, null).diffHp && META.towerEquivLv(43) === 80); }
   t('적응형: 무한의 탑은 적용 안 함', META.adaptiveDiff(META.planMods(30), 6, null).diffHp === 1);
   const g1 = createGame(95, { chapter: 4, autoField: false }), g2 = createGame(95, { chapter: 4, autoField: false, mods: { diffHp: 2, diffAtk: 1.4, diffGold: 1.4 } });
   for (const g of [g1, g2]) { g.round = 6; g.prepLeft = 1; step(g); g.goblins = []; g.spawnList = ['fighter']; step(g); }

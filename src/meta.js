@@ -528,6 +528,7 @@ export function modsOf(p) {
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
+    towerBest: Math.max(0, p.towerBest | 0),   // v2.123.0 챕터 난이도의 탑 연동 (adaptiveDiff)
     twin: 0.1 * (u.twin || 0),   // v2.38.0 비밀 조합 감각(jsense) 폐지
     megaMul: 1 + emeraldBonus(p) + megaUpBonus(p),
     pitMega: pitCells(p),   // v2.100.0 메가층이 열린 구덩이 칸 수 (입구부터)
@@ -607,10 +608,25 @@ function tableAt(pts, x) {
   const [x0, y0] = pts[pts.length - 2], [x1, y1] = pts[pts.length - 1];
   return y1 + Math.max(0, (y1 - y0) / (x1 - x0 || 1)) * (x - x1);
 }
+// v2.123.0 챕터 난이도의 탑 연동: 무한의 탑 최고 층이 '그 층에 도달하는 강화 레벨'(자동 플레이 측정표)로 환산되고,
+//   현재 전투력이 그 환산 전투력보다 높으면 초과분의 TOWER_LINK_W 만큼만 난이도에 반영한다 (탑을 안 올린 계정은 챕터가 쉬워짐 · 탑 개방 전(최고 0층)과 환생 직후처럼 전투력이 낮을 때는 변화 없음)
+const TLW_ENV = typeof process !== 'undefined' && process.env ? process.env.TOWERW : '';
+export const TOWER_LINK_W = TLW_ENV !== '' && TLW_ENV !== undefined ? +TLW_ENV : 0.5;
+export const TOWER_LINK_MIN = 5;   // 탑 최고 층이 이 값 미만이면 연동 안 함
+export const TOWER_LV_TABLE = [[5, 1], [13, 3], [15, 5], [17, 8], [20, 12], [24, 20], [28, 30], [34, 45], [38, 60], [43, 80]];   // [자동 플레이 도달 층, 강화 레벨] (tools/sim.mjs --tower=1)
+export function towerEquivLv(floor) {
+  const t = TOWER_LV_TABLE; if (floor <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) if (floor <= t[i][0]) { const [f0, l0] = t[i - 1], [f1, l1] = t[i]; return l0 + (l1 - l0) * (floor - f0) / (f1 - f0); }
+  return t[t.length - 1][1] + (floor - t[t.length - 1][0]) * 4;
+}
 export function adaptiveDiff(mods, chapter, deck, alpha = ADAPT_ALPHA, defExp = ADAPT_DEF_EXP, baseExp = ADAPT_BASE_EXP) {
   const lv = PLAN_LV[chapter];
   if (!lv) return { diffHp: 1, diffAtk: 1, diffGold: 1, diffBase: 1, ratio: 1, defRatio: 1 };
-  const plan = planMods(lv), ratio = powerOf(mods, deck) / powerOf(plan, null);
+  const plan = planMods(lv); let ratio = powerOf(mods, deck) / powerOf(plan, null);
+  if ((mods.towerBest | 0) >= TOWER_LINK_MIN && ratio > 1 && TOWER_LINK_W > 0) {
+    const cap = Math.max(1, powerOf(planMods(towerEquivLv(mods.towerBest)), null) / powerOf(plan, null));
+    if (cap < ratio) ratio = ratio * Math.pow(cap / ratio, TOWER_LINK_W);
+  }
   const defRatio = defenseOf(mods) / defenseOf(plan), defAtk = defRatio > 1 ? Math.pow(defRatio, defExp) : 1;
   const diffBase = adaptBase(mods, chapter, ratio, baseExp), pts = ADAPT_TABLE[chapter];
   if (pts && pts.length >= 2) {
