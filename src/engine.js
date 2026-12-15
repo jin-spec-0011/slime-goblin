@@ -1111,7 +1111,7 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
       }
       if (!ignores(g, sl)) hurt(s, g, sl.atk * (st.mul || 1) * aff, aff);
     } else {
-      if (!ignores(g, sl)) applyStatus(g, st, aff === 1 ? sl : { lv: sl.lv, atk: sl.atk * aff });
+      if (!ignores(g, sl)) { applyStatus(g, st, aff === 1 ? sl : { lv: sl.lv, atk: sl.atk * aff }); if (st.name === 'burn' && sl.key === 'TIPAN') ctAdd(s, 'panBurn'); }
       if (st.aoe) {
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const ni = PATH.findIndex(p => p[0] === x + dx && p[1] === y + dy);
@@ -1253,6 +1253,7 @@ function hitSlime(s, g, t, raw, ranged = false) {
       if (part > 0) { dmg -= part; sh.hp -= part; if (sh.hp <= 0) { if (sh.kind === 'mega') megaDown(s, sh); else if (removeSlime(s, sh)) say(s, `${sh.label} 슬라임이 쓰러졌습니다.`); } }
     }
   }
+  if (dmg > 0) s.hitRd = true;
   return dmg;
 }
 const rowSlimes = (s, y) => { const out = []; for (let z = 0; z < CFG.D; z++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x]) out.push(s.cells[z][y][x]); return out; };
@@ -1281,16 +1282,17 @@ function fight(s, g, x, y) {
     s.atkBy = typeof top.key === 'string' && /^[\w+-]{1,16}$/.test(top.key) ? top.key : null;
     for (let h = 0; h < hitsOf(s, fx) && !g.dead; h++) {
       let mul = 1;
-      if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];   // 코인: 떡상 · 떡락
+      if (fx.gamble) { const gm = [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)]; mul *= gm; if (top.key === 'COIN') { ctAdd(s, 'coinRoll'); if (gm === 4) ctAdd(s, 'coin4'); } }   // 코인: 떡상 · 떡락
       if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
       if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;   // v2.63.0 RARE: 정예 · 보스 추가 피해
-      if (fx.rage) { top.rageN = Math.min(Math.round(fx.rage.max / fx.rage.step), (top.rageN || 0) + 1); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }   // v2.63.0 RAGE
+      if (fx.rage) { const rMax = Math.round(fx.rage.max / fx.rage.step), rBefore = top.rageN || 0; top.rageN = Math.min(rMax, rBefore + 1); if (rBefore < rMax && top.rageN >= rMax && top.key === 'RAGE') ctAdd(s, 'rageMax'); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }   // v2.63.0 RAGE
       const dmg = Math.max(1, Math.round((top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))) * sp));
       hurt(s, g, dmg, aff);
       if (fx.rail) {   // v2.63.0 RAIL: 경로 뒤쪽(입구 방향) 고블린 rail마리에게 관통 피해 + 붕괴 표식
         const behind = s.goblins.filter(o => !o.dead && o !== g && o.idx < g.idx && !ignores(o, top)).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);
         for (const o of behind) { hurt(s, o, Math.max(1, Math.round(top.atk * b.atk * fx.railMul))); if (!o.dead) for (const st of top.status) if (st.name === 'decay') applyStatus(o, st, top); }
         if (behind.length) s.fx.push({ k: 'rail', idx: g.idx });
+        if (behind.length + 1 >= 4 && top.key === 'RAIL') ctAdd(s, 'rail4');
       }
       if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) { hurt(s, g, g.hp + 1); ctAdd(s, 'exec'); say(s, `🎬 ${top.name}: ${g.name} 강제 종료!`); }
       if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);   // 코인: 처치 시 추가 골드
@@ -1362,7 +1364,7 @@ function tankAct(s, g) {
       if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];
       if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
       if (fx.eliteDmg) mul *= 1 + fx.eliteDmg;
-      if (fx.rage) { top.rageN = Math.min(Math.round(fx.rage.max / fx.rage.step), (top.rageN || 0) + 1); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }
+      if (fx.rage) { const rMax = Math.round(fx.rage.max / fx.rage.step), rBefore = top.rageN || 0; top.rageN = Math.min(rMax, rBefore + 1); if (rBefore < rMax && top.rageN >= rMax && top.key === 'RAGE') ctAdd(s, 'rageMax'); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }
       hurt(s, g, Math.max(1, Math.round(top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g)))), aff);
       slimeStatus(s, top, g, x, y, aff);
     }
@@ -1600,6 +1602,8 @@ export function step(s) {
     const e = g.st.decay;
     if (g.dead || !e || !(e.n > 0) || e.fresh || e.t !== 1) continue;
     const dmg = e.v * (1 + CFG.DECAY_STACK * (e.n - 1)), at = g.idx;
+    if (e.n >= 6) ctAdd(s, 'decayMax');
+    ctAdd(s, 'decayBurst');
     e.n = 0; e.v = 0; e.t = 0;
     for (const o of s.goblins) if (!o.dead && Math.abs(o.idx - at) <= 1) hurt(s, o, o === g ? dmg : dmg * CFG.DECAY_SPLASH);
     s.fx.push({ k: 'decay', idx: at });
@@ -1658,7 +1662,11 @@ export function step(s) {
     const boss = !s.tower && !s.intro && s.round >= CFG.ROUNDS, manual = boss && !s.intro && !s.autoRounds.has(s.round);
     const g0 = Math.round(goldFor(s, 6 * s.round) * (manual ? 1.5 : 1));
     s.gold += g0;
-    { const rg = [...allSlimes(s), ...allMegas(s)].reduce((a, c) => a + (c.fx?.roundGold || 0), 0); if (rg) { const v = goldFor(s, rg); s.gold += v; say(s, `🧪 연금술 실패작: 의문의 황금 💰${v}`); } }   // v2.39.0
+    { const rg = [...allSlimes(s), ...allMegas(s)].reduce((a, c) => a + (c.fx?.roundGold || 0), 0); if (rg) { const v = goldFor(s, rg); s.gold += v; say(s, `🧪 연금술 실패작: 의문의 황금 💰${v}`); const ra = allSlimes(s).reduce((a, c) => a + (c.key === 'ALCH' ? (c.fx?.roundGold || 0) : 0), 0); if (ra) ctAdd(s, 'alchGold', goldFor(s, ra)); } }   // v2.39.0
+    { const al = allSlimes(s);   // v2.115.2 칭호 미션: 라운드 클리어 시 필드 상태
+      if (!s.intro && s.round >= 3 && al.length <= 2) ctAdd(s, 'few2');
+      if (!s.hitRd && al.some(c => c.key === 'TITOOTH')) ctAdd(s, 'toothClean');
+      if (al.some(c => c.key === 'LEAK' && c.hp > 0 && c.hp <= c.maxhp * 0.1)) ctAdd(s, 'leakLow'); s.hitRd = false; }
     if (s.tower) {
       if (s.round % 5 === 0) { s.crystals += 1; say(s, `탑 ${s.round}층 돌파! 원소 결정 +1`); }
     } else if (boss) {

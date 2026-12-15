@@ -123,6 +123,12 @@ export const MISSIONS = {
   r56: M('ct.canBoss', [20, 40, 60]), r45: M('ct.foilRanged', [30, 60, 90]), r26: M('ct.unsealOnsen', [30, 60, 90]), r37: M('ct.unsealPaste', [40, 80, 120]),
   r42: M('ct.unseal', [100, 200, 300]), r39: M('ct.flash5', [20, 40, 60]), r46: M('ct.healTooth', [50000, 100000, 150000], '회복'),
   r71: M('ct.lastCell', [10, 20, 30]), r30: M('kk.R_TIPAN', [50, 100, 150], '마리'),
+  // v2.115.2 4차
+  r17: M('st.kRp', [20, 40, 60]), r4: M('st.norm10', [1, 3, 5]), r25: M('st.bulkRare', [1, 5, 10]), r20: M('st.boxWatch', [100, 200, 300]),
+  r16: M('ct.coin4', [30, 60, 90]), r99: M('randomTotal', [1000, 2000, 3000]), r34: M('ct.rageMax', [20, 40, 60]), r35: M('ct.rail4', [50, 100, 150]),
+  r78: M('ct.panBurn', [100, 200, 300]), r32: M('ct.decayMax', [30, 60, 90]), r43: M('ct.decay20', [1, 3, 5], '판'), r38: M('ct.alchGold', [10000, 30000, 60000], '골드'),
+  r57: M('ct.few2', [10, 20, 30]), r31: M('ct.toothClean', [10, 20, 30]), r48: M('ct.leakLow', [5, 10, 15]), r55: M('st.raid3', [1, 3, 5]),
+  r52: M('st.winLow', [1, 3, 5]), r64: M('st.winDef0', [1, 3, 5]), r91: M('st.winLeak3', [1, 5, 10]), r93: M('st.winRail3', [1, 5, 10]),
   r28: M('use.ALCH', [30, 60, 90]), r41: M('use.POWDER', [50, 100, 150]), r44: M('use.RAIL', [30, 60, 90]),
   r81: M('use.PASTE', [33, 66, 99]), r83: M('use.CLCL', [30, 60, 90]), r76: M('use.LEAK', [50, 100, 150]),
   r77: M('use.ALCH', FIRST), r80: M('use.GLOW', FIRST), r84: M('use.POWDER', FIRST), r85: M('use.ONSEN', FIRST), r89: M('use.RARE', FIRST),
@@ -133,9 +139,11 @@ export const MISSIONS = {
 export const CYCLE_TITLES = ['ch10', 't50', 't100'];
 export const ST_KEYS = ['boxes', 'boxBulk', 'boxGold', 'boxRp', 'boxLeg', 'qBox', 'boxDayBest',
   'legMax', 'rareRun', 'rareRunBest', 'dry', 'dryBest', 'goldRun', 'goldRunBest', 'kGold', 'kFrag', 'kRp', 'kDia', 'boxNight', 'bulk10',
-  'winAlch3', 'winTrio', 'winJoke6', 'winCoin4', 'winDent', 'winEdge'];
+  'winAlch3', 'winTrio', 'winJoke6', 'winCoin4', 'winDent', 'winEdge',
+  'norm', 'norm10', 'bulkRare', 'boxWatch', 'raid3', 'winLow', 'winDef0', 'winLeak3', 'winRail3'];
 const MAP_KEYS = ['kk', 'ek', 'gk', 'ct'], MAP_MAX = 80;
-const CT_KEYS = new Set(['lastCell', 'powder3', 'exec', 'stop', 'leakSelf', 'canBoss', 'foilRanged', 'unseal', 'unsealOnsen', 'unsealPaste', 'flash5', 'healTooth']);
+const CT_KEYS = new Set(['lastCell', 'powder3', 'exec', 'stop', 'leakSelf', 'canBoss', 'foilRanged', 'unseal', 'unsealOnsen', 'unsealPaste', 'flash5', 'healTooth',
+  'coinRoll', 'coin4', 'rageMax', 'rail4', 'panBurn', 'decayMax', 'decay20', 'alchGold', 'few2', 'toothClean', 'leakLow']);
 const KILL_KEYS = new Set(['RAGE', 'LEAK', 'ALCH', 'RARE', 'GLOW', 'SS', 'R_TIPAN']);   // 미션에 쓰는 슬라임만 저장 (저장 용량 절약)
 const cleanMap = m => { const o = {}; if (m && typeof m === 'object' && !Array.isArray(m)) for (const [k, v] of Object.entries(m)) { const n = Math.floor(+v); if (/^[\w+-]{1,16}$/.test(k) && n > 0 && Object.keys(o).length < MAP_MAX) o[k] = Math.min(1e9, n); } return o; };
 export function sanitizeSt(st) {
@@ -158,9 +166,11 @@ export function recordBoxes(p, n, { day = '', bulk = false, gold = 0, rp = 0, le
     const rare = r.w <= 5;   // 희귀 이상 = 확률 5% 이하 보상
     s.rareRun = rare ? s.rareRun + 1 : 0; s.rareRunBest = Math.max(s.rareRunBest, s.rareRun);
     s.dry = rare ? 0 : s.dry + 1; s.dryBest = Math.max(s.dryBest, s.dry);
+    if (r.w > 12) s.norm++; else { if (s.norm >= 10) s.norm10++; s.norm = 0; }   // 일반 등급 연속 → 고급 이상 첫 획득
     s.goldRun = r.kind === 'gold' ? s.goldRun + 1 : 0; s.goldRunBest = Math.max(s.goldRunBest, s.goldRun);
     if (r.kind === 'gold') s.kGold++; else if (r.kind === 'frag') s.kFrag++; else if (r.kind === 'rpiece') s.kRp++; else if (r.kind === 'crystals') s.kDia++;
   }
+  if (kinds.length >= 10 && kinds.filter(r => r.w <= 5).length * 2 >= kinds.length) s.bulkRare += 1;
   if (hour >= 0 && hour < 2) s.boxNight += n;
   if (bulk && pre >= 10) s.bulk10 += 1;
 }
@@ -168,10 +178,11 @@ export function recordBoxes(p, n, { day = '', bulk = false, gold = 0, rp = 0, le
 export function mergeCombat(p, cs) {
   if (!cs || typeof cs !== 'object') return;
   p.st = sanitizeSt(p.st);
+  cs = { ...cs, ct: { ...(cs.ct || {}), decay20: (cs.ct && cs.ct.decayBurst >= 20) ? 1 : 0 } };   // 한 판에 붕괴 폭발 20회 이상
   for (const k of MAP_KEYS) { const add = cleanMap(cs[k]); for (const key of Object.keys(add)) if (!(k === 'ct' ? CT_KEYS : KILL_KEYS).has(key)) delete add[key]; for (const [key, v] of Object.entries(add)) { if (!(key in p.st[k]) && Object.keys(p.st[k]).length >= MAP_MAX) continue; p.st[k][key] = Math.min(1e9, (p.st[k][key] || 0) + v); } }
 }
 // 챕터 클리어 시 필드 구성 기록: cells = 3차원 배열(g.cells), baseHp = 남은 거점 체력
-export function recordWin(p, cells, baseHp) {
+export function recordWin(p, cells, baseHp, baseMax = 0) {
   p.st = sanitizeSt(p.st); const s = p.st, cnt = {}, jokes = new Set();
   for (const f of cells || []) for (const row of f || []) for (const c of row || []) if (c && c.key) { cnt[c.key] = (cnt[c.key] || 0) + 1; if (c.kind === 'joke') jokes.add(c.key); }
   if ((cnt.ALCH | 0) >= 3) s.winAlch3++;
@@ -180,12 +191,17 @@ export function recordWin(p, cells, baseHp) {
   if ((cnt.COIN | 0) >= 4) s.winCoin4++;
   if (cnt.TITOOTH && cnt.PASTE) s.winDent++;
   if (baseHp > 0 && Math.ceil(baseHp) <= 1) s.winEdge++;
+  if (baseHp > 0 && baseMax > 0 && baseHp <= baseMax * 0.1) s.winLow++;
+  const keys = Object.keys(cnt); if (keys.length && keys.every(k => k === 'SONIC' || k === 'LEAK' || k === 'RAGE')) s.winDef0++;
+  if ((cnt.LEAK | 0) >= 3) s.winLeak3++;
+  for (const f of cells || []) for (const row of f || []) for (let x = 0; x + 2 < (row || []).length; x++) if (row[x]?.key === 'RAIL' && row[x + 1]?.key === 'RAIL' && row[x + 2]?.key === 'RAIL') { s.winRail3++; return; }
 }
 export function statValue(p, stat, ctx = {}) {
   if (stat.startsWith('st.')) return (sanitizeSt(p.st)[stat.slice(3)]) | 0;
   if (/^(kk|ek|gk|ct)\./.test(stat)) return (sanitizeSt(p.st)[stat.slice(0, 2)][stat.slice(3)]) | 0;
   if (stat.startsWith('use.')) return (p.use && p.use[stat.slice(4)]) | 0;
   switch (stat) {
+    case 'randomTotal': { const t = sanitizeSt(p.st); return (t.ct.coinRoll | 0) + t.boxes; }
     case 'kindMin': { const t = sanitizeSt(p.st); return Math.min(t.kGold, t.kFrag, t.kRp, t.kDia); }
     case 'tower': return p.towerBest | 0;
     case 'chapters': return ctx.chapters | 0;
@@ -212,6 +228,6 @@ export const SECRET_OF = {
   r28: 'ALCH', r77: 'ALCH', r90: 'ALCH', r47: 'ALCH', r41: 'POWDER', r84: 'POWDER', r29: 'POWDER', r44: 'RAIL', r81: 'PASTE', r37: 'PASTE',
   r42: 'ONSEN', r83: 'CLCL', r39: 'CLCL', r76: 'LEAK', r27: 'LEAK', r51: 'LEAK', r80: 'GLOW', r36: 'GLOW', r85: 'ONSEN', r26: 'ONSEN',
   r89: 'RARE', r33: 'RARE', r82: 'RAGE', r40: 'SS', r30: 'TIPAN', r45: 'TIFOIL', r46: 'TITOOTH', r79: 'TITOOTH', r56: 'TINCAN',
-  r61: 'FIN', r67: 'UHUH', r88: 'COIN', r54: 'COIN',
+  r61: 'FIN', r67: 'UHUH', r88: 'COIN', r54: 'COIN', r16: 'COIN', r34: 'RAGE', r35: 'RAIL', r78: 'TIPAN', r32: 'RAD', r43: 'RAD', r38: 'ALCH', r31: 'TITOOTH', r48: 'LEAK', r91: 'LEAK', r93: 'RAIL', r64: 'RAGE',
 };
 export const isSecretHidden = (id, recipes) => { const k = SECRET_OF[id]; return !!k && Array.isArray(recipes) && !recipes.includes(k); };
