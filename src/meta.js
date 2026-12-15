@@ -621,7 +621,15 @@ export function towerEquivLv(floor) {
 }
 export function adaptiveDiff(mods, chapter, deck, alpha = ADAPT_ALPHA, defExp = ADAPT_DEF_EXP, baseExp = ADAPT_BASE_EXP) {
   const lv = PLAN_LV[chapter];
-  if (!lv) return { diffHp: 1, diffAtk: 1, diffGold: 1, diffBase: 1, ratio: 1, defRatio: 1 };
+  if (!lv) {
+    // v2.123.1 챕터 6~10: 전투력 비율 표는 없지만, 탑 기록이 현재 전투력보다 낮으면 같은 환산 상한으로 체력 · 공격을 낮춘다 (탑 개방 전 · 기록 이상이면 변화 없음)
+    let f = 1;
+    if (chapter > 5 && chapter <= 10 && (mods.towerBest | 0) >= TOWER_LINK_MIN && TOWER_LINK_W > 0) {
+      const p5 = planMods(PLAN_LV[5]), pw = powerOf(p5, null), ratio5 = powerOf(mods, deck) / pw, cap5 = powerOf(planMods(towerEquivLv(mods.towerBest)), null) / pw;
+      if (ratio5 > 1 && cap5 < ratio5) f = Math.pow(Math.max(1, cap5) / ratio5, TOWER_LINK_W);
+    }
+    return { diffHp: f, diffAtk: Math.sqrt(f), diffGold: 1, diffBase: 1, ratio: 1, defRatio: 1 };
+  }
   const plan = planMods(lv); let ratio = powerOf(mods, deck) / powerOf(plan, null);
   if ((mods.towerBest | 0) >= TOWER_LINK_MIN && ratio > 1 && TOWER_LINK_W > 0) {
     const cap = Math.max(1, powerOf(planMods(towerEquivLv(mods.towerBest)), null) / powerOf(plan, null));
