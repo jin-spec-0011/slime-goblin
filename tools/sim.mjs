@@ -31,6 +31,8 @@ function profileMods() {
   return modsOf(p);
 }
 if (process.env.ATK_EXP) CFG.TOWER_ATK_EXP = +process.env.ATK_EXP;
+if (process.env.TSF) CFG.TOWER_STEEP_FROM = +process.env.TSF;   // v2.125 탑 가파름 시작 층 · 성장 비교용
+if (process.env.TGS) CFG.TOWER_GROWTH_STEEP = +process.env.TGS;
 if (process.env.UNI) CFG.DROP_UNIFORM = true;
 if (process.env.CMM) CFG.COMBO_MEGA_MAX = +process.env.CMM;
 // 틱(게임 1초)당 행동 가능 횟수 = (APM/60) x 틱의 실제 시간(1초/배속)
@@ -93,7 +95,7 @@ if (process.argv[1] && process.argv[1].endsWith('sim.mjs')) {
   for (let seed = 1; seed <= N; seed++) {
     const s = createGame(seed, { chapter: CHAPTER, mods: profileMods(), tower: TOWER, deck: process.env.DECKSYMS ? process.env.DECKSYMS.split(',') : process.env.DECK ? newProfile().deck : undefined, unlocked: process.env.UL !== undefined ? +process.env.UL : CHAPTER - 1 });
     let t = 0;
-    while (s.phase !== 'over' && s.phase !== 'won' && t++ < (TOWER ? 20000 : 3000)) { if (MODE === 'auto') autoPlay(s); else ai(s); step(s); }
+    while (s.phase !== 'over' && s.phase !== 'won' && t++ < (TOWER ? +(process.env.TICKS || 20000) : 3000)) { if (MODE === 'auto') autoPlay(s); else ai(s); step(s); }
     golds.push(s.gold); crys.push(s.crystals); floors.push(s.round);
     if (s.phase === 'won') { wins++; hpLeft.push(s.baseHp); }
     else if (s.phase !== 'over') { stalls++; if (process.argv.includes('--debug')) {
