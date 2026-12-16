@@ -1819,6 +1819,10 @@ for (const c of CHAPTERS) {
     t('v2.82.0 POWDER 폭발: 뭉친 5마리 최대 체력 45% 피해 · 먼 고블린은 무사', gs.every(g => g.hp <= 560) && far.hp === 1000); }
   { const s = mkG(); jk(s, 'POWDER'); [10, 11, 12, 13].forEach(i => gob(s, i)); step(s); t('v2.82.0 POWDER: 4마리만 뭉치면 발동 안 함', !s.fx.some(f => f.k === 'ult')); }
   { const s = mkG(); jk(s, 'SOS'); const o = jk(s, 'FEFEFE', 5); o.hp = 10; gob(s, 8); step(s); t('v2.126.0 SOS 구조: 거점 체력과 상관없이 발동 · 슬라임 체력 50% 회복', s.fx.some(f => f.k === 'ult' && f.t === 'rescue') && o.hp >= 10 + o.maxhp * 0.5 - 1); }
+  { const s = mkG(); const [x, y] = PATH[0]; const sl = ENG.codexSlime('element', 'FIRE', s.mods, 3); sl.id = s.nextId++; s.cells[0][y][x] = sl; gob(s, 0).pit = true; let d = null; for (let i = 0; i < 6 && !d; i++) { step(s); d = s.fx.find(f => f.k === 'dmg' && f.who === 'g') || null; }
+    t('v2.127.0 슬라임 공격 피해 이벤트에 속성(가장 앞) 포함', !!d && d.a === 'fire'); }
+  { const s = mkG(); const [x, y] = PATH[0]; const sl = ENG.codexSlime('joke', 'UFO', s.mods, 3); sl.id = s.nextId++; sl.attrs = ['ice', 'fire']; s.cells[0][y][x] = sl; gob(s, 0).pit = true; let d = null; for (let i = 0; i < 6 && !d; i++) { step(s); d = s.fx.find(f => f.k === 'dmg' && f.who === 'g') || null; }
+    t('v2.127.0 속성이 여러 개면 가장 앞 속성', !!d && d.a === 'ice'); }
   { const s = mkG(); jk(s, 'BARB'); gob(s, 8); step(s); t('v2.126.0 BARB 방벽: 거점 체력이 가득해도 고블린이 있으면 발동', s.fx.some(f => f.k === 'ult' && f.t === 'barrier')); }
   { const s = mkG(); jk(s, 'SONIC'); [8, 9, 10, 11].forEach(i => gob(s, i)); step(s); t('v2.82.0 SONIC 가속: 4마리 이상에서 발동 · 3초 지속', s.ult.t.haste === ULT_CFG.hasteSec - 1); }
   { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const n = s.ult.cnt; s.goblins.forEach(g => { g.idx = 23; }); for (let i = 0; i < 5; i++) step(s); t('v2.82.0 한 슬라임은 한 런에 1회만', n === 1 && s.ult.cnt === 1); }

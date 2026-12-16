@@ -93,13 +93,14 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.126.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.127.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
   sel: null,            // {t:'q', id} | {t:'c', x,y,z}
   combo: false, comboList: [],
   floats: [],           // 데미지 숫자 표시
+  hits: [],             // v2.127.0 속성 이펙트 (맞은 칸 · 속성 · 시작 시각)
   mfx: [], pops: new Map(), shake: null, chain: { n: 0, t: 0 },   // v2.81.0 합체·조합 이펙트: 효과 목록 · 칸 팝(찌그러짐) · 흔들림 · 연속 조합
   anim: new Map(),      // 고블린 id -> {from, to, t0, flip} 칸 이동 보간
   hpPrev: new Map(),    // 고블린 id -> 직전 HP (피격 번쩍임 판정)
@@ -468,7 +469,31 @@ function drawBoard() {
     if (ui.coach.cells.length === 2) { const [p, q] = ui.coach.cells; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(p.x * cw + cw / 2, p.y * ch + ch / 2); ctx.lineTo(q.x * cw + cw / 2, q.y * ch + ch / 2); ctx.stroke(); }
     ctx.restore();
   }
+  drawHits(ctx, cw, ch);
   drawFloats(ctx, cw, ch);
+  ctx.restore();
+}
+
+// v2.127.0 속성 이펙트: 맞은 고블린 칸에 속성별 이미지를 칸 크기에 맞춰 0.35초 그린다 (밝게 겹쳐 고블린이 비쳐 보임)
+const FX_ATTRS = ['fire', 'water', 'elec', 'ice', 'wind', 'earth', 'poison', 'rad'], FX_MS = 350, FX_MAX = 10, FX_SPEED_MAX = 5;
+const FX_IMG = {};
+function fxImg(a) {
+  if (!FX_ATTRS.includes(a)) return null;
+  if (!FX_IMG[a]) { const im = new Image(); im.src = `assets/fx_${a}.png`; FX_IMG[a] = im; }
+  const im = FX_IMG[a]; return im.complete && im.naturalWidth > 0 ? im : null;
+}
+function drawHits(ctx, cw, ch) {
+  const now = performance.now();
+  ui.hits = ui.hits.filter(h => now - h.t0 < FX_MS);
+  if (!ui.hits.length) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const h of ui.hits) {
+    const im = fxImg(h.a); if (!im) continue;
+    const p = PATH[Math.min(h.idx, PATH.length - 1)]; if (!p) continue;
+    const k = (now - h.t0) / FX_MS, w = Math.min(cw * 0.92, ch * 0.92 * im.naturalWidth / im.naturalHeight) * (0.75 + 0.35 * k), hh = w * im.naturalHeight / im.naturalWidth;
+    ctx.globalAlpha = 0.8 * (1 - k);
+    ctx.drawImage(im, p[0] * cw + cw / 2 - w / 2, p[1] * ch + ch / 2 - hh / 2, w, hh);
+  }
   ctx.restore();
 }
 
@@ -2295,6 +2320,7 @@ function collectFx() {
     if (f.k === 'debuff') bossBanner('debuff');
     if (f.k === 'rest') { bossBanner('rest'); sfx('round'); }
     if (f.k === 'dmg') {
+      if (f.a && f.who === 'g' && ui.speed <= FX_SPEED_MAX && ui.hits.length < FX_MAX) ui.hits.push({ idx: f.idx, a: f.a, t0: now });
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
       ui.floats.push({ idx: f.idx, text: (f.who === 'g' ? '-' : '▼') + f.v + (weak ? '!' : ''), t0: now, dx: (Math.random() - 0.5) * 18,
         col: f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#b6a89c' : '#ffd34d' });

@@ -1070,11 +1070,13 @@ function effDef(s, g) {
 
 const ELITE_GOB = new Set(['captain', 'armored', 'shaman', 'siege', 'cook', 'smart']);   // v2.63.0 RARE 추가 피해 대상
 const isBossGob = (s, g) => !!(g.boss || g.type === 'giant' || g.type === 'glutton' || g.type === 'king' || (s.raid && g.type === s.raid));
+// v2.127.0 속성 이펙트: 슬라임 · 메가가 때릴 때 가장 앞 속성을 피해 이벤트(fx.a)에 실어 화면이 속성 이펙트를 그린다
+function hurtA(s, g, dmg, aff, by) { s.atkAttr = by?.attrs?.[0] || null; hurt(s, g, dmg, aff); s.atkAttr = null; }
 function hurt(s, g, dmg, aff = 1) {
   if (g.dead) return;
   if (s.ult?.t?.weaken > 0) dmg *= ULT_CFG.weakenMul;   // v2.82.0 약화 필살기
   if (g.exposeT >= s.tick) dmg *= 1 + (g.exposeAmt || 0);   // v2.102.0 노출(방파제): 슬라임 · 메가 모든 피해 증가
-  g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff });
+  g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff, ...(s.atkAttr ? { a: s.atkAttr } : {}) });
   if (g.hp <= 0) {
     g.dead = true; s.kills++; s.fx.push({ k: 'kill', idx: g.idx, type: g.type });
     if (s.atkBy) { const c = (s.cs ||= { kk: {}, ek: {}, gk: {} }), k = s.atkBy; c.kk[k] = (c.kk[k] || 0) + 1; if (isBossGob(s, g) || ELITE_GOB.has(g.type)) c.ek[k] = (c.ek[k] || 0) + 1; if (g.type === 'glutton') c.gk[k] = (c.gk[k] || 0) + 1; }
@@ -1290,7 +1292,7 @@ function fight(s, g, x, y) {
       if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;   // v2.63.0 RARE: 정예 · 보스 추가 피해
       if (fx.rage) { const rMax = Math.round(fx.rage.max / fx.rage.step), rBefore = top.rageN || 0; top.rageN = Math.min(rMax, rBefore + 1); if (rBefore < rMax && top.rageN >= rMax && top.key === 'RAGE') ctAdd(s, 'rageMax'); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }   // v2.63.0 RAGE
       const dmg = Math.max(1, Math.round((top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))) * sp));
-      hurt(s, g, dmg, aff);
+      hurtA(s, g, dmg, aff, top);
       if (fx.rail) {   // v2.63.0 RAIL: 경로 뒤쪽(입구 방향) 고블린 rail마리에게 관통 피해 + 붕괴 표식
         const behind = s.goblins.filter(o => !o.dead && o !== g && o.idx < g.idx && !ignores(o, top)).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);
         for (const o of behind) { hurt(s, o, Math.max(1, Math.round(top.atk * b.atk * fx.railMul))); if (!o.dead) for (const st of top.status) if (st.name === 'decay') applyStatus(o, st, top); }
@@ -1368,7 +1370,7 @@ function tankAct(s, g) {
       if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
       if (fx.eliteDmg) mul *= 1 + fx.eliteDmg;
       if (fx.rage) { const rMax = Math.round(fx.rage.max / fx.rage.step), rBefore = top.rageN || 0; top.rageN = Math.min(rMax, rBefore + 1); if (rBefore < rMax && top.rageN >= rMax && top.key === 'RAGE') ctAdd(s, 'rageMax'); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }
-      hurt(s, g, Math.max(1, Math.round(top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g)))), aff);
+      hurtA(s, g, Math.max(1, Math.round(top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g)))), aff, top);
       slimeStatus(s, top, g, x, y, aff);
     }
     if (CFG.RAID_TANK_HARM && (top.key === 'U' || top.decay)) top.hp -= Math.ceil(top.maxhp * 0.05);   // 방사성 슬라임 자해: 탱커 레이드(공격 없음)에서는 없음
@@ -1445,7 +1447,7 @@ function actMega(s, m) {
       if (fx.gamble) mul *= [0.5, 0.5, 1, 1, 1.5, 2, 4][Math.floor(s.rng() * 7)];
       if (fx.focus) mul *= 1 + fx.focus * m.focus[g.id];
       if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;
-      hurt(s, g, Math.max(1, Math.round(m.atk * aff * mul - (m.pierce ? 0 : effDef(s, g)))), aff);
+      hurtA(s, g, Math.max(1, Math.round(m.atk * aff * mul - (m.pierce ? 0 : effDef(s, g)))), aff, m);
       if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) hurt(s, g, g.hp + 1);
       if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);
     }
