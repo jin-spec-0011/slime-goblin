@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.128.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.129.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -474,8 +474,13 @@ function drawBoard() {
   ctx.restore();
 }
 
-// v2.127.0 속성 이펙트: 맞은 고블린 칸에 속성별 이미지를 칸 크기에 맞춰 0.35초 그린다 (밝게 겹쳐 고블린이 비쳐 보임)
-const FX_ATTRS = ['fire', 'water', 'elec', 'ice', 'wind', 'earth', 'poison', 'rad'], FX_MS = 350, FX_MAX = 10, FX_SPEED_MAX = 5;
+// v2.127.0 속성 이펙트: 맞은 고블린 칸에 속성별 이미지를 칸 크기에 맞춰 잠깐 그린다 (밝게 겹쳐 고블린이 비쳐 보임)
+const FX_ATTRS = ['fire', 'water', 'elec', 'ice', 'wind', 'earth', 'poison', 'rad'];
+// 설정 ✨ 연출 > 전투 이펙트: 없음 / 중간(기본) / 화려 (v2.129.0)
+const HIT_FX_MODES = [['off', '없음'], ['mid', '중간'], ['fancy', '화려']];
+const HIT_FX = { off: null, mid: { ms: 400, max: 10, speed: 5, size: 0.92, alpha: 0.85, pass: 1 }, fancy: { ms: 600, max: 24, speed: 20, size: 1.45, alpha: 1, pass: 2 } };
+const hitFxMode = () => { const v = lsGet('esd.hitFx'); return HIT_FX_MODES.some(m => m[0] === v) ? v : 'mid'; };
+const hitFxCfg = () => HIT_FX[hitFxMode()];
 const FX_IMG = {};
 function fxImg(a) {
   if (!FX_ATTRS.includes(a)) return null;
@@ -484,15 +489,16 @@ function fxImg(a) {
 }
 function drawHits(ctx, cw, ch) {
   const now = performance.now();
-  ui.hits = ui.hits.filter(h => now - h.t0 < FX_MS);
+  const hc = hitFxCfg(); if (!hc) { ui.hits = []; return; }
+  ui.hits = ui.hits.filter(h => now - h.t0 < hc.ms);
   if (!ui.hits.length) return;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const h of ui.hits) {
     const im = fxImg(h.a); if (!im) continue;
     const p = PATH[Math.min(h.idx, PATH.length - 1)]; if (!p) continue;
-    const k = (now - h.t0) / FX_MS, w = Math.min(cw * 0.92, ch * 0.92 * im.naturalWidth / im.naturalHeight) * (0.75 + 0.35 * k), hh = w * im.naturalHeight / im.naturalWidth;
-    ctx.globalAlpha = 0.8 * (1 - k);
-    ctx.drawImage(im, p[0] * cw + cw / 2 - w / 2, p[1] * ch + ch / 2 - hh / 2, w, hh);
+    const k = (now - h.t0) / hc.ms, w = Math.min(cw * hc.size, ch * hc.size * im.naturalWidth / im.naturalHeight) * (0.75 + 0.35 * k), hh = w * im.naturalHeight / im.naturalWidth;
+    ctx.globalAlpha = hc.alpha * (1 - k);
+    for (let i = 0; i < hc.pass; i++) ctx.drawImage(im, p[0] * cw + cw / 2 - w / 2, p[1] * ch + ch / 2 - hh / 2, w, hh);
   }
   ctx.restore();
 }
@@ -1544,6 +1550,8 @@ function showSettings(after = showHome) {
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">켜면 🌀 메가 강화의 성공 · 실패 연출을 건너뛰고 결과만 바로 보여 줍니다.</p>
     <div class="sndrow" style="margin-top:8px"><button class="btn sm" id="sFxMode">${fxModeTxt()}</button></div>
     <p style="color:var(--sub);font-size:12px;margin:4px 0 0">합체 · 조합 이펙트의 강도입니다. <b>화려</b>는 입자 · 번쩍임 · 흔들림이 더해지며, ×3 배속과 자동 모드에서는 자동으로 보통이 됩니다.</p>
+    <div class="setchips" id="sHitFx" style="margin-top:8px">${HIT_FX_MODES.map(([k, n]) => `<button class="btn sm ${k === hitFxMode() ? 'on' : ''}" data-v="${k}">⚔ 전투 이펙트: ${n}</button>`).join('')}</div>
+    <p style="color:var(--sub);font-size:12px;margin:4px 0 0">슬라임이 공격할 때 속성 이펙트가 고블린 칸에 나타납니다. <b>중간</b>은 ×5 배속까지, <b>화려</b>는 더 크고 오래 보이며 ×20 배속까지 표시합니다. 판이 느려지면 <b>없음</b>으로 바꾸세요.</p>
     <h4 style="margin:16px 0 8px">⏩ 기본 배속</h4>
     <div class="sndrow" style="margin:8px 0 4px"><button class="btn sm" id="sSpeedShop">🎟 배속 이용권 (×5 · ×10)</button></div>
     <p style="color:var(--sub);font-size:12px;margin:0 0 6px">×1 · ×2 · ×3은 무료입니다. 전투 화면의 ×버튼을 누르면 보유한 배속을 차례로 순환하고, <b>길게 누르면</b> 배속을 고를 수 있습니다. <b>유지(기억)</b>를 고르면 마지막에 쓴 배속으로 시작합니다.</p>
@@ -1566,6 +1574,7 @@ function showSettings(after = showHome) {
   $('sFxMode').onclick = () => { lsSet('esd.fxMode', lsGet('esd.fxMode') === 'fancy' ? 'normal' : 'fancy'); $('sFxMode').textContent = fxModeTxt(); sfx('click'); };
   $('sFx').onclick = () => { lsSet('esd.skipFx', skipFx() ? '0' : '1'); $('sFx').textContent = skipFx() ? '⏭ 이펙트 넘기기: 켜짐' : '🎬 이펙트 넘기기: 꺼짐'; sfx('click'); };
   $('sSpeedShop').onclick = () => { sfx('click'); showSpeedShop(() => showSettings(after)); };
+  chips('sHitFx', 'esd.hitFx');
   chips('sSpeed', 'esd.defSpeed');
   chips('sAuto', 'esd.defAuto');
   $('sAutoCfg').onclick = () => { sfx('click'); showAutoSettings(() => showSettings(after)); };
@@ -2335,7 +2344,7 @@ function collectFx() {
     if (f.k === 'debuff') bossBanner('debuff');
     if (f.k === 'rest') { bossBanner('rest'); sfx('round'); }
     if (f.k === 'dmg') {
-      if (f.a && f.who === 'g' && ui.speed <= FX_SPEED_MAX && ui.hits.length < FX_MAX) ui.hits.push({ idx: f.idx, a: f.a, t0: now });
+      { const hc = hitFxCfg(); if (hc && f.a && f.who === 'g' && ui.speed <= hc.speed && ui.hits.length < hc.max) ui.hits.push({ idx: f.idx, a: f.a, t0: now }); }
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
       ui.floats.push({ idx: f.idx, text: (f.who === 'g' ? '-' : '▼') + f.v + (weak ? '!' : ''), t0: now, dx: (Math.random() - 0.5) * 18,
         col: f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#b6a89c' : '#ffd34d' });
