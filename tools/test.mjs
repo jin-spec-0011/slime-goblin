@@ -1814,13 +1814,12 @@ for (const c of CHAPTERS) {
   { const s = mkG(); jk(s, 'UFO'); gob(s, 23); s.rng = () => 0.99; step(s); t('v2.82.0 확률에서 빗나가면 발동하지 않음 (조건만으로는 불가)', !s.fx.some(f => f.k === 'ult') && s.ult.cnt === 0); }
   { const s = mkG(); jk(s, 'LILI'); const gs = [5, 5, 6, 6].map(i => gob(s, i)); const kg = gob(s, 6, 'giant', 5000); step(s); const hp1 = gs.map(g => g.hp); step(s);
     t('v2.82.0 LILI 혼란: 고블린끼리 최대 체력 15% 피해 · 보스는 맞지 않음', gs.every(g => g.confuse >= 0) && gs.some((g, i) => g.hp <= hp1[i] - 140) && kg.hp === 5000); }
-  { const s = mkG(); jk(s, 'HOHOHO'); const g = gob(s, 8), k = gob(s, 9, 'king', 5000); step(s); t('v2.82.0 HOHOHO 정지: 거점 체력이 높으면 발동 안 함', !s.fx.some(f => f.k === 'ult'));
-    s.baseHp = Math.floor(s.mods.baseHp * 0.6); step(s); t('v2.82.0 HOHOHO 정지: 거점 70% 이하에서 전체 고블린 정지 (보스는 절반 시간)', s.fx.some(f => f.k === 'ult' && f.t === 'freeze') && ((g.st.freeze?.t || 0) > (k.st.freeze?.t || 0) || k.immune?.includes('freeze'))); }
+  { const s = mkG(); jk(s, 'HOHOHO'); const g = gob(s, 8), k = gob(s, 9, 'king', 5000); step(s); t('v2.126.0 HOHOHO 정지: 거점 체력과 상관없이 고블린이 있으면 발동 · 전체 고블린 정지 (보스는 절반 시간)', s.fx.some(f => f.k === 'ult' && f.t === 'freeze') && ((g.st.freeze?.t || 0) > (k.st.freeze?.t || 0) || k.immune?.includes('freeze'))); }
   { const s = mkG(); jk(s, 'POWDER'); const gs = [10, 11, 12, 13, 14].map(i => gob(s, i)); const far = gob(s, 3); step(s);
     t('v2.82.0 POWDER 폭발: 뭉친 5마리 최대 체력 45% 피해 · 먼 고블린은 무사', gs.every(g => g.hp <= 560) && far.hp === 1000); }
   { const s = mkG(); jk(s, 'POWDER'); [10, 11, 12, 13].forEach(i => gob(s, i)); step(s); t('v2.82.0 POWDER: 4마리만 뭉치면 발동 안 함', !s.fx.some(f => f.k === 'ult')); }
-  { const s = mkG(); jk(s, 'SOS'); const o = jk(s, 'FEFEFE', 5); o.hp = 10; gob(s, 8); step(s); t('v2.82.0 SOS 구조: 거점이 충분하면 발동 안 함', !s.fx.some(f => f.k === 'ult'));
-    s.baseHp = Math.floor(s.mods.baseHp * 0.4); step(s); t('v2.82.0 SOS 구조: 거점 50% 이하에서 슬라임 체력 50% 회복', s.fx.some(f => f.k === 'ult' && f.t === 'rescue') && o.hp >= 10 + o.maxhp * 0.5 - 1); }
+  { const s = mkG(); jk(s, 'SOS'); const o = jk(s, 'FEFEFE', 5); o.hp = 10; gob(s, 8); step(s); t('v2.126.0 SOS 구조: 거점 체력과 상관없이 발동 · 슬라임 체력 50% 회복', s.fx.some(f => f.k === 'ult' && f.t === 'rescue') && o.hp >= 10 + o.maxhp * 0.5 - 1); }
+  { const s = mkG(); jk(s, 'BARB'); gob(s, 8); step(s); t('v2.126.0 BARB 방벽: 거점 체력이 가득해도 고블린이 있으면 발동', s.fx.some(f => f.k === 'ult' && f.t === 'barrier')); }
   { const s = mkG(); jk(s, 'SONIC'); [8, 9, 10, 11].forEach(i => gob(s, i)); step(s); t('v2.82.0 SONIC 가속: 4마리 이상에서 발동 · 3초 지속', s.ult.t.haste === ULT_CFG.hasteSec - 1); }
   { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const n = s.ult.cnt; s.goblins.forEach(g => { g.idx = 23; }); for (let i = 0; i < 5; i++) step(s); t('v2.82.0 한 슬라임은 한 런에 1회만', n === 1 && s.ult.cnt === 1); }
   { const s = mkG(); jk(s, 'UFO', 0); jk(s, 'LILI', 1); jk(s, 'SONIC', 2); [20, 21, 22, 23].forEach(i => gob(s, i)); step(s); step(s); t('v2.82.0 한 런 총 2회 상한', s.ult.cnt === ULT_CFG.perRun); }

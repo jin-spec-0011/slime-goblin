@@ -1500,7 +1500,6 @@ function megaSupport(s) {
 export const ultOf = sl => (sl && sl.kind === 'joke' ? ULT_ASSIGN[sl.key] || null : null);
 export function ultReady(s, sl) { const u = s.ult; return !!(u && ultOf(sl) && !u.used[sl.id] && u.cnt < ULT_CFG.perRun && !s.raid); }
 const nearBase = (g, n) => PATH.length - 1 - g.idx <= n;
-const baseRatio = s => (s.mods.baseHp > 0 ? s.baseHp / s.mods.baseHp : 1);
 function crowdAt(s, live, g) { return live.filter(o => Math.abs(o.idx - g.idx) <= ULT_CFG.blastRange); }
 function crowdCenter(s, live) {
   let best = null, bn = 0;
@@ -1511,11 +1510,11 @@ function ultCond(s, type, live) {
   switch (type) {
     case 'retreat': return live.some(g => !isBossGob(s, g) && nearBase(g, 2));
     case 'confuse': return live.filter(g => !isBossGob(s, g)).length >= 4;
-    case 'freeze': return baseRatio(s) <= 0.7;
+    case 'freeze': return live.length >= 1;   // v2.126.0 거점 체력 조건 없음 (고블린이 있으면 발동)
     case 'blast': { const c = crowdCenter(s, live); return !!c && c.n >= ULT_CFG.blastMin; }
-    case 'rescue': return baseRatio(s) <= 0.5;
+    case 'rescue': return live.length >= 1;
     case 'haste': case 'amp': return live.length >= 4;
-    case 'barrier': return baseRatio(s) <= 0.3;
+    case 'barrier': return live.length >= 1;
     case 'weaken': return live.some(g => isBossGob(s, g) || ELITE_GOB.has(g.type));
     case 'bonus': return !s.spawnList.length;
     default: return false;
