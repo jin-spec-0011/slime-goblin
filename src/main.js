@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.129.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.129.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -478,7 +478,7 @@ function drawBoard() {
 const FX_ATTRS = ['fire', 'water', 'elec', 'ice', 'wind', 'earth', 'poison', 'rad'];
 // 설정 ✨ 연출 > 전투 이펙트: 없음 / 중간(기본) / 화려 (v2.129.0)
 const HIT_FX_MODES = [['off', '없음'], ['mid', '중간'], ['fancy', '화려']];
-const HIT_FX = { off: null, mid: { ms: 400, max: 10, speed: 5, size: 0.92, alpha: 0.85, pass: 1 }, fancy: { ms: 600, max: 24, speed: 20, size: 1.45, alpha: 1, pass: 2 } };
+const HIT_FX = { off: null, mid: { ms: 400, max: 10, speed: 5, size: 0.92, alpha: 0.85, pass: 1 }, fancy: { ms: 600, max: 24, speed: 20, size: 1.45, alpha: 1, pass: 1, color: true } };   // color: 속성 색 번짐 + 원색 그대로 그림 (밝게 겹치기만 하면 연한 바닥 위에서 색이 하얗게 날아감)
 const hitFxMode = () => { const v = lsGet('esd.hitFx'); return HIT_FX_MODES.some(m => m[0] === v) ? v : 'mid'; };
 const hitFxCfg = () => HIT_FX[hitFxMode()];
 const FX_IMG = {};
@@ -492,13 +492,22 @@ function drawHits(ctx, cw, ch) {
   const hc = hitFxCfg(); if (!hc) { ui.hits = []; return; }
   ui.hits = ui.hits.filter(h => now - h.t0 < hc.ms);
   if (!ui.hits.length) return;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.globalCompositeOperation = hc.color ? 'source-over' : 'lighter';
   for (const h of ui.hits) {
     const im = fxImg(h.a); if (!im) continue;
     const p = PATH[Math.min(h.idx, PATH.length - 1)]; if (!p) continue;
     const k = (now - h.t0) / hc.ms, w = Math.min(cw * hc.size, ch * hc.size * im.naturalWidth / im.naturalHeight) * (0.75 + 0.35 * k), hh = w * im.naturalHeight / im.naturalWidth;
-    ctx.globalAlpha = hc.alpha * (1 - k);
-    for (let i = 0; i < hc.pass; i++) ctx.drawImage(im, p[0] * cw + cw / 2 - w / 2, p[1] * ch + ch / 2 - hh / 2, w, hh);
+    const cx = p[0] * cw + cw / 2, cy = p[1] * ch + ch / 2, fade = 1 - k;
+    if (hc.color) {   // 화려: 속성 색 번짐(바닥) → 원색 이미지 → 밝은 덧칠
+      const col = ATTRS[h.a]?.color || '#fff', gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * 0.62);
+      gr.addColorStop(0, col + 'cc'); gr.addColorStop(0.55, col + '66'); gr.addColorStop(1, col + '00');
+      ctx.globalAlpha = 0.85 * fade; ctx.fillStyle = gr; ctx.fillRect(cx - w * 0.62, cy - w * 0.62, w * 1.24, w * 1.24);
+      ctx.globalAlpha = fade; ctx.drawImage(im, cx - w / 2, cy - hh / 2, w, hh);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 * fade; ctx.drawImage(im, cx - w / 2, cy - hh / 2, w, hh); ctx.globalCompositeOperation = 'source-over';
+      continue;
+    }
+    ctx.globalAlpha = hc.alpha * fade;
+    for (let i = 0; i < hc.pass; i++) ctx.drawImage(im, cx - w / 2, cy - hh / 2, w, hh);
   }
   ctx.restore();
 }
