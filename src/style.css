@@ -12,6 +12,22 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .stat { background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 4px 6px; text-align: center; min-width: 0; }
 .stat .k { display: block; font-size: 11px; color: var(--sub); }
 .stat b { font-size: 15px; }
+/* v2.128.0 전투 HUD 시각화: 거점 · 배치 게이지, 고블린 진행 막대, 거점 피격 번쩍 */
+.gauge { height: 6px; background: #342a21; border-radius: 3px; overflow: hidden; margin-top: 3px; }
+.gauge i { display: block; height: 100%; width: 0; background: #7bc47f; transition: width .2s, background .2s; }
+.gauge.mid i { background: #e8a23a; }
+.gauge.low i { background: #e8553f; }
+.gauge.low { animation: gaugeBlink 1s infinite; }
+@keyframes gaugeBlink { 50% { opacity: .5; } }
+#hCountBar { background: #6fb3e0; }
+.hud .wave { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 3px 10px; }
+.hud .wave .k { display: inline-block; min-width: 0; flex: none; text-align: left; font-size: 12px; white-space: nowrap; }
+.wavebar { flex: 1; height: 8px; background: #342a21; border-radius: 4px; overflow: hidden; display: flex; }
+.wavebar i { display: block; height: 100%; width: 0; transition: width .2s; }
+#hWaveKill { background: #7bc47f; } #hWaveField { background: #b8553f; }
+body.basehit::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 60; box-shadow: inset 0 0 42px 12px rgba(255, 60, 40, .5); animation: baseHitFade .6s ease-out forwards; }
+@keyframes baseHitFade { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gauge.low { animation: none; } body.basehit::after { animation: none; opacity: .5; } }
 .timer .bar { height: 8px; background: #342a21; border-radius: 4px; overflow: hidden; margin-top: 4px; }
 .timer .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
 .panel { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 6px; }

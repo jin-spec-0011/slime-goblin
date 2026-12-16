@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.127.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.128.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -555,6 +555,17 @@ function renderRaidBar(g) {
   $('rbFill').style.width = `${pct}%`;
   for (let i = 0; i < 4; i++) $(`rbT${i}`).classList.toggle('got', tier > i);
 }
+// v2.128.0 고블린 진행 막대: 초록 = 이번 라운드 처치, 빨강 = 필드 위, 나머지 = 입장 대기
+function renderWave(g) {
+  const tx = $('hWaveTx'), k = $('hWaveKill'), f = $('hWaveField');
+  if (g.phase !== 'run' || g.raid) { tx.textContent = g.raid ? '레이드' : g.phase === 'prep' ? '고블린 대기 중' : '—'; k.style.width = '0%'; f.style.width = '0%'; ui.wave = null; return; }
+  const live = g.goblins.filter(o => !o.dead).length, waiting = g.spawnList.length, key = `${g.tower ? 'T' : g.chapter}-${g.round}`;
+  if (!ui.wave || ui.wave.key !== key) ui.wave = { key, total: waiting + live, k0: g.kills || 0 };
+  const killed = Math.max(0, (g.kills || 0) - ui.wave.k0); ui.wave.total = Math.max(ui.wave.total, waiting + live + killed);
+  const tot = Math.max(1, ui.wave.total);
+  tx.textContent = `고블린 ${waiting + live}마리 남음 · 처치 ${killed}`;
+  k.style.width = `${Math.round((killed / tot) * 100)}%`; f.style.width = `${Math.round((live / tot) * 100)}%`;
+}
 function renderHud() {
   const g = ui.g;
   $('hRound').textContent = g.raid ? '레이드' : g.tower ? `탑${g.round}` : g.intro ? `입문${g.round}` : `${g.chapter}-${g.round}`;
@@ -563,6 +574,10 @@ function renderHud() {
   renderRaidBar(g);                                   // v2.37.1 레이드: 위쪽 버튼 줄 자리에 보스 체력 구간 막대
   $('hBase').textContent = Math.max(0, Math.ceil(g.baseHp));   // 거점 피해가 소수일 수 있어 올림 표시
   $('hBase').style.color = g.baseHp <= 5 ? 'var(--danger)' : '';
+  { const mx = Math.max(1, g.mods?.baseHp || g.baseHp || 1), r = Math.max(0, Math.min(1, g.baseHp / mx)), gg = $('hBaseBar'); gg.style.width = `${Math.round(r * 100)}%`; gg.parentElement.className = `gauge${r <= 0.3 ? ' low' : r <= 0.7 ? ' mid' : ''}`;
+    const cap = g.intro ? PATH.length : CFG.CAP; $('hCountBar').style.width = `${Math.min(100, Math.round((slimeCount(g) / Math.max(1, cap)) * 100))}%`;
+    const hit = performance.now() < (ui.baseHitUntil || 0); if (hit !== !!ui.hitOn) { ui.hitOn = hit; document.body.classList.toggle('basehit', hit); } }
+  renderWave(g);
   $('hCount').textContent = `${slimeCount(g)}/${g.intro ? PATH.length : CFG.CAP}`;
   $('hCat').textContent = g.catalysts;
   $('bStart').classList.toggle('restgo', !!(g.rest && g.phase === 'prep'));
