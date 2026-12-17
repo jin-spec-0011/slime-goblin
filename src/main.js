@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.131.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.131.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -794,11 +794,11 @@ function showSpeedShop(after = () => {}) {
   const tiers = SPEED_TIERS.map(tr => {
     const left = speedLeftMs(PROF, tr, now), has = left > 0, incl = !has && tr <= mx;
     const inc = [...SPEED_FREE, ...SPEED_TIERS.filter(x => x <= tr)].map(x => `×${x}`).join(' · ');
-    const btn = k => `<button class="btn sm" data-buy="${tr}:${k}">${kindTxt[k]}${k === 'week' ? ' <small>−29%</small>' : ''}<br><b>💰 ${SPEED_PASS_PRICE[tr][k].toLocaleString()}</b></button>`;
+    const btn = k => `<button class="btn sm" data-buy="${tr}:${k}">${kindTxt[k]}${k === 'week' ? ' <small>−29%</small>' : ''}<br><b>💰 ${fmt(SPEED_PASS_PRICE[tr][k])}</b></button>`;
     return `<div class="tier${has ? ' has' : ''}"><div class="th"><b>×${tr}${has ? ` <span class="tag">보유 · ${speedLeftTxt(left)}</span>` : incl ? ' <span class="tag">상위 등급에 포함</span>' : ''}</b><small>×${tr}까지</small></div><div class="inc">${inc}</div><div class="row">${btn('day')}${btn('week')}</div></div>`;
   }).join('');
   const legacy = SPEED_LEGACY.filter(tr => speedLeftMs(PROF, tr, now) > 0).map(tr => `<div class="tier has"><div class="th"><b>×${tr} <span class="tag">보유 · ${speedLeftTxt(speedLeftMs(PROF, tr, now))}</span></b><small>판매 종료 · 만료일까지 그대로 사용</small></div></div>`).join('');
-  showModal('🎟 배속 이용권', `<div class="wallet"><span>💰 ${PROF.gold.toLocaleString()}</span><span>무료 ×1 · ×2 · ×3</span></div>${legacy}${tiers}
+  showModal('🎟 배속 이용권', `<div class="wallet"><span>💰 ${fmt(PROF.gold)}</span><span>무료 ×1 · ×2 · ×3</span></div>${legacy}${tiers}
     <p style="color:var(--sub);font-size:12px;margin:8px 0 0">같은 등급을 다시 사면 남은 기간 뒤로 이어서 늘어납니다. 기간이 끝나면 자동으로 ×3으로 내려갑니다.</p><p class="astat" id="spdMsg"></p>`, { okText: '닫기', onOk: after });
   let armed = '', armTm = null;
   document.querySelectorAll('[data-buy]').forEach(b => { b.onclick = () => {
@@ -1254,20 +1254,20 @@ function showShop(note = '') {
     const price = shopPrice(g, k), chk = shopCheck(g, k), can = chk.ok && (g.intro || PROF.gold >= price), bought = (g.shop && g.shop[k]) || 0;
     const why = !chk.ok ? chk.msg : !g.intro && PROF.gold < price ? '골드 부족' : '';
     return `<div class="uprow"><span class="ic">${it.icon}</span><span class="tx"><b>${it.name}</b><span>${it.desc} · ${state[k]}${bought ? ` · 이번 판 ${bought}회 구매` : ''}</span>${why ? `<span class="why">${why}</span>` : ''}</span>
-      <button class="btn ${can ? '' : 'cant'}" data-shop="${k}" ${can ? '' : 'disabled'}>${g.intro ? '🆓 무료' : `💰 ${price.toLocaleString()}`}</button></div>`;
+      <button class="btn ${can ? '' : 'cant'}" data-shop="${k}" ${can ? '' : 'disabled'}>${g.intro ? '🆓 무료' : `💰 ${fmt(price)}`}</button></div>`;
   }).join('');
   if (ACC && !(adminCache && adminCache.uid === ACC.uid)) checkAdmin().then(ok => { if (ok && $('mTitle').textContent === '🛒 상점') showShop(note); }).catch(() => {});
   const passRow = '';   // v2.77.0 🫧 겹치기 이용권 폐지: 겹치기만 자동은 🤖 자동 설정에서 무료
   const pre = !!ui.raidPre;   // 레이드 시작 전 상점: 닫으면 5초 뒤 시작
   const live = !!(g.raid && !pre && g.phase !== 'prep');   // v2.62.0 레이드 진행 중 상점: 시간이 멈추지 않음 (일시정지 악용 방지)
   ui.liveShop = live;
-  showModal('🛒 상점', `${live ? '<p class="shopnote live">⏱ 레이드 중에는 상점을 열어도 <b>시간이 멈추지 않습니다</b></p>' : ''}${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${PROF.gold.toLocaleString()} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화)${live ? '' : ' · 상점이 열려 있는 동안 시간이 멈춥니다.'}</p>${rows}${passRow}`, pre ? { okText: '▶ 닫고 5초 뒤 시작', onOk: startRaidCountdown } : { okText: '닫기' });
+  showModal('🛒 상점', `${live ? '<p class="shopnote live">⏱ 레이드 중에는 상점을 열어도 <b>시간이 멈추지 않습니다</b></p>' : ''}${note ? `<p class="shopnote">${note}</p>` : ''}<p style="color:var(--sub)">💰 ${fmt(PROF.gold)} 보유 · 같은 판에서 살 때마다 가격 ×1.5 (다음 판 초기화)${live ? '' : ' · 상점이 열려 있는 동안 시간이 멈춥니다.'}</p>${rows}${passRow}`, pre ? { okText: '▶ 닫고 5초 뒤 시작', onOk: startRaidCountdown } : { okText: '닫기' });
   for (const b of document.querySelectorAll('[data-shop]')) b.onclick = () => {
     const k = b.dataset.shop, price = shopPrice(ui.g, k);
     if (!ui.g.intro && PROF.gold < price) { showShop('골드가 부족합니다.'); return; }
     const r = shopApply(ui.g, k);
     if (r.ok) { if (!ui.g.intro) { PROF.gold -= price; saveProf(true); } sfx('buy'); }
-    render(); showShop(r.ok ? `${r.msg} (💰${price.toLocaleString()})` : r.msg);
+    render(); showShop(r.ok ? `${r.msg} (💰${fmt(price)})` : r.msg);
   };
 }
 $('bShop').onclick = () => { if (ui.g.phase === 'over' || ui.g.phase === 'won') return; showShop(); };
