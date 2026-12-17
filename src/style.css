@@ -1028,3 +1028,13 @@ table.odds tbody th { width: 6.4em; }
 
 /* v2.128.1 전투 화면에서는 페이지 스크롤을 잠근다 (판을 끌 때 화면이 위아래로 밀리는 현상 방지) */
 html:has(body.ingame), body.ingame { overflow: hidden; overscroll-behavior: none; }
+
+/* v2.131.0 안내 메시지 · 보스/이벤트 배너: 판 위쪽에 한 줄 크기로 겹쳐 표시하고 마지막 1초 동안 서서히 투명해진다 (아래 안내창 자리 제거) */
+.stage { position: relative; }
+#info { position: absolute; top: 8px; bottom: auto; left: 42px; right: 42px; width: auto; transform: none; z-index: 28; max-height: none; min-height: 0; padding: 6px 10px; font-size: 13px; border-radius: 10px; display: block; text-align: center; }
+.stage.single #info, .stage.single .bossbanner { left: 8px; right: 8px; }
+#app { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.bossbanner { top: 8px; left: 42px; right: 42px; padding: 7px 10px; font-size: 14px; border-radius: 10px; transform: none; z-index: 30; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); transition: opacity .25s; }
+.bossbanner small { font-size: 11px; }
+.bossbanner.show { transform: none; animation: none; }
+.bossbanner.show.fade { opacity: 0; transition: opacity 1s linear; }

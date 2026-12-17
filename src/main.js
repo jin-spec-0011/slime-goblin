@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.130.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.131.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -625,8 +625,9 @@ function renderHud() {
   $('bAuto').textContent = autoLabel();   // v2.77.0 자동 · 자동·메가 · 자동·조합 · 자동·겹치기
 }
 
-function setInfo(html) {
+function setInfo(html, op = 1) {
   const el = $('info'); if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !html;
+  const o = String(Math.max(0, Math.min(1, op))); if (el.style.opacity !== o) el.style.opacity = o;   // v2.131.0 알림은 마지막 1초 동안 서서히 투명
   // v2.33.1: 화면 가장 아래(버튼 줄 밑)에 고정 표시 — 자리를 미리 비워 두어 판 · 버튼을 가리지 않음
 }
 
@@ -644,7 +645,7 @@ function refreshInfo() {
   // v2.27.0: 슬라임·메가 정보는 판 아래에 표시하지 않음 → 📚 도감에서 확인
   if (ui.sel?.t === 'q') { const q = g.queue.find(v => v.id === ui.sel.id); if (q) { setInfo(`<b>${EL[q.sym].name}(${q.sym})</b> 선택됨 · 판의 칸을 탭해 배치 (같은 원소 위 = 겹치기)`); return; } }
   if (ui.msg !== ui.lastMsg) { ui.lastMsg = ui.msg; ui.msgAt = performance.now(); }
-  setInfo(ui.msg || '');   // 평소에는 표시 없음 (알림·모드 안내만 잠깐 떠서 표시)
+  { const age = performance.now() - (ui.msgAt || 0); setInfo(ui.msg || '', ui.msg ? (age < 1500 ? 1 : 1 - (age - 1500) / 1000) : 1); }   // 평소에는 표시 없음 · 알림은 2.5초 중 마지막 1초 동안 투명해짐 (모드 안내는 그대로 유지)
 }
 
 // ---------- 입력 ----------
@@ -2252,9 +2253,12 @@ function bossBanner(t, ev, bt) {
     rest: `🏕 <b>${g.round - 1}층 쉼터</b> · 최대 ${CFG.TOWER_REST_TICKS}초<br><small>고블린이 오지 않습니다 · 🏰 거점 회복 · 🛒 상점 이용<br>준비가 끝나면 <b>[시작]</b> 버튼으로 바로 출발!</small>` }[t];
   if (!text) return;
   let el = $('bossBanner');
-  if (!el) { el = document.createElement('div'); el.id = 'bossBanner'; el.className = 'bossbanner'; el.setAttribute('role', 'alert'); $('app').appendChild(el); }
-  el.innerHTML = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-  clearTimeout(ui.bossTimer); ui.bossTimer = setTimeout(() => el.classList.remove('show'), t === 'rest' ? 5000 : t === 'prep' || t === 'event' ? 3500 : t === 'debuff' ? 2200 : 2500);
+  if (!el) { el = document.createElement('div'); el.id = 'bossBanner'; el.className = 'bossbanner'; el.setAttribute('role', 'alert'); (document.querySelector('.stage') || $('app')).appendChild(el); }
+  const dur = t === 'rest' ? 5000 : t === 'prep' || t === 'event' ? 3500 : t === 'debuff' ? 2200 : 2500;   // v2.131.0 판 위쪽 한 줄 크기 · 마지막 1초 투명
+  el.innerHTML = text; el.classList.remove('show', 'fade'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(ui.bossTimer); clearTimeout(ui.bossFade);
+  ui.bossFade = setTimeout(() => el.classList.add('fade'), Math.max(0, dur - 1000));
+  ui.bossTimer = setTimeout(() => el.classList.remove('show', 'fade'), dur);
   if (navigator.vibrate) { try { navigator.vibrate(t === 'enter' ? [60, 40, 60] : 40); } catch { /* 미지원 */ } }
 }
 // ---------- v2.81.0 합체 · 조합 이펙트 (그리기만 담당 · 엔진 상태는 건드리지 않음) ----------
