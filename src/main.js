@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.130.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.130.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -131,12 +131,18 @@ function fitCanvas(cv, aspect) {
   cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 // 화면 높이에 맞춰 판을 축소 (최소 높이 보장)
+// v2.130.1 내용 높이 − 화면 높이 (전투 중 스크롤을 잠가 문서 높이가 화면과 같아지므로 #app 의 실제 내용 높이로 잰다)
+function pageOver() {
+  const app = $('app'); if (!app) return document.documentElement.scrollHeight - window.innerHeight;
+  const m = app.style.minHeight; app.style.minHeight = '0'; const h = app.offsetHeight; app.style.minHeight = m;
+  return h - window.innerHeight;
+}
 function resize() {
   fitCanvas(boardCv, BOARD_ASPECT);
-  const over = document.documentElement.scrollHeight - window.innerHeight;
+  const over = pageOver();
   if (over > 0) {
     const h0 = boardCv.clientHeight;
-    const f = Math.max(Math.min(h0, 300), h0 - over) / h0;
+    const f = Math.max(Math.min(h0, 260), h0 - over) / h0;
     fitCanvas(boardCv, BOARD_ASPECT * f);
   }
 }
@@ -572,14 +578,21 @@ function renderRaidBar(g) {
 }
 // v2.128.0 고블린 진행 막대: 초록 = 이번 라운드 처치, 빨강 = 필드 위, 나머지 = 입장 대기
 function renderWave(g) {
-  const tx = $('hWaveTx'), k = $('hWaveKill'), f = $('hWaveField');
-  if (g.phase !== 'run' || g.raid) { tx.textContent = g.raid ? '레이드' : g.phase === 'prep' ? '고블린 대기 중' : '—'; k.style.width = '0%'; f.style.width = '0%'; ui.wave = null; return; }
+  const k = $('hWaveKill'), f = $('hWaveField');
+  if (g.phase !== 'run' || g.raid) { k.style.width = '0%'; f.style.width = '0%'; ui.wave = null; return null; }
   const live = g.goblins.filter(o => !o.dead).length, waiting = g.spawnList.length, key = `${g.tower ? 'T' : g.chapter}-${g.round}`;
   if (!ui.wave || ui.wave.key !== key) ui.wave = { key, total: waiting + live, k0: g.kills || 0 };
   const killed = Math.max(0, (g.kills || 0) - ui.wave.k0); ui.wave.total = Math.max(ui.wave.total, waiting + live + killed);
   const tot = Math.max(1, ui.wave.total);
-  tx.textContent = `고블린 ${waiting + live}마리 남음 · 처치 ${killed}`;
   k.style.width = `${Math.round((killed / tot) * 100)}%`; f.style.width = `${Math.round((live / tot) * 100)}%`;
+  return killed;
+}
+// v2.128.1 화면 높이에 다시 맞추기: 전투 중 HUD 높이가 바뀌어도 페이지가 화면보다 길어지지 않게 한다 (0.5초마다 넘침 값이 바뀐 때만)
+function refit(now) {
+  if (now - (ui.fitAt || 0) < 500) return; ui.fitAt = now;
+  const over = pageOver();
+  if (over === ui.fitOver) return;
+  resize(); ui.fitOver = pageOver();
 }
 function renderHud() {
   const g = ui.g;
@@ -592,11 +605,12 @@ function renderHud() {
   { const mx = Math.max(1, g.mods?.baseHp || g.baseHp || 1), r = Math.max(0, Math.min(1, g.baseHp / mx)), gg = $('hBaseBar'); gg.style.width = `${Math.round(r * 100)}%`; gg.parentElement.className = `gauge${r <= 0.3 ? ' low' : r <= 0.7 ? ' mid' : ''}`;
     const cap = g.intro ? PATH.length : CFG.CAP; $('hCountBar').style.width = `${Math.min(100, Math.round((slimeCount(g) / Math.max(1, cap)) * 100))}%`;
     const hit = performance.now() < (ui.baseHitUntil || 0); if (hit !== !!ui.hitOn) { ui.hitOn = hit; document.body.classList.toggle('basehit', hit); } }
-  renderWave(g);
+  const waveKilled = renderWave(g);
+  refit(performance.now());
   $('hCount').textContent = `${slimeCount(g)}/${g.intro ? PATH.length : CFG.CAP}`;
   $('hCat').textContent = g.catalysts;
   $('bStart').classList.toggle('restgo', !!(g.rest && g.phase === 'prep'));
-  $('hPhase').textContent = g.raid && g.phase === 'run' ? `⏱ 남은 ${g.raidLeft ?? CFG.RAID_TIME}초` : g.phase === 'prep' ? (g.rest ? `🏕 쉼터 ${g.prepLeft}` : `준비 ${g.prepLeft}`) : g.phase === 'run' ? `전투 ${g.spawnList.length + g.goblins.length}` : '종료';
+  $('hPhase').textContent = g.raid && g.phase === 'run' ? `⏱ 남은 ${g.raidLeft ?? CFG.RAID_TIME}초` : g.phase === 'prep' ? (g.rest ? `🏕 쉼터 ${g.prepLeft}` : `준비 ${g.prepLeft}`) : g.phase === 'run' ? `전투 ${g.spawnList.length + g.goblins.length}${waveKilled != null ? ` · 처치 ${waveKilled}` : ''}` : '종료';
   { const de = g.mods?.dropEvery || CFG.DROP_EVERY; $('hTick').style.width = `${Math.min(100, (((g.dropAcc || 0) + ui.acc / CFG.TICK_MS) / de) * 100)}%`; }
   $('bStart').disabled = g.phase !== 'prep';
   $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
@@ -1754,7 +1768,7 @@ function runTitleCheck() {
   saveProf(true); pushCloud(true); pushStats(true);
 }
 function showHome() {
-  ui.inGame = false;
+  ui.inGame = false; document.body.classList.remove('ingame');
   runTitleCheck();
   if ((PROF.emRefund | 0) > 0) {   // v2.113.0 에메랄드 → 💎 환급 안내 (한 번)
     const n = PROF.emRefund | 0; PROF.emRefund = 0; saveProf(true); pushCloud(true); pushStats(true);
@@ -2856,7 +2870,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   applyPlayDefaults();   // v2.47.0 기본 배속 · 기본 자동 모드
 }
 function resetUi() {
-  ui.inGame = true; armBack();   // v2.87.0 안드로이드 뒤로 가기: 1번 = 일시정지 · 2번 = 홈
+  ui.inGame = true; document.body.classList.add('ingame'); ui.fitOver = null; armBack();   // v2.87.0 안드로이드 뒤로 가기: 1번 = 일시정지 · 2번 = 홈
   rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
   $('queue').dataset.ids = '';
   ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
