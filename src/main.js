@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.129.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.130.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1701,8 +1701,21 @@ async function openBoxes(want = 1) {
   let rang = 0; try { await playChestBatch(items, { summary, onReveal: () => { if (rang++ < 12) sfx('win'); } }); PROF.st = sanitizeSt(PROF.st); PROF.st.boxWatch += n; saveProf(true); } catch { sfx('win'); }   // v2.115.2 칭호 미션: 연출을 끝까지 본 횟수
   showHome();
 }
-const openQuestBox = () => openBoxes(1);
-const openAllBoxes = () => openBoxes(BOX_BATCH_MAX);
+// v2.130.0 📦 박스 열기 화면: 홈 오른쪽 위 퀘스트 버튼 → 1개 · 10개 · 모두 열기 (한 번에 최대 BOX_BATCH_MAX개)
+function showBoxOpen() {
+  const q = questState(PROF, envDay()), n = q.boxes | 0, all = Math.min(BOX_BATCH_MAX, n);
+  const btns = n > 0 ? `<div class="boxopen">
+      <button class="btn" id="bxOne">1개 열기</button>
+      ${n >= 10 ? '<button class="btn" id="bxTen">10개 열기</button>' : ''}
+      ${n > 1 ? `<button class="btn primary" id="bxAll">모두 열기 (${all}개)</button>` : ''}
+    </div>${n > BOX_BATCH_MAX ? `<p style="color:var(--sub);font-size:12px;text-align:center">한 번에 최대 ${BOX_BATCH_MAX}개까지 열 수 있습니다.</p>` : ''}`
+    : `<p style="text-align:center;color:var(--sub)">열 수 있는 박스가 없습니다.<br>챕터를 하루 ${QUEST.chap}회 클리어하면 ⭐ 1개 = 박스 1개를 받습니다.</p>`;
+  showModal('📦 박스 열기', `<div class="boxhead"><span class="bi">${CHEST_IMG}</span><b>보유 박스 ${n}개</b><small>⭐ 이번 주 별 ${q.stamps}/${QUEST.stamps}</small></div>${btns}`, { okText: '◀ 홈', onOk: showHome });
+  const go = k => { closeModal(); openBoxes(k); };
+  if ($('bxOne')) $('bxOne').onclick = () => go(1);
+  if ($('bxTen')) $('bxTen').onclick = () => go(10);
+  if ($('bxAll')) $('bxAll').onclick = () => go(BOX_BATCH_MAX);
+}
 // 박스 확률표: 종류(묶음) · 내용 · 확률 — 열을 맞춘 표
 function boxOddsHtml() {
   const KIND = { gold: ['💰', '골드'], frag: ['🧩', '탑 조각'], rpiece: ['📜', '레시피 조각'], crystals: ['💎', '다이아'] };
@@ -1727,8 +1740,7 @@ function questCardHtml() {
   const stamps = Array.from({ length: QUEST.stamps }, (_, i) => `<i class="${i < q.stamps ? 'on' : ''}">${i < q.stamps ? '★' : '☆'}</i>`).join('');
   return `<div class="questcard"><div class="qhead"><b>🎯 오늘의 퀘스트</b><span class="${q.done ? 'ok' : ''}">${q.done ? '✅ 오늘 완료' : '진행 중'}</span></div>
     <div class="qrow"><span class="${q.chap >= QUEST.chap ? 'ok' : ''}">🗺 챕터 클리어 <b>${q.chap}/${QUEST.chap}</b></span></div>
-    <div class="qstamps">${stamps}<small>이번 주 별 ${q.stamps}/${QUEST.stamps} · ⭐ 1개 = ${CHEST_IMG} 박스 1개 · 월요일 08:00 초기화</small>${q.boxes ? `<button class="btn sm" id="hBox">${CHEST_IMG} 열기 (${q.boxes})</button>${q.boxes > 1 ? `<button class="btn sm" id="hBoxAll">모두 열기</button>` : ''}` : ''}</div>
-    <small class="boxnote">📊 박스 확률 · 규칙 · 도움말은 ⚙ 설정 → 📖 도움말에 있습니다.</small></div>`;
+    <div class="qstamps">${stamps}</div></div>`;   // v2.130.0 안내문 · 열기 버튼 제거 (박스는 홈 오른쪽 위 📦 퀘스트 버튼에서 연다)
 }
 function titleCtx() {
   let pct = 0; try { const n = CODEX_KEYS().size; pct = n ? Math.floor(((PROF.codex || []).length / n) * 100) : 0; } catch { /* 도감 미준비 */ }
@@ -1795,6 +1807,7 @@ function showHome() {
     <button class="hcoll" id="hColl"><div class="r1"><b>🧪 비밀 슬라임 수집</b><span>${jokeHave} / ${jokeN}</span></div><div class="bar"><i style="width:${Math.round(jokeHave / Math.max(1, jokeN) * 100)}%"></i></div><div class="r2"><span>📚 도감 ${cxPct}%</span><span>${cxPct >= 100 ? '도감 완성!' : `${nextT}% 달성 시 📦 박스 ${CODEX_BOX}개`}</span></div></button>
     ${resume}
     <div class="hdock">
+      ${questCardHtml()}
       <button class="hcta" id="hChap"><b>▶ 챕터 도전</b><small>${chNow ? `챕터 ${chNow.id} · ${escHtml(chNow.name)}` : ''} · ${cleared}/${CHAPTERS.length} 클리어</small></button>
       <div class="hgates">
         <button class="hgate" id="hTower"><span class="ic">♾</span><b>무한의 탑</b><small>${towerOpen ? `${PROF.towerBest}F` : '🔒 챕터 ' + TOWER_UNLOCK_CH}</small></button>
@@ -1805,20 +1818,17 @@ function showHome() {
     </div>
     <div class="hmore">
       ${burnEventOn() ? `<div class="evtbanner">🔥 <b>버닝 보너스 ${burnEventTimes()}배 이벤트</b> · 챕터 승리 시 탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 <small>~ ${fmtWhen(burnConfig().end)}</small></div>` : ''}
-      ${questCardHtml()}
       <div class="hrow"><button class="btn" id="hStory">📖 스토리</button><button class="btn" id="hCoupon">🎁 쿠폰</button><button class="btn" id="hNotes">📢 업데이트 <small>${LATEST_NOTE}</small></button></div>
     </div></div>`, { noOk: true, full: true });
   $('modal').classList.add('hubmode');   // 홈 전용 배경 (showModal 이 다른 화면을 열 때 지움)
-  $('hQBtn').onclick = () => document.querySelector('.hub .questcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('hQBtn').onclick = () => { closeModal(); showBoxOpen(); };
   $('hHero').onclick = () => { closeModal(); showTargetPicker(showHome); };
   $('hColl').onclick = () => { closeModal(); showCodex(showHome); };
   $('hAtt').onclick = () => { closeModal(); showAttendance(showHome); };   // v2.108.0
   $('hMail').onclick = () => { closeModal(); showMail(showHome); };
   $('hIntro').onclick = () => { closeModal(); showIntro(); };
   $('hChap').onclick = () => { closeModal(); showChapterSelect(); };
-  if ($('hBox')) $('hBox').onclick = () => openQuestBox();   // v2.108.0 홈을 닫지 않고 연출 (뒷배경 유지)
-  if ($('hBoxAll')) $('hBoxAll').onclick = () => openAllBoxes();   // v2.61.0 일괄 열기
-  $('wCrys').onclick = () => { closeModal(); showUpgrades('res', showHome); };   // v2.38.0 💎 → 강화 · 연구
+    $('wCrys').onclick = () => { closeModal(); showUpgrades('res', showHome); };   // v2.38.0 💎 → 강화 · 연구
   $('wStone').onclick = () => { closeModal(); showUpgrades('pre', showHome); };  // v2.38.0 🔮 → 강화 · 환생
   $('hTower').onclick = () => { closeModal(); showTower(); };
   $('hRaid').onclick = () => { closeModal(); showRaid(); };   // 잠겨 있어도 순위는 볼 수 있음 (도전은 챕터 3 클리어 후)

@@ -1016,3 +1016,12 @@ table.odds tbody th { width: 6.4em; }
 .chwrap { display: flex; flex-direction: column; gap: 4px; }
 .sweepbtn { align-self: stretch; font: inherit; font-size: 13px; font-weight: 800; color: #3a2a14; background: linear-gradient(#ffd84d, #f0b323); border: 2px solid #17110c; border-radius: 10px; padding: 7px 10px; cursor: pointer; }
 .sweepbtn small { font-weight: 600; opacity: .8; }
+
+/* v2.130.0 박스 열기 화면 · 홈 퀘스트 카드 (챕터 도전 위) */
+.boxhead { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 0 14px; }
+.boxhead .bi img { width: 84px; height: 84px; }
+.boxhead b { font-size: 18px; } .boxhead small { color: var(--sub); }
+.boxopen { display: flex; flex-direction: column; gap: 8px; }
+.boxopen .btn { width: 100%; padding: 12px; font-size: 16px; }
+.hdock .questcard { margin: 0 0 8px; background: #4d3f33; border-color: #c9a23a; color: var(--text); }
+.hdock .questcard .qhead span { color: #cdbbac; } .hdock .questcard .ok { color: #6be08a; }
