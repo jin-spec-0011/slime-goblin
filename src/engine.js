@@ -965,7 +965,7 @@ function makeGoblin(s, type) {
   if (s.chd?.comp && !s.tower && !s.raid && !(d.chAnchor && !s.ch.floorEq)) hpMul *= s.chd.comp;   // 오우거 고정 능력치 규칙은 유지   // v2.37.0 챕터 디버프 보정 (고블린 체력, 표시 안 함): 1~5챕터 승률 유지용
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   let hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
-  if (s.raid && type === s.raid && s.raidDps > 0) hp = Math.max(1, Math.round(s.raidDps * CFG.RAID_TARGET_SEC * (CFG.RAID_CALIB[type] || 1)));   // v2.91.0 시즌 2~: 탱커 딜량(초당) × 목표 시간 × 보스별 보정 = 보스 체력
+  if (s.raid && type === s.raid && s.raidDps > 0) { const rd = s.raidDps, ref = CFG.RAID_DPS_REF, ex = CFG.RAID_DPS_EXP?.[type] || 1, eff = rd > ref ? ref * Math.pow(rd / ref, ex) : rd; hp = Math.max(1, Math.round(eff * CFG.RAID_TARGET_SEC * (CFG.RAID_CALIB[type] || 1))); }   // v2.91.0 시즌 2~: 탱커 딜량(초당) × 목표 시간 × 보스별 보정 = 보스 체력
   return {
     id: s.nextId++, type, name: d.name, ch: d.ch, color: d.color, hp, maxhp: hp,
     atk: d.atk * (1 + CFG.ATK_GROWTH * r) * atkMul * (d.chAnchor ? 1 : CFG.GOBLIN_ATK_MUL), def: d.def + Math.floor(r / 3) + (dbf(s, 'gobDef') ? CFG.DEBUFF_DEF : 0), spd: d.spd, leak: d.leak,
