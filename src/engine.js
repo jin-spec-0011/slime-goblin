@@ -876,14 +876,14 @@ export function towerRound(floor) {
 export const STAGE_MAX = 4, MID_BOSS_ROUND = 5;
 export const TOWER_STAGE_FLOORS = 10;
 export const towerStage = floor => Math.min(STAGE_MAX, Math.floor((floor - 1) / TOWER_STAGE_FLOORS));
-export const EVENTS = ['ogre', 'glutton', 'horde', 'double'];
+export const EVENTS = ['ogre', 'glutton', 'shield', 'horde', 'double'];   // v2.134.0 철벽 방패 이벤트 추가
 export const BOSS_INFO = {
   king: { icon: '👑', name: '고블린 왕', rank: '중간 보스' },
   giant: { icon: '🪓', name: '오우거', rank: '보스' },
   glutton: { icon: '😋', name: '폭식 고블린', rank: '보스' },
   shield: { icon: '🛡', name: '철벽 방패 고블린', rank: '보스' },   // v2.88.0 레이드 · v2.132.0 탑 40·80…층
 };
-export const TOWER_BOSSES = ['king', 'giant', 'glutton', 'shield'];   // v2.132.0 10·20·30·40층 순환 (40층부터 철벽 방패 고블린)
+export const TOWER_BOSSES = ['king', 'shield', 'giant', 'glutton'];   // v2.134.0 10 왕 · 20 철벽 방패 · 30 오우거 · 40 폭식 순환
 // 무한의 탑 랜덤 필드 효과: 5층 단위로 바뀜 (1~4층 · 5~9층 · 10~14층 …), 바뀌는 층(1·5·10·15…)에서만 알림
 //  shown: 플레이어 쪽 약화(−)만 알림·표시 · 고블린 쪽 강화(+)는 알리지 않음 (몰래 적용)
 export const TOWER_DEBUFFS = {
@@ -903,6 +903,7 @@ export const towerBossOf = floor => (floor % TOWER_STAGE_FLOORS === 0 ? TOWER_BO
 export const EVENT_INFO = {
   ogre: { icon: '🪓', name: '오우거', msg: '오우거 등장! 모든 슬라임과 싸우는 거인' },
   glutton: { icon: '😋', name: '폭식 고블린', msg: '폭식 고블린 등장! Lv2 이하 슬라임을 먹어 치웁니다' },
+  shield: { icon: '🛡', name: '철벽 방패 고블린', msg: '철벽 방패 고블린 등장! 방어가 매우 높은 보스' },
   horde: { icon: '⚔', name: '군단', msg: '군단! 1초에 3마리, 한 칸에 3마리씩 몰려옵니다' },
   double: { icon: '📈', name: '물량 2배', msg: '물량 2배! 이번 라운드 고블린 수가 2배' },
 };
@@ -1003,7 +1004,7 @@ export function rollRound(s) {
   if (s.raid) { s.event = null; s.boss = s.raid; s.bossRound = r; s.bossNear = false; s.fx.push({ k: 'boss', t: 'prep', b: s.raid }); return; }
   s.event = s.tower ? null : r === CFG.ROUNDS ? EVENTS[Math.floor(s.rng() * EVENTS.length)] : s.event;
   const boss = s.tower ? towerBossOf(r) : r === MID_BOSS_ROUND ? 'king'
-    : r === CFG.ROUNDS && s.event === 'ogre' ? 'giant' : r === CFG.ROUNDS && s.event === 'glutton' ? 'glutton' : null;
+    : r === CFG.ROUNDS && s.event === 'ogre' ? 'giant' : r === CFG.ROUNDS && s.event === 'glutton' ? 'glutton' : r === CFG.ROUNDS && s.event === 'shield' ? 'shield' : null;
   s.boss = boss; s.bossRound = boss ? r : 0; s.bossNear = false;
   if (s.tower) {
     const blk = debuffBlock(r);
@@ -1082,7 +1083,7 @@ function hurt(s, g, dmg, aff = 1) {
     if (s.atkBy) { const c = (s.cs ||= { kk: {}, ek: {}, gk: {} }), k = s.atkBy; c.kk[k] = (c.kk[k] || 0) + 1; if (isBossGob(s, g) || ELITE_GOB.has(g.type)) c.ek[k] = (c.ek[k] || 0) + 1; if (g.type === 'glutton') c.gk[k] = (c.gk[k] || 0) + 1; }
     if (isBossGob(s, g) && g.idx >= PATH.length - 1) ctAdd(s, 'lastCell');   // v2.114.0 칭호 미션: 슬라임별 처치 기록
     s.gold += goldFor(s, (g.leak + 1) * (s.ult?.t?.gold > 0 ? ULT_CFG.goldMul : 1));   // v2.82.0 보너스 필살기
-    if (g.type === 'giant' || g.type === 'glutton') {                  // 보스 처치 보상 (v2.22.0): 골드 x20 + 💎1
+    if (g.type === 'giant' || g.type === 'glutton' || (g.type === 'shield' && !s.tank)) {                  // 보스 처치 보상 (v2.22.0): 골드 x20 + 💎1
       s.gold += goldFor(s, (g.leak + 1) * (CFG.BOSS_BOUNTY - 1)); s.crystals += 1;
       say(s, `🏆 ${g.name} 처치! 보상 골드 + 원소 결정 +1`); s.fx.push({ k: 'bounty', idx: g.idx });
     }
