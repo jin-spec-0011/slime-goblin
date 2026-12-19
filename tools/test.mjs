@@ -592,9 +592,9 @@ for (const c of CHAPTERS) {
 {
   const tw = createGame(9, { tower: 1, autoField: false });
   const at = f => { tw.cells.forEach(a => a.forEach(r => r.fill(null))); tw.round = f; ENG.rollRound(tw); tw.prepLeft = 1; tw.phase = 'prep'; tw.spawnList = []; tw.goblins = []; step(tw); return [...tw.spawnList, ...tw.goblins.map(o => o.type)]; };
-  const bosses = ['king', 'giant', 'glutton'], cnt = (l, k) => l.filter(x => x === k).length;
-  const ok = [[10, 'king'], [20, 'giant'], [30, 'glutton'], [40, 'king'], [50, 'giant']].every(([f, k]) => { const l = at(f); return cnt(l, k) === 1 && bosses.filter(b => b !== k).every(b => cnt(l, b) === 0); });
-  t('탑 보스: 10 왕 · 20 오우거 · 30 폭식 · 40 왕 · 50 오우거, 각 1마리', ok);
+  const bosses = ['king', 'giant', 'glutton', 'shield'], cnt = (l, k) => l.filter(x => x === k).length;
+  const ok = [[10, 'king'], [20, 'giant'], [30, 'glutton'], [40, 'shield'], [50, 'king'], [60, 'giant']].every(([f, k]) => { const l = at(f); return cnt(l, k) === 1 && bosses.filter(b => b !== k).every(b => cnt(l, b) === 0); });
+  t('탑 보스: 10 왕 · 20 오우거 · 30 폭식 · 40 방패 · 50 왕 · 60 오우거, 각 1마리', ok);
   t('탑 보스: 보스 층 외에는 보스 없음', [9, 21, 35, 47].every(f => bosses.every(b => !at(f).includes(b))));
 }
 // v2.10.3: 탑 보스 층(오우거·폭식)은 보스 혼자 · 10층 왕 강화 · 층별 랜덤 필드 디버프
@@ -784,8 +784,8 @@ for (const c of CHAPTERS) {
   t('공성: 41층, 메가 5개 → 5마리', at(41, 5).filter(x => x === 'siege').length === 5);
   t('공성: 메가 0개면 없음', !at(41, 0).includes('siege'));
   t('공성: 최대 20마리', at(43, 30).filter(x => x === 'siege').length === CFG.SIEGE_MAX);
-  t('공성: 40층(고블린 왕 층)은 절반', at(40, 6).filter(x => x === 'siege').length === 3);
-  t('공성: 50층 오우거 단독 층에는 없음', JSON.stringify(at(50, 6)) === '["giant"]');
+  t('공성: 50층(고블린 왕 층)은 절반', at(50, 6).filter(x => x === 'siege').length === 3);
+  t('공성: 40층 방패 · 60층 오우거 단독 층에는 없음', JSON.stringify(at(40, 6)) === '["shield"]' && JSON.stringify(at(60, 6)) === '["giant"]');
   t('공성: 일반 탑 편성·챕터 편성에는 없음', !towerRound(45).some(([k]) => k === 'siege') && CHAPTERS.every(c => c.rounds.every(r => !r.some(([k]) => k === 'siege'))));
   // 메가 직접 공격 x4
   const g = createGame(12, { tower: 41, autoField: false }); g.cells.forEach(f => f.forEach(r => r.fill(null)));
