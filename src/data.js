@@ -77,6 +77,7 @@ export const CFG = {
   JOKE_ATK_BUFF: 1.3, JOKE_DEF_BUFF: 1.3,   // 비밀 족보 슬라임 공격·방어 추가 배율 (v2.9.0)
   GLUTTON_HEAL: 0.3,            // 폭식 고블린: 슬라임 한 마리 먹을 때마다 최대 체력의 30% 회복 (v2.22.0: 20 → 30%)
   GLUTTON_GROW: 0.1, GLUTTON_GROW_MAX: 0.5,   // 먹을 때마다 최대 체력 +10% (최대 +50%)
+  TOWER_BOSS_LEAK_PCT: 0.25, TOWER_BOSS_LATE_FROM: 30, TOWER_BOSS_LATE_STEP: 30,   // v2.135.0 탑 보스가 거점에 닿으면 최대 거점 체력의 25% 피해 · 30층 이후 보스 체력 +(층-30)/30배 (60층 ×2 · 90층 ×3)
   TOWER_BOSS_HP: { giant: 0.23, glutton: 0.5, shield: 0.3 },  // 탑 보스 체력 배율 (처치율 약 30% 목표, v2.22.0)
   BOSS_BOUNTY: 20,              // 오우거·폭식 처치 보상: 일반 처치 골드의 20배 + 💎1
   GOBLIN_ATK_MUL: 1.3,          // 오우거를 제외한 고블린 공격력 배율 (v2.5.2 +30%)

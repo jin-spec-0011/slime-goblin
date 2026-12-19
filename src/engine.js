@@ -960,6 +960,7 @@ function makeGoblin(s, type) {
   // 챕터 2~5는 챕터 1 대비 배율만큼만 강해진다. 챕터 밸런스를 다시 맞춰도 오우거 세기가 흔들리지 않음
   if (d.chAnchor && !s.tower && !s.ch.floorEq) { hpMul = 1; atkMul = 1; }   // 챕터 6~10(floorEq)에서는 오우거도 챕터 배율 적용   // v2.9.2: 오우거는 챕터 배율 없이 고정 능력치 (라운드 성장·적응형만)
   if (!s.tower) { hpMul *= s.mods.diffHp || 1; atkMul *= s.mods.diffAtk || 1; } // 적응형 난이도 (플레이어 전투력 비례)
+  if (s.tower && TOWER_BOSSES.includes(type) && s.round > CFG.TOWER_BOSS_LATE_FROM) hpMul *= 1 + (s.round - CFG.TOWER_BOSS_LATE_FROM) / CFG.TOWER_BOSS_LATE_STEP;   // v2.135.0 후반 탑 보스 체력 증가
   if (s.tower && type === 'king') { hpMul *= CFG.TOWER_KING_HP; atkMul *= CFG.TOWER_KING_ATK; }   // 탑 중간 보스 강화
   if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];
   if (s.raid && type === s.raid) hpMul *= (CFG.RAID_HP_MUL[type] || 3) * (s.raidHp || 1);   // 레이드 보스 체력 ×3 × 전투력 보정   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
@@ -1160,7 +1161,8 @@ function raidPattern(s) {
 
 // 거점 체력 = 강화 거점 체력 그대로 (v2.9.2)
 function leak(s, g) {
-  const d = g.leak;
+  let d = g.leak;
+  if (s.tower && !s.raid && (CFG.TOWER_BOSS_LEAK_PCT || 0) > 0 && TOWER_BOSSES.includes(g.type)) d = Math.max(d, Math.ceil(s.mods.baseHp * CFG.TOWER_BOSS_LEAK_PCT));   // v2.135.0 탑 보스를 못 잡고 거점에 닿으면 최대 거점 체력의 일정 비율 피해
   if (s.raid && g.type === s.raid) {                 // 레이드 보스는 거점에 피해를 주고 입구로 돌아가 계속 걷는다
     s.baseHp -= d; g.rev = true; g.pit = false; g.broke = {};
     s.fx.push({ k: 'leak', idx: PATH.length - 1, v: d }); say(s, `${g.name}이(가) 거점을 치고 경로를 거꾸로 되돌아갑니다! 거점 -${d}`); return;
