@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.138.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.138.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2731,27 +2731,58 @@ function renderTut() {
   if (!g.intro && ui.coach) { ui.coach = null; for (const id of ['bShop', 'bCombo', 'recos']) $(id)?.classList.remove('coachbtn'); }
   if (ui.tutSig !== html) { $('tut').innerHTML = html; ui.tutSig = html; }   // (v2.26.12: 화면에서는 숨김, 판 위에 약화만 표시)
   const list = craftable(g), noCat = g.catalysts < 1, over = g.phase === 'over' || g.phase === 'won';
-  const sig = list.map(c => c.type + c.recipe.key + c.list.map(p => `${p.x},${p.y}`).join(';')).join('|') + `#${noCat}${over}`;
+  renderRecos(list, noCat, over);
+}
+// v2.138.2 추천 조합 흔들림 방지: 버튼을 지우고 다시 만들지 않고 같은 조합의 버튼을 유지한다
+//  · 변경 감지는 '어떤 조합이 가능한지'(종류 · 레벨)만 본다 (재료 칸 좌표는 제외 → 겹치기 리젠으로 좌표만 바뀌어도 버튼이 그대로)
+//  · 누를 때는 그 시점의 최신 재료 좌표를 쓴다
+//  · 새 조합은 기존 순서를 해치지 않고 강한 순서 위치에 끼워 넣는다
+const recoKey = (c, i, seen) => { let k = `${c.type}:${c.recipe.key}${c.star > 1 ? '*' + c.star : ''}${c.combo ? 'c' : ''}`; if (seen.has(k)) k += '#' + i; seen.add(k); return k; };
+function recoLabel(c) {
+  const mega = c.type === 'mega', joke = c.type === 'joke';
+  return mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
+    : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`;
+}
+function renderRecos(list, noCat, over) {
+  const seen = new Set(), items = list.map((c, i) => ({ k: recoKey(c, i, seen), c }));
+  ui.recoData = new Map(items.map(o => [o.k, o.c]));   // 누를 때 쓰는 최신 데이터 (좌표 포함)
+  const sig = items.map(o => `${o.k}@${o.c.lv}`).join('|') + `#${noCat}${over}`;
   if (sig === ui.recoSig) return;
   ui.recoSig = sig;
-  const box = $('recos'); box.innerHTML = '';
-  if (!list.length) { box.innerHTML = '<span class="none">💡 필드에 재료가 모이면 여기에 추천 조합(비밀 족보 · 메가 · 화학 족보)이 강한 순으로 나타납니다.</span>'; return; }
-  for (const c of list) {   // v2.42.2 비밀 족보 → 메가 · 화학 족보 (강한 순)
-    const b = document.createElement('button'), mega = c.type === 'mega', joke = c.type === 'joke';
-    b.className = `reco ${c.type}`; b.disabled = over || (!mega && noCat);
-    b.title = mega ? `${c.recipe.name} 메가 만들기 (Lv5 ×3)` : `${c.recipe.name} 만들기 (촉매 1개)`;
-    b.innerHTML = mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
-      : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`;
+  const box = $('recos'); ui.recoBtns ||= new Map();
+  const rank = new Map(items.map((o, i) => [o.k, i]));
+  for (const [k, b] of [...ui.recoBtns]) if (!rank.has(k)) { b.remove(); ui.recoBtns.delete(k); }   // 사라진 조합만 제거
+  let order = [...ui.recoBtns.keys()];
+  for (const o of items) {
+    if (ui.recoBtns.has(o.k)) continue;
+    const mega = o.c.type === 'mega', b = document.createElement('button'), key = o.k;
+    b.className = `reco ${o.c.type}`;
     b.onclick = () => {
       // v2.121.1 자동·조합 중에도 추천 조합을 직접 누를 수 있다 (엔진은 한 틱씩 동기 처리라 충돌 없음)
+      const cur = ui.recoData && ui.recoData.get(key);
+      if (!cur) { flash({ ok: false, msg: '재료가 바뀌어 조합할 수 없습니다.' }); return; }
       ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
-      const r = mega ? makeMega(ui.g, c.list) : combine(ui.g, c.list); flash(r);
+      const r = mega ? makeMega(ui.g, cur.list) : combine(ui.g, cur.list); flash(r);
       if (r.ok && r.joke) discoverJoke(r.joke);
       ui.recoSig = ''; render();
     };
-    box.appendChild(b);
+    ui.recoBtns.set(o.k, b);
+    const at = order.findIndex(x => (rank.get(x) ?? 1e9) > rank.get(o.k));   // 강한 순서 위치에 끼워 넣기
+    if (at < 0) order.push(o.k); else order.splice(at, 0, o.k);
   }
-  if (noCat) { const n = document.createElement('span'); n.className = 'none'; n.textContent = '촉매가 없어 조합할 수 없습니다.'; box.appendChild(n); }
+  const none = box.querySelector('.none'); if (none) none.remove();
+  if (!items.length) { box.innerHTML = '<span class="none">💡 필드에 재료가 모이면 여기에 추천 조합(비밀 족보 · 메가 · 화학 족보)이 강한 순으로 나타납니다.</span>'; return; }
+  for (const o of items) {   // 글자 · 활성 상태만 갱신
+    const b = ui.recoBtns.get(o.k), mega = o.c.type === 'mega', html = recoLabel(o.c);
+    if (b.dataset.h !== html) { b.innerHTML = html; b.dataset.h = html; }
+    b.disabled = over || (!mega && noCat);
+    b.title = mega ? `${o.c.recipe.name} 메가 만들기 (Lv5 ×3)` : `${o.c.recipe.name} 만들기 (촉매 1개)`;
+  }
+  let prev = null;   // DOM 순서가 다를 때만 최소한으로 옮김
+  for (const k of order) { const b = ui.recoBtns.get(k); if (!b) continue; const want = prev ? prev.nextElementSibling : box.firstElementChild; if (b !== want) box.insertBefore(b, want); prev = b; }
+  let nc = box.querySelector('.nocat');
+  if (noCat) { if (!nc) { nc = document.createElement('span'); nc.className = 'none nocat'; nc.textContent = '촉매가 없어 조합할 수 없습니다.'; } box.appendChild(nc); }
+  else if (nc) nc.remove();
 }
 
 // ---------- 다층 전장 (v2.26.0): 좌 = 아래층(1F에서는 3F), 우 = 위층(3F에서는 1F) ----------
@@ -2877,7 +2908,7 @@ function resetUi() {
   ui.inGame = true; document.body.classList.add('ingame'); ui.fitOver = null; armBack();   // v2.87.0 안드로이드 뒤로 가기: 1번 = 일시정지 · 2번 = 홈
   rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
   $('queue').dataset.ids = '';
-  ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
+  ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.recoBtns = new Map(); ui.recoData = null; if ($('recos')) $('recos').innerHTML = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
 }
 
 // 버튼 누름 소리 (게임·팝업 버튼)
