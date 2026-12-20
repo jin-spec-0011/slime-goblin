@@ -1046,7 +1046,8 @@ function applyStatus(g, st, owner) {
   let dur = st.dur || 1;
   if (st.durMul > 1) { e.c = (e.c || 0) + dur * (st.durMul - 1); const add = Math.floor(e.c + 1e-9); e.c -= add; dur += add; }   // v2.73.2 특성 강화: 지속 시간 소수점 누적
   if (def.kind !== 'decay') { e.t = Math.max(e.t, dur); e.fresh = true; }
-  if (def.kind === 'dot') e.v = Math.max(e.v, owner.atk * (st.mul || 0.5) * stResOf(g, st.name));
+  if (def.kind === 'dot') { e.v = Math.max(e.v, owner.atk * (st.mul || 0.5) * stResOf(g, st.name)); if (st.name === 'burn' && owner.fx?.ignite) e.ign = true; }   // v2.137.0 인(발화): 독이 걸린 고블린의 화상 추가 피해
+  else if (def.kind === 'pct') { e.v = Math.max(e.v, st.pct || 0.01); e.cap = Math.max(e.cap || 0, owner.atk * CFG.PCT_CAP); }   // v2.137.0 수은: 최대 체력 비율 피해 (1틱 상한 = 공격 × PCT_CAP)
   else if (def.kind === 'decay') {
     // v2.63.0 라듐 붕괴: 표식(n)이 쌓이고, 첫 표식 후 dur초 뒤 터진다 (다시 맞아도 시간은 갱신되지 않음)
     if (!(e.n > 0)) { e.t = st.dur || 3; e.fresh = true; }
@@ -1108,6 +1109,7 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
       const crowd = sl.fx?.crowd, near = crowd ? s.goblins.filter(o => !o.dead && Math.abs(PATH[o.idx][0] - x) + Math.abs(PATH[o.idx][1] - y) <= 1).length : 0;
       const cm = crowd && near >= crowd.min ? crowd.mul : 1;   // v2.39.0 화약통: 주변에 고블린이 몰리면 폭발 피해 ×2
       st = cm > 1 ? { ...st, mul: (st.mul || 1) * cm } : st;
+      if (st.name === 'chain' && x != null) { const cb = Math.min(CFG.CONDUCT_MAX, neighborSlimes(s, x, y).reduce((a, o) => a + (o.fx?.conduct || 0), 0) + megasNear(s, x, y).reduce((a, o) => a + (o.fx?.conduct || 0), 0)); if (cb > 0) st = { ...st, mul: (st.mul || 1) * (1 + cb) }; }   // v2.137.0 구리 전도 증폭: 이웃 구리 계열이 있으면 연쇄 위력 증가
       if (cm > 1 && sl.key === 'POWDER') ctAdd(s, 'powder3');
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const ni = PATH.findIndex(p => p[0] === x + dx && p[1] === y + dy);
@@ -1602,7 +1604,13 @@ export function step(s) {
   // 지속 피해
   for (const g of s.goblins) {
     if (g.dead) continue;
-    for (const [n, e] of Object.entries(g.st)) if (e.t > 0 && STATUS[n].kind === 'dot') hurt(s, g, e.v);
+    for (const [n, e] of Object.entries(g.st)) {
+      if (e.t <= 0) continue;
+      const kd = STATUS[n].kind;
+      if (kd === 'dot') hurt(s, g, e.v);
+      else if (kd === 'pct') hurt(s, g, Math.min(g.maxhp * e.v * (isBossGob(s, g) ? CFG.PCT_BOSS : 1), e.cap || Infinity));   // v2.137.0 수은 비율 피해 (방어 무시)
+    }
+    if (!g.dead && g.st.burn?.t > 0 && g.st.burn.ign && g.st.poison?.t > 0) hurt(s, g, g.st.burn.v * CFG.IGNITE_MUL);   // v2.137.0 인: 독 + 화상 → 발화
   }
   // v2.63.0 라듐 붕괴 폭발: 표식 시간이 다 되면 자신 + 앞뒤 1칸 고블린에게 폭발 피해 (표식 1개당 +25%)
   for (const g of s.goblins) {

@@ -46,6 +46,7 @@ export const CFG = {
   RAID_TANK_HARM: false, RAID_TANK_RANGE: 'all', RAID_TANK_HP: 1e12, RAID_TANK_MOVE_EVERY: 2, RAID_TANK_STOMP: 1.2, RAID_TANK_SLAM_EVERY: 6, RAID_TANK_SLAM: 3, RAID_TANK_ZX: 1, RAID_TANK_ZY: 1,   // v2.89.0 탱커 레이드: 3×3 전장 (1,1)~(3,3) · 죽지 않는 보스 · 4초마다 전장 전체 강타
   RAID_TARGET_SEC: 100, RAID_CALIB: { king: 0.025, giant: 0.0346, glutton: 0.014 },   // v2.91.0 시즌 2~: 다른 보스 체력 = 탱커 초당 딜량 × 목표 100초 × 보스별 보정(시뮬레이션으로 맞춤)
   RAID_DPS_REF: 8600, RAID_DPS_EXP: { king: 1.5, giant: 1.5, glutton: 2.5 },   // v2.133.0 기준 딜(강화 25 수준) 이상에서는 체력이 (딜/기준)^지수 로 자람: 상위권만 단단해지고 중위권은 그대로
+  PCT_BOSS: 0.25, PCT_CAP: 12, IGNITE_MUL: 1.5, CONDUCT_MAX: 1.5,   // v2.137.0 수은 비율 피해(보스 ×0.25 · 틱 상한 공격×12) · 인 발화(독+화상 시 화상 피해 ×1.5 추가) · 구리 전도 증폭(이웃 연쇄 위력 상한 +150%)
   RAID_TANK_REF: 650000, RAID_TANK_DIV: 1000,   // 보상 단계 100% 기준 피해 · 점수 = 피해 ÷ DIV
   RAID_TIME: 180,               // 제한 시간(게임 초)
   RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)
@@ -148,6 +149,7 @@ export const STATUS = {
   float:    { label: '부양', kind: 'float', color: '#ffe9a8' },
   explode:  { label: '폭발', kind: 'explode', color: '#ff9d2e' },
   chain:    { label: '연쇄', kind: 'explode', color: '#ffe14d' }, // 전기: 옆 칸 고블린에게도 피해
+  mercury:  { label: '수은', kind: 'pct', color: '#c9d1d9' },   // v2.137.0 수은: 방어 무시 · 고블린 최대 체력의 일정 %를 매 틱 깎음 (보스는 ×PCT_BOSS · 1틱 상한 = 슬라임 공격 × PCT_CAP)
   decay:    { label: '붕괴', kind: 'decay', color: '#b6ff3a' },   // v2.63.0 라듐: 맞을 때마다 표식이 쌓이고 dur초 뒤 주변(앞뒤 1칸)까지 폭발 (표식 1개당 +25%)
 };
 
@@ -192,6 +194,10 @@ export const ELEMENTS = [
   { sym: 'Si', attr: 'earth', name: '규소', color: '#819faf', hp: 42, atk: 5, def: 3, unlock: 5, st: { name: 'chain', every: 2, mul: 0.4 } },
   // ---- v2.78.0 신규 원소: 마그네슘 (경량 장갑 · 백색 섬광) ----
   { sym: 'Mg', attr: 'earth', name: '마그네슘', color: '#c9d3df', hp: 38, atk: 4, def: 2, unlock: 5, st: { name: 'burn', every: 3, dur: 2, mul: 0.4 }, fx: { guard: 0.1 } },
+  // ---- v2.137.0 신규 원소: 구리 (대지 · 전도 증폭) · 수은 (물 · 비율 피해) · 인 (독 · 발화 연계) ----
+  { sym: 'Cu', attr: 'earth', name: '구리', color: '#c8763a', hp: 46, atk: 4, def: 2, unlock: 5, st: { name: 'chain', every: 2, mul: 0.5 }, fx: { conduct: 0.3 } },
+  { sym: 'Hg', attr: 'water', name: '수은', color: '#c9d1d9', hp: 36, atk: 5, def: 2, unlock: 7, st: { name: 'mercury', every: 1, dur: 3, pct: 0.015 } },
+  { sym: 'P',  attr: 'poison', name: '인', color: '#e6c84a', hp: 30, atk: 6, def: 0, unlock: 7, st: { name: 'burn', every: 1, dur: 3, mul: 0.7 }, fx: { ignite: 1 } },
 ];
 
 // 화합물 족보 (재료는 원소 슬라임 개수 기준)
@@ -236,6 +242,16 @@ export const RECIPES = [
   { key: 'MgO',   label: 'MgO',   name: '산화마그네슘', need: { Mg: 1, O: 1 },  hp: 45, atk: 9,  def: 3, color: '#e8ecef', st: [{ name: 'burn', every: 2, dur: 2, mul: 0.5 }], fx: { guard: 0.2 } },
   { key: 'MgCl2', label: 'MgCl₂', name: '염화마그네슘', need: { Mg: 1, Cl: 2 }, hp: 43, atk: 10, def: 2, color: '#b8e6a0', st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.5 }, { name: 'slow', every: 2, dur: 1 }] },
   { key: 'MgS',   label: 'MgS',   name: '황화마그네슘', need: { Mg: 1, S: 1 },  hp: 44, atk: 10, def: 2, color: '#f2d21b', st: [{ name: 'burn', every: 3, dur: 3, mul: 0.8, aoe: 0.4 }, { name: 'defdown', every: 1, dur: 3, val: 2, cap: 10 }] },
+  // ---- v2.137.0 구리 · 수은 · 인 화합물 ----
+  { key: 'CuO',   label: 'CuO',   name: '산화구리(II)', need: { Cu: 1, O: 1 },  hp: 46, atk: 9,  def: 3, color: '#3a3a3a', fx: { conduct: 0.4 }, st: [{ name: 'chain', every: 2, mul: 0.6 }] },
+  { key: 'CuCl2', label: 'CuCl₂', name: '염화구리(II)', need: { Cu: 1, Cl: 2 }, hp: 42, atk: 10, def: 2, color: '#3fc59a', st: [{ name: 'poison', every: 1, dur: 3, mul: 0.6 }, { name: 'chain', every: 3, mul: 0.5 }] },
+  { key: 'CuS',   label: 'CuS',   name: '황화구리(II)', need: { Cu: 1, S: 1 },  hp: 44, atk: 10, def: 2, color: '#2a3a4a', st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.7 }, { name: 'chain', every: 3, mul: 0.5 }] },
+  { key: 'HgS',   label: 'HgS',   name: '황화수은(II)', need: { Hg: 1, S: 1 },  hp: 50, atk: 8,  def: 3, color: '#c0392b', st: [{ name: 'mercury', every: 1, dur: 3, pct: 0.02 }] },
+  { key: 'HgO',   label: 'HgO',   name: '산화수은(II)', need: { Hg: 1, O: 1 },  hp: 46, atk: 9,  def: 2, color: '#e0512c', st: [{ name: 'mercury', every: 1, dur: 3, pct: 0.03 }] },
+  { key: 'HgCl2', label: 'HgCl₂', name: '염화수은(II)', need: { Hg: 1, Cl: 2 }, hp: 40, atk: 10, def: 1, color: '#dfe6ee', st: [{ name: 'mercury', every: 1, dur: 3, pct: 0.04 }, { name: 'poison', every: 1, dur: 3, mul: 0.5 }] },
+  { key: 'P4O10', label: 'P₄O₁₀', name: '오산화인',     need: { P: 2, O: 5 },   hp: 55, atk: 9,  def: 3, color: '#f4f0e0', fx: { ignite: 1 }, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.8, aoe: 0.3 }] },
+  { key: 'PCl3',  label: 'PCl₃',  name: '삼염화인',     need: { P: 1, Cl: 3 },  hp: 38, atk: 11, def: 1, color: '#d4e86a', fx: { ignite: 1 }, st: [{ name: 'poison', every: 1, dur: 4, mul: 0.6 }, { name: 'burn', every: 2, dur: 3, mul: 0.7 }] },
+  { key: 'PH3',   label: 'PH₃',   name: '포스핀',       need: { P: 1, H: 3 },   hp: 36, atk: 12, def: 0, color: '#9fe86a', fx: { ignite: 1 }, st: [{ name: 'poison', every: 1, dur: 4, mul: 0.6, aoe: 0.4 }] },
 ];
 
 // 비밀 족보: 말도 안 되지만 위트 있는 '화학식'. 정확히 일치하면 화학 족보·속성 합성보다 우선
@@ -358,6 +374,16 @@ export const FUSIONS = [
   { key: 'Mg_FIRE',  label: '백열 마그네슘', needEl: 'Mg', pair: ['earth', 'fire'],  color: '#fff1c8', hp: 46, atk: 12, def: 1, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.8, aoe: 0.4 }] },
   { key: 'Mg_WATER', label: '기포 마그네슘', needEl: 'Mg', pair: ['earth', 'water'], color: '#cfe3f2', hp: 57, atk: 9,  def: 2, st: [{ name: 'slow', every: 1, dur: 2 }], fx: { knock: 4 } },
   { key: 'Mg_ICE',   label: '서리 마그네슘', needEl: 'Mg', pair: ['earth', 'ice'],   color: '#9fe3ff', hp: 55, atk: 10, def: 3, st: [{ name: 'freeze', every: 3, dur: 1 }], fx: { thorns: 0.2 } },
+  // ---- v2.137.0 구리 · 수은 · 인 전용 속성 합성 (needEl) ----
+  { key: 'Cu_POISON', label: '부식동',   needEl: 'Cu', pair: ['earth', 'poison'], color: '#4fb8a0', hp: 52, atk: 8,  def: 3, st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.7 }] },
+  { key: 'Cu_FIRE',   label: '용융동',   needEl: 'Cu', pair: ['earth', 'fire'],   color: '#e0742a', hp: 50, atk: 12, def: 2, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.8, aoe: 0.3 }] },
+  { key: 'Cu_ELEC',   label: '전도동',   needEl: 'Cu', pair: ['earth', 'elec'],   color: '#ffb347', hp: 44, atk: 11, def: 1, fx: { conduct: 0.5 }, st: [{ name: 'chain', every: 1, mul: 0.8 }] },
+  { key: 'Hg_ICE',    label: '응고수은', needEl: 'Hg', pair: ['water', 'ice'],    color: '#dfe6ee', hp: 52, atk: 7,  def: 4, st: [{ name: 'freeze', every: 3, dur: 1 }, { name: 'mercury', every: 1, dur: 3, pct: 0.015 }] },
+  { key: 'Hg_EARTH',  label: '수은광맥', needEl: 'Hg', pair: ['water', 'earth'],  color: '#b0b8c4', hp: 60, atk: 7,  def: 4, st: [{ name: 'mercury', every: 1, dur: 3, pct: 0.02 }, { name: 'slow', every: 2, dur: 1 }] },
+  { key: 'Hg_FIRE',   label: '수은증기', needEl: 'Hg', pair: ['water', 'fire'],   color: '#e9eef2', hp: 38, atk: 12, def: 0, st: [{ name: 'mercury', every: 1, dur: 3, pct: 0.02, aoe: 0.5 }] },
+  { key: 'P_EARTH',   label: '인회석',   needEl: 'P',  pair: ['poison', 'earth'], color: '#9a3a3a', hp: 62, atk: 7,  def: 4, st: [{ name: 'stun', every: 3, dur: 1 }, { name: 'poison', every: 1, dur: 4, mul: 0.5 }] },
+  { key: 'P_FIRE',    label: '인광화염', needEl: 'P',  pair: ['poison', 'fire'],  color: '#ffa53a', hp: 40, atk: 13, def: 0, fx: { ignite: 1 }, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.8, aoe: 0.4 }] },
+  { key: 'P_WATER',   label: '인산',     needEl: 'P',  pair: ['poison', 'water'], color: '#b8e04a', hp: 50, atk: 8,  def: 2, st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.6 }, { name: 'slow', every: 2, dur: 1 }] },
   { key: 'MUTAGEN',   label: '돌연변이', pair: ['poison', 'rad'],   color: '#a64dff', hp: 42, atk: 11, def: 1, decay: true, st: [{ name: 'poison', every: 1, dur: 3, mul: 0.6 }, { name: 'radiate', every: 1, dur: 3, mul: 0.6, aoe: 0.3 }] },
 ];
 

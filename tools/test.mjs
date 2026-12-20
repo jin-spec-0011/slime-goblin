@@ -2161,4 +2161,25 @@ for (const c of CHAPTERS) {
   t('v2.84.0 이전 도장은 1개당 박스 1개로 전환 (한 번만)', q.boxes === 4 && q.stamps === 0 && M.questState(old, mon).boxes === 4);
   t('v2.84.0 노트: 승률 언급 없음', NOTES.NOTES.some(n => n.v === 'v2.84.0' && !/승률|난이도 보정|적응/.test(JSON.stringify(n))));
 }
+// v2.137.0 구리 · 수은 · 인
+{
+  const mk = () => { const s = createGame(41, { chapter: 5, tower: 1, autoField: false }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.goblins = []; s.spawnList = []; s.phase = 'run'; return s; };
+  const put = (s, i, def, extra = {}) => { const [x, y] = PATH[i]; s.cells[0][y][x] = { key: def.key || def.sym, label: 'X', kind: 'element', lv: 5, hp: 1e9, maxhp: 1e9, atk: 10, def: 99, attrs: [], cd: 0, sealed: 0, ...def, ...extra }; };
+  const gob = (s, i, type, hp) => { const g = ENG.__makeGoblinForTest(s, type); g.maxhp = g.hp = hp; g.atk = 0; g.spd = 0; g.idx = i; g.pit = true; g.hold = 0; g.cleanse = false; g.heal = 0; s.goblins.push(g); return g; };
+  // 수은: 일반 고블린은 최대 체력 비율, 보스는 ×PCT_BOSS, 1틱 상한 = 공격 × PCT_CAP
+  const sA = mk(); put(sA, 3, { key: 'Hg', status: [{ name: 'mercury', every: 1, dur: 3, pct: 0.02 }], fx: {} }); const gA = gob(sA, 3, 'normal', 10000); step(sA); step(sA);
+  t('수은: 최대 체력 비율 피해 (1틱 상한 공격×' + CFG.PCT_CAP + ')', gA.maxhp - gA.hp >= 100 && gA.maxhp - gA.hp <= 2 * 10 * CFG.PCT_CAP + 10);
+  const sB = mk(); put(sB, 3, { key: 'Hg', status: [{ name: 'mercury', every: 1, dur: 3, pct: 0.02 }], fx: {} }); const gB = gob(sB, 3, 'king', 1e7); step(sB); step(sB);
+  t('수은: 보스에게는 낮은 비율 · 1틱 상한 (공격×' + CFG.PCT_CAP + ')', gB.maxhp - gB.hp > 0 && gB.maxhp - gB.hp <= 2 * 10 * CFG.PCT_CAP + 1);
+  // 인: 독 + 화상 발화는 인 계열이 건 화상일 때만
+  const sC = mk(); put(sC, 3, { key: 'P', status: [{ name: 'burn', every: 1, dur: 3, mul: 0.7 }], fx: { ignite: 1 } }); put(sC, 4, { key: 'PX', status: [{ name: 'poison', every: 1, dur: 3, mul: 0.5 }], fx: {} });
+  const gC = gob(sC, 3, 'normal', 1e6); const sD = mk(); put(sD, 3, { key: 'FIRE', status: [{ name: 'burn', every: 1, dur: 3, mul: 0.7 }], fx: {} }); put(sD, 4, { key: 'PX', status: [{ name: 'poison', every: 1, dur: 3, mul: 0.5 }], fx: {} });
+  const gD = gob(sD, 3, 'normal', 1e6); gC.st.poison = { t: 5, v: 5, fresh: false }; gD.st.poison = { t: 5, v: 5, fresh: false };
+  for (let k = 0; k < 4; k++) { step(sC); step(sD); gC.st.poison.t = 5; gD.st.poison.t = 5; }
+  t('인: 독 + 인의 화상 → 발화로 추가 피해 (일반 불은 해당 없음)', gC.maxhp - gC.hp > gD.maxhp - gD.hp);
+  // 구리: 이웃 구리 계열이 연쇄 위력을 올림
+  const cn = conduct => { const s = mk(); put(s, 3, { key: 'ELEC', status: [{ name: 'chain', every: 1, mul: 1 }], fx: {} }); if (conduct) put(s, 4, { key: 'Cu', status: [], fx: { conduct } }); const g = gob(s, 3, 'normal', 1e6); step(s); return g.maxhp - g.hp; };
+  t('구리: 이웃 구리가 있으면 연쇄 피해 증가', cn(0.5) > cn(0));
+  t('신규 원소 3종이 덱 후보에 있음', ['Cu', 'Hg', 'P'].every(k => META.DECK_POOL.includes(k)));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
