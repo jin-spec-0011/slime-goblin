@@ -579,6 +579,12 @@ export function recipeHint(s, list) {
 //   type: 'joke'(보유 레시피 비밀 족보) · 'mega'(Lv5 같은 슬라임 ×3) · 'compound'(화학 족보)
 //   순서: 비밀 족보(강한 순) → 메가 · 화학 족보(강한 순). 재료는 레벨 높은 것부터 골라 결과 레벨을 최대로
 //   list[0]은 경로 가장 앞쪽 재료 = 결과가 놓이는 자리 (메가는 3x3 구역 기준)
+// v2.139.0 즐겨찾기 칩의 '부족 개수' 계산용: 필드(1층)의 재료 종류별 보유 수
+export function fieldCounts(s) {
+  const cnt = {};
+  for (const [x, y] of PATH) { const k = ingKey(getCell(s, x, y, 0)); if (k) cnt[k] = (cnt[k] || 0) + 1; }
+  return cnt;
+}
 export function craftable(s) {
   const pool = {}, lv5 = {};
   for (const [i, [x, y]] of PATH.entries()) {

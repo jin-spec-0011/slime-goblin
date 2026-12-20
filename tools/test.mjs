@@ -2182,4 +2182,11 @@ for (const c of CHAPTERS) {
   t('구리: 이웃 구리가 있으면 연쇄 피해 증가', cn(0.5) > cn(0));
   t('신규 원소 3종이 덱 후보에 있음', ['Cu', 'Hg', 'P'].every(k => META.DECK_POOL.includes(k)));
 }
+{ // v2.139.0 즐겨찾기 부족 개수 계산
+  const s = createGame(); const c0 = ENG.fieldCounts(s);
+  t('fieldCounts: 개수 합이 필드 슬라임 수 이하', Object.values(c0).reduce((a, b) => a + b, 0) <= ENG.slimeCount(s));
+  const [x, y] = PATH[0]; 
+  const g2 = createGame(), before = ENG.fieldCounts(g2).H || 0, r2 = put(g2, 'H', x, y, 0);
+  t('fieldCounts: 놓은 원소 1개를 센다', !r2.ok || (ENG.fieldCounts(g2).H || 0) === before + 1);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

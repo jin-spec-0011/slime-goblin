@@ -1042,3 +1042,16 @@ html:has(body.ingame), body.ingame { overflow: hidden; overscroll-behavior: none
 /* v2.131.1 상점·강화: 가격 버튼 폭 고정 (골드가 커져도 칸이 늘어나지 않음) */
 .uprow .btn { white-space: nowrap; width: 92px; min-width: 92px; padding-left: 4px; padding-right: 4px; font-variant-numeric: tabular-nums; }
 .uprow .tx { overflow-wrap: anywhere; }
+
+/* v2.139.0 즐겨찾기 조합 바: 높이 고정(52px) 칩, 부족하면 점선 · 흐리게 */
+.favs { min-height: 52px; }
+.favs[hidden], #favHead[hidden] { display: none; }
+.fav { position: relative; flex: none; min-width: 84px; height: 52px; background: var(--panel2); border: 2px solid var(--accent); color: var(--text); border-radius: 8px; padding: 3px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; }
+.fav small { color: var(--sub); font-size: 10px; white-space: nowrap; }
+.fav.ready { box-shadow: 0 0 0 2px rgba(255,211,77,.35); }
+.fav.lack { opacity: .6; border-color: var(--line); border-style: dashed; }
+.fav.lack small { color: var(--danger); }
+.fav.nocat { opacity: .5; border-color: var(--line); }
+.fav .fstar, .reco .rstar { position: absolute; top: -7px; left: -5px; font-size: 12px; line-height: 1; padding: 4px; }
+.reco { position: relative; }
+.reco .rstar { opacity: .55; }

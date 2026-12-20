@@ -20,7 +20,7 @@ import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
   introDoneSteps, tankDps, autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
-  getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes,
+  jokeKnown, getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, fieldCounts, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes,
 } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.138.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.139.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2730,18 +2730,58 @@ function renderTut() {
   const g = ui.g, html = g.intro ? introGuide(g) : `<div class="aff">${fieldLine(g)}</div>`;
   if (!g.intro && ui.coach) { ui.coach = null; for (const id of ['bShop', 'bCombo', 'recos']) $(id)?.classList.remove('coachbtn'); }
   if (ui.tutSig !== html) { $('tut').innerHTML = html; ui.tutSig = html; }   // (v2.26.12: 화면에서는 숨김, 판 위에 약화만 표시)
-  const list = craftable(g), noCat = g.catalysts < 1, over = g.phase === 'over' || g.phase === 'won';
-  renderRecos(list, noCat, over);
+  sanitizeCxFav(PROF);
+  const fset = new Set(PROF.cxFav);
+  const all = craftable(g), noCat = g.catalysts < 1, over = g.phase === 'over' || g.phase === 'won';
+  renderFavs(all, fset, noCat, over);
+  renderRecos(all.filter(c => c.type === 'mega' || !fset.has(c.recipe.key)), noCat, over);   // 즐겨찾기는 위 바에서 보여주므로 중복 제외
 }
 // v2.138.2 추천 조합 흔들림 방지: 버튼을 지우고 다시 만들지 않고 같은 조합의 버튼을 유지한다
 //  · 변경 감지는 '어떤 조합이 가능한지'(종류 · 레벨)만 본다 (재료 칸 좌표는 제외 → 겹치기 리젠으로 좌표만 바뀌어도 버튼이 그대로)
 //  · 누를 때는 그 시점의 최신 재료 좌표를 쓴다
 //  · 새 조합은 기존 순서를 해치지 않고 강한 순서 위치에 끼워 넣는다
+// v2.139.0 ⭐ 즐겨찾기 조합 바 (도감 ⭐와 같은 목록). 시그니처에 좌표를 넣지 않아 겹치기 리젠에도 흔들리지 않음
+function renderFavs(all, fset, noCat, over) {
+  const have = fieldCounts(ui.g), cur = new Map(all.filter(c => c.type !== 'mega').map(c => [c.recipe.key, c]));
+  const items = [];
+  for (const k of PROF.cxFav) {
+    const j = JOKES.find(x => x.key === k), r = j ? null : RECIPES.find(x => x.key === k);
+    const rc = j || r; if (!rc) continue;
+    if (j && !jokeKnown(ui.g, j.key)) continue;
+    const miss = Object.entries(rc.need).reduce((a, [e, n]) => a + Math.max(0, n - (have[e] || 0)), 0);
+    items.push({ k, rc, miss, ready: cur.has(k) });
+  }
+  items.sort((a, b) => (b.ready - a.ready) || (a.miss - b.miss));
+  const sig = items.map(o => `${o.k}:${o.ready ? 'r' : o.miss}`).join('|') + `#${noCat}${over}`;
+  if (sig === ui.favSig) return;
+  ui.favSig = sig;
+  $('favHead').hidden = $('favs').hidden = !items.length;
+  $('favs').innerHTML = items.map(o => {
+    const cls = o.ready ? (noCat ? 'nocat' : 'ready') : 'lack', sub = o.ready ? (noCat ? '🧪 촉매 없음' : `${needTxt(o.rc)} · Lv${cur.get(o.k).lv}`) : `재료 ${o.miss}개 부족`;
+    return `<button class="fav ${cls}" data-fk="${o.k}"${over ? ' disabled' : ''} title="${escHtml(o.rc.name)}"><span class="fstar" data-fs="${o.k}">⭐</span><b>${escHtml(o.rc.label)}</b><small>${escHtml(sub)}</small></button>`;
+  }).join('');
+}
+$('favs').addEventListener('click', e => {
+  const st = e.target.closest('[data-fs]');
+  if (st) { toggleCxFav(PROF, st.dataset.fs); saveProf(true); sfx('click'); ui.favSig = ''; ui.recoSig = ''; render(); return; }
+  const b = e.target.closest('[data-fk]'); if (!b || !ui.g) return;
+  const c = craftable(ui.g).find(x => x.type !== 'mega' && x.recipe.key === b.dataset.fk);   // 누르는 시점의 최신 재료 좌표
+  if (!c) { flash({ ok: false, msg: '재료가 부족합니다.' }); return; }
+  ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
+  const r = combine(ui.g, c.list); flash(r);
+  if (r.ok && r.joke) discoverJoke(r.joke);
+  ui.favSig = ''; ui.recoSig = ''; render();
+});
+$('recos').addEventListener('click', e => {   // 추천 버튼의 ☆ = 즐겨찾기 추가
+  const st = e.target.closest('[data-rs]'); if (!st) return;
+  e.stopPropagation(); toggleCxFav(PROF, st.dataset.rs); saveProf(true); sfx('click'); ui.favSig = ''; ui.recoSig = ''; render();
+}, true);
 const recoKey = (c, i, seen) => { let k = `${c.type}:${c.recipe.key}${c.star > 1 ? '*' + c.star : ''}${c.combo ? 'c' : ''}`; if (seen.has(k)) k += '#' + i; seen.add(k); return k; };
 function recoLabel(c) {
   const mega = c.type === 'mega', joke = c.type === 'joke';
-  return mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
-    : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`;
+  const star = mega ? '' : `<span class="rstar" data-rs="${c.recipe.key}" title="즐겨찾기 추가">☆</span>`;
+  return star + (mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
+    : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`);
 }
 function renderRecos(list, noCat, over) {
   const seen = new Set(), items = list.map((c, i) => ({ k: recoKey(c, i, seen), c }));
@@ -2908,7 +2948,7 @@ function resetUi() {
   ui.inGame = true; document.body.classList.add('ingame'); ui.fitOver = null; armBack();   // v2.87.0 안드로이드 뒤로 가기: 1번 = 일시정지 · 2번 = 홈
   rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
   $('queue').dataset.ids = '';
-  ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.recoBtns = new Map(); ui.recoData = null; if ($('recos')) $('recos').innerHTML = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
+  ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.recoBtns = new Map(); ui.recoData = null; ui.favSig = ''; ui.recoSig = ''; if ($('recos')) $('recos').innerHTML = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
 }
 
 // 버튼 누름 소리 (게임·팝업 버튼)
