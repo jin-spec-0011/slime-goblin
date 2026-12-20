@@ -1244,7 +1244,7 @@ for (const c of CHAPTERS) {
 // v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
 {
   const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
-  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 64종 (방벽 5종 포함) · 그림 파일 있음', JOKES.length === 64 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 73종 (방벽 5종 포함) · 그림 파일 있음', JOKES.length === 73 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
   { const SI = ['Si', 'SiO2', 'SiC', 'Si3N4', 'Si_FIRE', 'Si_ELEC', 'Si_POISON', 'SIPU', 'SISOL', 'SILICONE'], HINT = ['SIPU', 'SISOL', 'SILICONE'];
     t('v2.76.0 규소 10종 그림 + 비밀 족보 3종 실루엣 그림', SI.every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))) && HINT.every(k => existsSync(new URL(`../assets/hint/slime_${k}.png`, import.meta.url))));
     const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
@@ -1834,7 +1834,7 @@ for (const c of CHAPTERS) {
   { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const sl = s.cells[0][PATH[0][1]][PATH[0][0]]; t('v2.82.0 필살기를 써도 슬라임은 남아 있음 (소모 없음)', !!sl && sl.key === 'UFO' && !ENG.ultReady(s, sl)); }
   { const keys = Object.keys(ULT_ASSIGN), cnt = {}; for (const v of Object.values(ULT_ASSIGN)) cnt[v] = (cnt[v] || 0) + 1;
     t('v2.82.1 히든 슬라임 59종 전부 필살기 배정 (누락 · 중복 · 없는 슬라임 없음)', keys.length === JOKES.length && JOKES.every(j => ULT_ASSIGN[j.key]) && new Set(keys).size === keys.length);
-    t('v2.82.1 유형별 배정 수: 후퇴4 혼란5 정지6 폭발7 구조7 가속5 방벽12 약화7 증폭8 보너스3', ['retreat:4', 'confuse:5', 'freeze:6', 'blast:7', 'rescue:7', 'haste:5', 'barrier:12', 'weaken:7', 'amp:8', 'bonus:3'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
+    t('v2.82.1 유형별 배정 수: 후퇴4 혼란5 정지7 폭발8 구조8 가속6 방벽13 약화8 증폭10 보너스4', ['retreat:4', 'confuse:5', 'freeze:7', 'blast:8', 'rescue:8', 'haste:6', 'barrier:13', 'weaken:8', 'amp:10', 'bonus:4'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
   { const run = key => { const s = mkG(); const a = jk(s, key, 3), nb = jk(s, 'UFO', 2); nb.hp = nb.maxhp * 0.5; const hp0 = nb.hp, a0 = a.hp; const gb = gob(s, 3); gb.atk = 80; gb.pit = true; gb.idx = 3; step(s); return { nbGain: nb.hp - hp0, aLoss: a0 - a.hp }; };
     const oz = run('OZONE'), ctl = run('UFO');
     t('v2.96.0 오존수 세정: 받는 피해 일부가 주변 슬라임 치유로 변환 (자신은 피해 감소 · 이웃은 회복)', oz.nbGain > ctl.nbGain && oz.aLoss < ctl.aLoss); }

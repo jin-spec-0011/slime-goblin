@@ -1,5 +1,5 @@
 // 앱 셸 캐시. 파일 변경 시 VERSION을 올리면 구버전 캐시가 삭제된다.
-const VERSION = 'esd-v2.137.0';
+const VERSION = 'esd-v2.138.0';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './src/style.css', './src/main.js', './src/engine.js', './src/data.js', './src/meta.js', './src/titles.js', './src/titlemissions.js', './src/slimetrait.js', './src/codexdata.js', './src/sprites.js', './src/online.js', './src/season.js', './src/notes.js', './src/story.js', './src/sound.js', './src/megafx.js', './src/chestfx.js',
@@ -147,6 +147,15 @@ const ASSETS = [
   './assets/chest.svg',
   './assets/hint/slime_HEHE.png',
   './assets/hint/slime_TINCAN.png',
+  './assets/hint/slime_COIL.png',
+  './assets/hint/slime_LAMP.png',
+  './assets/hint/slime_MATCH.png',
+  './assets/hint/slime_EMAGNET.png',
+  './assets/hint/slime_THERMO.png',
+  './assets/hint/slime_AMALGAM.png',
+  './assets/hint/slime_FERTILIZER.png',
+  './assets/hint/slime_GLOWSTICK.png',
+  './assets/hint/slime_COPPERCOIN.png',
   './assets/hint/slime_TICTIC.png',
   './assets/hint/slime_TITAN.png',
   './assets/hint/slime_TIRE.png',
@@ -311,6 +320,15 @@ const ASSETS = [
   './assets/slime_P4O10.png',
   './assets/slime_PCl3.png',
   './assets/slime_PH3.png',
+  './assets/slime_COIL.png',
+  './assets/slime_LAMP.png',
+  './assets/slime_MATCH.png',
+  './assets/slime_EMAGNET.png',
+  './assets/slime_THERMO.png',
+  './assets/slime_AMALGAM.png',
+  './assets/slime_FERTILIZER.png',
+  './assets/slime_GLOWSTICK.png',
+  './assets/slime_COPPERCOIN.png',
   './assets/slime_Mg_WATER.png',
   './assets/slime_Mg_ICE.png',
   './assets/slime_MGSHUT.png',

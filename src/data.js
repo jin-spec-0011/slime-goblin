@@ -330,6 +330,16 @@ export const JOKES = [
   { key: 'MGSHUT',  label: 'Mg셔터',  name: '마그네슘 셔터', need: { Mg: 1, FIRE: 1, ELEC: 1 },        hint: '찰칵 순간 눈부신 빛을 터뜨리는 렌즈',   color: '#cfd6de', hp: 44, atk: 10, def: 1, st: [{ name: 'burn', every: 2, dur: 2, mul: 0.5 }], fx: { flash: { every: 5, range: 2, dur: 1 } }, effect: '플래시 셔터: 5초마다 주변 2칸 고블린 기절 · 화상' },
   { key: 'MGBIKE',  label: 'Mg바이크', name: '마그네슘 바이크', need: { Mg: 1, Ti: 1, He: 1 },          hint: '깃털처럼 가볍게 달리는 두 바퀴',        color: '#9fd6e0', hp: 54, atk: 8,  def: 3, st: [{ name: 'slow', every: 2, dur: 1 }], fx: { auraHaste: 1, auraAtk: 0.1 }, effect: '초경량 프레임: 상하좌우 슬라임 효과 발동 주기 -1 · 공격 +10%' },
   { key: 'MGTORCH', label: 'Mg횃불',  name: '마그네슘 횃불', need: { Mg: 1, FIRE: 1, U: 1 },          hint: '어둠을 걷어내는 눈부신 구조 신호',      color: '#ff9d2e', hp: 46, atk: 11, def: 1, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.7, aoe: 0.3 }], fx: { seeAll: true }, effect: '조명탄 신호: 회피 · 무시 효과를 꿰뚫고 범위 화상' },
+  // 6) v2.138.0 구리 · 수은 · 인 비밀 족보 9종 (전부 3마리 이상: 속성 합성 · 화합물과 겹치지 않도록)
+  { key: 'COIL',       label: 'COIL',    name: '코일',     need: { Cu: 2, ELEC: 1 },         hint: '감을수록 전기가 흐르는 구리 줄',       color: '#d2691e', hp: 48, atk: 9,  def: 2, st: [{ name: 'chain', every: 2, mul: 0.6 }], fx: { conduct: 0.6 }, effect: '전자기 유도: 연쇄 감전 · 상하좌우 연쇄 슬라임 위력 +60%' },
+  { key: 'LAMP',       label: 'LAMP',    name: '형광등',   need: { Hg: 1, ELEC: 1, He: 1 },   hint: '켜질 때 깜빡이는 긴 유리관',           color: '#cfeff5', hp: 44, atk: 9,  def: 1, st: [{ name: 'mercury', every: 2, dur: 3, pct: 0.02 }], fx: { auraAtk: 0.15 }, effect: '수은등: 최대 체력 비율 피해 · 상하좌우 슬라임 공격 +15%' },
+  { key: 'MATCH',      label: 'MATCH',   name: '성냥',     need: { P: 1, S: 1, O: 1 },        hint: '그으면 불이 붙는 작은 막대',           color: '#e04a3a', hp: 38, atk: 11, def: 0, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.9, aoe: 0.3 }], fx: { ignite: 1 }, effect: '마찰 발화: 화상 · 독에 걸린 고블린에게 추가 피해' },
+  { key: 'EMAGNET',    label: 'EMAG',    name: '전자석',   need: { Cu: 1, Fe: 1, ELEC: 1 },   hint: '전기를 흘리면 달라붙는 쇳덩이',         color: '#b0642d', hp: 62, atk: 8,  def: 4, st: [{ name: 'stun', every: 2, dur: 1 }, { name: 'defdown', every: 1, dur: 3, val: 1.5, cap: 8 }], fx: { conduct: 0.3 }, effect: '전자기력: 기절 · 방어 깎기 · 연쇄 위력 +30%' },
+  { key: 'THERMO',     label: 'THERMO',  name: '온도계',   need: { Hg: 1, FIRE: 1, C: 1 },    hint: '열이 오를수록 올라가는 은색 줄',       color: '#e6ecf2', hp: 46, atk: 8,  def: 2, st: [{ name: 'mercury', every: 1, dur: 3, pct: 0.03 }], effect: '온도 감지: 고블린 최대 체력의 3%씩 방어 무시 피해' },
+  { key: 'AMALGAM',    label: 'AMALGAM', name: '아말감',   need: { Hg: 2, Ca: 1 },            hint: '이를 메울 때 쓰는 은빛 합금',           color: '#b8c2cc', hp: 72, atk: 7,  def: 5, st: [{ name: 'mercury', every: 1, dur: 3, pct: 0.02 }], fx: { guard: 0.2 }, effect: '단단한 충전재: 받는 피해 −20% · 비율 피해' },
+  { key: 'FERTILIZER', label: 'FERT',    name: '비료',     need: { P: 1, N: 1, Ca: 1 },       hint: '뿌리면 새싹이 돋는 자루',               color: '#c8b27a', hp: 60, atk: 6,  def: 3, st: [], fx: { regen: 0.03, auraAtk: 0.1 }, effect: '성장 촉진: 매초 최대 체력 3% 회복 · 상하좌우 슬라임 공격 +10%' },
+  { key: 'GLOWSTICK',  label: 'GLOWST',  name: '야광봉',   need: { P: 1, O: 1, ELEC: 1 },     hint: '꺾으면 밤새 빛나는 막대',               color: '#b6ff3a', hp: 50, atk: 7,  def: 2, st: [{ name: 'slow', every: 2, dur: 1 }], fx: { auraDef: 0.15, seeAll: true }, effect: '야광 신호: 상하좌우 받는 피해 −15% · 폭식 고블린에게도 공격 · 감속' },
+  { key: 'COPPERCOIN', label: 'CUCOIN',  name: '구리 동전', need: { Cu: 1, C: 1, O: 1 },       hint: '짤랑, 주머니 속 갈색 동전',             color: '#c8763a', hp: 46, atk: 10, def: 2, st: [], fx: { killGold: 3 }, effect: '구리 동전: 처치 시 추가 골드 · 높은 공격' },
 ];
 
 // 속성 합성 (촉매 1개 + 서로 다른 속성 슬라임 2마리). pair 순서 무관
@@ -546,6 +556,7 @@ export const ULT_ASSIGN = {
   RAD: 'weaken', RARE: 'weaken', RAGE: 'weaken', RAIL: 'weaken', FOCUS: 'weaken', FIN: 'weaken',
   CAFE: 'amp', CHEF: 'amp', UNION: 'amp', OHOH: 'amp', TIPHONE: 'amp', SIPU: 'amp', PASTE: 'amp', GLOW: 'amp',
   COIN: 'bonus', ALCH: 'bonus', SISOL: 'bonus',
+  COIL: 'amp', LAMP: 'amp', MATCH: 'blast', EMAGNET: 'freeze', THERMO: 'weaken', AMALGAM: 'barrier', FERTILIZER: 'rescue', GLOWSTICK: 'haste', COPPERCOIN: 'bonus',   // v2.138.0 구리 · 수은 · 인
 };
 
 // ---------- v2.83.0 입문 코스 (작은 판 3단계) ----------
