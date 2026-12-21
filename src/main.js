@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.139.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.140.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1280,7 +1280,23 @@ $('bCodex').onclick = () => showCodex();
 const CODEX_TABS = [['slime', '🧪 슬라임'], ['fav', '⭐ 즐겨찾기'], ['recipe', '📜 레시피'], ['help', '❓ 도움말']];   // v2.74.0 원소 · 화학 · 합성 · 비밀을 한 화면으로 (분류 색상 · 검색)
 const CX_CATS = [['element', '원소'], ['compound', '화학 족보'], ['fusion', '속성 합성'], ['joke', '비밀 족보']];
 const CX_COLOR = { element: '#6fc3ff', compound: '#ffd34d', fusion: '#ff9de2', joke: '#9be36a' };
-const cxSt = { on: new Set(CX_CATS.map(c => c[0])), q: '' };   // 도감 필터 상태 (화면을 다시 그려도 유지)
+const CX_FKEY = 'esd.cxFilter';   // v2.140.0 도감 정렬 · 필터 저장
+const CX_SORTS = [['atk', '⚔ 공격'], ['def', '🛡 방어'], ['hp', '❤ HP'], ['cnt', '재료수']];
+const cxSt = (() => {
+  const st = { on: new Set(CX_CATS.map(c => c[0])), q: '', sort: null, dir: -1, attrs: new Set(), sts: new Set(), pierce: false, mine: false, panel: null };
+  try {
+    const o = JSON.parse(lsGet(CX_FKEY) || 'null');
+    if (o && typeof o === 'object') {
+      if (CX_SORTS.some(x => x[0] === o.sort)) st.sort = o.sort;
+      st.dir = o.dir === 1 ? 1 : -1;
+      st.attrs = new Set((Array.isArray(o.attrs) ? o.attrs : []).filter(a => ATTRS[a]));
+      st.sts = new Set((Array.isArray(o.sts) ? o.sts : []).filter(x => typeof x === 'string').slice(0, 40));
+      st.pierce = o.pierce === true; st.mine = o.mine === true;
+    }
+  } catch { /* 저장값이 깨졌으면 기본값 */ }
+  return st;
+})();
+const cxSave = () => lsSet(CX_FKEY, JSON.stringify({ sort: cxSt.sort, dir: cxSt.dir, attrs: [...cxSt.attrs], sts: [...cxSt.sts], pierce: cxSt.pierce, mine: cxSt.mine }));   // 도감 필터 상태 (화면을 다시 그려도 유지)
 function codexList(kind) {
   if (kind === 'element') return ELEMENTS.filter(e => !e.noDrop).map(e => e.sym);   // 물은 H₂O(화학 족보)로 대체
   if (kind === 'fusion') return FUSIONS.map(f => f.key);
@@ -1341,28 +1357,66 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const sts = (sl.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean).join(', ') || '-';
     const eff = j?.effect ? j.effect : `${sts}${sl.pierce ? ' · 방어 관통' : ''}${sl.fx ? defFxTxt(sl.fx) : ''}`;
     const recipe = cat === 'joke' ? `${adminAll && secret ? '🛠 ' : '📜 '}${needTxt(j)}${secret ? ' · 미보유' : found.has(key) ? '' : ' · 아직 안 만듦'}` : r.recipe;
-    const stat = (n, a, c, d = 0) => { const f = v => (d ? v.toFixed(d) : String(Math.round(v))); return `<div>${n}<b>${f(c)}</b>${c > a + 1e-9 ? `<em>+${f(c - a)}</em>` : ''}</div>`; };
+    const stat = (n, a, c, d = 0, id = '', hi = '') => { const f = v => (d ? v.toFixed(d) : String(Math.round(v))); return `<div${id && id === hi ? ' class="hi"' : ''}>${n}<b>${f(c)}</b>${c > a + 1e-9 ? `<em>+${f(c - a)}</em>` : ''}</div>`; };
     const trN = (PROF.slimeTr || {})[key] | 0;
     const tr = trN ? `<div class="tr">🎰 효과 강화 +${Math.round(SLIME_TR_STEP * 100 * trN)}% · ${[...boostedStatusInfo(sl.status).map(i => `${i.label} ${i.what}`), ...(sl.fx || sl.healAura ? ['특수 능력'] : [])].join(' · ') || '고유 능력'}</div>` : '';
     const isMade = made.has(key);
-    return { cat, key, lock: false, text: [key, sl.label, sl.name, at, recipe, eff, trN ? '효과 강화 특성' : ''].join(' ').toLowerCase(),
-      html: () => `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><button type="button" class="cxfav${fav.has(key) ? ' on' : ''}" data-fav="${key}" aria-label="즐겨찾기">${fav.has(key) ? '⭐' : '☆'}</button><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
-        <div class="t"><b>${escHtml(sl.label)}</b><span>${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
-        <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp)}${stat('⚔ 공격', b.atk, sl.atk, 1)}${stat('🛡 방어', b.def, sl.def, 1)}</div>
+    const need = cat === 'joke' ? j.need : cat === 'compound' ? RECIPES.find(x => x.key === key)?.need : null;
+    const attrKeys = fu?.needEl ? [ELEMENTS.find(e => e.sym === fu.needEl)?.attr, fu.pair[1], fu.alt?.[1]].filter(Boolean) : (sl.attrs || []);
+    const stLabels = [...new Set((sl.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean))];
+    return { cat, key, lock: false, atk: sl.atk, def: sl.def, hp: sl.maxhp, guard: sl.fx?.guard || 0, cnt: need ? Object.values(need).reduce((a, n) => a + n, 0) : 1, attrKeys, stLabels, pierce: !!sl.pierce, made: isMade, text: [key, sl.label, sl.name, at, recipe, eff, trN ? '효과 강화 특성' : ''].join(' ').toLowerCase(),
+      html: (rk, hi) => `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><button type="button" class="cxfav${fav.has(key) ? ' on' : ''}" data-fav="${key}" aria-label="즐겨찾기">${fav.has(key) ? '⭐' : '☆'}</button><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
+        <div class="t">${rk ? `<i class="rk">${rk}</i>` : ''}<b>${escHtml(sl.label)}</b><span>${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
+        <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp, 0, 'hp', hi)}${stat('⚔ 공격', b.atk, sl.atk, 1, 'atk', hi)}${stat('🛡 방어', b.def, sl.def, 1, 'def', hi)}</div>
         <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${ultTxt(cat, key)}${tr}</article>` };
   })).filter(Boolean);
   const madeIn = cat => codexList(cat).filter(k => made.has(k)).length;
   const strip = `<div class="cxstrip" id="cxCats">${CX_CATS.map(([k, n]) => `<button data-k="${k}" style="flex:${codexList(k).length} 1 0;background:${CX_COLOR[k]}">${n}<small>${madeIn(k)}/${codexList(k).length}</small></button>`).join('')}</div>`;
   const ctl = `<div class="cxctl"><input id="cxQ" type="search" placeholder="이름 · 기호 · 속성 · 재료 · 효과 검색 (예: 화상, Fe, 감속)" aria-label="도감 검색" value="${escHtml(cxSt.q)}"><span class="cxcnt" id="cxCnt"></span></div>`;
+  const allAttrs = [...new Set(items.flatMap(it => it.attrKeys || []))].filter(a => ATTRS[a]);
+  const allSts = [...new Set(items.flatMap(it => it.stLabels || []))].sort((a, b) => a.localeCompare(b, 'ko'));
   const jokeNote = `<p class="cx-note">📜 비밀 레시피 ${owned.size}/${JOKES.length} 보유 · ${adminAll ? '🛠 운영자 계정: 전체 공개 (조합법 표시)' : '레시피가 없는 비밀 족보는 실루엣으로 보입니다 (📜 레시피 탭에서 조각 확인)'}</p>`;
   const favNote = `<p class="cx-note">⭐ 카드 오른쪽 위 ☆를 누르면 즐겨찾기에 추가 · 다시 누르면 제외 (레시피 없는 실루엣은 추가 불가)</p>`;
-  showModal('📚 도감', head + tabs + strip + ctl + (tab === 'fav' ? favNote : jokeNote) + '<div class="cxgrid" id="cxGrid"></div>', { okText: '닫기', onOk: after || null });
+  showModal('📚 도감', head + tabs + strip + ctl + '<div id="cxFilt" class="cxfilt"></div>' + (tab === 'fav' ? favNote : jokeNote) + '<div class="cxgrid" id="cxGrid"></div>', { okText: '닫기', onOk: after || null });
+  const chip = (on, attr, label) => `<button type="button" class="cxchip${on ? ' on' : ''}" ${attr}>${label}</button>`;
+  const renderFilt = () => {
+    const sortChips = [chip(!cxSt.sort, 'data-sort=""', '기본'), ...CX_SORTS.map(([k, n]) => chip(cxSt.sort === k, `data-sort="${k}"`, `${n}${cxSt.sort === k ? (cxSt.dir < 0 ? ' ▼' : ' ▲') : ''}`))].join('');
+    const fl = [chip(cxSt.attrs.size, 'data-pn="attr"', `🔎 속성${cxSt.attrs.size ? ' ' + cxSt.attrs.size : ''} ${cxSt.panel === 'attr' ? '▴' : '▾'}`),
+      chip(cxSt.sts.size, 'data-pn="st"', `상태이상${cxSt.sts.size ? ' ' + cxSt.sts.size : ''} ${cxSt.panel === 'st' ? '▴' : '▾'}`),
+      chip(cxSt.pierce, 'data-tg="pierce"', '방어 관통'), chip(cxSt.mine, 'data-tg="mine"', '내가 만든 것'),
+      cxSt.sort || cxSt.attrs.size || cxSt.sts.size || cxSt.pierce || cxSt.mine ? chip(false, 'data-reset="1"', '↺ 초기화') : ''].join('');
+    const pn = cxSt.panel === 'attr' ? `<div class="cxpanel">${allAttrs.map(a => chip(cxSt.attrs.has(a), `data-fa="${a}"`, attrTxt(a))).join('')}</div>`
+      : cxSt.panel === 'st' ? `<div class="cxpanel">${allSts.map(x => chip(cxSt.sts.has(x), `data-fs2="${escHtml(x)}"`, escHtml(x))).join('')}</div>` : '';
+    $('cxFilt').innerHTML = `<div class="cxrow"><span class="cxlab">정렬</span>${sortChips}</div><div class="cxrow">${fl}</div>${pn}`;
+  };
   const render = () => {
     for (const bt of $('cxCats').children) bt.classList.toggle('off', !cxSt.on.has(bt.dataset.k));
+    renderFilt();
     const q = cxSt.q.trim().toLowerCase();
-    const list = items.filter(it => cxSt.on.has(it.cat) && (!q || it.text.includes(q)) && (tab !== 'fav' || (!it.lock && fav.has(it.key))));
-    $('cxGrid').innerHTML = list.length ? list.map(it => it.html()).join('') : `<div class="cx-empty">${tab === 'fav' && !fav.size ? '즐겨찾기한 슬라임이 없습니다. 🧪 슬라임 탭에서 카드의 ☆를 눌러 추가하세요.' : '조건에 맞는 슬라임이 없습니다.'}</div>`;
-    $('cxCnt').textContent = `${list.length}종 표시`;
+    const attrOn = cxSt.attrs.size, stOn = cxSt.sts.size;
+    let list = items.filter(it => cxSt.on.has(it.cat) && (!q || it.text.includes(q)) && (tab !== 'fav' || (!it.lock && fav.has(it.key)))
+      && (!attrOn || (!it.lock && it.attrKeys.some(a => cxSt.attrs.has(a)))) && (!stOn || (!it.lock && it.stLabels.some(x => cxSt.sts.has(x))))
+      && (!cxSt.pierce || (!it.lock && it.pierce)) && (!cxSt.mine || (!it.lock && it.made)));
+    if (cxSt.sort) {   // 미발견 비밀 족보(수치 비공개)는 항상 맨 뒤
+      const k = cxSt.sort, d = cxSt.dir;
+      const v = it => (k === 'cnt' ? it.cnt : it[k]);
+      list = list.map((it, i) => ({ it, i })).sort((a, b) => (a.it.lock - b.it.lock) || (a.it.lock ? 0 : (v(a.it) - v(b.it)) * d
+        || (k === 'def' ? (a.it.guard - b.it.guard) * d : 0) || (b.it.atk - a.it.atk)) || (a.i - b.i)).map(o => o.it);
+    }
+    let rk = 0;
+    $('cxGrid').innerHTML = list.length ? list.map(it => it.lock ? it.html() : it.html(cxSt.sort ? ++rk : 0, cxSt.sort || '')).join('') : `<div class="cx-empty">${tab === 'fav' && !fav.size ? '즐겨찾기한 슬라임이 없습니다. 🧪 슬라임 탭에서 카드의 ☆를 눌러 추가하세요.' : '조건에 맞는 슬라임이 없습니다.'}</div>`;
+    $('cxCnt').textContent = `${list.length}종 표시${cxSt.sort ? ' · 내 강화 반영 수치 기준' : ''}`;
+  };
+  $('cxFilt').onclick = e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.sort !== undefined) { const k = t.dataset.sort; if (!k) cxSt.sort = null; else if (cxSt.sort === k) cxSt.dir = -cxSt.dir; else { cxSt.sort = k; cxSt.dir = -1; } }
+    else if (t.dataset.pn) cxSt.panel = cxSt.panel === t.dataset.pn ? null : t.dataset.pn;
+    else if (t.dataset.fa) { cxSt.attrs.has(t.dataset.fa) ? cxSt.attrs.delete(t.dataset.fa) : cxSt.attrs.add(t.dataset.fa); }
+    else if (t.dataset.fs2) { cxSt.sts.has(t.dataset.fs2) ? cxSt.sts.delete(t.dataset.fs2) : cxSt.sts.add(t.dataset.fs2); }
+    else if (t.dataset.tg) cxSt[t.dataset.tg] = !cxSt[t.dataset.tg];
+    else if (t.dataset.reset) { cxSt.sort = null; cxSt.dir = -1; cxSt.attrs.clear(); cxSt.sts.clear(); cxSt.pierce = false; cxSt.mine = false; cxSt.panel = null; }
+    else return;
+    cxSave(); sfx('click'); render();
   };
   // 분류 막대: 전체 상태에서 누르면 그 분류만 · 하나만 켜진 것을 다시 누르면 전체 · 그 외에는 켜고 끄기 (운영자 도감과 같음)
   $('cxCats').onclick = e => { const bt = e.target.closest('button[data-k]'); if (!bt) return; const k = bt.dataset.k, all = CX_CATS.length;
