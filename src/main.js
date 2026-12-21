@@ -12,7 +12,7 @@ import {
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
-import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, seasonLabel, BOX_TABLE, rollBox } from './season.js';
+import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.140.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.141.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2611,7 +2611,7 @@ function raidEnd(g) {
   const tank = !!g.tank, dmg = tank ? Math.round(g.tank.dmg) : 0;   // v2.89.0 탱커 레이드: 처치가 아니라 3분 동안 준 피해가 점수
   const killed = !tank && g.phase === 'won', sec = g.raidTime || CFG.RAID_TIME, pct = killed ? 100 : (g.raidPct || 0), st = raidState(), b = RAID_INFO[g.raid];
   const rw = runReward({ pct, killed, sec, att: attTick(), cfg: goldCfg(), day: { dia: st.dia, got60: st.got60 } });
-  if (tank) rw.score = Math.min(100000, Math.round(dmg / CFG.RAID_TANK_DIV));
+  if (tank) rw.score = tankScore(dmg);   // v2.141.0 제곱근 곡선
   st.dia = rw.day.dia; st.got60 = rw.day.got60;
   if (killed && CFG.RAID_TIME - sec <= 3) { PROF.st = sanitizeSt(PROF.st); PROF.st.raid3++; }   // v2.115.2 칭호 미션: 남은 시간 3초 이내 처치
   PROF.gold += rw.gold; PROF.totalGold = (PROF.totalGold || 0) + rw.gold; PROF.crystals = (PROF.crystals || 0) + rw.dia;

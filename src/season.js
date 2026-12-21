@@ -113,6 +113,10 @@ export function runScore(pct, killed, sec) {
   const bonus = killed ? Math.max(0, Math.min(KILL_BONUS_MAX, Math.floor((RAID_SEC - sec) / 3))) : 0;
   return p + bonus;
 }
+// v2.141.0 탱커 레이드(철벽 방패) 점수: 제곱근 곡선 = √피해 ÷ 5, 한 판 100,000점 상한 (서버 규칙과 같은 상한)
+//   예) 피해 1억 → 2,000점 · 213억 → 29,252점 · 상한은 피해 2,500억. 피해가 100배 늘면 점수는 10배
+export const TANK_SCORE_DIV = 5, TANK_SCORE_MAX = 100000;
+export const tankScore = dmg => Math.max(0, Math.min(TANK_SCORE_MAX, Math.round(Math.sqrt(Math.max(0, +dmg || 0)) / TANK_SCORE_DIV)));
 export function goldBase(att, cfg = GOLD_DEFAULT) {
   const c = validGoldCfg(cfg) ? cfg : GOLD_DEFAULT;
   return Math.round(c.unit * Math.min(c.max, 1 + Math.max(0, att | 0) / c.div));

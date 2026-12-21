@@ -47,7 +47,7 @@ export const CFG = {
   RAID_TARGET_SEC: 100, RAID_CALIB: { king: 0.025, giant: 0.0346, glutton: 0.014 },   // v2.91.0 시즌 2~: 다른 보스 체력 = 탱커 초당 딜량 × 목표 100초 × 보스별 보정(시뮬레이션으로 맞춤)
   RAID_DPS_REF: 8600, RAID_DPS_EXP: { king: 1.5, giant: 1.5, glutton: 2.5 },   // v2.133.0 기준 딜(강화 25 수준) 이상에서는 체력이 (딜/기준)^지수 로 자람: 상위권만 단단해지고 중위권은 그대로
   PCT_BOSS: 0.25, PCT_CAP: 12, IGNITE_MUL: 1.5, CONDUCT_MAX: 1.5,   // v2.137.0 수은 비율 피해(보스 ×0.25 · 틱 상한 공격×12) · 인 발화(독+화상 시 화상 피해 ×1.5 추가) · 구리 전도 증폭(이웃 연쇄 위력 상한 +150%)
-  RAID_TANK_REF: 650000, RAID_TANK_DIV: 1000,   // 보상 단계 100% 기준 피해 · 점수 = 피해 ÷ DIV
+  RAID_TANK_REF: 650000, RAID_TANK_DIV: 1000,   // (v2.141.0부터 점수는 season.js tankScore: √피해 ÷ 5. 이 값은 쓰지 않음)
   RAID_TIME: 180,               // 제한 시간(게임 초)
   RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)
   RAID_SCALE_HP: { king: 0.8, giant: 0.75, glutton: 0.6, shield: 0.7 },   // v2.33.0 보스별: 플레이어 전투력 비율^지수 만큼 체력 증가 (v2.31.1 왕 · 오우거 0.6)

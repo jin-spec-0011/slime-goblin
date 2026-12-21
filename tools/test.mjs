@@ -2189,4 +2189,11 @@ for (const c of CHAPTERS) {
   const g2 = createGame(), before = ENG.fieldCounts(g2).H || 0, r2 = put(g2, 'H', x, y, 0);
   t('fieldCounts: 놓은 원소 1개를 센다', !r2.ok || (ENG.fieldCounts(g2).H || 0) === before + 1);
 }
+{ // v2.141.0 탱커 레이드 점수 곡선
+  const SE = await import('../src/season.js');
+  t('탱커 점수: 피해 1억 → 2,000', SE.tankScore(1e8) === 2000);
+  t('탱커 점수: 피해 213억 → 29,252 (상한에 걸리지 않음)', SE.tankScore(21391317042) === 29252);
+  t('탱커 점수: 피해가 클수록 점수가 같거나 높음', [0, 1e3, 1e5, 1e7, 1e9, 1e11, 1e13].map(SE.tankScore).every((v, i, a) => !i || v >= a[i - 1]));
+  t('탱커 점수: 상한 100,000 · 음수/NaN은 0', SE.tankScore(1e15) === 100000 && SE.tankScore(-5) === 0 && SE.tankScore(NaN) === 0);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
