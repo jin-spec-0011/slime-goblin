@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.147.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.147.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -286,7 +286,7 @@ function drawBoard() {
   { const sk = ui.shake, nowS = performance.now(); if (sk && nowS - sk.t0 < sk.dur) { const k = 1 - (nowS - sk.t0) / sk.dur; ctx.translate(Math.sin(nowS / 16) * sk.amp * k, Math.cos(nowS / 13) * sk.amp * k * 0.7); } else if (sk) ui.shake = null; }   // v2.81.0 화려: 짧은 흔들림
   // 칸 이동 보간: 틱마다 바뀐 경로 위치(idx)를 짧은 시간 동안 부드럽게 이동
   // 일반: 틱의 60% 동안 이동. 느린 고블린(spd<1, 초대형): 다음 이동까지 쉬지 않고 천천히 걷도록 1/spd 틱에 걸쳐 이동
-  const now = performance.now(), tickMs = CFG.TICK_MS / playSpeed();
+  const now = performance.now(), tickMs = CFG.TICK_MS / ui.speed;
   const moveMsOf = gb => (gb.spd < 1 ? (tickMs / gb.spd) * 0.95 : Math.min(900, tickMs * 0.6));
   const isBig = gb => (GOBLINS[gb.type].size || 1) > 1;
   const bigs = []; // 2칸 크기 고블린은 다른 칸에 가려지지 않도록 마지막에 그림
@@ -647,7 +647,7 @@ function renderHud() {
   // v2.46.0 조합 버튼 하나로 조합 · 메가 (메가는 Lv5 같은 슬라임 3개 선택 시 자동 판별)
   $('bCombo').textContent = ui.combo ? '조합 실행' : '조합';
   $('bCombo').classList.toggle('on', ui.combo);
-  $('bSpeed').textContent = `×${playSpeed()}`;
+  $('bSpeed').textContent = `×${ui.speed}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
   $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').classList.toggle('merge', !!ui.auto && !ui.autoCfg.mega && !ui.autoCfg.combo); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
@@ -780,9 +780,7 @@ window.addEventListener('pointerup', onUp);
 window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghost.remove(); ui.drag = null; $('flL').classList.remove('hot'); $('flR').classList.remove('hot'); void e; });
 
 // ---------- 버튼 ----------
-// v2.147.0 ⚡ 촉매 도핑: 탑에서는 촉매 칸이 버튼이 된다. 도핑 중에는 효과를 볼 수 있게 배속을 DOPE_SPEED까지만 (끝나면 원래 배속)
-const DOPE_SPEED = 3;
-const playSpeed = () => (ui.g?.dopeT > 0 && ui.g.phase === 'run' ? Math.min(ui.speed, DOPE_SPEED) : ui.speed);
+// v2.147.0 ⚡ 촉매 도핑: 탑에서는 촉매 칸이 버튼이 된다. 배속은 바꾸지 않는다 (v2.147.1)
 function renderDope(g) {
   const on = g.dopeT > 0, bt = $('hDope'), can = !!g.tower && dopeCheck(g).ok;
   $('hDopeK').textContent = !g.tower ? '촉매' : on ? `⚡ 도핑 ${g.dopeT}초` : `⚡ 도핑 −${CFG.DOPE_COST}`;
@@ -2973,7 +2971,7 @@ function frame(t) {
   if (!ui.paused && !modalOpen && g.phase !== 'over' && g.phase !== 'won' && !document.hidden) {
     actTick(dt);                                       // v2.34.0 오늘 플레이 시간 (이용 지표)
     checkSpeedPass();                                  // v2.106.0 이용권 만료 시 ×3으로
-    ui.acc = Math.min(ui.acc + dt * playSpeed(), CFG.TICK_MS * MAX_TICKS_PER_FRAME);
+    ui.acc = Math.min(ui.acc + dt * ui.speed, CFG.TICK_MS * MAX_TICKS_PER_FRAME);
     while (ui.acc >= CFG.TICK_MS) {
       ui.acc -= CFG.TICK_MS; step(g); flushFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
       if (ui.auto && !ui.combo) runAuto();   // v2.77.0 직접 조합을 고르는 동안은 자동 잠시 멈춤
