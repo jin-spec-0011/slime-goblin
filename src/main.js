@@ -8,7 +8,7 @@ import {
   loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
-  DECK_POOL, DECK_SIZE, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
+  DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.150.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.151.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1187,7 +1187,7 @@ function showTargetPicker(after, kind = 'element', q = '') {
 }
 
 // ---------- 덱 편성 ----------
-// 덱 편성: 초안(draft)을 고치고, 정확히 8종일 때만 저장·입장할 수 있다
+// 덱 편성: 초안(draft)을 고치고, 8~10종일 때만 저장·입장할 수 있다
 // opts: { draft, okText, onConfirm, cancelText, onCancel, note }
 function showDeck(opts = {}) {
   // v2.28.2: 슬라임을 누를 때 창을 닫았다 다시 열지 않고 내용만 바꿈 (창 크기가 작아졌다 커지던 문제)
@@ -1196,21 +1196,21 @@ function showDeck(opts = {}) {
     const e = ELEMENTS.find(x => x.sym === sym), on = draft.includes(sym);
     return `<button class="deckcard ${on ? 'on' : ''}" data-sym="${sym}"><img src="assets/slime_${sym}.png" alt="">${e.label || e.name}<small>${ATTRS[e.attr].icon}${ATTRS[e.attr].label}</small></button>`;
   }).join('');
-  const stateHtml = () => deckReady(draft) ? `<p class="dstate ok">✅ ${DECK_SIZE}종 선택 완료${(() => { const i = (PROF.deckSlots || []).findIndex(v => v && v.d.length === draft.length && v.d.every(x => draft.includes(x))); return i >= 0 ? ` · ⭐${i + 1} '${escHtml(PROF.deckSlots[i].n)}'과 같음` : ''; })()}</p>`
-    : `<p class="dstate">⚠ 정확히 ${DECK_SIZE}종을 골라야 입장할 수 있습니다. (${draft.length}/${DECK_SIZE}${draft.length < DECK_SIZE ? ` · ${DECK_SIZE - draft.length}종 더` : ''})</p>`;
-  const okTxt = () => deckReady(draft) ? (opts.okText || '저장') : `${draft.length}/${DECK_SIZE} 선택`;
+  const stateHtml = () => deckReady(draft) ? `<p class="dstate ok">✅ ${draft.length}종 · 지급 확률 각 ${+(100 / draft.length).toFixed(1)}%${draft.length < DECK_MAX ? ` · ${DECK_MAX - draft.length}종 더 가능` : ''}${(() => { const i = (PROF.deckSlots || []).findIndex(v => v && v.d.length === draft.length && v.d.every(x => draft.includes(x))); return i >= 0 ? ` · ⭐${i + 1} '${escHtml(PROF.deckSlots[i].n)}'과 같음` : ''; })()}</p>`
+    : `<p class="dstate">⚠ ${DECK_MIN}~${DECK_MAX}종을 골라야 입장할 수 있습니다. (지금 ${draft.length}종 · ${DECK_MIN - draft.length}종 더 필요)</p>`;
+  const okTxt = () => deckReady(draft) ? (opts.okText || '저장') : `${DECK_MIN - draft.length}종 더 필요`;
   // v2.77.0 ⭐ 덱 즐겨찾기 슬롯 1~5: 누르면 불러오기 · 💾 저장으로 지금 덱을 그 슬롯에
   sanitizeDeckSlots(PROF);
   let slot = Math.min(DECK_SLOTS - 1, Math.max(0, +(lsGet('esd.deckSlot') || 0) | 0));
   const sameDeck = (a, b) => !!a && !!b && a.length === b.length && a.every(x => b.includes(x));
   const slotsHtml = () => PROF.deckSlots.map((v, i) => `<button type="button" class="dslot${i === slot ? ' on' : ''}${v ? '' : ' empty'}${v && sameDeck(v.d, draft) ? ' same' : ''}" data-slot="${i}"><b>${i + 1}</b><span>${v ? escHtml(v.n) : '비어 있음'}</span></button>`).join('');
   const slotInfo = () => { const v = PROF.deckSlots[slot]; return `<span class="dsn">⭐${slot + 1}</span><input id="dName" maxlength="${DECK_SLOT_NAME_MAX}" placeholder="덱 ${slot + 1}" value="${escHtml(v ? v.n : '')}" aria-label="슬롯 이름"><button type="button" class="btn sm" id="dSave">💾 저장</button>`; };
-  showModal(`🃏 덱 편성 (${draft.length}/${DECK_SIZE})`, `${opts.note ? `<p class="dnote">${opts.note}</p>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 ${DECK_SIZE}종을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div><p style="color:var(--sub);margin:6px 0">지급받을 슬라임 ${DECK_SIZE}종을 고르세요. 도전할 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p><div id="dState">${stateHtml()}</div><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
+  showModal(`🃏 덱 편성 (${draft.length}/${DECK_MAX})`, `${opts.note ? `<p class="dnote">${opts.note}</p>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 덱을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div><p style="color:var(--sub);margin:6px 0">지급받을 슬라임을 <b>${DECK_MIN}~${DECK_MAX}종</b> 고르세요. 많으면 조합이 다양하고, 적으면 같은 슬라임이 자주 나옵니다. 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p><div id="dState">${stateHtml()}</div><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
     { okText: okTxt(), okDisabled: !deckReady(draft),
       onOk: () => { PROF.deck = draft.slice(); saveProf(true); if (ui.g) ui.g.deck = PROF.deck.slice(); if (opts.onConfirm) opts.onConfirm(); },
       altText: opts.cancelText || '취소', onAlt: opts.onCancel || null });
   const refresh = () => {
-    $('mTitle').textContent = `🃏 덱 편성 (${draft.length}/${DECK_SIZE})`;
+    $('mTitle').textContent = `🃏 덱 편성 (${draft.length}/${DECK_MAX})`;
     $('dState').innerHTML = stateHtml();
     for (const b of document.querySelectorAll('#dGrid [data-sym]')) b.classList.toggle('on', draft.includes(b.dataset.sym));
     $('mOk').textContent = okTxt(); $('mOk').disabled = !deckReady(draft);
@@ -1233,7 +1233,7 @@ function showDeck(opts = {}) {
     draft = tmp.deck; refresh();
   };
 }
-// 게임 입장: 챕터·무한의 탑 모두 덱 확인(8종) 후 시작
+// 게임 입장: 챕터·무한의 탑 모두 덱 확인(8~10종) 후 시작
 // 프롤로그: 챕터 1을 처음 시작할 때 한 번 자동 재생 (이미 1챕터를 해 본 플레이어는 홈의 📖 스토리로만)
 function startGame(ch, back = showHome, fresh = false, start = { floor: 1, price: 0 }) {
   const sv = savedInfo();
@@ -2335,7 +2335,7 @@ function showHelp(after = null, backLabel = null) {
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(최고 기록 −10층까지).</p>
     <p><b>🔥 골드 버닝</b>: 챕터를 이기면 1단계 오르고 지면 1단계 내려갑니다(최대 5단계). 단계에 따라 챕터에서 얻는 골드가 최대 ×3까지 늘어나고, 챕터를 이길 때마다 <b>버닝 보너스</b>(탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 × 챕터/5${burnEventOn() ? `, ${fmtWhen(burnConfig().end)}까지 ${burnEventTimes()}배 이벤트` : ''})를 추가로 받습니다.</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(탑 💰1,500 Lv1 · 챕터 💰5,000 Lv5)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
-    <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간, 상한은 탑 최고 층 × 💰1만 · 최소 5만 · 최대 ${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
+    <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8~10종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간, 상한은 탑 최고 층 × 💰1만 · 최소 5만 · 최대 ${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
     <p><b>챕터</b>: 5개 챕터 × 10라운드. 챕터마다 경로 모양, 환경 효과(속성 약화, 2~5챕터는 매일 08:00 변경), 주력 고블린이 다릅니다. 챕터를 클리어하면 다음 챕터가 열립니다. 상단의 <b>챕터-라운드</b>를 누르면 챕터를 고를 수 있습니다.</p>
     <table><tr><th>고블린</th><th>약점</th><th>내성</th><th>거점</th></tr>${gbs}</table>`, { onOk: after, ...(backLabel ? { okText: backLabel } : {}) });
 }

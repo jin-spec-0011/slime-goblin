@@ -7,7 +7,7 @@ import { rollSlimeTrait, applySlimeTrait, sanitizeSlimeTarget, sanitizeSlimeTr, 
 export { rollSlimeTrait, applySlimeTrait, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor };
 
 export const PROFILE_KEY = 'esd.profile.v1';
-export const DECK_SIZE = 8;                 // 덱 편성 장수
+export const DECK_MIN = 8, DECK_MAX = 10;   // 덱 편성 종류 수 (v2.151.0 8종 고정 → 8~10종)
 export const OFFLINE_MAX_SEC = 8 * 3600;    // 오프라인 보상 최대 8시간 (v2.17.1)
 export const OFFLINE_MAX_GOLD = 200000;     // 오프라인 보상 최대 금액 (v2.17.1)
 // 오프라인 보상 상한: 탑 최고 층 x 1만 (최소 5만 · 최대 20만) → 5층 5만 · 10층 10만 · 20층부터 20만 (v2.17.2)
@@ -184,8 +184,8 @@ export function loadProfile(storage) {
     delete out.upgrades.jsense;
     // v2.4.0: 덱에서 지급되지 않는 슬라임(물) 제거 -> 덱에 없는 슬라임으로 채움
     out.deck = (Array.isArray(out.deck) ? out.deck : base.deck).filter(sym => DECK_POOL.includes(sym));
-    out.deck = [...new Set(out.deck)].slice(0, DECK_SIZE);
-    for (const sym of DECK_POOL) { if (out.deck.length >= DECK_SIZE) break; if (!out.deck.includes(sym)) out.deck.push(sym); } // 항상 8종
+    out.deck = [...new Set(out.deck)].slice(0, DECK_MAX);
+    for (const sym of DECK_POOL) { if (out.deck.length >= DECK_MIN) break; if (!out.deck.includes(sym)) out.deck.push(sym); } // 최소 8종
     out.codex = Array.isArray(out.codex) ? [...new Set(out.codex.filter(k => typeof k === 'string'))] : [];
     out.codexTier = Math.max(0, Math.min(5, out.codexTier | 0));
     out.mail = sanitizeMail(out.mail);   // v2.104.0
@@ -236,18 +236,18 @@ export function towerStartOptions(p) {
   return out;
 }
 
-// 덱: 정확히 DECK_SIZE장 (8장 미만이면 같은 슬라임이 너무 자주 나와 난이도가 무너짐)
+// 덱: DECK_MIN~DECK_MAX종, 균등 지급 (8종 미만이면 같은 슬라임이 너무 자주 나와 난이도가 무너짐)
 export const DECK_POOL = ELEMENTS.filter(e => !e.noDrop).map(e => e.sym); // 물은 H₂O로만 얻으므로 덱에서 제외
-// 덱 편집 (편집 중에는 0~8장, 게임 입장은 정확히 8장일 때만: deckReady)
+// 덱 편집 (편집 중에는 0~10종, 게임 입장은 8~10종일 때만: deckReady)
 export function toggleDeck(p, sym) {
   if (!DECK_POOL.includes(sym)) return { ok: false, msg: '덱에 넣을 수 없는 슬라임입니다.' };
   const i = p.deck.indexOf(sym);
   if (i >= 0) { p.deck.splice(i, 1); return { ok: true }; }
-  if (p.deck.length >= DECK_SIZE) return { ok: false, msg: `덱은 ${DECK_SIZE}종입니다. 먼저 하나를 빼세요.` };
+  if (p.deck.length >= DECK_MAX) return { ok: false, msg: `덱은 최대 ${DECK_MAX}종입니다. 먼저 하나를 빼세요.` };
   p.deck.push(sym); return { ok: true };
 }
-export const deckReady = deck => Array.isArray(deck) && deck.length === DECK_SIZE && new Set(deck).size === DECK_SIZE && deck.every(x => DECK_POOL.includes(x));
-// v2.77.0 ⭐ 덱 즐겨찾기 슬롯 1~5: p.deckSlots = [ { n: 이름, d: [8종] } | null ] × 5
+export const deckReady = deck => Array.isArray(deck) && deck.length >= DECK_MIN && deck.length <= DECK_MAX && new Set(deck).size === deck.length && deck.every(x => DECK_POOL.includes(x));
+// v2.77.0 ⭐ 덱 즐겨찾기 슬롯 1~5: p.deckSlots = [ { n: 이름, d: [8~10종] } | null ] × 5
 export const DECK_SLOTS = 5, DECK_SLOT_NAME_MAX = 10;
 export function sanitizeDeckSlots(p) {
   const src = Array.isArray(p.deckSlots) ? p.deckSlots : [];
@@ -260,7 +260,7 @@ export function sanitizeDeckSlots(p) {
 }
 export function saveDeckSlot(p, i, deck, name) {
   if (!(i >= 0 && i < DECK_SLOTS)) return { ok: false, msg: '슬롯 번호가 올바르지 않습니다.' };
-  if (!deckReady(deck)) return { ok: false, msg: `정확히 ${DECK_SIZE}종을 골라야 저장할 수 있습니다.` };
+  if (!deckReady(deck)) return { ok: false, msg: `${DECK_MIN}~${DECK_MAX}종을 골라야 저장할 수 있습니다.` };
   sanitizeDeckSlots(p);
   const n = String(name || '').replace(/[<>]/g, '').trim().slice(0, DECK_SLOT_NAME_MAX) || `덱 ${i + 1}`;
   p.deckSlots[i] = { n, d: deck.slice() };

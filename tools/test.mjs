@@ -395,11 +395,20 @@ for (const c of CHAPTERS) {
   const o2 = g2.goblins.find(v => v.type === 'giant');
   t('오우거: 챕터와 무관하게 같은 능력치 (v2.9.2)', o2 && o2.maxhp === o.maxhp);
 }
-// 덱은 정확히 8종: 편집 중 빼기 가능, 9번째 추가 불가, 입장 조건 deckReady, 짧은 저장 덱은 8종으로 채움
+// 덱은 8~10종: 편집 중 빼기 가능, 11번째 추가 불가, 입장 조건 deckReady, 짧은 저장 덱은 8종으로 채움
 {
   const p = META.newProfile();
   t('덱: 기본 덱 8종 입장 가능', META.deckReady(p.deck));
-  t('덱: 9번째 추가 불가', !META.toggleDeck(p, META.DECK_POOL.find(x => !p.deck.includes(x))).ok && p.deck.length === 8);
+  { const add = () => META.toggleDeck(p, META.DECK_POOL.find(x => !p.deck.includes(x))), d8 = p.deck.slice();
+    const a = add().ok && META.deckReady(p.deck), b = add().ok && META.deckReady(p.deck), c = add();
+    t('덱: 9 · 10종 입장 가능, 11번째 추가 불가', a && b && !c.ok && p.deck.length === 10 && !META.deckReady([...p.deck, META.DECK_POOL.find(x => !p.deck.includes(x))]));
+    const d10 = p.deck.slice(), r = META.saveDeckSlot(p, 0, d10, '열');
+    const lp = META.loadProfile({ getItem: () => JSON.stringify(p), setItem() {} });
+    t('덱: 10종 덱과 슬롯이 저장 후에도 유지', r.ok && lp.deck.join() === d10.join() && lp.deckSlots[0]?.d.length === 10);
+    t('덱: 중복이 있으면 입장 불가', !META.deckReady([...d8, d8[0]]));
+    const s = createGame(5, { chapter: 1, deck: d10 }), seen = new Set(); for (let i = 0; i < 600; i++) seen.add(ENG.__dropForTest(s).sym);
+    t('덱: 10종이 모두 지급됨', seen.size === 10 && [...seen].every(x => d10.includes(x)));
+    p.deck = d8; p.deckSlots[0] = null; }
   META.toggleDeck(p, p.deck[0]);
   t('덱: 빼면 7종 → 입장 불가', p.deck.length === 7 && !META.deckReady(p.deck));
   t('덱: 중복·물 포함은 입장 불가', !META.deckReady(['FIRE', 'FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe']) && !META.deckReady(['WATER', 'FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe']));
