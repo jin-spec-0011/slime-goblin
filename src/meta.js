@@ -20,12 +20,12 @@ export const PRESTIGE_MIN_FLOOR = 10;       // 환생 가능 최소 탑 층
 export const UPGRADES = {
   atk:   { name: '슬라임 공격력', icon: '⚔', base: 30,  growth: 1.45,  desc: lv => `+${lv * 10}%` },
   hp:    { name: '슬라임 체력',   icon: '❤', base: 25,  growth: 1.42, desc: lv => `+${lv * 10}%` },
-  drop:  { name: '지급 속도',     icon: '⏱', base: 400, growth: 3.2,  max: 4, desc: lv => `${dropEvery(lv)}초마다` },
+  drop:  { name: '지급 속도',     icon: '⏱', base: 400, growth: 3.2,  max: 6, desc: lv => `${dropEvery(lv)}초마다` },
   cat:   { name: '촉매 공급',     icon: '🧪', base: 300, growth: 2.6,  max: 5, desc: lv => `라운드당 +${1 + lv}` },
   base:  { name: '거점 체력',     icon: '🏰', base: 40,  growth: 1.55, desc: lv => `${CFG.BASE_HP + lv * 5}` },
   start: { name: '시작 슬라임',   icon: '🫧', base: 250, growth: 2.4,  max: 5, desc: lv => `${CFG.START_SLIMES + lv * 2}마리` },
   // v2.30.0: 추가 강화 (extra: 시뮬레이션 기준 강화 레벨·난이도 기준 계산에서는 제외)
-  twin:  { name: '쌍둥이 소환',   icon: '👯', base: 20000, growth: 3,  max: 5, extra: true, needs: { drop: 4 }, desc: lv => (lv ? `소환할 때 ${lv * 10}% 확률로 1마리 더` : '없음') },
+  twin:  { name: '쌍둥이 소환',   icon: '👯', base: 20000, growth: 3,  max: 8, extra: true, needs: { drop: 4 }, desc: lv => (lv ? `소환할 때 ${lv * 10}% 확률로 1마리 더` : '없음') },
 };
 // 해금 조건 (needs: { 강화키: 레벨 })
 export const upgradeLocked = (p, key) => { const n = UPGRADES[key].needs; return n ? Object.entries(n).find(([k, lv]) => (p.upgrades[k] || 0) < lv) || null : null; };
