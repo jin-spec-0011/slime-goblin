@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.142.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.143.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -518,6 +518,20 @@ function drawHits(ctx, cw, ch) {
   ctx.restore();
 }
 
+// v2.143.0 떠오르는 피해 · 회복 숫자 정리: ① 같은 칸 · 같은 종류의 숫자는 0.3초 안에 하나로 합산 ② 화면 전체 14개 제한
+//   ③ 최근 큰 피해의 1% 미만인 작은 피해는 (이미 떠 있는 숫자에 합쳐질 때를 빼고) 새 숫자를 만들지 않음
+const NUM_MERGE_MS = 300, NUM_MAX = 14, NUM_SMALL = 0.01;
+function pushNum(idx, v, pre, suf, col, dmg) {
+  const now = performance.now();
+  if (dmg) ui.dmgRef = Math.max((ui.dmgRef || 0) * 0.995, v);
+  const key = `${idx}|${pre}|${col}`;
+  const hit = ui.floats.find(f => f.num === key && now - f.t0 < NUM_MERGE_MS);
+  if (hit) { hit.sum += v; hit.text = pre + fmt(hit.sum) + suf; return; }
+  if (dmg && v < (ui.dmgRef || 0) * NUM_SMALL) return;
+  const nums = ui.floats.filter(f => f.num);
+  if (nums.length >= NUM_MAX) ui.floats.splice(ui.floats.indexOf(nums[0]), 1);
+  ui.floats.push({ idx, text: pre + fmt(v) + suf, num: key, sum: v, col, t0: now, dx: (Math.random() - 0.5) * 18 });
+}
 function drawFloats(ctx, cw, ch) {
   const now = performance.now();
   ui.floats = ui.floats.filter(f => now - f.t0 < 900);
@@ -2437,11 +2451,10 @@ function collectFx() {
     if (f.k === 'dmg') {
       { const hc = hitFxCfg(); if (hc && f.a && f.who === 'g' && ui.speed <= hc.speed && ui.hits.length < hc.max) ui.hits.push({ idx: f.idx, a: f.a, t0: now }); }
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
-      ui.floats.push({ idx: f.idx, text: (f.who === 'g' ? '-' : '▼') + fmt(+f.v || 0) + (weak ? '!' : '')   /* v2.142.0 K/M/B/T 약어로 글자 폭 축소 */, t0: now, dx: (Math.random() - 0.5) * 18,
-        col: f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#b6a89c' : '#ffd34d' });
+      pushNum(f.idx, +f.v || 0, f.who === 'g' ? '-' : '▼', weak ? '!' : '', f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#b6a89c' : '#ffd34d', true);   // v2.143.0 합산 · 개수 제한
     }
     if (f.k === 'kill') ui.puffs.push({ idx: f.idx, t0: now, seed: Math.random() * 6 });
-    if (f.k === 'heal') ui.floats.push({ idx: f.idx, text: '+' + fmt(+f.v || 0), col: '#7dff9a', t0: now, dx: (Math.random() - 0.5) * 18 });
+    if (f.k === 'heal') pushNum(f.idx, +f.v || 0, '+', '', '#7dff9a', false);
     if (f.k === 'leak') ui.baseHitUntil = now + 600;
     if (f.k === 'leak') ui.floats.push({ idx: f.idx, text: `거점 -${f.v}`, col: '#ff4040', t0: now, dx: 0 });
     if (f.k === 'eat') ui.floats.push({ idx: f.idx, text: '냠!', col: '#9be36a', t0: now, dx: 12 });
