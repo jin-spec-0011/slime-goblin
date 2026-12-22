@@ -292,6 +292,8 @@ t('거점 0 → 패배', s.phase === 'over');
   of.lastSeen = Date.now() - 10 * 3600 * 1000;
   t('오프라인 보상: 최대 8시간에서 잘림', META.offlineReward(of).gold === 120 * 8 * 60 * 0.2);
   t('숫자 줄임 표시', META.fmt(1234) === '1.2K' && META.fmt(2500000) === '2.5M' && META.fmt(999) === '999');
+  t('숫자 줄임 표시: Qa · Sp · 지수 표기 (v2.145.0)', META.fmt(1.5e15) === '1.5Qa' && META.fmt(1.17e24) === '1.2Sp' && META.fmt(1e45) === '1e45' && META.fmt(Infinity) === '∞' && META.fmt(999e12) === '999T');
+  t('운영자 골드가 공격 · 체력 Lv500 비용 이상', META.ADMIN_GOLD > META.upgradeCost('atk', 500) / 1e20 && META.ADMIN_GOLD >= 1e100);
   const gg = createGame(65, { chapter: 1 }); let n2 = 0; while (gg.phase !== 'over' && gg.phase !== 'won' && n2++ < 3000) { autoPlay(gg); step(gg); }
   t('챕터 플레이로 골드 획득', gg.gold > 0);
 }
