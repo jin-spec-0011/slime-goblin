@@ -2206,6 +2206,8 @@ for (const c of CHAPTERS) {
   { const s = mk([['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'], autoNoCombo: true }); ENG.autoPlay(s); t('자동 즐겨찾기: 조합을 끈 자동에서는 만들지 않음', !has(s, 'NaCl') && s.catalysts === 5); }
   { const s = mk([['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'], catalysts: 0 }); ENG.autoPlay(s); t('자동 즐겨찾기: 촉매가 없으면 만들지 않음', !has(s, 'NaCl')); }
   { const L = [['Na', 1], ['FIRE', 1]], a = mk(L, { autoFav: ['NaCl'] }), b = mk(L); ENG.autoPlay(a); ENG.autoPlay(b); t('자동 즐겨찾기: 재료를 다른 자동 조합에 쓰지 않음', has(a, 'Na') && !has(b, 'Na')); }
+  { const L = [['H', 5], ['H', 5], ['O', 5], ['FIRE', 1], ['ELEC', 1]], run = o => { const s = mk(L, o); for (let i = 0; i < 5; i++) ENG.autoPlay(s); return all(s).every(c => c.kind === 'element'); };
+    t('자동 즐겨찾기: 즐겨찾기가 있으면 다른 조합은 하지 않음 · 없으면(또는 레시피 미보유만 있으면) 기존대로', run({ autoFav: ['NaCl'] }) && !run({}) && !run({ autoFav: ['BATTERY'], knownJokes: [] })); }
   { const s = mk([['Na', 5], ['Cl', 5], ['Na', 5], ['Cl', 5], ['C', 5], ['O', 5], ['O', 5]], { autoFav: ['NaCl', 'CO2'] }); ENG.autoPlay(s, 2); t('자동 즐겨찾기: 여러 개면 필드에 적은 것부터', has(s, 'NaCl', 5) && has(s, 'CO2', 5)); }
   { const s = mk([['Li', 5], ['Co', 5], ['O', 5]], { autoFav: ['BATTERY'], knownJokes: [] }); ENG.autoPlay(s, 1); t('자동 즐겨찾기: 레시피가 없는 비밀 족보는 만들지 않음', !has(s, 'BATTERY')); }
 }

@@ -742,8 +742,10 @@ const refillValue = s => (s.autoField ? 3.2 : 0);
 
 // v2.148.0 자동 조합: 즐겨찾기(s.autoFav)를 Lv5로 먼저 만든다
 //  1) 결과가 Lv5인 즐겨찾기가 있으면 다른 행동보다 먼저 조합 (여러 개면 필드에 적은 것부터, 같으면 등록한 순서)
-//  2) 아직 없으면 즐겨찾기 재료끼리 먼저 겹쳐 레벨을 올린다 · 재료 원소는 다른 자동 조합이 쓰지 않는다
+//  2) 아직 없으면 즐겨찾기 재료끼리 먼저 겹쳐 레벨을 올린다
 const favRecipe = (s, k) => { const j = JOKES.find(x => x.key === k); return j ? (jokeKnown(s, k) ? j : null) : RECIPES.find(x => x.key === k) || null; };
+// v2.149.0 쓸 수 있는 즐겨찾기가 하나라도 있으면 자동 조합은 즐겨찾기(Lv5)만 만든다. 없으면 기존 자동 조합 그대로
+const favOnly = s => !s.autoNoCombo && Array.isArray(s.autoFav) && s.autoFav.some(k => favRecipe(s, k));
 function favMats(s) {   // 즐겨찾기에 필요한 원소 (자동 조합이 꺼졌거나 촉매가 없으면 비움)
   const mats = new Set();
   if (s.catalysts > 0 && !s.autoNoCombo && Array.isArray(s.autoFav)) for (const k of s.autoFav) { const r = favRecipe(s, k); if (r) for (const e of Object.keys(r.need)) mats.add(e); }
@@ -768,7 +770,7 @@ function bestAutoAction(s) {
   const cells = [];
   for (const [i, [x, y]] of PATH.entries()) { const sl = s.cells[0][y][x]; cells.push({ x, y, z: 0, idx: i, sl }); }
   const filled = cells.filter(c => c.sl), empty = cells.filter(c => !c.sl);
-  const mats = favMats(s);
+  const mats = favMats(s), noCombo = s.autoNoCombo || favOnly(s);
   { const f = favAction(s, filled, mats); if (f) return f; }
   let best = null;
   const offer = (gain, run, msg) => { if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, run, msg }; };
@@ -786,15 +788,15 @@ function bestAutoAction(s) {
     if (a === b || a.idx > b.idx || a.sl.key !== b.sl.key || a.sl.lv + b.sl.lv > CFG.MAX_LV) continue;
     if (!['element', 'compound', 'fusion', 'joke'].includes(a.sl.kind)) continue;
     const g0 = V(levelUp(a.sl, b.sl.lv), a.idx) - V(a.sl, a.idx) - V(b.sl, b.idx) + refillValue(s) * posW(b.idx);
-    const mergeFirst = s.autoMergeOnly || s.autoNoMega || s.autoNoCombo;   // v2.77.0 메가 · 조합 중 하나라도 끄면 겹치기 최우선
+    const mergeFirst = s.autoMergeOnly || s.autoNoMega || noCombo;   // v2.77.0 메가 · 조합 중 하나라도 끄면 겹치기 최우선
     offer(mergeFirst ? Math.max(g0, 1) : g0,   // v2.42.3 겹치기 전용: 같은 슬라임은 항상 겹침
       () => moveSlime(s, b, a), `${a.sl.label} 겹치기 Lv${a.sl.lv + b.sl.lv}`);
   }
-  if (s.autoMergeOnly || (s.autoNoMega && s.autoNoCombo)) return best;   // 겹치기만: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
-  if ((s.autoNoMega || s.autoNoCombo) && best) return best;   // v2.77.0 메가만 / 조합만: 배치 · 겹치기를 먼저 끝낸 뒤
+  if (s.autoMergeOnly || (s.autoNoMega && noCombo)) return best;   // 겹치기만: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
+  if ((s.autoNoMega || noCombo) && best) return best;   // v2.77.0 메가만 / 조합만: 배치 · 겹치기를 먼저 끝낸 뒤
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
-  if (s.catalysts > 0 && !s.autoNoCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
-    const els = filled.filter(c => ingKey(c.sl) && !mats.has(ingKey(c.sl)) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
+  if (s.catalysts > 0 && !noCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
+    const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
     const tryList = list => {
       list.sort((p, q) => p.idx - q.idx);
       const h = recipeHint(s, list); if (!['joke', 'match', 'fusion'].includes(h.state)) return;
