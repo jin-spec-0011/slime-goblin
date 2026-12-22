@@ -1067,3 +1067,18 @@ html:has(body.ingame), body.ingame { overflow: hidden; overscroll-behavior: none
 .cxpanel { display: flex; flex-wrap: wrap; gap: 5px; background: #342a21; border: 2px solid var(--accent); border-radius: 10px; padding: 8px; margin-bottom: 5px; }
 .cxc .rk { font-style: normal; font-weight: 800; color: var(--accent); font-size: 13px; min-width: 18px; }
 .cxc .s div.hi { outline: 2px solid var(--accent); } .cxc .s div.hi b { color: var(--accent); }
+
+/* v2.147.0 ⚡ 촉매 도핑 버튼 (탑) */
+button.stat.dope { font: inherit; color: inherit; cursor: default; display: block; width: 100%; position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button.stat.dope > * { pointer-events: none; }
+button.stat.dope .gauge { display: block; }
+button.stat.dope .gauge[hidden] { display: none; }
+button.stat.dope.tw { cursor: pointer; }
+button.stat.dope.tw .k { white-space: nowrap; }
+button.stat.dope.can { border-color: #ffd84d; box-shadow: 0 0 8px rgba(255, 216, 77, .55); }
+button.stat.dope.can .k { color: #ffd84d; font-weight: 700; }
+button.stat.dope.can:active { transform: scale(.96); }
+button.stat.dope.on { border-color: #ff8a2e; box-shadow: 0 0 12px rgba(255, 138, 46, .8); }
+button.stat.dope.on .k { color: #ffb066; font-weight: 700; }
+button.stat.dope.on .gauge i { background: #ff8a2e; }
+#boardCv.doped { box-shadow: 0 0 0 3px #ff8a2e, 0 0 18px 4px rgba(255, 138, 46, .75); }

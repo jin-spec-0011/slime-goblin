@@ -997,10 +997,10 @@ const surfaceOcc = (s, idx, add = 1) => s.goblins.reduce((n, g) => n + (!g.dead 
 const pitMegaCells = s => (s.raid ? 0 : Math.max(0, Math.floor(s.mods?.pitMega ?? CFG.PIT_MEGA ?? 0)));   // 레이드는 구덩이 확장 제외
 const megaLayerOpen = (s, idx) => idx < pitMegaCells(s) && !!PATH[idx] && !!megaAt(s, PATH[idx][0], PATH[idx][1]);
 function pitSlot(s, idx, self = null) {
-  const cap = CFG.PIT_CAP || 1; let sn = 0, mn = 0;
+  const dm = s.dopeOn ? CFG.DOPE_PIT : 1, cap = (CFG.PIT_CAP || 1) * dm; let sn = 0, mn = 0;
   for (const g of s.goblins) if (!g.dead && g.pit && g.idx === idx && g !== self) { if (g.pl === 'm') mn++; else sn++; }
   if (sn < cap) return 's';
-  return mn < 1 && megaLayerOpen(s, idx) ? 'm' : null;
+  return mn < dm && megaLayerOpen(s, idx) ? 'm' : null;
 }
 
 // 준비 단계 시작 시 이번 라운드(층)의 보스·이벤트를 미리 정하고 경고 메시지
@@ -1256,7 +1256,7 @@ function stompBy(s, g, x, y) {
   computeCounts(s);
 }
 
-const hitsOf = (s, fx) => (fx.hits || 1) * (s.ult?.t?.haste > 0 ? ULT_CFG.hasteMul : 1);   // v2.82.0 가속 필살기
+const hitsOf = (s, fx) => (fx.hits || 1) * Math.max(s.ult?.t?.haste > 0 ? ULT_CFG.hasteMul : 1, s.dopeOn ? CFG.DOPE_HITS : 1);   // v2.147.0 도핑과 가속은 큰 쪽만 적용   // v2.82.0 가속 필살기
 // v2.64.0 티타늄 방어 효과: 슬라임이 받는 피해 (무적 · 회피 · 피해 감소 · 반사). 0 = 막음
 const fieldHasBoth = (s, a, b) => { let ha = false, hb = false; for (const sl of s.cells.flat(2)) { if (!sl) continue; if (sl.key === a) ha = true; else if (sl.key === b) hb = true; } return ha && hb; };
 function hitSlime(s, g, t, raw, ranged = false) {
@@ -1319,7 +1319,7 @@ function fight(s, g, x, y) {
       if (fx.focus) { if (top.focusId === g.id) top.focusN = Math.min(10, (top.focusN || 0) + 1); else { top.focusId = g.id; top.focusN = 0; } mul *= 1 + fx.focus * top.focusN; }
       if (fx.eliteDmg && (isBossGob(s, g) || ELITE_GOB.has(g.type))) mul *= 1 + fx.eliteDmg;   // v2.63.0 RARE: 정예 · 보스 추가 피해
       if (fx.rage) { const rMax = Math.round(fx.rage.max / fx.rage.step), rBefore = top.rageN || 0; top.rageN = Math.min(rMax, rBefore + 1); if (rBefore < rMax && top.rageN >= rMax && top.key === 'RAGE') ctAdd(s, 'rageMax'); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }   // v2.63.0 RAGE
-      const dmg = Math.max(1, Math.round((top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))) * sp));
+      const dmg = Math.max(1, Math.round((top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))) * (s.dopeOn ? 1 : sp)));   // v2.147.0 도핑 중에는 여러 마리를 나누지 않고 온전히 공격
       hurtA(s, g, dmg, aff, top);
       if (fx.rail) {   // v2.63.0 RAIL: 경로 뒤쪽(입구 방향) 고블린 rail마리에게 관통 피해 + 붕괴 표식
         const behind = s.goblins.filter(o => !o.dead && o !== g && o.idx < g.idx && !ignores(o, top)).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);
@@ -1328,7 +1328,7 @@ function fight(s, g, x, y) {
         if (behind.length + 1 >= 4 && top.key === 'RAIL') ctAdd(s, 'rail4');
       }
       if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) { hurt(s, g, g.hp + 1); ctAdd(s, 'exec'); say(s, `🎬 ${top.name}: ${g.name} 강제 종료!`); }
-      if (fx.gamma) gammaRay(s, top, g.idx, CFG.GAMMA_RANGE, top.atk * b.atk * sp, [g]);
+      if (fx.gamma) gammaRay(s, top, g.idx, CFG.GAMMA_RANGE, top.atk * b.atk * (s.dopeOn ? 1 : sp), [g]);
       if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);   // 코인: 처치 시 추가 골드
       if (!g.dead) slimeStatus(s, top, g, x, y, aff);
       if (!g.dead && fx.stopFast && (g.spd > 1 || g.type === 'rider')) { applyStatus(g, { name: 'stun', dur: fx.stopFast }, { lv: top.lv, atk: top.atk }); if (top.key === 'UHUH') ctAdd(s, 'stop'); }
@@ -1343,7 +1343,7 @@ function fight(s, g, x, y) {
   for (let hit = 0; hit < hits; hit++)
   if (!g.dead && g.atk > 0 && !locked(s, g)) {
     const aura = auraOf(s, g).atk;
-    const gatk = g.atk * aura * g.atkBuff * (hasSt(g, 'suffocate') ? 0.5 : 1);
+    const gatk = g.atk * aura * g.atkBuff * (hasSt(g, 'suffocate') ? 0.5 : 1) * (s.dopeOn ? CFG.DOPE_GUARD : 1);
     if (mega && g.megaStomp) {
       // 오우거 짓밟기: 메가 구역에서는 칸의 슬라임을 무시하고 메가를 직접 강타 (피해 x GIANT_STOMP_MUL)
       // 공성 고블린(megaMul): 메가 전용 공격 (충격파 없음)
@@ -1457,7 +1457,7 @@ function actMega(s, m) {
   const targets = s.goblins
     .filter(g => !g.dead && g.pit)
     .filter(g => { const [x, y] = PATH[g.idx]; return x >= m.zx && x < m.zx + 3 && y >= m.zy && y < m.zy + 3; })
-    .sort((a, b) => b.idx - a.idx).slice(0, CFG.MEGA_MAX_TARGETS);
+    .sort((a, b) => b.idx - a.idx).slice(0, CFG.MEGA_MAX_TARGETS * (s.dopeOn ? CFG.DOPE_PIT : 1));
   if (!targets.length || m.sealed > 0) return;
   m.cd++;
   const fx = m.fx || {};
@@ -1593,6 +1593,20 @@ function ultTick(s) {
     fireUlt(s, sl, type, live.filter(g => !g.dead), x, y);
   }
 }
+// v2.147.0 ⚡ 촉매 도핑 (탑 전투 중에만). 준비 시간에는 남은 시간이 줄지 않는다
+export function dopeCheck(s) {
+  if (!s.tower) return err('도핑은 무한의 탑에서만 쓸 수 있습니다.');
+  if (s.dopeT > 0) return err(`이미 도핑 중입니다. (${s.dopeT}초 남음)`);
+  if (s.phase !== 'run') return err('도핑은 전투 중에만 쓸 수 있습니다.');
+  if (s.catalysts < CFG.DOPE_COST) return err(`촉매가 부족합니다. (${CFG.DOPE_COST}개 필요)`);
+  return ok('');
+}
+export function useDope(s) {
+  const c = dopeCheck(s); if (!c.ok) return c;
+  s.catalysts -= CFG.DOPE_COST; s.dopeT = CFG.DOPE_SEC; s.dopeN = (s.dopeN || 0) + 1;
+  const m = `⚡ 도핑! ${CFG.DOPE_SEC}초간 공격 횟수 ×${CFG.DOPE_HITS} · 상대하는 고블린 ×${CFG.DOPE_PIT}`; say(s, m);
+  return ok(m);
+}
 function ultDecay(s) {
   const t = s.ult?.t; if (t) for (const k of Object.keys(t)) if (t[k] > 0) t[k]--;
   for (const sl of s.cells.flat(2)) if (sl && sl.ampT > 0) sl.ampT--;
@@ -1613,6 +1627,7 @@ export function step(s) {
     s.prepLeft--; if (s.prepLeft <= 0) startRound(s);
     return;
   }
+  s.dopeOn = s.dopeT > 0; if (s.dopeOn) s.dopeT--;   // v2.147.0 도핑
   computeCounts(s);
   // 스폰
   { const ki = s.boss ? s.spawnList.indexOf(s.boss) : -1; if (ki >= 0 && ki <= 6 && !s.bossNear) { s.bossNear = true; s.fx.push({ k: 'boss', t: 'near', b: s.boss }); say(s, `${BOSS_INFO[s.boss].icon} ${BOSS_INFO[s.boss].rank}가 곧 들어옵니다!`); } }

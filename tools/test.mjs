@@ -2195,6 +2195,21 @@ for (const c of CHAPTERS) {
   { const s = mk(); put(s, 3, { key: 'P', attrs: ['poison'], status: [{ name: 'burn', every: 1, dur: 3, mul: 0.7 }], fx: { ignite: 1 } }); const g = gob(s, 3, 'normal', 1e6); g.weak = ['poison']; g.resist = []; step(s); t('인 발화: 약점 고블린에게도 적용 (v2.146.0 수정)', g.st.burn.ign === true); }
   t('v2.146.0 신규 18종 그림 · 캐시 등록', ['Ag', 'Br', 'Co', 'AgCl', 'AgI', 'Ag2S', 'HBr', 'NaBr', 'AgBr', 'CoO', 'CoCl2', 'CoS', 'MIRROR', 'SILVERSPOON', 'CAMERA', 'EXTINGUISHER', 'BATTERY', 'BLUEGLASS'].every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url)) && readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'./assets/slime_${k}.png'`)));
 }
+{ // v2.147.0 촉매 도핑
+  const mk = (o = { tower: 1 }) => { const s = createGame(41, { chapter: 5, autoField: false, ...o }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.goblins = []; s.spawnList = ['normal']; s.phase = 'run'; s.catalysts = 40; s.debuff = null; return s; };
+  const put = (s, i) => { const [x, y] = PATH[i]; return (s.cells[0][y][x] = { id: 900 + i, key: 'FIRE', label: 'X', kind: 'element', lv: 5, hp: 1e6, maxhp: 1e6, atk: 10, def: 0, attrs: [], cd: 0, sealed: 0, status: [], fx: {} }); };
+  const gob = (s, i, pit = true) => { const g = ENG.__makeGoblinForTest(s, 'normal'); Object.assign(g, { maxhp: 1e6, hp: 1e6, atk: 100, def: 0, idx: i, pit, weak: [], resist: [], evade: 0 }); s.goblins.push(g); return g; };
+  { const s = mk(); const r = ENG.useDope(s); t('도핑: 촉매 15개를 쓰고 20초 시작 · 도핑 중에는 다시 못 씀', r.ok && s.catalysts === 25 && s.dopeT === 20 && !ENG.useDope(s).ok && s.catalysts === 25); }
+  { const a = mk({}), b = mk(), c = mk(), d = mk({ raid: 'king' }); b.phase = 'prep'; c.catalysts = 14; t('도핑: 챕터 · 레이드 · 준비 중 · 촉매 부족이면 거절 (촉매 소모 없음)', [a, b, c, d].every(s => { const n = s.catalysts; return !ENG.useDope(s).ok && s.catalysts === n && !s.dopeT; })); }
+  const hit = on => { const s = mk(), sl = put(s, 5), g = gob(s, 5); if (on) ENG.useDope(s); step(s); return { d: 1e6 - g.hp, back: 1e6 - sl.hp }; };
+  t('도핑: 공격 3배 · 반격 절반', Math.abs(hit(true).d / hit(false).d - 3) < 0.01 && Math.abs(hit(true).back / hit(false).back - 0.5) < 0.02);
+  { const s = mk(); put(s, 5); const a = gob(s, 5), b = gob(s, 5); ENG.useDope(s); step(s); t('도핑: 한 칸의 두 마리를 나누지 않고 온전히 공격', 1e6 - a.hp === 30 && 1e6 - b.hp === 30); }
+  const fill = on => { const s = mk(); put(s, 5); for (let k = 0; k < 4; k++) gob(s, 4, false); if (on) ENG.useDope(s); for (let k = 0; k < 2; k++) step(s); return s.goblins.filter(g => g.pit && g.idx === 5).length; };
+  t('도핑: 구덩이 한 칸에 2마리 (평소 1마리)', fill(false) === 1 && fill(true) === 2);
+  { const s = mk(); put(s, 5); gob(s, 5).atk = 0; ENG.useDope(s); for (let k = 0; k < 20; k++) step(s); const on = s.dopeOn; step(s); t('도핑: 정확히 20초 뒤 끝남', on && s.dopeT === 0 && !s.dopeOn); }
+  { const s = mk(); ENG.useDope(s); s.phase = 'prep'; s.prepLeft = 5; step(s); t('도핑: 준비 시간에는 줄지 않음 · 저장 후 이어하기 유지', s.dopeT === 20 && ENG.restoreGame(ENG.serializeGame(s)).dopeT === 20); }
+  { const s = mk(); s.catalysts = 500; for (let k = 0; k < 30; k++) { ENG.autoPlay(s); step(s); } t('도핑: 자동 모드는 쓰지 않음', !s.dopeN); }
+}
 { // v2.139.0 즐겨찾기 부족 개수 계산
   const s = createGame(); const c0 = ENG.fieldCounts(s);
   t('fieldCounts: 개수 합이 필드 슬라임 수 이하', Object.values(c0).reduce((a, b) => a + b, 0) <= ENG.slimeCount(s));

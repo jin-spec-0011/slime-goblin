@@ -20,8 +20,7 @@ import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
   introDoneSteps, tankDps, autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
-  jokeKnown, getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, fieldCounts, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes,
-} from './engine.js';
+  jokeKnown, getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, fieldCounts, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes, useDope, dopeCheck } from './engine.js';
 
 const $ = id => document.getElementById(id);
 // 다층 전장 기능 플래그 (v2.26.10: 운영 기본 꺼짐). 주소에 ?floors=1 → 이 기기에서 켜짐 유지, ?floors=0 → 끔
@@ -93,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.146.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.147.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -176,6 +175,18 @@ function hpBarSplit(ctx, x, y, w, rl, rr, col) {
   ctx.fillStyle = '#2e251d'; ctx.fillRect(x, y, w, 4);
   ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.min(1, rl)) * (h - 1), 4); ctx.fillRect(x + h + 1, y, Math.max(0, Math.min(1, rr)) * (h - 1), 4);
   ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x + h - 0.5, y - 1, 1, 6);
+}
+// v2.147.0 도핑 중 한 칸에 3~4마리: cols열로 작게 나눠 그리고 각자 체력바를 붙인다
+function drawPack(ctx, list, x, y, w, h, cols, motion) {
+  const rows = Math.ceil(list.length / cols), cw = w / cols, ch = h / rows;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  list.forEach((o, i) => {
+    const cx = x + cw * (i % cols) + cw / 2, by = y + ch * (Math.floor(i / cols) + 1), mo = motion(o, 'trapped');
+    drawGoblinArt(ctx, o.type, !!(o.st.freeze && o.st.freeze.t > 0), cx, by - 5, Math.min(cw * 1.05, ch - 5), { ...mo, tilt: (mo.tilt || 0) * 0.4, dx: (mo.dx || 0) * 0.4 });
+    ctx.fillStyle = '#2e251d'; ctx.fillRect(cx - cw * 0.4, by - 4, cw * 0.8, 3);
+    ctx.fillStyle = '#ff5a5a'; ctx.fillRect(cx - cw * 0.4, by - 4, cw * 0.8 * Math.max(0, Math.min(1, o.hp / o.maxhp)), 3);
+  });
+  ctx.restore();
 }
 const pitPair = list => list.length > 1 ? [list.find(o => o.pl !== 'm') || list[0], list.find(o => o.pl === 'm') || list[1]] : null;
 
@@ -275,7 +286,7 @@ function drawBoard() {
   { const sk = ui.shake, nowS = performance.now(); if (sk && nowS - sk.t0 < sk.dur) { const k = 1 - (nowS - sk.t0) / sk.dur; ctx.translate(Math.sin(nowS / 16) * sk.amp * k, Math.cos(nowS / 13) * sk.amp * k * 0.7); } else if (sk) ui.shake = null; }   // v2.81.0 화려: 짧은 흔들림
   // 칸 이동 보간: 틱마다 바뀐 경로 위치(idx)를 짧은 시간 동안 부드럽게 이동
   // 일반: 틱의 60% 동안 이동. 느린 고블린(spd<1, 초대형): 다음 이동까지 쉬지 않고 천천히 걷도록 1/spd 틱에 걸쳐 이동
-  const now = performance.now(), tickMs = CFG.TICK_MS / ui.speed;
+  const now = performance.now(), tickMs = CFG.TICK_MS / playSpeed();
   const moveMsOf = gb => (gb.spd < 1 ? (tickMs / gb.spd) * 0.95 : Math.min(900, tickMs * 0.6));
   const isBig = gb => (GOBLINS[gb.type].size || 1) > 1;
   const bigs = []; // 2칸 크기 고블린은 다른 칸에 가려지지 않도록 마지막에 그림
@@ -373,7 +384,8 @@ function drawBoard() {
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + stripH + 16, 10, '#c27bff', 'right');
       hpBar(ctx, X + 8, Y + ch - 8, cw - 16, sl.hp / sl.maxhp, '#6be08a');
       ctx.fillStyle = 'rgba(58,36,46,0.95)'; roundRect(ctx, sx, sy, sw, stripH, 6); ctx.fill();
-      if (pair) {   // v2.100.0 두 마리: 아이콘을 좌우로 나눠 겹치지 않게 · 체력바 하나를 반으로 (왼쪽 슬라임층, 오른쪽 메가층)
+      if (trapped.length > 2) drawPack(ctx, trapped.slice(0, 4), sx + 2, sy, sw - 4, stripH, Math.min(4, trapped.length), motion);
+      else if (pair) {   // v2.100.0 두 마리: 아이콘을 좌우로 나눠 겹치지 않게 · 체력바 하나를 반으로 (왼쪽 슬라임층, 오른쪽 메가층)
         const iconSize = Math.round(stripH * 0.62), halfW = sw / 2;
         ctx.save(); ctx.beginPath(); ctx.rect(sx, sy, sw, stripH); ctx.clip();
         pair.forEach((o, i) => { const mo2 = motion(o, 'trapped'), fr = !!(o.st.freeze && o.st.freeze.t > 0);
@@ -408,7 +420,10 @@ function drawBoard() {
     } else if (trapped.length) {
       // 메가 구역 안에 갇힌 고블린
       const pair = trapped.every(o => !isBig(o)) ? pitPair(trapped) : null;
-      if (pair) {   // v2.100.0 두 마리: 좌우로 나눠 그리고 체력바를 반으로
+      if (pair && trapped.length > 2) {
+        drawPack(ctx, trapped.slice(0, 4), X + 4, Y + 4, cw - 8, ch - 8, 2, motion);
+        ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 2.5; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.stroke();
+      } else if (pair) {   // v2.100.0 두 마리: 좌우로 나눠 그리고 체력바를 반으로
         pair.forEach((gb, i) => drawGoblinArt(ctx, gb.type, false, X + cw * (i ? 0.73 : 0.27), Y + ch - 8, Math.min(cw, ch) * GOBLIN_DRAW * 0.72 * (GOBLINS[gb.type].scale || 1), motion(gb, 'trapped')));
         hpBarSplit(ctx, X + 8, Y + 18, cw - 16, pair[0].hp / pair[0].maxhp, pair[1].hp / pair[1].maxhp, '#ff5a5a');
         ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 2.5; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.stroke();
@@ -622,7 +637,7 @@ function renderHud() {
   const waveKilled = renderWave(g);
   refit(performance.now());
   $('hCount').textContent = `${slimeCount(g)}/${g.intro ? PATH.length : CFG.CAP}`;
-  $('hCat').textContent = g.catalysts;
+  renderDope(g);
   $('bStart').classList.toggle('restgo', !!(g.rest && g.phase === 'prep'));
   $('hPhase').textContent = g.raid && g.phase === 'run' ? `⏱ 남은 ${g.raidLeft ?? CFG.RAID_TIME}초` : g.phase === 'prep' ? (g.rest ? `🏕 쉼터 ${g.prepLeft}` : `준비 ${g.prepLeft}`) : g.phase === 'run' ? `전투 ${g.spawnList.length + g.goblins.length}${waveKilled != null ? ` · 처치 ${waveKilled}` : ''}` : '종료';
   { const de = g.mods?.dropEvery || CFG.DROP_EVERY; $('hTick').style.width = `${Math.min(100, (((g.dropAcc || 0) + ui.acc / CFG.TICK_MS) / de) * 100)}%`; }
@@ -632,7 +647,7 @@ function renderHud() {
   // v2.46.0 조합 버튼 하나로 조합 · 메가 (메가는 Lv5 같은 슬라임 3개 선택 시 자동 판별)
   $('bCombo').textContent = ui.combo ? '조합 실행' : '조합';
   $('bCombo').classList.toggle('on', ui.combo);
-  $('bSpeed').textContent = `×${ui.speed}`;
+  $('bSpeed').textContent = `×${playSpeed()}`;
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
   $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').classList.toggle('merge', !!ui.auto && !ui.autoCfg.mega && !ui.autoCfg.combo); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
@@ -765,6 +780,21 @@ window.addEventListener('pointerup', onUp);
 window.addEventListener('pointercancel', e => { if (ui.drag?.ghost) ui.drag.ghost.remove(); ui.drag = null; $('flL').classList.remove('hot'); $('flR').classList.remove('hot'); void e; });
 
 // ---------- 버튼 ----------
+// v2.147.0 ⚡ 촉매 도핑: 탑에서는 촉매 칸이 버튼이 된다. 도핑 중에는 효과를 볼 수 있게 배속을 DOPE_SPEED까지만 (끝나면 원래 배속)
+const DOPE_SPEED = 3;
+const playSpeed = () => (ui.g?.dopeT > 0 && ui.g.phase === 'run' ? Math.min(ui.speed, DOPE_SPEED) : ui.speed);
+function renderDope(g) {
+  const on = g.dopeT > 0, bt = $('hDope'), can = !!g.tower && dopeCheck(g).ok;
+  $('hDopeK').textContent = !g.tower ? '촉매' : on ? `⚡ 도핑 ${g.dopeT}초` : `⚡ 도핑 −${CFG.DOPE_COST}`;
+  $('hCat').textContent = g.catalysts;
+  bt.classList.toggle('tw', !!g.tower); bt.classList.toggle('can', can); bt.classList.toggle('on', on); bt.tabIndex = g.tower ? 0 : -1;
+  $('hDopeG').hidden = !on; $('hDopeBar').style.width = `${Math.round((g.dopeT || 0) / CFG.DOPE_SEC * 100)}%`;
+  $('boardCv').classList.toggle('doped', on);
+}
+$('hDope').onclick = () => {
+  const g = ui.g; if (!g?.tower) return;
+  const r = useDope(g); flash(r); ui.msgAt = performance.now(); if (r.ok) sfx('ult'); render();
+};
 $('bStart').onclick = () => { flash(skipPrep(ui.g)); ui.acc = CFG.TICK_MS; render(); };
 // v2.106.0 ⏩ 배속 이용권: ×1 · ×2 · ×3 무료 · ×5 / ×10 은 1일 · 7일 이용권(골드). 보유한 가장 높은 등급까지 순환하고, 쓰던 배속은 기억한다.
 const MAX_TICKS_PER_FRAME = 12;   // ×10에서도 한 프레임에 돌리는 틱 상한 (저사양 기기 보호)
@@ -2943,7 +2973,7 @@ function frame(t) {
   if (!ui.paused && !modalOpen && g.phase !== 'over' && g.phase !== 'won' && !document.hidden) {
     actTick(dt);                                       // v2.34.0 오늘 플레이 시간 (이용 지표)
     checkSpeedPass();                                  // v2.106.0 이용권 만료 시 ×3으로
-    ui.acc = Math.min(ui.acc + dt * ui.speed, CFG.TICK_MS * MAX_TICKS_PER_FRAME);
+    ui.acc = Math.min(ui.acc + dt * playSpeed(), CFG.TICK_MS * MAX_TICKS_PER_FRAME);
     while (ui.acc >= CFG.TICK_MS) {
       ui.acc -= CFG.TICK_MS; step(g); flushFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
       if (ui.auto && !ui.combo) runAuto();   // v2.77.0 직접 조합을 고르는 동안은 자동 잠시 멈춤
