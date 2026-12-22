@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.141.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.142.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2437,11 +2437,11 @@ function collectFx() {
     if (f.k === 'dmg') {
       { const hc = hitFxCfg(); if (hc && f.a && f.who === 'g' && ui.speed <= hc.speed && ui.hits.length < hc.max) ui.hits.push({ idx: f.idx, a: f.a, t0: now }); }
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
-      ui.floats.push({ idx: f.idx, text: (f.who === 'g' ? '-' : '▼') + f.v + (weak ? '!' : ''), t0: now, dx: (Math.random() - 0.5) * 18,
+      ui.floats.push({ idx: f.idx, text: (f.who === 'g' ? '-' : '▼') + fmt(+f.v || 0) + (weak ? '!' : '')   /* v2.142.0 K/M/B/T 약어로 글자 폭 축소 */, t0: now, dx: (Math.random() - 0.5) * 18,
         col: f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#b6a89c' : '#ffd34d' });
     }
     if (f.k === 'kill') ui.puffs.push({ idx: f.idx, t0: now, seed: Math.random() * 6 });
-    if (f.k === 'heal') ui.floats.push({ idx: f.idx, text: '+' + f.v, col: '#7dff9a', t0: now, dx: (Math.random() - 0.5) * 18 });
+    if (f.k === 'heal') ui.floats.push({ idx: f.idx, text: '+' + fmt(+f.v || 0), col: '#7dff9a', t0: now, dx: (Math.random() - 0.5) * 18 });
     if (f.k === 'leak') ui.baseHitUntil = now + 600;
     if (f.k === 'leak') ui.floats.push({ idx: f.idx, text: `거점 -${f.v}`, col: '#ff4040', t0: now, dx: 0 });
     if (f.k === 'eat') ui.floats.push({ idx: f.idx, text: '냠!', col: '#9be36a', t0: now, dx: 12 });
