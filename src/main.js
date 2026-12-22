@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.147.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.148.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -960,6 +960,7 @@ const autoLabel = () => (ui.auto ? (ui.autoCfg.mega && ui.autoCfg.combo ? '자�
 function applyAutoCfg(g = ui.g) {
   if (!g) return;
   g.megaFirst = false; g.autoNoMega = !ui.autoCfg.mega; g.autoNoCombo = !ui.autoCfg.combo; g.autoMergeOnly = !ui.autoCfg.mega && !ui.autoCfg.combo;
+  g.autoFav = Array.isArray(PROF.cxFav) ? PROF.cxFav.slice() : [];   // v2.148.0 자동 조합은 즐겨찾기를 Lv5로 먼저
 }
 // v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 켬) — 새 판을 시작하거나 이어할 때 적용
 const SPEED_CHOICES = [1, 2, 3, 'keep'], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '켬']];
@@ -984,7 +985,7 @@ function runAuto() {
   }
   return done.length;
 }
-const autoDesc = (c = ui.autoCfg) => (c.mega && c.combo ? '배치 · 겹치기 · 조합 · 메가를 모두 자동으로' : c.mega ? '겹치기 먼저 → 메가 (조합은 직접)' : c.combo ? '겹치기 먼저 → 조합 (메가는 직접)' : '배치 · 겹치기만 (조합 · 메가는 직접)');
+const autoDesc = (c = ui.autoCfg) => (c.mega && c.combo ? '⭐즐겨찾기를 Lv5로 먼저 → 배치 · 겹치기 · 조합 · 메가를 모두 자동으로' : c.mega ? '겹치기 먼저 → 메가 (조합은 직접)' : c.combo ? '⭐즐겨찾기를 Lv5로 먼저 → 겹치기 → 조합 (메가는 직접)' : '배치 · 겹치기만 (조합 · 메가는 직접)');
 function setAuto(on) {
   ui.auto = on ? 1 : 0; lsSet('esd.auto', String(ui.auto));
   applyAutoCfg(); if (!ui.auto && ui.g) ui.g.autoMode = false;
@@ -1001,7 +1002,7 @@ function showAutoSettings(after = null) {
     <div class="aopt fix"><span class="ck">✓</span><span class="ic">🫧</span><span><b>배치 · 겹치기</b><small>최우선 · 같은 슬라임은 먼저 겹쳐 레벨업</small></span></div>
     <p class="asec">선택 (자동이 직접 할 일)</p>
     ${row('mega', '🌀', '메가', 'Lv5 같은 슬라임 3개 → 메가 · 같은 메가 겹치기(★)')}
-    ${row('combo', '⚗', '조합', '화학 족보 · 속성 합성 · 비밀 족보')}
+    ${row('combo', '⚗', '조합', '⭐즐겨찾기 Lv5 먼저 · 화학 족보 · 속성 합성 · 비밀 족보')}
     <div class="ares">현재 설정: <b>${autoName(c) === '전부' ? '🫧 겹치기 · 🌀 메가 · ⚗ 조합 (전부)' : `🫧 겹치기${c.mega ? ' → 🌀 메가' : ''}${c.combo ? ' → ⚗ 조합' : ''}`}</b><br>${autoDesc(c)}${c.mega && !c.combo ? '<br>Lv5 슬라임은 메가 재료로 남겨 둡니다.' : ''}</div>
     <p class="anote">💡 게임 화면의 <b>[자동]</b> 버튼을 <b>길게 누르면</b> 이 창이 열립니다. 비밀 족보를 자동으로 처음 만들면 💎 1개 (직접 만들면 2개).</p>`;
   const draw = () => {

@@ -740,11 +740,36 @@ function slimeValue(s, sl, foes) {
 // 비어 있는 칸은 곧 랜덤 슬라임으로 채워지므로 그 기대 가치를 더해준다
 const refillValue = s => (s.autoField ? 3.2 : 0);
 
+// v2.148.0 자동 조합: 즐겨찾기(s.autoFav)를 Lv5로 먼저 만든다
+//  1) 결과가 Lv5인 즐겨찾기가 있으면 다른 행동보다 먼저 조합 (여러 개면 필드에 적은 것부터, 같으면 등록한 순서)
+//  2) 아직 없으면 즐겨찾기 재료끼리 먼저 겹쳐 레벨을 올린다 · 재료 원소는 다른 자동 조합이 쓰지 않는다
+const favRecipe = (s, k) => { const j = JOKES.find(x => x.key === k); return j ? (jokeKnown(s, k) ? j : null) : RECIPES.find(x => x.key === k) || null; };
+function favMats(s) {   // 즐겨찾기에 필요한 원소 (자동 조합이 꺼졌거나 촉매가 없으면 비움)
+  const mats = new Set();
+  if (s.catalysts > 0 && !s.autoNoCombo && Array.isArray(s.autoFav)) for (const k of s.autoFav) { const r = favRecipe(s, k); if (r) for (const e of Object.keys(r.need)) mats.add(e); }
+  return mats;
+}
+function favAction(s, filled, mats) {
+  if (!mats.size) return null;
+  const on = {}; for (const c of filled) on[c.sl.key] = (on[c.sl.key] || 0) + 1;
+  const can = craftable(s).filter(c => c.type !== 'mega' && c.lv >= CFG.MAX_LV && s.autoFav.includes(c.recipe.key))
+    .sort((a, b) => (on[a.recipe.key] || 0) - (on[b.recipe.key] || 0) || s.autoFav.indexOf(a.recipe.key) - s.autoFav.indexOf(b.recipe.key));
+  if (can.length) return { gain: 1e9, run: () => combine(s, can[0].list), msg: `즐겨찾기 조합: ${can[0].recipe.label}` };
+  let best = null;   // 겹쳐서 가장 높은 레벨이 되는 재료 쌍부터 (뒤쪽 슬라임을 앞쪽으로)
+  for (const a of filled) for (const b of filled) {
+    const lv = a.sl.lv + b.sl.lv;
+    if (a.idx >= b.idx || a.sl.key !== b.sl.key || lv > CFG.MAX_LV || !mats.has(ingKey(a.sl))) continue;
+    if (!best || lv > best.lv) best = { lv, a, b };
+  }
+  return best ? { gain: 1e8, run: () => moveSlime(s, best.b, best.a), msg: `⭐재료 ${best.a.sl.label} 겹치기 Lv${best.lv}` } : null;
+}
 function bestAutoAction(s) {
   const foes = roundFoes(s), V = (sl, idx) => slimeValue(s, sl, foes) * posW(idx);
   const cells = [];
   for (const [i, [x, y]] of PATH.entries()) { const sl = s.cells[0][y][x]; cells.push({ x, y, z: 0, idx: i, sl }); }
   const filled = cells.filter(c => c.sl), empty = cells.filter(c => !c.sl);
+  const mats = favMats(s);
+  { const f = favAction(s, filled, mats); if (f) return f; }
   let best = null;
   const offer = (gain, run, msg) => { if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, run, msg }; };
   const levelUp = (sl, add) => { const c = { ...sl, lv: sl.lv + add, maxhp: 0 }; recalc(c); return c; };
@@ -769,7 +794,7 @@ function bestAutoAction(s) {
   if ((s.autoNoMega || s.autoNoCombo) && best) return best;   // v2.77.0 메가만 / 조합만: 배치 · 겹치기를 먼저 끝낸 뒤
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
   if (s.catalysts > 0 && !s.autoNoCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
-    const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
+    const els = filled.filter(c => ingKey(c.sl) && !mats.has(ingKey(c.sl)) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
     const tryList = list => {
       list.sort((p, q) => p.idx - q.idx);
       const h = recipeHint(s, list); if (!['joke', 'match', 'fusion'].includes(h.state)) return;
@@ -955,6 +980,7 @@ export const __putAnyForTest = (s, key, x, y, lv = CFG.MAX_LV) => {   // 측정�
 export const __removeSlimeForTest = (s, sl) => removeSlime(s, sl);   // 테스트용
 export const __megaDownForTest = (s, m) => megaDown(s, m);   // 테스트용
 export const __pitCellsForTest = s => pitMegaCells(s);   // 테스트용
+export const __makeElementForTest = (s, sym, lv = 1) => { const sl = makeElement(s, sym); sl.lv = lv; recalc(sl); return sl; };   // 테스트용
 export const __makeGoblinForTest = (s, type) => makeGoblin(s, type);   // 테스트용
 function makeGoblin(s, type) {
   const d = GOBLINS[type], r = s.tower ? CFG.ROUNDS - 1 : s.round - 1;

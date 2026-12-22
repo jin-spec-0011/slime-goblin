@@ -2195,6 +2195,20 @@ for (const c of CHAPTERS) {
   { const s = mk(); put(s, 3, { key: 'P', attrs: ['poison'], status: [{ name: 'burn', every: 1, dur: 3, mul: 0.7 }], fx: { ignite: 1 } }); const g = gob(s, 3, 'normal', 1e6); g.weak = ['poison']; g.resist = []; step(s); t('인 발화: 약점 고블린에게도 적용 (v2.146.0 수정)', g.st.burn.ign === true); }
   t('v2.146.0 신규 18종 그림 · 캐시 등록', ['Ag', 'Br', 'Co', 'AgCl', 'AgI', 'Ag2S', 'HBr', 'NaBr', 'AgBr', 'CoO', 'CoCl2', 'CoS', 'MIRROR', 'SILVERSPOON', 'CAMERA', 'EXTINGUISHER', 'BATTERY', 'BLUEGLASS'].every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url)) && readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'./assets/slime_${k}.png'`)));
 }
+{ // v2.148.0 자동 조합: 즐겨찾기를 Lv5로 먼저
+  const mk = (list, o = {}) => { const s = createGame(43, { chapter: 5, tower: 1, autoField: false }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.goblins = []; s.spawnList = []; s.phase = 'run'; s.catalysts = 5;
+    list.forEach(([k, lv], i) => { const [x, y] = PATH[i]; s.cells[0][y][x] = ENG.__makeElementForTest(s, k, lv); }); return Object.assign(s, o); };
+  const all = s => s.cells[0].flat().filter(Boolean), has = (s, k, lv) => all(s).some(c => c.key === k && (!lv || c.lv === lv));
+  { const s = mk([['C', 5], ['O', 5], ['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'] }); ENG.autoPlay(s, 1); t('자동 즐겨찾기: Lv5로 만들 수 있으면 다른 행동보다 먼저 조합', has(s, 'NaCl', 5) && s.catalysts === 4); }
+  { const s = mk([['Na', 2], ['Cl', 2]], { autoFav: ['NaCl'] }); ENG.autoPlay(s); t('자동 즐겨찾기: 결과가 Lv5가 안 되면 기다림 (재료 · 촉매 유지)', !has(s, 'NaCl') && has(s, 'Na') && has(s, 'Cl') && s.catalysts === 5); }
+  { const s = mk([['C', 1], ['C', 1], ['Na', 2], ['Na', 3], ['Cl', 5]], { autoFav: ['NaCl'] }); ENG.autoPlay(s, 1); const a = has(s, 'Na', 5); ENG.autoPlay(s, 1); t('자동 즐겨찾기: 재료를 먼저 겹쳐 Lv5로 올린 뒤 조합', a && has(s, 'NaCl', 5)); }
+  { const s = mk([['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'], autoNoMega: true }); ENG.autoPlay(s, 1); t('자동 즐겨찾기: 조합만 켠 자동에서도 작동', has(s, 'NaCl', 5)); }
+  { const s = mk([['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'], autoNoCombo: true }); ENG.autoPlay(s); t('자동 즐겨찾기: 조합을 끈 자동에서는 만들지 않음', !has(s, 'NaCl') && s.catalysts === 5); }
+  { const s = mk([['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'], catalysts: 0 }); ENG.autoPlay(s); t('자동 즐겨찾기: 촉매가 없으면 만들지 않음', !has(s, 'NaCl')); }
+  { const L = [['Na', 1], ['FIRE', 1]], a = mk(L, { autoFav: ['NaCl'] }), b = mk(L); ENG.autoPlay(a); ENG.autoPlay(b); t('자동 즐겨찾기: 재료를 다른 자동 조합에 쓰지 않음', has(a, 'Na') && !has(b, 'Na')); }
+  { const s = mk([['Na', 5], ['Cl', 5], ['Na', 5], ['Cl', 5], ['C', 5], ['O', 5], ['O', 5]], { autoFav: ['NaCl', 'CO2'] }); ENG.autoPlay(s, 2); t('자동 즐겨찾기: 여러 개면 필드에 적은 것부터', has(s, 'NaCl', 5) && has(s, 'CO2', 5)); }
+  { const s = mk([['Li', 5], ['Co', 5], ['O', 5]], { autoFav: ['BATTERY'], knownJokes: [] }); ENG.autoPlay(s, 1); t('자동 즐겨찾기: 레시피가 없는 비밀 족보는 만들지 않음', !has(s, 'BATTERY')); }
+}
 { // v2.147.0 촉매 도핑
   const mk = (o = { tower: 1 }) => { const s = createGame(41, { chapter: 5, autoField: false, ...o }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.goblins = []; s.spawnList = ['normal']; s.phase = 'run'; s.catalysts = 40; s.debuff = null; return s; };
   const put = (s, i) => { const [x, y] = PATH[i]; return (s.cells[0][y][x] = { id: 900 + i, key: 'FIRE', label: 'X', kind: 'element', lv: 5, hp: 1e6, maxhp: 1e6, atk: 10, def: 0, attrs: [], cd: 0, sealed: 0, status: [], fx: {} }); };
