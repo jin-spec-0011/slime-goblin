@@ -1044,6 +1044,22 @@ export const ignores = (g, sl) => !!(sl && sl.kind !== 'mega' && !sl.fx?.seeAll 
 // ↑ 폭식 고블린(eatLv): 먹을 수 있는 레벨(Lv2 이하) 슬라임의 피해·효과도 전부 무시
 const stResOf = (g, name) => (g.stRes && g.stRes[name] !== undefined ? g.stRes[name] : 1); // 상태 피해 내성 (오우거 피폭 50%)
 
+// v2.146.0 고블린 회복은 모두 여기로: 재생 차단(브로민)이 걸려 있으면 회복량이 줄어든다. 실제 회복량을 돌려준다
+function gobHeal(g, v) { const amt = v * (hasSt(g, 'healcut') ? 1 - CFG.HEALCUT : 1); g.hp = Math.min(g.maxhp, g.hp + amt); return amt; }
+const PLATE_DUR_KINDS = new Set(['dot', 'pct', 'slow', 'atkdown', 'defdown', 'healcut']);   // 은도금: 행동 불가(빙결 · 기절)와 부양 · 붕괴는 제외
+// v2.146.0 은도금: 상하좌우 은 계열 중 가장 강한 1개만 적용 (중첩 없음)
+const plateAt = (s, x, y) => (x == null ? 0 : Math.max(0, ...neighborSlimes(s, x, y).map(o => (o.sealed > 0 ? 0 : o.fx?.plate || 0)), ...megasNear(s, x, y).map(o => o.fx?.plate || 0)));
+function plated(st, p) {
+  const k = STATUS[st.name]?.kind; if (!(p > 0) || !PLATE_DUR_KINDS.has(k)) return st;
+  return { ...st, dur: (st.dur || 1) + CFG.PLATE_DUR, ...(k === 'dot' ? { mul: (st.mul || 0.5) * (1 + p) } : k === 'pct' ? { pct: (st.pct || 0.01) * (1 + p) } : {}) };
+}
+// v2.146.0 감마 관통(코발트): GAMMA_EVERY번째 공격마다 뒤쪽(입구 방향) range칸의 고블린에게 공격력 × gamma 피해
+function gammaRay(s, by, idx, range, atk, skip) {
+  by.gmN = (by.gmN || 0) + 1; if (by.gmN % CFG.GAMMA_EVERY !== 0) return;
+  const hit = s.goblins.filter(o => !o.dead && !skip.includes(o) && o.idx < idx && o.idx >= idx - range && !ignores(o, by));
+  for (const o of hit) hurt(s, o, Math.max(1, Math.round(atk * by.fx.gamma)));
+  if (hit.length) s.fx.push({ k: 'rail', idx });
+}
 function applyStatus(g, st, owner) {
   const def = STATUS[st.name]; if (!def) return;
   if (g.immune && g.immune.includes(st.name)) return; // 방독: 독·질식 면역
@@ -1097,8 +1113,8 @@ function hurt(s, g, dmg, aff = 1) {
     }
     if (g.feast) { // 요리사: 쓰러지면서 앞뒤 2칸 고블린에게 음식 -> 회복 + 공격 +20%
       for (const o of s.goblins) if (!o.dead && Math.abs(o.idx - g.idx) <= 2) {
-        o.hp = Math.min(o.maxhp, o.hp + o.maxhp * g.feast); o.atkBuff = 1.2;
-        s.fx.push({ k: 'heal', idx: o.idx, v: Math.round(o.maxhp * g.feast) });
+        const v = gobHeal(o, o.maxhp * g.feast); o.atkBuff = 1.2;
+        s.fx.push({ k: 'heal', idx: o.idx, v: Math.round(v) });
       }
     }
   }
@@ -1108,6 +1124,7 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
   sl.cd = (sl.cd || 0) + 1;
   const m = lvMult(Math.min(sl.lv, CFG.MAX_LV));
   const haste = x != null && (neighborSlimes(s, x, y).some(o => o.fx?.auraHaste) || megasNear(s, x, y).some(m => m.fx.auraHaste)) ? 1 : 0;   // v2.64.0 틱틱 시계: 효과 주기 -1 (v2.66.0 메가 포함)
+  const plate = plateAt(s, x, y);
   for (let st of sl.status) {
     if (sl.cd % Math.max(1, (st.every || 1) - haste) !== 0) continue;
     const kind = STATUS[st.name].kind;
@@ -1124,7 +1141,7 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
       }
       if (!ignores(g, sl)) hurt(s, g, sl.atk * (st.mul || 1) * aff, aff);
     } else {
-      if (!ignores(g, sl)) { applyStatus(g, st, aff === 1 ? sl : { lv: sl.lv, atk: sl.atk * aff }); if (st.name === 'burn' && sl.key === 'TIPAN') ctAdd(s, 'panBurn'); }
+      if (!ignores(g, sl)) { applyStatus(g, plated(st, plate), aff === 1 ? sl : { lv: sl.lv, atk: sl.atk * aff, fx: sl.fx }); if (st.name === 'burn' && sl.key === 'TIPAN') ctAdd(s, 'panBurn'); }
       if (st.aoe) {
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const ni = PATH.findIndex(p => p[0] === x + dx && p[1] === y + dy);
@@ -1149,7 +1166,7 @@ function raidPattern(s) {
   g.patT = (g.patT || 0) + 1;
   if (g.type === 'king' && g.patT % CFG.RAID_KING_EVERY === 0) {          // 호위병 소환 + 회복
     for (let i = 0; i < CFG.RAID_KING_GUARDS; i++) s.spawnList.push(CFG.RAID_KING_GUARD);
-    const v = g.maxhp * CFG.RAID_KING_HEAL; g.hp = Math.min(g.maxhp, g.hp + v);
+    const v = gobHeal(g, g.maxhp * CFG.RAID_KING_HEAL);
     s.fx.push({ k: 'heal', idx: g.idx, v: Math.round(v) }); say(s, `📯 고블린 왕이 호위병 ${CFG.RAID_KING_GUARDS}마리를 부르고 체력을 회복합니다!`);
   }
   if (g.type === 'giant' && g.patT % CFG.RAID_OGRE_EVERY === 0) {          // 3×3 지진: 피해 + 기절
@@ -1224,7 +1241,7 @@ function eatSlime(s, g, sl) {
   g.base0 ??= g.maxhp;
   const grow = Math.min(g.base0 * CFG.GLUTTON_GROW_MAX, g.base0 * CFG.GLUTTON_GROW), room = g.base0 * (1 + CFG.GLUTTON_GROW_MAX) - g.maxhp;
   if (room > 0) { const add = Math.min(grow, room); g.maxhp += add; g.hp += add; }
-  const heal = g.maxhp * (s.raid ? CFG.RAID_GLUTTON_HEAL : CFG.GLUTTON_HEAL); g.hp = Math.min(g.maxhp, g.hp + heal);
+  const heal = gobHeal(g, g.maxhp * (s.raid ? CFG.RAID_GLUTTON_HEAL : CFG.GLUTTON_HEAL));
   s.fx.push({ k: 'eat', idx: g.idx }, { k: 'heal', idx: g.idx, v: Math.round(heal) });
   if (!g.ateSaid) { g.ateSaid = true; say(s, `😋 폭식 고블린이 ${sl.label} 슬라임(Lv${sl.lv})을 먹어 치웠습니다!`); }
 }
@@ -1311,6 +1328,7 @@ function fight(s, g, x, y) {
         if (behind.length + 1 >= 4 && top.key === 'RAIL') ctAdd(s, 'rail4');
       }
       if (!g.dead && fx.execute && !isBossGob(s, g) && g.hp / g.maxhp <= fx.execute) { hurt(s, g, g.hp + 1); ctAdd(s, 'exec'); say(s, `🎬 ${top.name}: ${g.name} 강제 종료!`); }
+      if (fx.gamma) gammaRay(s, top, g.idx, CFG.GAMMA_RANGE, top.atk * b.atk * sp, [g]);
       if (g.dead && fx.killGold) s.gold += goldFor(s, fx.killGold);   // 코인: 처치 시 추가 골드
       if (!g.dead) slimeStatus(s, top, g, x, y, aff);
       if (!g.dead && fx.stopFast && (g.spd > 1 || g.type === 'rider')) { applyStatus(g, { name: 'stun', dur: fx.stopFast }, { lv: top.lv, atk: top.atk }); if (top.key === 'UHUH') ctAdd(s, 'stop'); }
@@ -1401,7 +1419,7 @@ function actGoblin(s, g) {
   if (g.cleanse && s.tick % 2 === 0) g.st = {};
   if (g.heal && s.tick % 2 === 0 && !locked(s, g)) { // 주술사: 앞뒤 2칸(자신 포함) 고블린 회복
     for (const o of s.goblins) if (!o.dead && o.hp < o.maxhp && Math.abs(o.idx - g.idx) <= 2) {
-      const v = o.maxhp * g.heal; o.hp = Math.min(o.maxhp, o.hp + v);
+      const v = gobHeal(o, o.maxhp * g.heal);
       s.fx.push({ k: 'heal', idx: o.idx, v: Math.round(v) });
     }
   }
@@ -1466,13 +1484,14 @@ function actMega(s, m) {
     for (const st of m.status) {
       if (m.cd % Math.max(1, (st.every || 1) - haste) !== 0) continue;
       if (STATUS[st.name].kind === 'explode') hurt(s, g, m.atk * (st.mul || 1) * CFG.MEGA_BLAST * cm * aff, aff);
-      else applyStatus(g, st, { lv: CFG.MAX_LV, atk: m.atk });
+      else applyStatus(g, plated(st, fx.plate || 0), { lv: CFG.MAX_LV, atk: m.atk, fx });
       if (g.dead) break;
     }
     if (!g.dead && fx.stopFast && (g.spd > 1 || g.type === 'rider')) applyStatus(g, { name: 'stun', dur: fx.stopFast }, { lv: CFG.MAX_LV, atk: m.atk });
   }
   { const g = targets[0];   // 넉백: 구역 선두 1마리만 (구역 전체 밀어내기 방지)
     if (fx.knock && !g.dead && m.cd % fx.knock === 0 && !isBossGob(s, g)) { g.pit = false; g.trapT = 0; g.idx = Math.max(0, g.idx - 1); s.fx.push({ k: 'knock', idx: g.idx }); } }
+  if (fx.gamma) gammaRay(s, m, targets[0].idx, CFG.GAMMA_RANGE + 2, m.atk * base, targets);
   if (fx.rail) {   // 관통: 구역 선두 대상 뒤쪽(입구 방향) rail마리
     const lead = targets[0];
     const behind = s.goblins.filter(o => !o.dead && !targets.includes(o) && o.idx < lead.idx).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);

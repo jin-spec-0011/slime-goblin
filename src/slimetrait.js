@@ -7,7 +7,7 @@
 import { ELEMENTS, RECIPES, FUSIONS, JOKES, STATUS } from './data.js';
 
 export const SLIME_TR_STEP = 0.02;
-const FX_SCALE = ['guard', 'auraAtk', 'thorns', 'thornsRanged', 'auraDef', 'killGold', 'dodge', 'roundGold', 'regen', 'railMul', 'eliteDmg', 'execute', 'focus', 'union', 'auraJoke'];
+const FX_SCALE = ['guard', 'auraAtk', 'thorns', 'thornsRanged', 'auraDef', 'killGold', 'dodge', 'roundGold', 'regen', 'railMul', 'eliteDmg', 'execute', 'focus', 'union', 'auraJoke', 'plate', 'gamma'];
 const FX_CAP = { dodge: 0.6, guard: 0.8, execute: 0.5 };
 // v2.107.0 골드 효과(처치 골드 · 라운드 골드)는 강화 1회당 +1% (나머지는 +2%)
 export const GOLD_FX = ['killGold', 'roundGold'];

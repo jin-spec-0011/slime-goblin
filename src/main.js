@@ -93,7 +93,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.145.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.146.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2730,7 +2730,8 @@ function checkEnd() {
 // 상단: 이번 필드(챕터)의 특성 · 하단: 지금 만들 수 있는 화학 족보 추천 (비밀 족보 제외)
 // v2.64.0 티타늄 방어 효과 설명 (원소 · 화학 족보 도감)
 const defFxTxt = f => [f.dodge && `공격 회피 ${Math.round(f.dodge * 100)}%`, f.thorns && `받은 공격 ${Math.round(f.thorns * 100)}% 반사`,
-  f.auraDef && `상하좌우 슬라임 받는 피해 -${Math.round(f.auraDef * 100)}%`, f.cleanse && '봉인 해제', f.knock && `${f.knock}번에 1번 넉백 (보스 제외)`].filter(Boolean).map(x => ' · ' + x).join('');
+  f.auraDef && `상하좌우 슬라임 받는 피해 -${Math.round(f.auraDef * 100)}%`, f.cleanse && '봉인 해제', f.knock && `${f.knock}번에 1번 넉백 (보스 제외)`,
+  f.conduct && `주변 연쇄 위력 +${Math.round(f.conduct * 100)}%`, f.ignite && '발화(독 걸린 적 화상 강화)', f.plate && `은도금(주변 지속 효과 +1초 · 지속 피해 +${Math.round(f.plate * 100)}%)`, f.gamma && `3번에 1번 뒤 2칸 관통 ${Math.round(f.gamma * 100)}%`].filter(Boolean).map(x => ' · ' + x).join('');
 const attrTxt = a => `${ATTRS[a].icon}${ATTRS[a].label}`;
 // 보스 미리 알림 (판 위 표시용 글자): { text, alert(이번 라운드가 보스·이벤트) }
 function bossSched(g) {

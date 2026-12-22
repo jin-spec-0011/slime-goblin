@@ -46,6 +46,7 @@ export const CFG = {
   RAID_TANK_HARM: false, RAID_TANK_RANGE: 'all', RAID_TANK_HP: 1e12, RAID_TANK_MOVE_EVERY: 2, RAID_TANK_STOMP: 1.2, RAID_TANK_SLAM_EVERY: 6, RAID_TANK_SLAM: 3, RAID_TANK_ZX: 1, RAID_TANK_ZY: 1,   // v2.89.0 탱커 레이드: 3×3 전장 (1,1)~(3,3) · 죽지 않는 보스 · 4초마다 전장 전체 강타
   RAID_TARGET_SEC: 100, RAID_CALIB: { king: 0.025, giant: 0.0346, glutton: 0.014 },   // v2.91.0 시즌 2~: 다른 보스 체력 = 탱커 초당 딜량 × 목표 100초 × 보스별 보정(시뮬레이션으로 맞춤)
   RAID_DPS_REF: 8600, RAID_DPS_EXP: { king: 1.5, giant: 1.5, glutton: 2.5 },   // v2.133.0 기준 딜(강화 25 수준) 이상에서는 체력이 (딜/기준)^지수 로 자람: 상위권만 단단해지고 중위권은 그대로
+  HEALCUT: 0.5, PLATE_DUR: 1, GAMMA_EVERY: 3, GAMMA_RANGE: 2,   // v2.146.0 재생 차단 회복 −50% · 은도금 지속 +1초(중첩 없음) · 감마 관통 3번째 공격마다 뒤 2칸
   PCT_BOSS: 0.25, PCT_CAP: 12, IGNITE_MUL: 1.5, CONDUCT_MAX: 1.5,   // v2.137.0 수은 비율 피해(보스 ×0.25 · 틱 상한 공격×12) · 인 발화(독+화상 시 화상 피해 ×1.5 추가) · 구리 전도 증폭(이웃 연쇄 위력 상한 +150%)
   RAID_TANK_REF: 650000, RAID_TANK_DIV: 1000,   // (v2.141.0부터 점수는 season.js tankScore: √피해 ÷ 5. 이 값은 쓰지 않음)
   RAID_TIME: 180,               // 제한 시간(게임 초)
@@ -150,6 +151,7 @@ export const STATUS = {
   explode:  { label: '폭발', kind: 'explode', color: '#ff9d2e' },
   chain:    { label: '연쇄', kind: 'explode', color: '#ffe14d' }, // 전기: 옆 칸 고블린에게도 피해
   mercury:  { label: '수은', kind: 'pct', color: '#c9d1d9' },   // v2.137.0 수은: 방어 무시 · 고블린 최대 체력의 일정 %를 매 틱 깎음 (보스는 ×PCT_BOSS · 1틱 상한 = 슬라임 공격 × PCT_CAP)
+  healcut:  { label: '재생 차단', kind: 'healcut', color: '#c0563f' },   // v2.146.0 브로민: 걸린 고블린이 받는 회복량 ×(1 − HEALCUT)
   decay:    { label: '붕괴', kind: 'decay', color: '#b6ff3a' },   // v2.63.0 라듐: 맞을 때마다 표식이 쌓이고 dur초 뒤 주변(앞뒤 1칸)까지 폭발 (표식 1개당 +25%)
 };
 
@@ -198,6 +200,10 @@ export const ELEMENTS = [
   { sym: 'Cu', attr: 'earth', name: '구리', color: '#c8763a', hp: 46, atk: 4, def: 2, unlock: 5, st: { name: 'chain', every: 2, mul: 0.5 }, fx: { conduct: 0.3 } },
   { sym: 'Hg', attr: 'water', name: '수은', color: '#c9d1d9', hp: 36, atk: 5, def: 2, unlock: 7, st: { name: 'mercury', every: 1, dur: 3, pct: 0.015 } },
   { sym: 'P',  attr: 'poison', name: '인', color: '#e6c84a', hp: 30, atk: 6, def: 0, unlock: 7, st: { name: 'burn', every: 1, dur: 3, mul: 0.7 }, fx: { ignite: 1 } },
+  // v2.146.0 은(은도금) · 브로민(재생 차단) · 코발트(감마 관통)
+  { sym: 'Ag', attr: 'ice', name: '은', color: '#aab2c0', hp: 40, atk: 4, def: 2, unlock: 5, st: { name: 'freeze', every: 3, dur: 1 }, fx: { plate: 0.15 } },
+  { sym: 'Br', attr: 'water', name: '브로민', color: '#b5483a', hp: 32, atk: 5, def: 1, unlock: 7, st: { name: 'healcut', every: 1, dur: 3 } },
+  { sym: 'Co', attr: 'rad', name: '코발트', color: '#3f5fe0', hp: 34, atk: 6, def: 1, unlock: 7, st: { name: 'radiate', every: 1, dur: 3, mul: 0.4 }, fx: { gamma: 0.6 } },
 ];
 
 // 화합물 족보 (재료는 원소 슬라임 개수 기준)
@@ -252,6 +258,16 @@ export const RECIPES = [
   { key: 'P4O10', label: 'P₄O₁₀', name: '오산화인',     need: { P: 2, O: 5 },   hp: 55, atk: 9,  def: 3, color: '#f4f0e0', fx: { ignite: 1 }, st: [{ name: 'burn', every: 1, dur: 3, mul: 0.8, aoe: 0.3 }] },
   { key: 'PCl3',  label: 'PCl₃',  name: '삼염화인',     need: { P: 1, Cl: 3 },  hp: 38, atk: 11, def: 1, color: '#d4e86a', fx: { ignite: 1 }, st: [{ name: 'poison', every: 1, dur: 4, mul: 0.6 }, { name: 'burn', every: 2, dur: 3, mul: 0.7 }] },
   { key: 'PH3',   label: 'PH₃',   name: '포스핀',       need: { P: 1, H: 3 },   hp: 36, atk: 12, def: 0, color: '#9fe86a', fx: { ignite: 1 }, st: [{ name: 'poison', every: 1, dur: 4, mul: 0.6, aoe: 0.4 }] },
+  // ---- v2.146.0 은 · 브로민 · 코발트 화합물 ----
+  { key: 'AgCl', label: 'AgCl', name: '염화은', need: { Ag: 1, Cl: 1 }, hp: 46, atk: 9, def: 3, color: '#e6e6f5', fx: { plate: 0.2 }, st: [{ name: 'poison', every: 1, dur: 3, mul: 0.6 }, { name: 'slow', every: 2, dur: 1 }] },
+  { key: 'AgI', label: 'AgI', name: '아이오딘화은', need: { Ag: 1, I: 1 }, hp: 44, atk: 9, def: 2, color: '#f2cf2e', fx: { plate: 0.2 }, st: [{ name: 'slow', every: 1, dur: 2, aoe: 0.4 }, { name: 'freeze', every: 3, dur: 1 }] },
+  { key: 'Ag2S', label: 'Ag₂S', name: '황화은', need: { Ag: 2, S: 1 }, hp: 62, atk: 8, def: 4, color: '#5b5f63', fx: { plate: 0.2, guard: 0.15 }, st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.7 }] },
+  { key: 'HBr', label: 'HBr', name: '브로민화수소', need: { H: 1, Br: 1 }, hp: 38, atk: 11, def: 1, color: '#a9a6f0', st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.7 }, { name: 'healcut', every: 1, dur: 3 }] },
+  { key: 'NaBr', label: 'NaBr', name: '브로민화나트륨', need: { Na: 1, Br: 1 }, hp: 50, atk: 9, def: 3, color: '#d9d3ea', st: [{ name: 'slow', every: 1, dur: 2 }, { name: 'healcut', every: 1, dur: 3 }] },
+  { key: 'AgBr', label: 'AgBr', name: '브로민화은', need: { Ag: 1, Br: 1 }, hp: 46, atk: 9, def: 2, color: '#b58ae0', fx: { plate: 0.2 }, st: [{ name: 'defdown', every: 1, dur: 3, val: 2, cap: 10 }, { name: 'healcut', every: 1, dur: 3 }] },
+  { key: 'CoO', label: 'CoO', name: '산화코발트(II)', need: { Co: 1, O: 1 }, hp: 46, atk: 9, def: 3, color: '#6a4a50', fx: { gamma: 0.8 }, st: [{ name: 'radiate', every: 1, dur: 3, mul: 0.5 }] },
+  { key: 'CoCl2', label: 'CoCl₂', name: '염화코발트(II)', need: { Co: 1, Cl: 2 }, hp: 42, atk: 10, def: 2, color: '#6f7be0', fx: { gamma: 0.7 }, st: [{ name: 'poison', every: 1, dur: 3, mul: 0.6 }, { name: 'slow', every: 2, dur: 1 }] },
+  { key: 'CoS', label: 'CoS', name: '황화코발트(II)', need: { Co: 1, S: 1 }, hp: 44, atk: 10, def: 2, color: '#c9a227', fx: { gamma: 0.7 }, st: [{ name: 'corrode', every: 1, dur: 3, mul: 0.6 }, { name: 'defdown', every: 1, dur: 3, val: 1.5, cap: 8 }] },
 ];
 
 // 비밀 족보: 말도 안 되지만 위트 있는 '화학식'. 정확히 일치하면 화학 족보·속성 합성보다 우선
@@ -340,6 +356,13 @@ export const JOKES = [
   { key: 'FERTILIZER', label: 'FERT',    name: '비료',     need: { P: 1, N: 1, Ca: 1 },       hint: '뿌리면 새싹이 돋는 자루',               color: '#c8b27a', hp: 60, atk: 6,  def: 3, st: [], fx: { regen: 0.03, auraAtk: 0.1 }, effect: '성장 촉진: 매초 최대 체력 3% 회복 · 상하좌우 슬라임 공격 +10%' },
   { key: 'GLOWSTICK',  label: 'GLOWST',  name: '야광봉',   need: { P: 1, O: 1, ELEC: 1 },     hint: '꺾으면 밤새 빛나는 막대',               color: '#b6ff3a', hp: 50, atk: 7,  def: 2, st: [{ name: 'slow', every: 2, dur: 1 }], fx: { auraDef: 0.15, seeAll: true }, effect: '야광 신호: 상하좌우 받는 피해 −15% · 폭식 고블린에게도 공격 · 감속' },
   { key: 'COPPERCOIN', label: 'CUCOIN',  name: '구리 동전', need: { Cu: 1, C: 1, O: 1 },       hint: '짤랑, 주머니 속 갈색 동전',             color: '#c8763a', hp: 46, atk: 10, def: 2, st: [], fx: { killGold: 3 }, effect: '구리 동전: 처치 시 추가 골드 · 높은 공격' },
+  // v2.146.0 은 · 브로민 · 코발트 비밀 족보 6종
+  { key: 'MIRROR', label: 'MIRROR', name: '거울', need: { Ag: 1, Si: 1, O: 1 }, hint: '왼손을 들면 오른손을 드는 친구', color: '#a9c8e8', hp: 58, atk: 7, def: 4, st: [], fx: { thorns: 0.5, thornsRanged: 1, plate: 0.2 }, effect: '비추기: 받은 공격 50% 반사 · 궁수 저격은 100% 반사 · 은도금' },
+  { key: 'SILVERSPOON', label: '은수저', name: '은수저', need: { Ag: 2, Fe: 1 }, hint: '물고 태어나면 부럽다는 식기', color: '#c9c6d6', hp: 60, atk: 8, def: 3, st: [{ name: 'defdown', every: 1, dur: 3, val: 1.5, cap: 8 }], fx: { cleanse: true, plate: 0.3 }, effect: '독 감별: 봉인 해제 · 은도금(지속 피해 +30%) · 방어 깎기' },
+  { key: 'CAMERA', label: 'CAMERA', name: '카메라', need: { Ag: 1, Br: 1, ELEC: 1 }, hint: '필름에 순간을 담는 상자', color: '#8d8f98', hp: 48, atk: 9, def: 2, st: [{ name: 'healcut', every: 1, dur: 3 }], fx: { flash: { every: 6, range: 2, dur: 1 } }, effect: '셔터: 6초마다 주변 2칸 고블린 기절 · 재생 차단' },
+  { key: 'EXTINGUISHER', label: '소화기', name: '소화기', need: { Br: 1, C: 1, F: 1 }, hint: '안전핀을 뽑고 불을 향해', color: '#e0453a', hp: 56, atk: 9, def: 2, st: [{ name: 'healcut', every: 1, dur: 3 }, { name: 'suffocate', every: 1, dur: 2, aoe: 0.5 }], fx: { knock: 4 }, effect: '분사: 주변 피해 · 질식 · 재생 차단 · 4번에 1번 넉백 (보스 제외)' },
+  { key: 'BATTERY', label: 'BATTERY', name: '배터리', need: { Li: 1, Co: 1, O: 1 }, hint: '다 쓰면 충전해서 또 쓰는 힘', color: '#2f7bf0', hp: 44, atk: 9, def: 2, st: [{ name: 'chain', every: 1, mul: 0.5 }], fx: { auraAtk: 0.25 }, effect: '전력 공급: 상하좌우 슬라임 공격 +25% · 연쇄' },
+  { key: 'BLUEGLASS', label: '파란유리', name: '파란 유리', need: { Co: 1, Si: 1, O: 1 }, hint: '성당 창문을 물들인 바닷빛', color: '#1f8cf0', hp: 50, atk: 10, def: 3, st: [{ name: 'radiate', every: 1, dur: 3, mul: 0.6 }], fx: { gamma: 1.2 }, effect: '푸른 광선: 3번에 1번 뒤쪽 2칸까지 공격력 120% 관통' },
 ];
 
 // 속성 합성 (촉매 1개 + 서로 다른 속성 슬라임 2마리). pair 순서 무관
@@ -557,6 +580,7 @@ export const ULT_ASSIGN = {
   CAFE: 'amp', CHEF: 'amp', UNION: 'amp', OHOH: 'amp', TIPHONE: 'amp', SIPU: 'amp', PASTE: 'amp', GLOW: 'amp',
   COIN: 'bonus', ALCH: 'bonus', SISOL: 'bonus',
   COIL: 'amp', LAMP: 'amp', MATCH: 'blast', EMAGNET: 'freeze', THERMO: 'weaken', AMALGAM: 'barrier', FERTILIZER: 'rescue', GLOWSTICK: 'haste', COPPERCOIN: 'bonus',   // v2.138.0 구리 · 수은 · 인
+  MIRROR: 'barrier', SILVERSPOON: 'rescue', CAMERA: 'freeze', EXTINGUISHER: 'retreat', BATTERY: 'amp', BLUEGLASS: 'weaken',   // v2.146.0
 };
 
 // ---------- v2.83.0 입문 코스 (작은 판 3단계) ----------

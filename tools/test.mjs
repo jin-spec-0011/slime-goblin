@@ -1246,7 +1246,7 @@ for (const c of CHAPTERS) {
 // v2.39.0 신규 비밀 족보 20종: 데이터 · 그림 · 특수 효과
 {
   const NEW = ['CAFE','COIN','FISH','CHEF','ONION','SUSHI','SONIC','FOCUS','FIN','UNION','UHUH','OHOH','LILI','CLCL','SS','ONSEN','LEAK','ALCH','POWDER','PASTE'];
-  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 73종 (방벽 5종 포함) · 그림 파일 있음', JOKES.length === 73 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
+  t('신규 족보 20종 · 라듐 5종 · 티타늄 8종 · 규소 3종 · 마그네슘 3종 · 총 79종 (방벽 5종 포함) · 그림 파일 있음', JOKES.length === 79 && NEW.every(k => JOKES.some(j => j.key === k) && existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))));
   { const SI = ['Si', 'SiO2', 'SiC', 'Si3N4', 'Si_FIRE', 'Si_ELEC', 'Si_POISON', 'SIPU', 'SISOL', 'SILICONE'], HINT = ['SIPU', 'SISOL', 'SILICONE'];
     t('v2.76.0 규소 10종 그림 + 비밀 족보 3종 실루엣 그림', SI.every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url))) && HINT.every(k => existsSync(new URL(`../assets/hint/slime_${k}.png`, import.meta.url))));
     const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
@@ -1836,7 +1836,7 @@ for (const c of CHAPTERS) {
   { const s = mkG(); jk(s, 'UFO'); gob(s, 23); step(s); const sl = s.cells[0][PATH[0][1]][PATH[0][0]]; t('v2.82.0 필살기를 써도 슬라임은 남아 있음 (소모 없음)', !!sl && sl.key === 'UFO' && !ENG.ultReady(s, sl)); }
   { const keys = Object.keys(ULT_ASSIGN), cnt = {}; for (const v of Object.values(ULT_ASSIGN)) cnt[v] = (cnt[v] || 0) + 1;
     t('v2.82.1 히든 슬라임 59종 전부 필살기 배정 (누락 · 중복 · 없는 슬라임 없음)', keys.length === JOKES.length && JOKES.every(j => ULT_ASSIGN[j.key]) && new Set(keys).size === keys.length);
-    t('v2.82.1 유형별 배정 수: 후퇴4 혼란5 정지7 폭발8 구조8 가속6 방벽13 약화8 증폭10 보너스4', ['retreat:4', 'confuse:5', 'freeze:7', 'blast:8', 'rescue:8', 'haste:6', 'barrier:13', 'weaken:8', 'amp:10', 'bonus:4'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
+    t('v2.82.1 유형별 배정 수: 후퇴5 혼란5 정지8 폭발8 구조9 가속6 방벽14 약화9 증폭11 보너스4', ['retreat:5', 'confuse:5', 'freeze:8', 'blast:8', 'rescue:9', 'haste:6', 'barrier:14', 'weaken:9', 'amp:11', 'bonus:4'].every(x => cnt[x.split(':')[0]] === +x.split(':')[1])); }
   { const run = key => { const s = mkG(); const a = jk(s, key, 3), nb = jk(s, 'UFO', 2); nb.hp = nb.maxhp * 0.5; const hp0 = nb.hp, a0 = a.hp; const gb = gob(s, 3); gb.atk = 80; gb.pit = true; gb.idx = 3; step(s); return { nbGain: nb.hp - hp0, aLoss: a0 - a.hp }; };
     const oz = run('OZONE'), ctl = run('UFO');
     t('v2.96.0 오존수 세정: 받는 피해 일부가 주변 슬라임 치유로 변환 (자신은 피해 감소 · 이웃은 회복)', oz.nbGain > ctl.nbGain && oz.aLoss < ctl.aLoss); }
@@ -2183,6 +2183,17 @@ for (const c of CHAPTERS) {
   const cn = conduct => { const s = mk(); put(s, 3, { key: 'ELEC', status: [{ name: 'chain', every: 1, mul: 1 }], fx: {} }); if (conduct) put(s, 4, { key: 'Cu', status: [], fx: { conduct } }); const g = gob(s, 3, 'normal', 1e6); step(s); return g.maxhp - g.hp; };
   t('구리: 이웃 구리가 있으면 연쇄 피해 증가', cn(0.5) > cn(0));
   t('신규 원소 3종이 덱 후보에 있음', ['Cu', 'Hg', 'P'].every(k => META.DECK_POOL.includes(k)));
+  // v2.146.0 은 · 브로민 · 코발트
+  const pl = (n, name = 'burn') => { const s = mk(); put(s, 3, { key: 'FIRE', status: [{ name, every: 1, dur: 3, mul: 0.7, pct: 0.01 }], fx: {} }); [2, 4].slice(0, n).forEach(i => put(s, i, { key: 'Ag', status: [], fx: { plate: 0.15 } })); const g = gob(s, 3, 'normal', 1e6); step(s); return g.st[name]; };
+  t('은도금: 이웃 은이 있으면 지속 +1초 · 지속 피해 +15%', pl(1).t === pl(0).t + CFG.PLATE_DUR && Math.abs(pl(1).v / pl(0).v - 1.15) < 1e-9);
+  t('은도금: 은이 2마리여도 중첩되지 않음', pl(2).t === pl(1).t && pl(2).v === pl(1).v);
+  t('은도금: 기절 시간은 늘리지 않음', pl(1, 'stun').t === pl(0, 'stun').t);
+  const hc = on => { const s = mk(); const g = gob(s, 3, 'shaman', 1000); g.hp = 500; g.heal = 0.1; g.pit = false; if (on) g.st.healcut = { t: 9, v: 0, fresh: false }; for (let k = 0; k < 2; k++) step(s); return g.hp - 500; };
+  t('재생 차단: 고블린 회복량 절반', hc(false) > 0 && Math.abs(hc(true) / hc(false) - 0.5) < 1e-9);
+  const gm = fx => { const s = mk(); put(s, 8, { key: 'Co', status: [], fx }); gob(s, 8, 'normal', 1e6); const o = [7, 6, 5, 9].map(i => { const g = gob(s, i, 'normal', 1e6); g.pit = false; g.hold = 99; return g; }); let first = 0; for (let k = 1; k <= 3; k++) { step(s); if (!first && s.goblins.some(g => o.includes(g) && g.hp < g.maxhp)) first = k; } return { first, hit: o.map(g => g.hp < g.maxhp) }; };
+  { const a = gm({ gamma: 0.6 }), b = gm({}); t('감마 관통: 3번째 공격에 처음 발동 · 없으면 뒤쪽 피해 없음', a.first === 3 && a.hit.some(Boolean) && !b.hit.some(Boolean)); }
+  { const s = mk(); put(s, 3, { key: 'P', attrs: ['poison'], status: [{ name: 'burn', every: 1, dur: 3, mul: 0.7 }], fx: { ignite: 1 } }); const g = gob(s, 3, 'normal', 1e6); g.weak = ['poison']; g.resist = []; step(s); t('인 발화: 약점 고블린에게도 적용 (v2.146.0 수정)', g.st.burn.ign === true); }
+  t('v2.146.0 신규 18종 그림 · 캐시 등록', ['Ag', 'Br', 'Co', 'AgCl', 'AgI', 'Ag2S', 'HBr', 'NaBr', 'AgBr', 'CoO', 'CoCl2', 'CoS', 'MIRROR', 'SILVERSPOON', 'CAMERA', 'EXTINGUISHER', 'BATTERY', 'BLUEGLASS'].every(k => existsSync(new URL(`../assets/slime_${k}.png`, import.meta.url)) && readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'./assets/slime_${k}.png'`)));
 }
 { // v2.139.0 즐겨찾기 부족 개수 계산
   const s = createGame(); const c0 = ENG.fieldCounts(s);
