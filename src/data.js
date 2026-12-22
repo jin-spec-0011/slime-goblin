@@ -554,6 +554,7 @@ export const ULT_CFG = {
   weakenSec: 4, weakenMul: 1.3,   // 약화: 고블린이 받는 피해 배율 · 시간
   ampSec: 3, ampMul: 2,  // 증폭: 본인의 오라 효과 배율 · 시간
   goldSec: 3, goldMul: 2, // 보너스: 처치 골드 배율 · 시간
+  dopeEvery: 5,          // v2.150.0 도핑 중 일제 발동 간격 (초) · 도핑 20초 = 4번
 };
 // 유형: cond = 발동 조건 설명, text = 배너 문구
 export const ULT_TYPES = {

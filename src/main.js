@@ -2,7 +2,7 @@
 import { MISSIONS, HOW, statValue, missionLv, recordBoxes, isSecretHidden, mergeCombat, recordWin, recordTry, checkTitleMissions, sanitizeSt } from './titlemissions.js';
 import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
-import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
+import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
   loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.149.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.150.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1478,7 +1478,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
 
 // ---------- 홈 · 챕터 · 무한의 탑 · 계정 ----------
 // v2.45.1 레시피가 없는 히든 슬라임은 원래 그림 대신 대체 그림(assets/hint)으로 표시
-const ultTxt = (cat, key) => { const T = cat === 'joke' ? ULT_TYPES[ULT_ASSIGN[key]] : null; return T ? `<div class="e ult">⚡ 필살기 · ${escHtml(T.name)}: ${escHtml(T.text)} <small>(조건: ${escHtml(T.cond)} · 한 판 1회)</small></div>` : ''; };   // v2.82.0
+const ultTxt = (cat, key) => { const T = cat === 'joke' ? ULT_TYPES[ULT_ASSIGN[key]] : null; return T ? `<div class="e ult">⚡ 필살기 · ${escHtml(T.name)}: ${escHtml(T.text)} <small>(조건: ${escHtml(T.cond)} · 한 판 1회${ULT_ASSIGN[key] === 'haste' ? '' : ` · 탑 도핑 중에는 메가도 함께 ${ULT_CFG.dopeEvery}초마다`})</small></div>` : ''; };   // v2.82.0
 const hintArt = k => `assets/hint/slime_${k}.png`;
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let ACC = loadAccount(STORE);                       // 로그인 정보 (없으면 게스트)
@@ -2383,7 +2383,7 @@ function ultFx(f, now) {
   const fancy = fxFancy(), lite = ui.auto || ui.speed >= 3;
   let el = $('ultBanner');
   if (!el) { el = document.createElement('div'); el.id = 'ultBanner'; el.className = 'ultbanner'; el.setAttribute('role', 'status'); $('app').appendChild(el); }
-  el.innerHTML = `${T.icon} <b>${escHtml(f.name)}</b> 필살기 · ${escHtml(T.name)}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  el.innerHTML = f.vol ? `⚡ <b>도핑 필살기</b> ${f.vol.map(t => `${ULT_TYPES[t].icon}${escHtml(ULT_TYPES[t].name)}`).join(' ')}` : `${T.icon} <b>${escHtml(f.name)}</b> 필살기 · ${escHtml(T.name)}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(ui.ultTimer); ui.ultTimer = setTimeout(() => el.classList.remove('show'), 1200);
   if (ui.mfx.length >= MFX_MAX) ui.mfx.shift();
   ui.mfx.push({ k: 'ult', x: f.x, y: f.y, t: f.t, col: '#ffd34d', fancy: fancy && !lite, t0: now, seed: Math.random() * 6 });
@@ -2471,7 +2471,7 @@ function collectFx() {
     if (f.k === 'merge') { sfx('merge', f.lv); mergeFx(f, now); }
     if (f.k === 'combo') { sfx('combo'); mergeFx(f, now); }
     if (f.k === 'mega') { sfx('mega'); mergeFx(f, now); if (ui.g.intro && ui.g.ch.goal[0][0] === 'mega' && (ui.g.ip?.mega || 0) < ui.g.ch.goal[0][1]) { ui.msg = `🌀 메가로 변신! 하나 더 만들어 볼까요? (${ui.g.ip?.mega || 0}/${ui.g.ch.goal[0][1]})`; ui.msgAt = now; } }
-    if (f.k === 'ult') { sfx('ult'); ultFx(f, now); }
+    if (f.k === 'ult') { if (!f.vol || f.vol[0] === f.t) sfx('ult'); ultFx(f, now); }
     if (f.k === 'bounty') sfx('bounty');
     if (f.k === 'round') sfx('round');
     if (f.k === 'event') { bossBanner('event', f.e); sfx('boss'); }

@@ -2226,6 +2226,22 @@ for (const c of CHAPTERS) {
   { const s = mk(); ENG.useDope(s); s.phase = 'prep'; s.prepLeft = 5; step(s); t('도핑: 준비 시간에는 줄지 않음 · 저장 후 이어하기 유지', s.dopeT === 20 && ENG.restoreGame(ENG.serializeGame(s)).dopeT === 20); }
   { const s = mk(); s.catalysts = 500; for (let k = 0; k < 30; k++) { ENG.autoPlay(s); step(s); } t('도핑: 자동 모드는 쓰지 않음', !s.dopeN); }
 }
+{ // v2.150.0 도핑 중 필살기 일제 발동
+  const mk = (o = { tower: 1 }) => { const s = createGame(43, { chapter: 5, autoField: false, ...o }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.goblins = []; s.spawnList = ['normal']; s.phase = 'run'; s.catalysts = 40; s.debuff = null; s.ult = { cnt: 2, used: {}, t: {} }; return s; };
+  const base = key => ({ key, label: 'X', name: key, hp: 1e6, maxhp: 1e6, atk: 0, def: 0, attrs: [], els: [], cd: 0, sealed: 0, status: [], fx: {}, lv: 5 });
+  const jk = (s, key, i, id = 800 + i) => { const [x, y] = PATH[i]; return (s.cells[0][y][x] = { ...base(key), id, kind: 'joke' }); };
+  const mg = (s, key) => { const m = { ...base(key + 'M'), id: 700, kind: 'mega', combo: true, artKey: key, zx: 0, zy: 0 }; s.megas.push(m); return m; };
+  const gob = (s, i) => { const g = ENG.__makeGoblinForTest(s, 'normal'); Object.assign(g, { maxhp: 1e6, hp: 1e6, atk: 0, def: 0, idx: i, pit: true, weak: [], resist: [], evade: 0, speed: 0 }); s.goblins.push(g); return g; };
+  const run = (s, n) => { const at = []; for (let k = 0; k < n; k++) { step(s); for (const f of s.fx) if (f.k === 'ult' && f.vol) at.push([k, f.t]); } return at; };
+  { const s = mk(); jk(s, 'BARB', 6); gob(s, 6); ENG.useDope(s); const a = run(s, 25); t('도핑 필살기: 5초마다 4번 · 층당 2회를 다 쓴 뒤에도 나가고 횟수를 쓰지 않음', a.map(e => e[0]).join() === '0,5,10,15' && s.ult.cnt === 2); }
+  { const s = mk(); jk(s, 'BARB', 6); gob(s, 6); t('도핑 필살기: 도핑하지 않으면 없음', run(s, 10).length === 0); }
+  { const s = mk(); jk(s, 'BARB', 6); jk(s, 'CONC', 7); jk(s, 'SOS', 8); gob(s, 6); ENG.useDope(s); t('도핑 필살기: 같은 유형은 한 번에 하나만', run(s, 1).map(e => e[1]).sort().join() === 'barrier,rescue'); }
+  { const s = mk(); jk(s, 'CON', 6); jk(s, 'SONIC', 7); for (let k = 0; k < 4; k++) gob(s, 6); ENG.useDope(s); t('도핑 필살기: 발동 조건은 그대로 (폭발은 5마리 이상) · 가속은 나가지 않음', run(s, 1).length === 0); }
+  { const s = mk(); mg(s, 'BARB'); gob(s, 23); ENG.useDope(s); t('도핑 필살기: 비밀 슬라임 메가도 발동', run(s, 1).map(e => e[1]).join() === 'barrier'); }
+  { const s = mk(); s.ult.cnt = 0; mg(s, 'BARB'); gob(s, 23); let n = 0; for (let k = 0; k < 30; k++) { step(s); n += s.fx.filter(f => f.k === 'ult').length; } t('메가 필살기: 도핑이 아닐 때는 쓰지 않음', n === 0); }
+  { const s = mk(), b = jk(s, 'BARB', 6); b.sealed = 99; gob(s, 6); ENG.useDope(s); t('도핑 필살기: 봉인된 슬라임은 쓰지 않음', run(s, 1).length === 0); }
+  { const s = mk(); jk(s, 'BARB', 6); jk(s, 'SOS', 8); gob(s, 6); ENG.useDope(s); const n = s.log.filter(l => /필살기/.test(l)).length; run(s, 1); t('도핑 필살기: 알림은 한 줄로 묶음', s.log.filter(l => l.startsWith('⚡ 도핑 필살기')).length === 1 && s.log.filter(l => /필살기/.test(l)).length === n + 1); }
+}
 { // v2.139.0 즐겨찾기 부족 개수 계산
   const s = createGame(); const c0 = ENG.fieldCounts(s);
   t('fieldCounts: 개수 합이 필드 슬라임 수 이하', Object.values(c0).reduce((a, b) => a + b, 0) <= ENG.slimeCount(s));

@@ -469,9 +469,10 @@ function bonus(s, sl, col, x, y) {
     if (o.fx?.auraJoke && sl.kind === 'joke') atk *= 1 + o.fx.auraJoke * k;
   }
   for (const m of megasNear(s, x, y)) {   // v2.66.0 메가 오라: 구역 안 + 테두리 1칸 슬라임
-    if (m.fx.auraAtk) atk *= 1 + m.fx.auraAtk;
-    if (m.fx.auraDef) take *= 1 - m.fx.auraDef;
-    if (m.fx.auraJoke && sl.kind === 'joke') atk *= 1 + m.fx.auraJoke;
+    const k = m.ampT > 0 ? ULT_CFG.ampMul : 1;
+    if (m.fx.auraAtk) atk *= 1 + m.fx.auraAtk * k;
+    if (m.fx.auraDef) take *= 1 - Math.min(0.9, m.fx.auraDef * k);
+    if (m.fx.auraJoke && sl.kind === 'joke') atk *= 1 + m.fx.auraJoke * k;
   }
   const sk = sl.ampT > 0 ? ULT_CFG.ampMul : 1;
   if (sl.fx?.auraJoke && nb.some(o => o.kind === 'joke')) atk *= 1 + sl.fx.auraJoke * sk;
@@ -1557,7 +1558,7 @@ function megaSupport(s) {
 
 // ---------- v2.82.0 히든 슬라임 필살기 ----------
 // 조건이 맞으면 매초 ULT_CFG.chance 확률로 자동 발동 (시드 난수 s.rng 사용 → 저장 · 시뮬레이션 재현). 레이드에서는 쓰지 않는다.
-export const ultOf = sl => (sl && sl.kind === 'joke' ? ULT_ASSIGN[sl.key] || null : null);
+export const ultOf = sl => (sl && sl.kind === 'joke' ? ULT_ASSIGN[sl.key] || null : sl && sl.kind === 'mega' && sl.combo ? ULT_ASSIGN[sl.artKey] || null : null);   // v2.150.0 비밀 슬라임 메가는 도핑 일제 발동에서만 쓴다
 export function ultReady(s, sl) { const u = s.ult; return !!(u && ultOf(sl) && !u.used[sl.id] && u.cnt < ULT_CFG.perRun && !s.raid); }
 const nearBase = (g, n) => PATH.length - 1 - g.idx <= n;
 function crowdAt(s, live, g) { return live.filter(o => Math.abs(o.idx - g.idx) <= ULT_CFG.blastRange); }
@@ -1580,7 +1581,7 @@ function ultCond(s, type, live) {
     default: return false;
   }
 }
-function fireUlt(s, sl, type, live, x, y) {
+function fireUlt(s, sl, type, live, x, y, vol = null) {   // vol = 도핑 일제 발동 묶음 (알림은 한 줄로 모음)
   const C = ULT_CFG, u = s.ult, targets = [];
   if (type === 'retreat') {
     const t = live.filter(g => !isBossGob(s, g)).sort((a, b) => b.idx - a.idx).slice(0, C.retreatN);
@@ -1601,8 +1602,28 @@ function fireUlt(s, sl, type, live, x, y) {
   else if (type === 'amp') sl.ampT = C.ampSec;
   else if (type === 'bonus') u.t.gold = C.goldSec;
   const T = ULT_TYPES[type];
-  s.fx.push({ k: 'ult', t: type, key: sl.key, name: sl.name, x, y, idx: targets });
-  say(s, `${T.icon} ${sl.name} 필살기 · ${T.name}: ${T.text}`);
+  s.fx.push({ k: 'ult', t: type, key: sl.key, name: sl.name, x, y, idx: targets, vol });
+  if (vol) vol.push(type); else say(s, `${T.icon} ${sl.name} 필살기 · ${T.name}: ${T.text}`);
+}
+// 필살기를 쓸 수 있는 슬라임 · 메가와 그 위치 (메가는 구역 가운데 칸)
+function ultSources(s) {
+  const out = [];
+  for (const m of s.megas) if (ultOf(m)) out.push({ sl: m, x: m.zx + 1, y: m.zy + 1 });
+  for (let z = 0; z < CFG.D; z++) for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (ultOf(s.cells[z][y][x])) out.push({ sl: s.cells[z][y][x], x, y });
+  return out;
+}
+// v2.150.0 도핑 중 dopeEvery초마다 일제 발동: 확률 · 층당 횟수 제한 없이, 유형별로 하나씩, 발동 조건은 그대로
+// (가속은 도핑의 공격 3배에 가려 효과가 없으므로 건너뛴다)
+function dopeVolley(s) {
+  if (!s.dopeOn || (CFG.DOPE_SEC - 1 - s.dopeT) % ULT_CFG.dopeEvery !== 0) return;
+  const vol = [];
+  for (const { sl, x, y } of ultSources(s)) {
+    const type = ultOf(sl), live = s.goblins.filter(g => !g.dead);
+    if (!live.length) break;
+    if (type === 'haste' || vol.includes(type) || !(sl.hp > 0) || sl.sealed > 0 || !ultCond(s, type, live)) continue;
+    fireUlt(s, sl, type, live, x, y, vol);
+  }
+  if (vol.length) say(s, `⚡ 도핑 필살기: ${vol.map(t => `${ULT_TYPES[t].icon}${ULT_TYPES[t].name}`).join(' ')}`);
 }
 function ultTick(s) {
   const u = s.ult || (s.ult = { cnt: 0, used: {}, t: {} });
@@ -1613,9 +1634,9 @@ function ultTick(s) {
   }
   if (s.phase !== 'run' || u.cnt >= ULT_CFG.perRun) return;
   const live = s.goblins.filter(g => !g.dead); if (!live.length) return;
-  for (let z = 0; z < CFG.D; z++) for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
-    const sl = s.cells[z][y][x], type = ultOf(sl);
-    if (!type || u.cnt >= ULT_CFG.perRun || u.used[sl.id] || !(sl.hp > 0) || sl.sealed > 0) continue;
+  for (const { sl, x, y } of ultSources(s)) {
+    const type = ultOf(sl);
+    if (sl.kind === 'mega' || u.cnt >= ULT_CFG.perRun || u.used[sl.id] || !(sl.hp > 0) || sl.sealed > 0) continue;
     if (!ultCond(s, type, live.filter(g => !g.dead)) || s.rng() >= ULT_CFG.chance) continue;
     u.used[sl.id] = 1; u.cnt++;
     fireUlt(s, sl, type, live.filter(g => !g.dead), x, y);
@@ -1632,12 +1653,12 @@ export function dopeCheck(s) {
 export function useDope(s) {
   const c = dopeCheck(s); if (!c.ok) return c;
   s.catalysts -= CFG.DOPE_COST; s.dopeT = CFG.DOPE_SEC; s.dopeN = (s.dopeN || 0) + 1;
-  const m = `⚡ 도핑! ${CFG.DOPE_SEC}초간 공격 횟수 ×${CFG.DOPE_HITS} · 상대하는 고블린 ×${CFG.DOPE_PIT}`; say(s, m);
+  const m = `⚡ 도핑! 공격 ×${CFG.DOPE_HITS} · 상대 고블린 ×${CFG.DOPE_PIT}${ultSources(s).some(o => ultOf(o.sl) !== 'haste') ? ` · 필살기 ${ULT_CFG.dopeEvery}초마다` : ''}`; say(s, m);
   return ok(m);
 }
 function ultDecay(s) {
   const t = s.ult?.t; if (t) for (const k of Object.keys(t)) if (t[k] > 0) t[k]--;
-  for (const sl of s.cells.flat(2)) if (sl && sl.ampT > 0) sl.ampT--;
+  for (const sl of [...s.cells.flat(2), ...s.megas]) if (sl && sl.ampT > 0) sl.ampT--;
 }
 
 // ---------- 틱 ----------
@@ -1668,7 +1689,7 @@ export function step(s) {
     if (s.tank && g.type === s.raid) { g.idx = PATH.findIndex(p => p[0] === CFG.RAID_TANK_ZX + 1 && p[1] === CFG.RAID_TANK_ZY + 1); g.pit = true; g.hp = g.maxhp = CFG.RAID_TANK_HP; g.fatigue = 0; g.atk *= s.raidHp || 1; }   // 전장 중앙에 고정
     s.goblins.push(g);
   }
-  if (s.raid) raidPattern(s); else ultTick(s);   // v2.82.0 히든 슬라임 필살기
+  if (s.raid) raidPattern(s); else { ultTick(s); dopeVolley(s); }   // v2.82.0 히든 슬라임 필살기
   // 지속 피해
   for (const g of s.goblins) {
     if (g.dead) continue;
