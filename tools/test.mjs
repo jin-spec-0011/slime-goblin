@@ -2281,20 +2281,20 @@ for (const c of CHAPTERS) {
 { // v2.154.0 🫧 각성 (탑 지급 레벨)
   const M = META, mk = n => { const p = M.newProfile(); p.stones = n; return p; };
   const near = (x, y) => Math.abs(x - y) < 1e-9;
-  t('각성: 1회 20개 · 2% · 최대 2.5% · 최고 Lv5', M.GEN_UP.cost === 20 && M.GEN_UP.rate === 0.02 && M.GEN_UP.rateMax === 0.025 && M.GEN_UP.max === 5);
-  t('각성: 첫 시도 경계값 (0.02 실패 · 0.0199 성공)', !M.buyGen(mk(20), 1, () => 0.02).success && M.buyGen(mk(20), 1, () => 0.0199).success);
+  t('각성: 1회 20개 · 1% · 최대 2.5% · 최고 Lv5', M.GEN_UP.cost === 20 && M.GEN_UP.rate === 0.01 && M.GEN_UP.rateMax === 0.025 && M.GEN_UP.max === 5);
+  t('각성: 첫 시도 경계값 (0.01 실패 · 0.0099 성공)', !M.buyGen(mk(20), 1, () => 0.01).success && M.buyGen(mk(20), 1, () => 0.0099).success);
   { const p = mk(1000), r = M.buyGen(p, 10, () => 0.9), b = M.modsOf(p);   // v2.159.0 보유 돌 = 보너스 기준
     t('각성 실패: 10회에 보유 돌 200개 감소 · 누적은 유지 · 레벨 유지', r.ok && !r.success && r.cost === 200 && M.stonesLeft(p) === 800 && p.stones === 1000 && M.genLv(p) === 1 && p.genTry === 10 && p.genMiss === 10);
     t('각성 실패: 보너스는 보유 돌 800개분', near(b.stoneAtk, 41) && near(b.hp, 1 + META.STONE_HP.v * 800) && near(b.goldMul, 81)); }
   { const p = mk(1000); M.buyGen(p, 1, () => 0); t('각성 성공: 보유 돌과 보너스도 20개분 감소', M.genLv(p) === 2 && M.stonesLeft(p) === 980 && near(M.modsOf(p).stoneAtk, 50) && p.genMiss === 0); }
   { const p = mk(39); M.buyGen(p, 10, () => 0.9); t('각성: 돌이 부족하면 거절하고 쓰지 않음', p.stoneSpent === 20 && !M.buyGen(p, 1, () => 0).ok && p.stoneSpent === 20 && M.genLv(p) === 1); }
-  { const p = mk(1000); let k = 0; const r = M.buyGen(p, 10, () => (++k === 3 ? 0.0199 : 0.9)); t('각성 연속: 성공하면 멈추고 남은 돌은 쓰지 않음', r.success && r.tries === 3 && M.genLv(p) === 2 && M.stonesLeft(p) === 940 && p.genTry === 0 && M.modsOf(p).genLv === 2); }
+  { const p = mk(1000); let k = 0; const r = M.buyGen(p, 10, () => (++k === 3 ? 0.0119 : 0.9)); t('각성 연속: 성공하면 멈추고 남은 돌은 쓰지 않음', r.success && r.tries === 3 && M.genLv(p) === 2 && M.stonesLeft(p) === 940 && p.genTry === 0 && M.modsOf(p).genLv === 2); }
   { const p = mk(99999);
-    t('각성 확률: 2%에서 시작 · 실패마다 +0.1%p', near(M.genRate(p), 0.02) && (M.buyGen(p, 4, () => 0.9), near(M.genRate(p), 0.024)));
-    M.buyGen(p, 1, () => 0.9); const r5 = M.genRate(p); M.buyGen(p, 200, () => 0.9); t('각성 확률: 5회 실패부터 최대 2.5%', near(r5, 0.025) && M.genRate(p) === 0.025);
-    M.buyGen(p, 1, () => 0.0249); t('각성 확률: 오른 확률로 성공하고 2%로 돌아감', M.genLv(p) === 2 && near(M.genRate(p), 0.02)); }
-  { const p = mk(1000), r = M.buyGen(p, 10, () => 0.0245); t('각성 연속: 회차마다 오른 확률 적용 (0.0245는 6번째 2.5%에서 성공)', r.success && r.tries === 6); }
-  { const p = mk(1000); let m = 1; for (let i = 0; i < 10; i++) m *= 1 - Math.min(0.025, 0.02 + 0.001 * i); t('각성 연속: 표시 확률은 회차별 확률로 계산', Math.abs(M.genChance(p, 10) - (1 - m)) < 1e-12); }
+    t('각성 확률: 1%에서 시작 · 실패마다 +0.1%p', near(M.genRate(p), 0.01) && (M.buyGen(p, 14, () => 0.9), near(M.genRate(p), 0.024)));
+    M.buyGen(p, 1, () => 0.9); const r15 = M.genRate(p); M.buyGen(p, 200, () => 0.9); t('각성 확률: 15회 실패부터 최대 2.5%', near(r15, 0.025) && M.genRate(p) === 0.025);
+    M.buyGen(p, 1, () => 0.0249); t('각성 확률: 오른 확률로 성공하고 1%로 돌아감', M.genLv(p) === 2 && near(M.genRate(p), 0.01)); }
+  { const p = mk(1000), r = M.buyGen(p, 10, () => 0.0145); t('각성 연속: 회차마다 오른 확률 적용 (0.0145는 6번째 1.5%에서 성공)', r.success && r.tries === 6); }
+  { const p = mk(1000); let m = 1; for (let i = 0; i < 10; i++) m *= 1 - Math.min(0.025, 0.01 + 0.001 * i); t('각성 연속: 표시 확률은 회차별 확률로 계산', Math.abs(M.genChance(p, 10) - (1 - m)) < 1e-12); }
   { const old = { stones: 5000, stoneSpent: 3000, genMiss: 10, genTry: 9, genLv: 2 }, p = M.sanitizeGen({ ...old }), once = JSON.stringify(p); M.sanitizeGen(p);   // 예전 보너스 = 5000 - 10 × 20
     t('각성 이전: 차액 환급 · 예전 보너스(4,800개분)와 레벨 유지 · 여러 번 불러와도 같음', M.stonesLeft(p) === 4800 && p.stoneSpent === 200 && p.genLv === 2 && p.genTry === 9 && JSON.stringify(p) === once); }
   { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 1000, genTry: 10, genFail: 10 }); t('각성 이전: v2.158.0 전의 실패는 전부 환급', M.stonesLeft(p) === 1000 && !('genFail' in p)); }

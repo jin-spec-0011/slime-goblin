@@ -600,8 +600,8 @@ export function modsOf(p) {
 //   v2.159.0 보유 돌 = p.stones - p.stoneSpent. 성공 · 실패 모두 1회에 cost(20)개가 줄고, 보너스(공격 · 체력 · 골드)는 보유 돌 기준 하나로 계산한다. p.stones(누적)는 랭킹용으로 유지
 //   p.genMiss = 실패 횟수 기록 · p.genV = 2: 새 규칙으로 옮긴 저장 (예전 1회 100개 → 실패 1회 20개로 환산해 차액 환급, 보너스는 그대로)
 //   (v2.156.0의 0.5% 누적 감소 p.genFail은 폐지: 불러올 때 지워서 그동안 줄어든 보너스를 모두 되돌린다)
-export const GEN_UP = { cost: 20, rate: 0.02, max: 5, bulk: 10, step: 0.001, rateMax: 0.025 };
-// v2.157.0 확률 보상: 이번 레벨에서 실패한 횟수(genTry)마다 +step(0.1%p), 최대 rateMax(2.5%). 성공하면 genTry가 0이 되어 처음 확률로 돌아간다
+export const GEN_UP = { cost: 20, rate: 0.01, max: 5, bulk: 10, step: 0.001, rateMax: 0.025 };
+// v2.157.0 확률 보상: 이번 레벨에서 실패한 횟수(genTry)마다 +step(0.1%p), v2.160.0 시작 1% → 최대 rateMax(2.5%, 15회 실패부터). 성공하면 genTry가 0이 되어 처음 확률로 돌아간다
 export const genRate = (p, more = 0) => Math.min(GEN_UP.rateMax, GEN_UP.rate + GEN_UP.step * (Math.max(0, p.genTry | 0) + more));
 export const genChance = (p, n) => { let miss = 1; for (let i = 0; i < n; i++) miss *= 1 - genRate(p, i); return 1 - miss; };   // n회 안에 성공할 확률
 export const stonesLeft = p => Math.max(0, (p.stones || 0) - (p.stoneSpent | 0));   // 보유 돌: 화면 표시 · 각성 비용 · 보너스 계산에 모두 쓴다
