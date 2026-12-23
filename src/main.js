@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.162.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.162.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1070,7 +1070,7 @@ function showModal(title, html, opts = {}) {
 // v2.73.4 강화된 효과 접기 상태 (기기별 기억)
 const mtOpen = () => { try { return localStorage.getItem('esd-mtfold') !== '0'; } catch { return true; } };
 function showUpgrades(tab = 'up', after = null) {
-  const tabs = `<div class="tabs">${[['up', '⬆ 강화'], ['res', '💎 연구'], ['pre', '🔮 환생'], ...(genOpen() ? [['gen', '🫧 각성']] : [])].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['up', '⬆ 강화'], ['res', '💎 연구'], ['pre', '🔮 환생'], ['gen', '🫧 각성']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'up') {
     body = `<p style="color:var(--sub)">💰 ${fmt(PROF.gold)} 보유 · 강화는 진행 중인 게임에도 바로 적용됩니다.</p>` + Object.entries(UPGRADES).map(([k, u]) => {
@@ -1126,12 +1126,12 @@ function showUpgrades(tab = 'up', after = null) {
           <button class="btn ${PROF.crystals < cost ? 'cant' : ''}" data-res="${a}">💎 ${cost}</button></div>`;
       }).join('');
   } else if (tab === 'gen') {   // v2.154.0 🔮 지급 레벨 각성
-    const lv = genLv(PROF), left = stonesLeft(PROF), max = lv >= GEN_UP.max, n = Math.min(GEN_UP.bulk, Math.floor(left / GEN_UP.cost)), pct = genPct(genRate(PROF)), next = genPct(genRate(PROF, 1)), topRate = genRate(PROF) >= GEN_UP.rateMax;
+    const lv = genLv(PROF), left = stonesLeft(PROF), max = lv >= GEN_UP.max, n = Math.min(GEN_UP.bulk, Math.floor(left / GEN_UP.cost)), pct = genPct(genRate(PROF)), next = genPct(genRate(PROF, 1)), topRate = genRate(PROF) >= GEN_UP.rateMax, off = genOpen() ? '' : 'disabled';   // v2.162.1 보류 중: 화면은 그대로, 버튼만 비활성화
     const steps = Array.from({ length: GEN_UP.max }, (_, i) => `<span class="${i + 1 < lv ? 'done' : i + 1 === lv ? 'on' : ''}">Lv${i + 1}</span>`).join('<i>›</i>');
-    body = `<p>무한의 탑에서 <b>새로 나오는 슬라임의 시작 레벨</b>을 올립니다.</p>
+    body = `${off ? '<p class="genhold">🔒 <b>각성 준비 중</b><small>규칙을 다듬는 동안 사용할 수 없습니다. 쓴 돌은 모두 돌려 드렸습니다.</small></p>' : ''}<p>무한의 탑에서 <b>새로 나오는 슬라임의 시작 레벨</b>을 올립니다.</p>
       <div class="gensteps">${steps}</div>
       <div class="genbox"><div><small>보유 돌</small><b>🔮 ${left.toLocaleString()}</b></div><div><small>성공 확률</small><b>${max ? '-' : `${pct}%`}</b></div><div><small>이번 레벨 시도</small><b>${(PROF.genTry | 0).toLocaleString()}회</b></div></div>
-      ${max ? '<p class="genok">✨ 최고 지급 레벨입니다.</p>' : `<div class="genbtns"><button class="btn ${left >= GEN_UP.cost ? '' : 'cant'}" data-gen="1">1회 각성<small>🔮 ${GEN_UP.cost}</small></button><button class="btn ${n >= 2 ? '' : 'cant'}" data-gen="${GEN_UP.bulk}">${n >= 2 ? n : GEN_UP.bulk}회 연속<small>🔮 최대 ${((n >= 2 ? n : GEN_UP.bulk) * GEN_UP.cost).toLocaleString()}</small></button></div>
+      ${max ? '<p class="genok">✨ 최고 지급 레벨입니다.</p>' : `<div class="genbtns"><button class="btn ${left >= GEN_UP.cost ? '' : 'cant'}" data-gen="1" ${off}>1회 각성<small>🔮 ${GEN_UP.cost}</small></button><button class="btn ${n >= 2 ? '' : 'cant'}" data-gen="${GEN_UP.bulk}" ${off}>${n >= 2 ? n : GEN_UP.bulk}회 연속<small>🔮 최대 ${((n >= 2 ? n : GEN_UP.bulk) * GEN_UP.cost).toLocaleString()}</small></button></div>
       <p class="gennote">⚠ 성공해도 실패해도 1회마다 보유 돌 <b>${GEN_UP.cost}개</b>가 사라지고, 그만큼 현자의 돌 보너스도 줄어듭니다.<br><b>${stoneDown(GEN_UP.cost)}</b></p>
       <p class="gennote">📈 실패할 때마다 성공 확률이 <b>+${genPct(GEN_UP.step)}%p</b> 오릅니다. ${topRate ? `(지금 최대 ${genPct(GEN_UP.rateMax)}%)` : `(다음 실패 시 ${next}% · 최대 ${genPct(GEN_UP.rateMax)}%)`} 성공하면 ${genPct(GEN_UP.rate)}%로 돌아가며, 확정 보장은 없습니다.</p>`}
       ${(PROF.stoneSpent | 0) ? `<p class="genloss">지금까지 각성에 쓴 돌 <b>${PROF.stoneSpent.toLocaleString()}개</b> · 실패 ${(PROF.genMiss | 0).toLocaleString()}회</p>` : ''}
@@ -1253,7 +1253,7 @@ function showDeck(opts = {}) {
   const canSp = k => RECIPES.some(r => r.key === k) || playRecipes().includes(k);
   const sp = (opts.sp || spDeckOf(PROF, canSp)).filter(canSp);
   const spHtml = () => {
-    if (!genOpen()) return '';   // v2.162.0 각성 보류
+    if (!genOpen()) return `<div class="spbox lock"><b>🔒 각성 칸 ${SP_SLOTS}개</b><small>각성 준비 중에는 사용할 수 없습니다.</small></div>`;   // v2.162.1 각성 보류
     if (!spOpen(PROF)) return `<div class="spbox lock"><b>🔒 각성 칸 ${SP_SLOTS}개</b><small>각성 Lv5가 되면 비밀 · 화학 슬라임을 덱에 넣을 수 있습니다. (지금 Lv${genLv(PROF)})</small></div>`;
     const cell = i => { const v = sp[i] && spInfo(sp[i]); return v ? `<div class="spcell on"><button type="button" class="spmain" data-sp="${i}"><img src="assets/slime_${escHtml(v.key)}.png" alt="" data-hide-on-error><span><b>${escHtml(v.name)}</b><small>${v.kindName} · ⚔${v.atk} ❤${v.hp}</small></span></button><button type="button" class="spx" data-spx="${i}" aria-label="빼기">✕</button></div>`
       : `<button type="button" class="spcell" data-sp="${i}"><span class="plus">＋</span><small>비밀 · 화학 선택</small></button>`; };

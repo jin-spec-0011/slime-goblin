@@ -1104,3 +1104,4 @@ button.stat.dope.on .gauge i { background: #ff8a2e; }
 .spmain { display: flex; align-items: center; gap: 6px; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 0 24px 0 0; min-width: 0; min-height: 48px; }
 .spmain img { width: 42px; height: 42px; object-fit: contain; image-rendering: pixelated; flex: none; } .spmain span { min-width: 0; } .spmain b { display: block; font-size: 13px; line-height: 1.2; }
 .spx { position: absolute; top: 0; right: 0; width: 32px; height: 32px; background: none; border: 0; color: var(--sub); font-size: 14px; }
+.genhold { background: #3a3036; border: 2px dashed var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 8px; } .genhold small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; }
