@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.152.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.153.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -791,7 +791,9 @@ function renderDope(g) {
 }
 $('hDope').onclick = () => {
   const g = ui.g; if (!g?.tower) return;
-  const r = useDope(g); flash(r); ui.msgAt = performance.now(); if (r.ok) sfx('ult'); render();
+  const r = useDope(g), now = performance.now(); flash(r); ui.msgAt = now;
+  if (r.ok) { sfx('ult'); ui.baseHitUntil = now + 600; ui.floats.push({ idx: PATH.length - 1, text: `🏰−${r.hp}`, col: '#ff8a6a', t0: now, dx: 0 }); }   // v2.153.0 거점 체력 대가 표시
+  render();
 };
 $('bStart').onclick = () => { flash(skipPrep(ui.g)); ui.acc = CFG.TICK_MS; render(); };
 // v2.106.0 ⏩ 배속 이용권: ×1 · ×2 · ×3 무료 · ×5 / ×10 은 1일 · 7일 이용권(골드). 보유한 가장 높은 등급까지 순환하고, 쓰던 배속은 기억한다.

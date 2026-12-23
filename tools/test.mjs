@@ -2235,6 +2235,13 @@ for (const c of CHAPTERS) {
   { const s = mk(); ENG.useDope(s); s.phase = 'prep'; s.prepLeft = 5; step(s); t('도핑: 준비 시간에는 줄지 않음 · 저장 후 이어하기 유지', s.dopeT === 20 && ENG.restoreGame(ENG.serializeGame(s)).dopeT === 20); }
   { const s = mk(); s.catalysts = 500; for (let k = 0; k < 30; k++) { ENG.autoPlay(s); step(s); } t('도핑: 자동 모드는 쓰지 않음', !s.dopeN); }
 }
+{ // v2.153.0 도핑 대가: 최대 거점 체력의 5%
+  const mk = (base, max = 520) => { const s = createGame(44, { chapter: 5, autoField: false, tower: 1 }); s.phase = 'run'; s.catalysts = 40; s.mods = { ...s.mods, baseHp: max }; s.baseHp = base; return s; };
+  { const s = mk(520), r = ENG.useDope(s); t('도핑: 거점 체력이 최대치의 5% 감소 · 줄어든 값을 알려 줌', r.ok && s.baseHp === 494 && r.hp === 26); }
+  { const s = mk(100), r = ENG.useDope(s); t('도핑: 거점이 닳아 있어도 감소량은 최대치 기준', r.ok && s.baseHp === 74); }
+  { const s = mk(26), r = ENG.useDope(s); t('도핑: 거점이 감소량 이하이면 거절 (촉매 · 거점 소모 없음)', !r.ok && s.baseHp === 26 && s.catalysts === 40 && !s.dopeT && /거점/.test(r.msg)); }
+  { const s = mk(27); t('도핑: 도핑으로 거점이 무너지지 않음', ENG.useDope(s).ok && s.baseHp === 1 && s.phase === 'run'); }
+}
 { // v2.150.0 도핑 중 필살기 일제 발동
   const mk = (o = { tower: 1 }) => { const s = createGame(43, { chapter: 5, autoField: false, ...o }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.goblins = []; s.spawnList = ['normal']; s.phase = 'run'; s.catalysts = 40; s.debuff = null; s.ult = { cnt: 2, used: {}, t: {} }; return s; };
   const base = key => ({ key, label: 'X', name: key, hp: 1e6, maxhp: 1e6, atk: 0, def: 0, attrs: [], els: [], cd: 0, sealed: 0, status: [], fx: {}, lv: 5 });

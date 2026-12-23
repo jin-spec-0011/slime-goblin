@@ -1643,18 +1643,21 @@ function ultTick(s) {
   }
 }
 // v2.147.0 ⚡ 촉매 도핑 (탑 전투 중에만). 준비 시간에는 남은 시간이 줄지 않는다
+export const dopeBaseCost = s => Math.max(1, Math.ceil(s.mods.baseHp * CFG.DOPE_BASE_PCT));   // v2.153.0 도핑 대가: 거점 체력
 export function dopeCheck(s) {
   if (!s.tower) return err('도핑은 무한의 탑에서만 쓸 수 있습니다.');
   if (s.dopeT > 0) return err(`이미 도핑 중입니다. (${s.dopeT}초 남음)`);
   if (s.phase !== 'run') return err('도핑은 전투 중에만 쓸 수 있습니다.');
   if (s.catalysts < CFG.DOPE_COST) return err(`촉매가 부족합니다. (${CFG.DOPE_COST}개 필요)`);
+  if (s.baseHp <= dopeBaseCost(s)) return err(`거점 체력이 부족해 도핑할 수 없습니다. (${dopeBaseCost(s)} 초과 필요)`);
   return ok('');
 }
 export function useDope(s) {
   const c = dopeCheck(s); if (!c.ok) return c;
+  const hp = dopeBaseCost(s); s.baseHp -= hp;
   s.catalysts -= CFG.DOPE_COST; s.dopeT = CFG.DOPE_SEC; s.dopeN = (s.dopeN || 0) + 1;
-  const m = `⚡ 도핑! 공격 ×${CFG.DOPE_HITS} · 상대 고블린 ×${CFG.DOPE_PIT}${ultSources(s).some(o => ultOf(o.sl) !== 'haste') ? ` · 필살기 ${ULT_CFG.dopeEvery}초마다` : ''}`; say(s, m);
-  return ok(m);
+  const m = `⚡ 도핑! 거점 −${hp} · 공격 ×${CFG.DOPE_HITS} · 상대 고블린 ×${CFG.DOPE_PIT}`; say(s, m);
+  return { ...ok(m), hp };
 }
 function ultDecay(s) {
   const t = s.ult?.t; if (t) for (const k of Object.keys(t)) if (t[k] > 0) t[k]--;

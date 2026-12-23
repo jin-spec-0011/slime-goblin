@@ -70,7 +70,8 @@ export const CFG = {
   PIT_M_SHARE: true,           // 측정용: true면 메가층 고블린도 칸의 슬라임과 싸움 (기본 false = 메가만 상대)
   PIT_MEGA: 0,                  // v2.99.0 구덩이 메가층: 메가 구역 칸 중 입구에서 N칸까지 추가로 1마리씩 더 붙잡음 (0 = 꺼짐)
   // v2.147.0 ⚡ 촉매 도핑 (탑 전용): 촉매를 써서 SEC초 동안 공격 횟수 ×HITS · 칸당 구덩이 ×PIT · 메가 대상 ×PIT · 고블린 반격 ×GUARD
-  DOPE_COST: 15, DOPE_SEC: 20, DOPE_HITS: 3, DOPE_PIT: 2, DOPE_GUARD: 0.5,
+  DOPE_COST: 15, DOPE_SEC: 20, DOPE_HITS: 3, DOPE_PIT: 2, DOPE_GUARD: 0.5, DOPE_BASE_PCT: 0.05,   // DOPE_BASE_PCT: v2.153.0 도핑 1회당 줄어드는 최대 거점 체력 비율
+ 
   PIT_CAP: 1,                   // 한 칸 구덩이에 동시에 빠질 수 있는 고블린 수 (기본 1 · 구덩이 고도화 측정용)
   SURFACE_CAP: 3,               // 한 칸에 나란히 걸을 수 있는 고블린 수 (2칸 크기는 칸 하나를 다 차지)
   SPAWN_COUNT_MUL: 2,           // 라운드 고블린 물량 배율 (오우거·보스 제외, 진행 단계 4부터)
