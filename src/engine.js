@@ -364,6 +364,10 @@ function dropElement(s) {
   return pool[Math.floor(s.rng() * pool.length)];
 }
 export const __dropForTest = s => dropElement(s);   // 테스트용
+// v2.154.0 지급 레벨 각성 (무한의 탑에서만): 새로 나오는 슬라임의 시작 레벨
+const dropLv = s => (s.tower && !s.raid ? Math.max(1, Math.min(CFG.MAX_LV, s.mods.genLv | 0 || 1)) : 1);
+// 지급 레벨이 2 이상이면 합이 Lv5를 넘는 겹치기를 허용하고 넘친 레벨은 원래 칸에 남긴다 (Lv3 + Lv3 → Lv5 · Lv1)
+const cantStack = (s, a, b) => a + b > CFG.MAX_LV && !(dropLv(s) > 1 && a < CFG.MAX_LV && b < CFG.MAX_LV);
 function addQueue(s) {
   const e = dropElement(s);
   if (s.autoField) {
@@ -374,7 +378,7 @@ function addQueue(s) {
     for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (onPath(x, y) && !s.cells[0][y][x] && !gobAt.has(`${x},${y}`)) empty.push([x, y]);
     if (empty.length && slimeCount(s) < CFG.CAP) {
       const [x, y] = empty[Math.floor(s.rng() * empty.length)];
-      s.cells[0][y][x] = makeElement(s, e.sym);
+      s.cells[0][y][x] = makeElement(s, e.sym, dropLv(s));
       s.fx.push({ k: 'drop', x, y });
       computeCounts(s);
       return true;
@@ -382,7 +386,7 @@ function addQueue(s) {
     if (!s.autoMode && dropToOtherFloor(s, e.sym)) return true;   // v2.26.0: 보이는 층이 가득 → 2F·3F 빈칸 (자동 모드는 1개 층만 운용 → 기존처럼 겹치기)
     for (const [x, y] of PATH) {
       const c = s.cells[0][y][x];
-      if (c && c.kind === 'element' && c.key === e.sym && c.lv < CFG.MAX_LV) { c.lv += 1; recalc(c); s.fx.push({ k: 'drop', x, y }); computeCounts(s); return true; }
+      if (c && c.kind === 'element' && c.key === e.sym && c.lv < CFG.MAX_LV) { c.lv = Math.min(CFG.MAX_LV, c.lv + dropLv(s)); recalc(c); s.fx.push({ k: 'drop', x, y }); computeCounts(s); return true; }
     }
     s.lost++; return false;
   }
@@ -520,9 +524,10 @@ export function moveSlime(s, a, b) {
   if (!B) { s.cells[b.z][b.y][b.x] = A; s.cells[a.z][a.y][a.x] = null; return ok('이동'); }
   const stackable = A.key === B.key && (A.kind === 'element' || A.kind === 'compound' || A.kind === 'fusion' || A.kind === 'joke');
   if (stackable) {
-    if (A.lv + B.lv > CFG.MAX_LV) return err('합치면 Lv5를 초과합니다.');
-    B.lv += A.lv; recalc(B); s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge', x: b.x, y: b.y, lv: B.lv, from: { x: a.x, y: a.y } }); ipBump(s, 'merge'); if (B.lv >= CFG.MAX_LV) ipBump(s, 'maxlv');
-    return ok(`${B.label} Lv${B.lv}`);
+    if (cantStack(s, A.lv, B.lv)) return err('합치면 Lv5를 초과합니다.');
+    const sum = A.lv + B.lv, rest = Math.max(0, sum - CFG.MAX_LV);
+    B.lv = sum - rest; recalc(B); if (rest) { A.lv = rest; recalc(A); } else s.cells[a.z][a.y][a.x] = null; computeCounts(s); s.fx.push({ k: 'merge', x: b.x, y: b.y, lv: B.lv, from: { x: a.x, y: a.y } }); ipBump(s, 'merge'); if (B.lv >= CFG.MAX_LV) ipBump(s, 'maxlv');
+    return ok(`${B.label} Lv${B.lv}${rest ? ` · 남은 Lv${rest}` : ''}`);
   }
   s.cells[b.z][b.y][b.x] = A; s.cells[a.z][a.y][a.x] = B; return ok('위치 교환');
 }
@@ -537,7 +542,7 @@ export function mergeToNearest(s, pos) {
   for (const [i, [x, y]] of PATH.entries()) {
     if (x === pos.x && y === pos.y) continue;
     const B = getCell(s, x, y, 0);
-    if (!B || B.key !== A.key || B.kind !== A.kind || A.lv + B.lv > CFG.MAX_LV) continue;
+    if (!B || B.key !== A.key || B.kind !== A.kind || cantStack(s, A.lv, B.lv)) continue;
     const d = Math.abs(x - pos.x) + Math.abs(y - pos.y);
     if (!best || d < best.d || (d === best.d && (B.lv > best.lv || (B.lv === best.lv && i < best.i)))) best = { x, y, d, lv: B.lv, i };
   }
@@ -760,8 +765,8 @@ function favAction(s, filled, mats) {
   if (can.length) return { gain: 1e9, run: () => combine(s, can[0].list), msg: `즐겨찾기 조합: ${can[0].recipe.label}` };
   let best = null;   // 겹쳐서 가장 높은 레벨이 되는 재료 쌍부터 (뒤쪽 슬라임을 앞쪽으로)
   for (const a of filled) for (const b of filled) {
-    const lv = a.sl.lv + b.sl.lv;
-    if (a.idx >= b.idx || a.sl.key !== b.sl.key || lv > CFG.MAX_LV || !mats.has(ingKey(a.sl))) continue;
+    const lv = Math.min(CFG.MAX_LV, a.sl.lv + b.sl.lv);
+    if (a.idx >= b.idx || a.sl.key !== b.sl.key || cantStack(s, a.sl.lv, b.sl.lv) || !mats.has(ingKey(a.sl))) continue;
     if (!best || lv > best.lv) best = { lv, a, b };
   }
   return best ? { gain: 1e8, run: () => moveSlime(s, best.b, best.a), msg: `⭐재료 ${best.a.sl.label} 겹치기 Lv${best.lv}` } : null;
@@ -775,7 +780,7 @@ function bestAutoAction(s) {
   { const f = favAction(s, filled, mats); if (f) return f; }
   let best = null;
   const offer = (gain, run, msg) => { if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, run, msg }; };
-  const levelUp = (sl, add) => { const c = { ...sl, lv: sl.lv + add, maxhp: 0 }; recalc(c); return c; };
+  const levelUp = (sl, add) => { const c = { ...sl, lv: Math.min(CFG.MAX_LV, sl.lv + add), maxhp: 0 }; recalc(c); return c; };
 
   // 1) 덱 카드: 같은 슬라임 위에 겹치기(가장 앞쪽 우선) 또는 빈칸 중 가장 앞쪽에 배치
   s.queue.forEach((q, qi) => {
@@ -786,12 +791,12 @@ function bestAutoAction(s) {
   });
   // 2) 필드 겹치기: 뒤쪽 슬라임을 앞쪽 같은 슬라임 위로
   for (const a of filled) for (const b of filled) {
-    if (a === b || a.idx > b.idx || a.sl.key !== b.sl.key || a.sl.lv + b.sl.lv > CFG.MAX_LV) continue;
+    if (a === b || a.idx > b.idx || a.sl.key !== b.sl.key || cantStack(s, a.sl.lv, b.sl.lv)) continue;
     if (!['element', 'compound', 'fusion', 'joke'].includes(a.sl.kind)) continue;
     const g0 = V(levelUp(a.sl, b.sl.lv), a.idx) - V(a.sl, a.idx) - V(b.sl, b.idx) + refillValue(s) * posW(b.idx);
     const mergeFirst = s.autoMergeOnly || s.autoNoMega || noCombo;   // v2.77.0 메가 · 조합 중 하나라도 끄면 겹치기 최우선
     offer(mergeFirst ? Math.max(g0, 1) : g0,   // v2.42.3 겹치기 전용: 같은 슬라임은 항상 겹침
-      () => moveSlime(s, b, a), `${a.sl.label} 겹치기 Lv${a.sl.lv + b.sl.lv}`);
+      () => moveSlime(s, b, a), `${a.sl.label} 겹치기 Lv${Math.min(CFG.MAX_LV, a.sl.lv + b.sl.lv)}`);
   }
   if (s.autoMergeOnly || (s.autoNoMega && noCombo)) return best;   // 겹치기만: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
   if ((s.autoNoMega || noCombo) && best) return best;   // v2.77.0 메가만 / 조합만: 배치 · 겹치기를 먼저 끝낸 뒤

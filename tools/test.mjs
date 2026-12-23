@@ -2272,4 +2272,25 @@ for (const c of CHAPTERS) {
   t('탱커 점수: 피해가 클수록 점수가 같거나 높음', [0, 1e3, 1e5, 1e7, 1e9, 1e11, 1e13].map(SE.tankScore).every((v, i, a) => !i || v >= a[i - 1]));
   t('탱커 점수: 상한 100,000 · 음수/NaN은 0', SE.tankScore(1e15) === 100000 && SE.tankScore(-5) === 0 && SE.tankScore(NaN) === 0);
 }
+{ // v2.154.0 🫧 각성 (탑 지급 레벨)
+  const M = META, mk = n => { const p = M.newProfile(); p.stones = n; return p; };
+  t('각성: 1회 100개 · 2% · 최고 Lv5', M.GEN_UP.cost === 100 && M.GEN_UP.rate === 0.02 && M.GEN_UP.max === 5);
+  { const p = mk(1000), a = M.modsOf(p), r = M.buyGen(p, 10, () => 0.02), b = M.modsOf(p);
+    t('각성 실패: 돌 1000개 사용 · 레벨 유지 · 시도 기록', r.ok && !r.success && r.cost === 1000 && M.stonesLeft(p) === 0 && M.genLv(p) === 1 && p.genTry === 10);
+    t('각성: 돌을 써도 공격 · 체력 · 골드 보너스와 모은 돌 유지', a.atk === b.atk && a.hp === b.hp && a.goldMul === b.goldMul && p.stones === 1000);
+    t('각성: 돌이 부족하면 거절하고 쓰지 않음', !M.buyGen(p, 1, () => 0).ok && p.stoneSpent === 1000 && M.genLv(p) === 1); }
+  { const p = mk(1000); let k = 0; const r = M.buyGen(p, 10, () => (++k === 3 ? 0.0199 : 0.9)); t('각성 연속: 성공하면 멈추고 남은 돌은 쓰지 않음', r.success && r.tries === 3 && M.genLv(p) === 2 && M.stonesLeft(p) === 700 && p.genTry === 0 && M.modsOf(p).genLv === 2); }
+  { const p = mk(9999); for (let i = 0; i < 6; i++) M.buyGen(p, 1, () => 0); t('각성: Lv5에서 더 쓰지 않음', M.genLv(p) === 5 && p.stoneSpent === 400); }
+  { const p = mk(500); M.buyGen(p, 1, () => 0); p.preChance = 1; M.prestige(p); t('환생해도 각성 레벨과 쓴 돌 기록 유지', M.genLv(p) === 2 && M.stonesLeft(p) === p.stones - 100); }
+  { const p = M.sanitizeGen({ stones: 50, stoneSpent: 900, genLv: 99, genTry: -3 }), q = M.sanitizeGen({ stones: 300 }); t('각성: 저장값 정리 · 예전 저장은 Lv1에 돌 전부 사용 가능', p.stoneSpent === 50 && p.genLv === 5 && p.genTry === 0 && q.genLv === 1 && M.stonesLeft(q) === 300); }
+  const game = (o, g) => { const s = createGame(5, { ...o, mods: { ...M.modsOf(M.newProfile()), genLv: g } }); for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) s.cells[0][y][x] = null; return s; };
+  const lay = (s, i, sym, lv) => { const [x, y] = PATH[i]; s.queue.push({ id: 9000 + i, sym }); ENG.placeFromQueue(s, s.queue.length - 1, x, y, 0); const c = s.cells[0][y][x]; c.lv = lv; return { x, y, z: 0 }; };
+  const lvAt = (s, p) => s.cells[0][p.y][p.x]?.lv ?? 0;
+  const merge = (o, g, a, b) => { const s = game(o, g), A = lay(s, 0, 'H', a), B = lay(s, 1, 'H', b), r = ENG.moveSlime(s, A, B); return [r.ok, lvAt(s, B), lvAt(s, A)].join(); };
+  t('각성 겹치기: Lv3+Lv3 → Lv5 · Lv1, Lv4+Lv4 → Lv5 · Lv3', merge({ tower: 1 }, 3, 3, 3) === 'true,5,1' && merge({ tower: 1 }, 4, 4, 4) === 'true,5,3');
+  t('각성 겹치기: 합이 5 이하면 예전과 같음 · Lv5와는 겹치지 않음', merge({ tower: 1 }, 2, 2, 2) === 'true,4,0' && merge({ tower: 1 }, 2, 5, 2) === 'false,2,5');
+  t('각성 겹치기: 각성 전이거나 챕터면 예전처럼 거절', merge({ tower: 1 }, 1, 3, 3) === 'false,3,3' && merge({}, 3, 3, 3) === 'false,3,3');
+  const dropLvs = (o, g) => { const s = createGame(5, { ...o, mods: { ...M.modsOf(M.newProfile()), genLv: g } }); s.cells = s.cells.map(f => f.map(r => r.map(() => null))); s.fx = []; const out = new Set(); for (let k = 0; k < 40 && !out.size; k++) { step(s); for (const c of s.cells[0].flat()) if (c) out.add(c.lv); } return [...out].join(); };
+  t('각성 지급: 탑은 시작 레벨대로, 챕터는 Lv1', dropLvs({ tower: 1 }, 3) === '3' && dropLvs({}, 3) === '1' && dropLvs({ tower: 1 }, 1) === '1');
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

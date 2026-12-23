@@ -764,7 +764,7 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 
 /* v2.74.1 메가 강화 성공 안내 */
 .mures { text-align: center; }
-.mures .lv { font-size: 22px; margin: 4px 0 8px; } .mures .lv b { color: var(--accent); }
+.mures .lv { position: static; background: none; font-size: 22px; margin: 4px 0 8px; } .mures .lv b { color: var(--accent); }
 .mures em { font-style: normal; color: var(--ok); }
 .mures .sub { color: var(--sub); font-size: 13px; }
 .mutr { display: flex; gap: 10px; align-items: center; text-align: left; background: #382d24; border: 2px solid #c9a227; border-radius: 12px; padding: 10px; margin-top: 10px; }
@@ -1082,3 +1082,13 @@ button.stat.dope.on { border-color: #ff8a2e; box-shadow: 0 0 12px rgba(255, 138,
 button.stat.dope.on .k { color: #ffb066; font-weight: 700; }
 button.stat.dope.on .gauge i { background: #ff8a2e; }
 #boardCv.doped { box-shadow: 0 0 0 3px #ff8a2e, 0 0 18px 4px rgba(255, 138, 46, .75); }
+
+/* v2.154.0 🔮 지급 레벨 각성 */
+.gensteps { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; }
+.gensteps span { flex: 1; text-align: center; padding: 8px 0; border: 2px solid var(--line); border-radius: 10px; font-weight: 700; color: var(--sub); }
+.gensteps span.done { color: var(--ok); border-color: var(--ok); } .gensteps span.on { color: #fff; background: #4a3a78; border-color: #b48cff; }
+.gensteps i { font-style: normal; color: var(--sub); padding: 0 3px; }
+.genbox { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #2e2546; border: 2px solid #b48cff; border-radius: 10px; padding: 10px 6px; text-align: center; }
+.genbox small { display: block; color: var(--sub); font-size: 11px; } .genbox b { color: #d7c2ff; font-size: 17px; }
+.genbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; } .genbtns .btn { min-height: 56px; font-weight: 700; } .genbtns small { display: block; font-weight: 400; font-size: 12px; }
+.gennote { color: var(--sub); font-size: 12.5px; line-height: 1.5; margin: 6px 0; } .gennote b { color: var(--text); } .genok { color: var(--ok); font-weight: 700; text-align: center; }

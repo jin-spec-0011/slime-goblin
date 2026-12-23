@@ -192,6 +192,7 @@ export function loadProfile(storage) {
     out.pitLv = Math.max(0, Math.min(PIT_UP.max, out.pitLv | 0));   // v2.100.0
     out.speedPass = sanitizeSpeedPass(out.speedPass);   // v2.106.0
     out.use = sanitizeUse(out.use); out.useRuns = Math.max(0, out.useRuns | 0);   // v2.98.0
+    sanitizeGen(out);   // v2.154.0 지급 레벨
     sanitizeTitles(out);   // v2.68.0 칭호
     sanitizeDeckSlots(out); sanitizeCxFav(out);   // v2.77.0 덱 슬롯 · 도감 즐겨찾기
     return out;
@@ -585,12 +586,35 @@ export function modsOf(p) {
     attrAtk: Object.fromEntries(Object.entries(p.research).map(([a, lv]) => [a, 1 + RESEARCH_PER * lv])),
     dropEvery: dropEvery(u.drop), catPerRound: 1 + u.cat, baseHp: CFG.BASE_HP + 5 * u.base,
     startSlimes: CFG.START_SLIMES + 2 * u.start, goldMul: 1 + STONE_GOLD * p.stones, burnMul: BURN_MULS[burnLevel(p)],
+    genLv: genLv(p),   // v2.154.0 탑 지급 슬라임 시작 레벨
     towerBest: Math.max(0, p.towerBest | 0),   // v2.123.0 챕터 난이도의 탑 연동 (adaptiveDiff)
     twin: 0.1 * (u.twin || 0),   // v2.38.0 비밀 조합 감각(jsense) 폐지
     megaMul: 1 + emeraldBonus(p) + megaUpBonus(p),
     pitMega: pitCells(p),   // v2.100.0 메가층이 열린 구덩이 칸 수 (입구부터)
     slimeTr: { ...(p.slimeTr || {}) },                              // v2.73.0 🎰 슬라임 고유 특성 강화 횟수                  // v2.36.0 💚 에메랄드 + v2.42.0 💎 메가 강화: 메가 공격 · 체력
   };
+}
+
+// v2.154.0 🔮 지급 레벨 각성: 1회 🔮cost, 성공률 rate(고정 · 확정 보장 없음), 성공하면 탑에서 새로 나오는 슬라임의 시작 레벨 +1 (Lv1 → Lv5)
+//   p.stones = 지금까지 모은 돌(공격 · 체력 · 골드 보너스와 랭킹의 기준, 써도 줄지 않음) · p.stoneSpent = 쓴 돌 · p.genLv = 지급 레벨 · p.genTry = 이번 레벨 시도 횟수
+export const GEN_UP = { cost: 100, rate: 0.02, max: 5, bulk: 10 };
+export const stonesLeft = p => Math.max(0, (p.stones | 0) - (p.stoneSpent | 0));
+export const genLv = p => Math.max(1, Math.min(GEN_UP.max, p.genLv | 0 || 1));
+export function sanitizeGen(p) {
+  p.genLv = genLv(p); p.genTry = Math.max(0, p.genTry | 0);
+  p.stoneSpent = Math.max(0, Math.min(p.stones | 0, p.stoneSpent | 0)); return p;
+}
+// n회까지 이어서 시도하고 성공하면 바로 멈춘다 (남은 횟수의 돌은 쓰지 않음)
+export function buyGen(p, n = 1, rnd = Math.random) {
+  const from = genLv(p);
+  if (from >= GEN_UP.max) return { ok: false, msg: `이미 최고 지급 레벨(Lv${GEN_UP.max})입니다.` };
+  const can = Math.min(Math.max(1, n | 0), Math.floor(stonesLeft(p) / GEN_UP.cost));
+  if (can < 1) return { ok: false, msg: `현자의 돌이 부족합니다. (🔮${GEN_UP.cost} 필요 · 사용 가능 ${stonesLeft(p)})` };
+  let tries = 0, success = false;
+  while (tries < can && !success) { tries++; success = rnd() < GEN_UP.rate; }
+  const cost = tries * GEN_UP.cost; p.stoneSpent = (p.stoneSpent | 0) + cost;
+  if (success) { p.genLv = from + 1; p.genTry = 0; } else p.genTry = (p.genTry | 0) + tries;
+  return { ok: true, success, tries, cost, from, to: genLv(p), msg: success ? `✨ 각성 성공! 탑 지급 슬라임 Lv${from} → Lv${from + 1}` : `각성 실패 (${tries}회 · 🔮${cost} 사용)` };
 }
 
 // 오프라인 보상: 마지막 접속 이후 시간 x 최근 분당 골드 x OFFLINE_RATE (최대 OFFLINE_MAX_SEC)
