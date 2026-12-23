@@ -2358,6 +2358,21 @@ META.setGenHold(false);   // 각성 규칙 테스트는 보류를 풀고 확인
   t('규칙: 이름 · 카드는 본인만 쓰기, 운영자는 삭제만, 카드는 1명씩 읽기', ['names', 'cards', 'titles'].every(k => R[k].$uid['.write'].includes('auth.uid === $uid') && R[k].$uid['.write'].includes('!newData.exists() && $uid !== auth.uid')) && R.cards['.read'] === undefined && R.cards.$uid['.read'] === true);
   t('규칙: 카드 길이 제한이 앱과 같음', R.cards.$uid['.validate'].includes(`<= ${ON.CARD_MAX}`));
 }
+{ // v2.164.0 화면 배치 (짧은 화면 · 폴드 펼침)
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), i = src.indexOf('const BOARD_MIN ='), body = src.slice(i, src.indexOf("window.addEventListener('resize', resize);"));
+  const mk = (W, H, need) => { // need(tight) = 판을 뺀 나머지 높이
+    const cls = new Set(), cv = { h: 0 }, st = { need };
+    const cl = { add: k => cls.add(k), remove: k => cls.delete(k), toggle: (k, on) => (on ? cls.add(k) : cls.delete(k)) };
+    const w = { innerWidth: W, innerHeight: H }, asp = 1.26, bw = W - 40;
+    const f = new Function('window', '$', 'document', 'getComputedStyle', 'fitCanvas', 'boardCv', 'BOARD_ASPECT', 'pageOver', `${body}; return resize;`)(w, () => ({ style: { setProperty() {} } }), { body: { classList: cl } }, () => ({ paddingLeft: '12', paddingRight: '12', paddingTop: '26', paddingBottom: '8' }), (c, a) => { cv.h = Math.round(bw * a); }, { get clientHeight() { return cv.h; } }, asp, () => cv.h + st.need(cls.has('tight')) - w.innerHeight);
+    return { f, cls, cv, st, w };
+  };
+  let s = mk(390, 844, () => 454); s.f(); t('화면 배치: 일반 폰은 기본 배치', !s.cls.has('tight') && !s.cls.has('side'));
+  s = mk(460, 632, tight => (tight ? 291 : 412)); s.f(); t('화면 배치: 짧은 화면은 한 줄 배치로 넘침 없음', s.cls.has('tight') && s.cv.h + 291 <= 632);
+  s.st.need = tight => (tight ? 291 : 300); s.f(); t('화면 배치: 전투 중 추천이 줄어도 같은 크기에서는 배치 유지', s.cls.has('tight'));
+  s.w.innerWidth = 750; s.w.innerHeight = 700; s.f(); t('화면 배치: 펼치면 좌우 배치', s.cls.has('side') && !s.cls.has('tight'));
+  s.w.innerWidth = 460; s.w.innerHeight = 900; s.f(); t('화면 배치: 다시 길어지면 기본 배치로 복귀', !s.cls.has('side') && !s.cls.has('tight'));
+}
 META.setGenHold(true);
 { // v2.162.0 각성 보류 · 롤백
   const M = META, raw = o => ({ getItem: () => JSON.stringify({ ...M.newProfile(), v: 1, stones: 1000, recipes: ['LION'], ...o }), setItem() {} });

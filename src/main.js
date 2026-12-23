@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.163.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.164.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -144,14 +144,28 @@ function pageOver() {
   const m = app.style.minHeight; app.style.minHeight = '0'; const h = app.offsetHeight; app.style.minHeight = m;
   return h - window.innerHeight;
 }
-function resize() {
+// v2.164.0 화면 배치 3가지: 기본(세로) · tight(짧은 화면: 즐겨찾기와 추천을 한 줄로) · side(폴드 펼침 · 가로: 전장 왼쪽, 정보 · 버튼 오른쪽)
+const BOARD_MIN = 260, TIGHT_MIN = 180, SIDE_MIN_W = 600, SIDE_RATIO = 0.8, SIDE_PANEL = 220;
+function fitHeight(min) {
   fitCanvas(boardCv, BOARD_ASPECT);
-  const over = pageOver();
-  if (over > 0) {
-    const h0 = boardCv.clientHeight;
-    const f = Math.max(Math.min(h0, 260), h0 - over) / h0;
-    fitCanvas(boardCv, BOARD_ASPECT * f);
+  const over = pageOver(); if (over <= 0) return 0;
+  const h0 = boardCv.clientHeight; fitCanvas(boardCv, BOARD_ASPECT * Math.max(Math.min(h0, min), h0 - over) / h0);
+  return pageOver();
+}
+let tightAt = '';   // 짧은 화면 배치로 바뀐 화면 크기: 추천 카드가 나타났다 사라져도 전투 중에 배치가 오가지 않게 같은 크기에서는 유지
+function resize() {
+  const W = window.innerWidth, H = window.innerHeight, app = $('app'), cl = document.body.classList;
+  const side = W >= SIDE_MIN_W && W >= H * SIDE_RATIO;
+  const size = `${W}x${H}`, keep = !side && tightAt === size; if (!keep) tightAt = '';
+  cl.toggle('tight', keep); cl.toggle('side', side);
+  if (side) {
+    const cs = getComputedStyle(app), px = k => parseFloat(cs[k]) || 0, inner = Math.min(W, 1100) - px('paddingLeft') - px('paddingRight') - 8, availH = H - px('paddingTop') - px('paddingBottom') - 16;
+    const bw = Math.floor(Math.max(200, Math.min(availH / BOARD_ASPECT, inner - SIDE_PANEL - 16)));
+    app.style.setProperty('--bw', `${bw + 16}px`); cl.toggle('sidewide', inner - bw - 16 >= 380);
+    fitCanvas(boardCv, Math.min(BOARD_ASPECT * 1.12, availH / bw)); return;
   }
+  if (keep) { fitHeight(TIGHT_MIN); return; }
+  if (fitHeight(BOARD_MIN) > 0) { cl.add('tight'); tightAt = size; fitHeight(TIGHT_MIN); }
 }
 window.addEventListener('resize', resize);
 
