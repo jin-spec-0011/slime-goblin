@@ -1748,7 +1748,7 @@ for (const c of CHAPTERS) {
   const ah = readFileSync(new URL('../admin.html', import.meta.url), 'utf8'), aj = readFileSync(new URL('../src/admin.js', import.meta.url), 'utf8');
   t('돌 체력: 운영자 페이지 입력 · 저장 · 기본값 버튼', ['shPct', 'shSave', 'shReset', 'shPrev'].every(id => ah.includes(`id="${id}"`)) && aj.includes('loadStoneHp()'));
   const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  t('돌 체력: 앱 설정 적용 · 환생 탭 표시', mainSrc.includes('setStoneHpConfig(CONF?.stoneHp)') && mainSrc.includes('❤ 체력 +${Math.round(STONE_HP.v * 100 * stoneEff(PROF))}%'));
+  t('돌 체력: 앱 설정 적용 · 환생 탭 표시', mainSrc.includes('setStoneHpConfig(CONF?.stoneHp)') && mainSrc.includes('❤ 체력 +${Math.round(STONE_HP.v * 100 * stonesLeft(PROF))}%'));
   t('돌 체력: 운영자 노트는 플레이어에게 숨김', NOTES.NOTES_ALL.some(n => n.v === 'v2.67.0-admin' && n.admin) && !NOTES.NOTES.some(n => n.v === 'v2.67.0-admin') && NOTES.NOTES.some(n => n.v === 'v2.67.0'));
 }
 // v2.77.0 자동 세부 설정 (메가 · 조합) · 덱 슬롯 · 도감 즐겨찾기
@@ -2280,30 +2280,29 @@ for (const c of CHAPTERS) {
 }
 { // v2.154.0 🫧 각성 (탑 지급 레벨)
   const M = META, mk = n => { const p = M.newProfile(); p.stones = n; return p; };
-  t('각성: 1회 100개 · 2% · 최고 Lv5', M.GEN_UP.cost === 100 && M.GEN_UP.rate === 0.02 && M.GEN_UP.max === 5);
-  { const p = mk(1000), a = M.modsOf(p), r = M.buyGen(p, 10, () => 0.9), b = M.modsOf(p);
-    t('각성: 첫 시도 경계값 (0.02 실패 · 0.0199 성공)', !M.buyGen(mk(100), 1, () => 0.02).success && M.buyGen(mk(100), 1, () => 0.0199).success);
-    t('각성 실패: 돌 1000개 사용 · 레벨 유지 · 시도 기록', r.ok && !r.success && r.cost === 1000 && M.stonesLeft(p) === 0 && M.genLv(p) === 1 && p.genTry === 10);
-    const near = (x, y) => Math.abs(x - y) < 1e-9;   // v2.156.0
-    t('각성 실패: 1회마다 돌 20개분 감소 (공격 -100%p · 체력 · 골드) · 모은 돌 수는 유지', p.genMiss === 10 && near(a.stoneAtk - b.stoneAtk, 10) && near(b.hp, 1 + META.STONE_HP.v * 800) && near(b.goldMul, 1 + 0.1 * 800) && b.stoneAtk < a.stoneAtk && p.stones === 1000);
-    t('각성: 돌이 부족하면 거절하고 쓰지 않음', !M.buyGen(p, 1, () => 0).ok && p.stoneSpent === 1000 && M.genLv(p) === 1); }
-  { const p = mk(1000); let k = 0; const r = M.buyGen(p, 10, () => (++k === 3 ? 0.0199 : 0.9)); t('각성 연속: 성공하면 멈추고 남은 돌은 쓰지 않음', r.success && r.tries === 3 && M.genLv(p) === 2 && M.stonesLeft(p) === 700 && p.genTry === 0 && M.modsOf(p).genLv === 2); }
-  { const p = mk(1000), a = M.modsOf(p).atk; M.buyGen(p, 1, () => 0); t('각성: 성공만 하면 보너스가 줄지 않음', M.modsOf(p).atk === a && p.genMiss === 0);
-    let k = 0; M.buyGen(p, 5, () => (++k === 3 ? 0 : 0.9)); t('각성 연속: 성공 전까지의 실패만 셈', p.genMiss === 2 && M.stoneEff(p) === 960); }
-  { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 1000, genTry: 10, genLv: 1 }); t('각성: v2.156.0 전의 실패는 감소에 세지 않음', p.genMiss === 0 && M.stoneEff(p) === 1000); }
-  { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 1000, genTry: 10, genFail: 10 }), r0 = M.stoneEff(p); p.stones += 100; M.buyGen(p, 1, () => 0.9); M.sanitizeGen(p); M.sanitizeGen(p);
-    t('각성: v2.158.0 이전 0.5% 감소는 되돌리고, 새 실패는 다시 불러와도 유지', r0 === 1000 && !('genFail' in p) && p.genMiss === 1 && M.stoneEff(p) === 1080 && p.genTry === 11); }
-  t('각성: 감소는 쓴 돌의 20%를 넘지 않음', M.sanitizeGen({ stones: 1000, stoneSpent: 500, genMiss: 99 }).genMiss === 5);
-  { const near = (x, y) => Math.abs(x - y) < 1e-9, p = mk(99999);   // v2.157.0 확률 보상
-    t('각성 확률: 2%에서 시작 · 실패마다 +0.1%p', near(M.genRate(p), 0.02) && (M.buyGen(p, 7, () => 0.9), near(M.genRate(p), 0.027)));
-    M.buyGen(p, 200, () => 0.9); t('각성 확률: 최대 5%', M.genRate(p) === 0.05);
-    M.buyGen(p, 1, () => 0.0499); t('각성 확률: 오른 확률로 성공하고 2%로 돌아감 · 누적 감소는 유지', M.genLv(p) === 2 && near(M.genRate(p), 0.02) && p.genMiss === 207); }
+  const near = (x, y) => Math.abs(x - y) < 1e-9;
+  t('각성: 1회 20개 · 2% · 최대 2.5% · 최고 Lv5', M.GEN_UP.cost === 20 && M.GEN_UP.rate === 0.02 && M.GEN_UP.rateMax === 0.025 && M.GEN_UP.max === 5);
+  t('각성: 첫 시도 경계값 (0.02 실패 · 0.0199 성공)', !M.buyGen(mk(20), 1, () => 0.02).success && M.buyGen(mk(20), 1, () => 0.0199).success);
+  { const p = mk(1000), r = M.buyGen(p, 10, () => 0.9), b = M.modsOf(p);   // v2.159.0 보유 돌 = 보너스 기준
+    t('각성 실패: 10회에 보유 돌 200개 감소 · 누적은 유지 · 레벨 유지', r.ok && !r.success && r.cost === 200 && M.stonesLeft(p) === 800 && p.stones === 1000 && M.genLv(p) === 1 && p.genTry === 10 && p.genMiss === 10);
+    t('각성 실패: 보너스는 보유 돌 800개분', near(b.stoneAtk, 41) && near(b.hp, 1 + META.STONE_HP.v * 800) && near(b.goldMul, 81)); }
+  { const p = mk(1000); M.buyGen(p, 1, () => 0); t('각성 성공: 보유 돌과 보너스도 20개분 감소', M.genLv(p) === 2 && M.stonesLeft(p) === 980 && near(M.modsOf(p).stoneAtk, 50) && p.genMiss === 0); }
+  { const p = mk(39); M.buyGen(p, 10, () => 0.9); t('각성: 돌이 부족하면 거절하고 쓰지 않음', p.stoneSpent === 20 && !M.buyGen(p, 1, () => 0).ok && p.stoneSpent === 20 && M.genLv(p) === 1); }
+  { const p = mk(1000); let k = 0; const r = M.buyGen(p, 10, () => (++k === 3 ? 0.0199 : 0.9)); t('각성 연속: 성공하면 멈추고 남은 돌은 쓰지 않음', r.success && r.tries === 3 && M.genLv(p) === 2 && M.stonesLeft(p) === 940 && p.genTry === 0 && M.modsOf(p).genLv === 2); }
+  { const p = mk(99999);
+    t('각성 확률: 2%에서 시작 · 실패마다 +0.1%p', near(M.genRate(p), 0.02) && (M.buyGen(p, 4, () => 0.9), near(M.genRate(p), 0.024)));
+    M.buyGen(p, 1, () => 0.9); const r5 = M.genRate(p); M.buyGen(p, 200, () => 0.9); t('각성 확률: 5회 실패부터 최대 2.5%', near(r5, 0.025) && M.genRate(p) === 0.025);
+    M.buyGen(p, 1, () => 0.0249); t('각성 확률: 오른 확률로 성공하고 2%로 돌아감', M.genLv(p) === 2 && near(M.genRate(p), 0.02)); }
   { const p = mk(1000), r = M.buyGen(p, 10, () => 0.0245); t('각성 연속: 회차마다 오른 확률 적용 (0.0245는 6번째 2.5%에서 성공)', r.success && r.tries === 6); }
-  { const p = mk(1000); let m = 1; for (let i = 0; i < 10; i++) m *= 1 - (0.02 + 0.001 * i); t('각성 연속: 표시 확률은 회차별 확률로 계산', Math.abs(M.genChance(p, 10) - (1 - m)) < 1e-12); }
-  { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 500, genTry: 5 }); t('각성 확률: 예전에 실패한 횟수도 반영', Math.abs(M.genRate(p) - 0.025) < 1e-9); }
-  { const p = mk(9999); for (let i = 0; i < 6; i++) M.buyGen(p, 1, () => 0); t('각성: Lv5에서 더 쓰지 않음', M.genLv(p) === 5 && p.stoneSpent === 400); }
-  { const p = mk(500); M.buyGen(p, 1, () => 0); p.preChance = 1; M.prestige(p); t('환생해도 각성 레벨과 쓴 돌 기록 유지', M.genLv(p) === 2 && M.stonesLeft(p) === p.stones - 100); }
-  { const p = M.sanitizeGen({ stones: 50, stoneSpent: 900, genLv: 99, genTry: -3 }), q = M.sanitizeGen({ stones: 300 }); t('각성: 저장값 정리 · 예전 저장은 Lv1에 돌 전부 사용 가능', p.stoneSpent === 50 && p.genLv === 5 && p.genTry === 0 && q.genLv === 1 && M.stonesLeft(q) === 300); }
+  { const p = mk(1000); let m = 1; for (let i = 0; i < 10; i++) m *= 1 - Math.min(0.025, 0.02 + 0.001 * i); t('각성 연속: 표시 확률은 회차별 확률로 계산', Math.abs(M.genChance(p, 10) - (1 - m)) < 1e-12); }
+  { const old = { stones: 5000, stoneSpent: 3000, genMiss: 10, genTry: 9, genLv: 2 }, p = M.sanitizeGen({ ...old }), once = JSON.stringify(p); M.sanitizeGen(p);   // 예전 보너스 = 5000 - 10 × 20
+    t('각성 이전: 차액 환급 · 예전 보너스(4,800개분)와 레벨 유지 · 여러 번 불러와도 같음', M.stonesLeft(p) === 4800 && p.stoneSpent === 200 && p.genLv === 2 && p.genTry === 9 && JSON.stringify(p) === once); }
+  { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 1000, genTry: 10, genFail: 10 }); t('각성 이전: v2.158.0 전의 실패는 전부 환급', M.stonesLeft(p) === 1000 && !('genFail' in p)); }
+  { const box = {}, st = { getItem: () => box.v ?? null, setItem: (k, v) => { box.v = v; } }, p = mk(500); M.buyGen(p, 1, () => 0); M.buyGen(p, 3, () => 0.9); st.setItem('', JSON.stringify(p));
+    const q = M.loadProfile(st); t('각성: 새 프로필을 저장하고 다시 불러와도 쓴 돌 유지', M.stonesLeft(q) === 420 && q.genLv === 2 && q.genMiss === 3); }
+  { const p = mk(9999); for (let i = 0; i < 6; i++) M.buyGen(p, 1, () => 0); t('각성: Lv5에서 더 쓰지 않음', M.genLv(p) === 5 && p.stoneSpent === 80); }
+  { const p = mk(500); M.buyGen(p, 1, () => 0); p.preChance = 1; M.prestige(p); t('환생해도 각성 레벨과 쓴 돌 기록 유지', M.genLv(p) === 2 && M.stonesLeft(p) === p.stones - 20); }
+  { const p = M.sanitizeGen({ genV: 2, stones: 50, stoneSpent: 900, genLv: 99, genTry: -3 }), q = M.sanitizeGen({ stones: 300 }); t('각성: 저장값 정리 · 각성 전 저장은 돌 그대로', p.stoneSpent === 50 && p.genLv === 5 && p.genTry === 0 && q.genLv === 1 && M.stonesLeft(q) === 300); }
   const game = (o, g) => { const s = createGame(5, { ...o, mods: { ...M.modsOf(M.newProfile()), genLv: g } }); for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) s.cells[0][y][x] = null; return s; };
   const lay = (s, i, sym, lv) => { const [x, y] = PATH[i]; s.queue.push({ id: 9000 + i, sym }); ENG.placeFromQueue(s, s.queue.length - 1, x, y, 0); const c = s.cells[0][y][x]; c.lv = lv; return { x, y, z: 0 }; };
   const lvAt = (s, p) => s.cells[0][p.y][p.x]?.lv ?? 0;

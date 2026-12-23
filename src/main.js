@@ -8,7 +8,7 @@ import {
   loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
-  GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, genLost, stoneEff, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
+  GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.158.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.159.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -627,7 +627,7 @@ function renderHud() {
   const g = ui.g;
   $('hRound').textContent = g.raid ? '레이드' : g.tower ? `탑${g.round}` : g.intro ? `입문${g.round}` : `${g.chapter}-${g.round}`;
   { const bl = burnLevel(PROF), el = $('mBurn'); el.hidden = true; /* v2.28.3: 버닝은 판 위 정보줄에 표시 (위쪽 버튼 줄에서는 숨김) */ el.textContent = `🔥×${BURN_MULS[bl]}`; el.title = `골드 버닝 ${bl}단계: 챕터 골드 ×${BURN_MULS[bl]} (챕터 승리 +1 · 패배 -1)`; }
-  $('mGold').textContent = fmt(PROF.gold); $('mCrys').textContent = fmt(PROF.crystals); $('mStone').textContent = fmt(PROF.stones);
+  $('mGold').textContent = fmt(PROF.gold); $('mCrys').textContent = fmt(PROF.crystals); $('mStone').textContent = fmt(stonesLeft(PROF));
   renderRaidBar(g);                                   // v2.37.1 레이드: 위쪽 버튼 줄 자리에 보스 체력 구간 막대
   $('hBase').textContent = Math.max(0, Math.ceil(g.baseHp));   // 거점 피해가 소수일 수 있어 올림 표시
   $('hBase').style.color = g.baseHp <= 5 ? 'var(--danger)' : '';
@@ -904,10 +904,11 @@ function pauseGame() {
 // 저장된 공격 배율(atk = 골드 × 환생)과 현재 현자의 돌 수로 나눠 채운다. 슬라임 능력치 자체는 바꾸지 않음
 const genPct = v => +(v * 100).toFixed(2);
 const stoneDown = n => { const f = v => Math.round(v * 100 * n).toLocaleString(); return `공격 -${f(STONE_ATK)}%p · 체력 -${f(STONE_HP.v)}%p · 골드 -${f(STONE_GOLD)}%p`; };   // v2.158.0 돌 n개분 보너스 감소 문구
+const stoneAtkMul = n => `×${+(1 + STONE_ATK * Math.max(0, n)).toFixed(2)}`;   // v2.159.0 돌 n개일 때 공격 배율
 function fillModsBreakdown(g) {
   const m = g.mods || (g.mods = {});
   if (m.atkUp !== undefined && m.stoneAtk !== undefined) return;
-  const stone = 1 + STONE_ATK * stoneEff(PROF);
+  const stone = 1 + STONE_ATK * stonesLeft(PROF);
   m.stoneAtk = stone; m.atkUp = Math.max(1, (m.atk || 1) / stone);
 }
 function resumeSaved() {
@@ -1129,11 +1130,11 @@ function showUpgrades(tab = 'up', after = null) {
     const steps = Array.from({ length: GEN_UP.max }, (_, i) => `<span class="${i + 1 < lv ? 'done' : i + 1 === lv ? 'on' : ''}">Lv${i + 1}</span>`).join('<i>›</i>');
     body = `<p>무한의 탑에서 <b>새로 나오는 슬라임의 시작 레벨</b>을 올립니다.</p>
       <div class="gensteps">${steps}</div>
-      <div class="genbox"><div><small>사용 가능한 돌</small><b>🔮 ${left.toLocaleString()}</b></div><div><small>성공 확률</small><b>${max ? '-' : `${pct}%`}</b></div><div><small>이번 레벨 시도</small><b>${(PROF.genTry | 0).toLocaleString()}회</b></div></div>
+      <div class="genbox"><div><small>보유 돌</small><b>🔮 ${left.toLocaleString()}</b></div><div><small>성공 확률</small><b>${max ? '-' : `${pct}%`}</b></div><div><small>이번 레벨 시도</small><b>${(PROF.genTry | 0).toLocaleString()}회</b></div></div>
       ${max ? '<p class="genok">✨ 최고 지급 레벨입니다.</p>' : `<div class="genbtns"><button class="btn ${left >= GEN_UP.cost ? '' : 'cant'}" data-gen="1">1회 각성<small>🔮 ${GEN_UP.cost}</small></button><button class="btn ${n >= 2 ? '' : 'cant'}" data-gen="${GEN_UP.bulk}">${n >= 2 ? n : GEN_UP.bulk}회 연속<small>🔮 최대 ${((n >= 2 ? n : GEN_UP.bulk) * GEN_UP.cost).toLocaleString()}</small></button></div>
-      <p class="gennote">⚠ 실패하면 돌은 돌아오지 않고, 1회마다 현자의 돌 보너스가 영구히 줄어듭니다.<br><b>${stoneDown(GEN_UP.loss)}</b> (돌 ${GEN_UP.loss}개분)</p>
+      <p class="gennote">⚠ 성공해도 실패해도 1회마다 보유 돌 <b>${GEN_UP.cost}개</b>가 사라지고, 그만큼 현자의 돌 보너스도 줄어듭니다.<br><b>${stoneDown(GEN_UP.cost)}</b></p>
       <p class="gennote">📈 실패할 때마다 성공 확률이 <b>+${genPct(GEN_UP.step)}%p</b> 오릅니다. ${topRate ? `(지금 최대 ${genPct(GEN_UP.rateMax)}%)` : `(다음 실패 시 ${next}% · 최대 ${genPct(GEN_UP.rateMax)}%)`} 성공하면 ${genPct(GEN_UP.rate)}%로 돌아가며, 확정 보장은 없습니다.</p>`}
-      ${genLost(PROF) ? `<p class="genloss">실패 ${(PROF.genMiss | 0).toLocaleString()}회로 줄어든 보너스 (돌 ${genLost(PROF).toLocaleString()}개분)<br><b>${stoneDown(genLost(PROF))}</b></p>` : ''}
+      ${(PROF.stoneSpent | 0) ? `<p class="genloss">지금까지 각성에 쓴 돌 <b>${PROF.stoneSpent.toLocaleString()}개</b> · 실패 ${(PROF.genMiss | 0).toLocaleString()}회</p>` : ''}
       <p class="gennote">지급 레벨이 2 이상이면 탑에서 합이 Lv5를 넘어도 겹칠 수 있고, 남는 레벨은 칸에 남습니다. (Lv3+Lv3 → Lv5 · Lv1)</p>`;
   } else {
     const gain = stoneGain(PROF);
@@ -1141,9 +1142,8 @@ function showUpgrades(tab = 'up', after = null) {
       ${gain ? `<p style="color:var(--danger)">⚠ 보유 골드가 사라집니다. 먼저 쓰세요.</p>` : ''}
       <div class="chancebox"><b>🧩 탑 조각 환생 기회 ${chanceGain(PROF)}회</b><span>환생하면 기회 1회당 🔮 +1 · 탑 기록을 못 넘겨도 환생 가능</span><small>🧩 조각 <b>${PROF.frag | 0}/10</b> · 탑 10층마다 조각 1개 → 조각 10개 = 기회 1회 (남은 조각은 다음 판으로 이어짐)</small></div>
       ${stoneGain(PROF) ? `<p style="font-size:13px;color:var(--sub)">받을 🔮: 탑 기록 <b>+${recordGain(PROF)}</b> · 환생 기회 <b>+${chanceGain(PROF)}</b></p>` : ''}
-      <p style="font-size:16px">🔮 모은 돌 ${PROF.stones}개${(PROF.stoneSpent | 0) ? ` <small style="color:var(--sub)">(각성에 쓸 수 있는 돌 ${stonesLeft(PROF).toLocaleString()}개)</small>` : ''} · 지금 환생하면 <b>+${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 기록을 더 올려야 함'})</span>`}</p>
-      ${genLost(PROF) ? `<p class="genloss">각성 실패로 줄어든 보너스 (아래 수치에 반영됨)<br><b>${stoneDown(genLost(PROF))}</b></p>` : ''}
-      <div class="stonebonus"><span>현재 보너스</span><b>⚔ 공격 +${Math.round(STONE_ATK * 100 * stoneEff(PROF))}%</b><b>❤ 체력 +${Math.round(STONE_HP.v * 100 * stoneEff(PROF))}%</b><b>💰 골드 +${Math.round(STONE_GOLD * 100 * stoneEff(PROF))}%</b>${gain ? `<span>환생 후</span><b class="up">⚔ 공격 +${Math.round(STONE_ATK * 100 * (stoneEff(PROF) + gain))}%</b><b class="up">❤ 체력 +${Math.round(STONE_HP.v * 100 * (stoneEff(PROF) + gain))}%</b><b class="up">💰 골드 +${Math.round(STONE_GOLD * 100 * (stoneEff(PROF) + gain))}%</b>` : ''}</div>
+      <p style="font-size:16px">🔮 보유 돌 ${stonesLeft(PROF).toLocaleString()}개${(PROF.stoneSpent | 0) ? ` <small style="color:var(--sub)">(누적 ${PROF.stones.toLocaleString()}개 · 각성에 ${PROF.stoneSpent.toLocaleString()}개 사용)</small>` : ''} · 지금 환생하면 <b>+${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 기록을 더 올려야 함'})</span>`}</p>
+      <div class="stonebonus"><span>현재 보너스</span><b>⚔ 공격 +${Math.round(STONE_ATK * 100 * stonesLeft(PROF))}%</b><b>❤ 체력 +${Math.round(STONE_HP.v * 100 * stonesLeft(PROF))}%</b><b>💰 골드 +${Math.round(STONE_GOLD * 100 * stonesLeft(PROF))}%</b>${gain ? `<span>환생 후</span><b class="up">⚔ 공격 +${Math.round(STONE_ATK * 100 * (stonesLeft(PROF) + gain))}%</b><b class="up">❤ 체력 +${Math.round(STONE_HP.v * 100 * (stonesLeft(PROF) + gain))}%</b><b class="up">💰 골드 +${Math.round(STONE_GOLD * 100 * (stonesLeft(PROF) + gain))}%</b>` : ''}</div>
       <button class="btn ${gain ? '' : 'cant'}" id="doPrestige" style="width:100%;min-height:48px">🔮 환생하기</button>`;
   }
   showModal('성장', tabs + body, { okText: '닫기', onOk: after });
@@ -1179,15 +1179,15 @@ function showUpgrades(tab = 'up', after = null) {
       const r = buyGen(PROF, +b.dataset.gen); ui.msg = r.msg; closeModal();
       if (!r.ok) { sfx('lose'); showModal('🫧 각성', `<p>${escHtml(r.msg)}</p>`, { okText: '확인', onOk: () => showUpgrades('gen', after) }); return; }
       saveProf(true); setMods(ui.g, modsOf(PROF)); sfx(r.success ? 'win' : 'lose');
-      showModal(r.success ? '✨ 각성 성공!' : '💥 각성 실패', `<div class="mures"><p class="lv">${r.success ? `탑 지급 Lv${r.from} → <b>Lv${r.to}</b>` : `탑 지급 <b>Lv${r.from}</b> 유지`}</p><p>${r.tries}회 시도 · 🔮 ${r.cost.toLocaleString()} 사용 · 남은 돌 <b>${stonesLeft(PROF).toLocaleString()}</b></p>${r.fails ? `<p class="sub">실패 ${r.fails}회로 줄어든 보너스<br><b>${stoneDown(r.fails * GEN_UP.loss)}</b></p>` : ''}${r.success ? '' : `<p class="sub">📈 다음 성공 확률 <b>${genPct(r.rate)}%</b></p>`}</div>`, { okText: '확인', onOk: () => showUpgrades('gen', after) });
+      showModal(r.success ? '✨ 각성 성공!' : '💥 각성 실패', `<div class="mures"><p class="lv">${r.success ? `탑 지급 Lv${r.from} → <b>Lv${r.to}</b>` : `탑 지급 <b>Lv${r.from}</b> 유지`}</p><p>${r.tries}회 시도 · 보유 돌 🔮 ${(stonesLeft(PROF) + r.cost).toLocaleString()} → <b>${stonesLeft(PROF).toLocaleString()}</b> (-${r.cost.toLocaleString()})</p><p class="sub">돌 공격 배율 ${stoneAtkMul(stonesLeft(PROF) + r.cost)} → <b>${stoneAtkMul(stonesLeft(PROF))}</b></p>${r.success ? '' : `<p class="sub">📈 다음 성공 확률 <b>${genPct(r.rate)}%</b></p>`}</div>`, { okText: '확인', onOk: () => showUpgrades('gen', after) });
     };
     const n = Math.min(+b.dataset.gen, Math.floor(stonesLeft(PROF) / GEN_UP.cost)); if (n < 1) { go(); return; }   // 돌 부족 안내
-    closeModal(); showModal(n < 2 ? '1회 각성' : `${n}회 연속 각성`, `<p>🔮 ${n < 2 ? '' : '최대 '}<b>${(n * GEN_UP.cost).toLocaleString()}</b>개를 사용합니다.${n < 2 ? '' : ' 성공하면 바로 멈춥니다.'}</p><p>${n < 2 ? '성공 확률' : `${n}회 안에 성공할 확률`} <b>${+(genChance(PROF, n) * 100).toFixed(1)}%</b></p><p class="genloss">${n < 2 ? '실패하면' : '모두 실패하면'} 줄어드는 보너스<br><b>${stoneDown(n * GEN_UP.loss)}</b></p>`, { okText: '각성하기', onOk: go, altText: '취소', onAlt: () => showUpgrades('gen', after) });
+    closeModal(); showModal(n < 2 ? '1회 각성' : `${n}회 연속 각성`, `<p>🔮 ${n < 2 ? '' : '최대 '}<b>${(n * GEN_UP.cost).toLocaleString()}</b>개를 사용합니다.${n < 2 ? '' : ' 성공하면 바로 멈춥니다.'}</p><p>${n < 2 ? '성공 확률' : `${n}회 안에 성공할 확률`} <b>${+(genChance(PROF, n) * 100).toFixed(1)}%</b></p><p class="genloss">${n < 2 ? '성공해도 실패해도' : `${n}회를 모두 쓰면`}<br>보유 돌 🔮 ${stonesLeft(PROF).toLocaleString()} → <b>${(stonesLeft(PROF) - n * GEN_UP.cost).toLocaleString()}</b><br>돌 공격 배율 ${stoneAtkMul(stonesLeft(PROF))} → <b>${stoneAtkMul(stonesLeft(PROF) - n * GEN_UP.cost)}</b><br><b>${stoneDown(n * GEN_UP.cost)}</b></p>`, { okText: '각성하기', onOk: go, altText: '취소', onAlt: () => showUpgrades('gen', after) });
   };
   const pb = document.getElementById('doPrestige');
   if (pb) pb.onclick = () => {
     const r = prestige(PROF); ui.msg = r.msg;
-    if (r.ok) { saveProf(true); syncFloor(); closeModal(); showModal('🔮 환생 완료', `<p>현자의 돌 <b>+${r.gain}</b> (총 ${PROF.stones}개)</p><p>더 강해졌습니다. 다시 성장해 보세요!</p>`, { okText: '새로 시작', onOk: () => { newGame(1); showHome(); } }); }
+    if (r.ok) { saveProf(true); syncFloor(); closeModal(); showModal('🔮 환생 완료', `<p>현자의 돌 <b>+${r.gain}</b> (보유 ${stonesLeft(PROF).toLocaleString()}개)</p><p>더 강해졌습니다. 다시 성장해 보세요!</p>`, { okText: '새로 시작', onOk: () => { newGame(1); showHome(); } }); }
   };
 }
 
@@ -1590,7 +1590,7 @@ async function pushCloud(force = false) {
   try { const r = await saveCloud(ACC, cloudPayload()); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.ok) { PROF.cloudAt = r.at; saveProf(true); } if (r.expired) setAcc(null); } catch { /* 무시 */ }
   cloudBusy = false;
 }
-const progressText = p => `💰 ${fmt(p?.gold || 0)} · 💎 ${p?.crystals || 0} · 🔮 ${p?.stones || 0} · 🗼 ${p?.towerBest || 0}층`;
+const progressText = p => `💰 ${fmt(p?.gold || 0)} · 💎 ${p?.crystals || 0} · 🔮 ${p ? stonesLeft(p) : 0} · 🗼 ${p?.towerBest || 0}층`;
 const timeText = ms => { if (!ms) return '-'; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 // 로그인 직후 · 앱 시작 시 한 번: 서버와 이 기기 비교
 async function checkCloud(after = showHome, tries = 0) {
@@ -1918,7 +1918,7 @@ function showHome() {
   const sv = savedInfo();
   const resume = sv ? `<button class="bigbtn resume" id="hResume"><b>▶ 이어하기</b><span>${saveLabel(sv)} · 일시정지 저장 상태 · 💰${PAUSE_COST.toLocaleString()}</span></button>` : '';
   const num = v => (v >= 1e7 ? fmt(v) : Math.floor(v).toLocaleString());
-  const wallet = `<div class="wallet"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 ${PROF.stones}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * stoneEff(PROF))}% · 체력 +${Math.round(STONE_HP.v * 100 * stoneEff(PROF))}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * stoneEff(PROF))}%">🔮 <b>${fmt(PROF.stones)}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span></div>`;
+  const wallet = `<div class="wallet"><span title="골드">💰 <b>${num(PROF.gold)}</b></span><span title="원소 결정 · 누르면 연구" id="wCrys" class="tap">💎 <b>${fmt(PROF.crystals)}</b></span><span id="wStone" class="tap" title="현자의 돌 보유 ${stonesLeft(PROF)}개 (누르면 환생): 슬라임 공격 +${Math.round(STONE_ATK * 100 * stonesLeft(PROF))}% · 체력 +${Math.round(STONE_HP.v * 100 * stonesLeft(PROF))}% · 골드 획득 +${Math.round(STONE_GOLD * 100 * stonesLeft(PROF))}%">🔮 <b>${fmt(stonesLeft(PROF))}</b>${PROF.preChance ? `<small class="frag" title="탑 조각 환생 기회">🧩${PROF.preChance}</small>` : ''}</span></div>`;
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   // v2.116.0 🏠 홈 개편(A안): 대표 슬라임 허브 — 버튼 id · 동작은 그대로
   const who = ACC
