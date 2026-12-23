@@ -2281,7 +2281,8 @@ for (const c of CHAPTERS) {
 { // v2.154.0 🫧 각성 (탑 지급 레벨)
   const M = META, mk = n => { const p = M.newProfile(); p.stones = n; return p; };
   t('각성: 1회 100개 · 2% · 최고 Lv5', M.GEN_UP.cost === 100 && M.GEN_UP.rate === 0.02 && M.GEN_UP.max === 5);
-  { const p = mk(1000), a = M.modsOf(p), r = M.buyGen(p, 10, () => 0.02), b = M.modsOf(p);
+  { const p = mk(1000), a = M.modsOf(p), r = M.buyGen(p, 10, () => 0.9), b = M.modsOf(p);
+    t('각성: 첫 시도 경계값 (0.02 실패 · 0.0199 성공)', !M.buyGen(mk(100), 1, () => 0.02).success && M.buyGen(mk(100), 1, () => 0.0199).success);
     t('각성 실패: 돌 1000개 사용 · 레벨 유지 · 시도 기록', r.ok && !r.success && r.cost === 1000 && M.stonesLeft(p) === 0 && M.genLv(p) === 1 && p.genTry === 10);
     const k = Math.pow(0.995, 10), near = (x, y) => Math.abs(x - y) < 1e-9;   // v2.156.0
     t('각성 실패: 1회마다 돌 보너스 0.5% 감소 (공격 · 체력 · 골드) · 모은 돌 수는 유지', p.genFail === 10 && near(b.stoneAtk, 1 + 0.05 * 1000 * k) && near(b.hp, 1 + META.STONE_HP.v * 1000 * k) && near(b.goldMul, 1 + 0.1 * 1000 * k) && b.stoneAtk < a.stoneAtk && p.stones === 1000);
@@ -2290,6 +2291,13 @@ for (const c of CHAPTERS) {
   { const p = mk(1000), a = M.modsOf(p).atk; M.buyGen(p, 1, () => 0); t('각성: 성공만 하면 보너스가 줄지 않음', M.modsOf(p).atk === a && p.genFail === 0);
     let k = 0; M.buyGen(p, 5, () => (++k === 3 ? 0 : 0.9)); t('각성 연속: 성공 전까지의 실패만 셈', p.genFail === 2); }
   { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 1000, genTry: 10, genLv: 1 }); t('각성: v2.156.0 전의 실패는 감소에 세지 않음', p.genFail === 0 && M.stoneEff(p) === 1000); }
+  { const near = (x, y) => Math.abs(x - y) < 1e-9, p = mk(99999);   // v2.157.0 확률 보상
+    t('각성 확률: 2%에서 시작 · 실패마다 +0.1%p', near(M.genRate(p), 0.02) && (M.buyGen(p, 7, () => 0.9), near(M.genRate(p), 0.027)));
+    M.buyGen(p, 200, () => 0.9); t('각성 확률: 최대 5%', M.genRate(p) === 0.05);
+    M.buyGen(p, 1, () => 0.0499); t('각성 확률: 오른 확률로 성공하고 2%로 돌아감 · 누적 감소는 유지', M.genLv(p) === 2 && near(M.genRate(p), 0.02) && p.genFail === 207); }
+  { const p = mk(1000), r = M.buyGen(p, 10, () => 0.0245); t('각성 연속: 회차마다 오른 확률 적용 (0.0245는 6번째 2.5%에서 성공)', r.success && r.tries === 6); }
+  { const p = mk(1000); let m = 1; for (let i = 0; i < 10; i++) m *= 1 - (0.02 + 0.001 * i); t('각성 연속: 표시 확률은 회차별 확률로 계산', Math.abs(M.genChance(p, 10) - (1 - m)) < 1e-12); }
+  { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 500, genTry: 5 }); t('각성 확률: 예전에 실패한 횟수도 반영', Math.abs(M.genRate(p) - 0.025) < 1e-9); }
   { const p = mk(9999); for (let i = 0; i < 6; i++) M.buyGen(p, 1, () => 0); t('각성: Lv5에서 더 쓰지 않음', M.genLv(p) === 5 && p.stoneSpent === 400); }
   { const p = mk(500); M.buyGen(p, 1, () => 0); p.preChance = 1; M.prestige(p); t('환생해도 각성 레벨과 쓴 돌 기록 유지', M.genLv(p) === 2 && M.stonesLeft(p) === p.stones - 100); }
   { const p = M.sanitizeGen({ stones: 50, stoneSpent: 900, genLv: 99, genTry: -3 }), q = M.sanitizeGen({ stones: 300 }); t('각성: 저장값 정리 · 예전 저장은 Lv1에 돌 전부 사용 가능', p.stoneSpent === 50 && p.genLv === 5 && p.genTry === 0 && q.genLv === 1 && M.stonesLeft(q) === 300); }
