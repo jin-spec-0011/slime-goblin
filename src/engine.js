@@ -752,6 +752,8 @@ const refillValue = s => (s.autoField ? 3.2 : 0);
 const favRecipe = (s, k) => { const j = JOKES.find(x => x.key === k); return j ? (jokeKnown(s, k) ? j : null) : RECIPES.find(x => x.key === k) || null; };
 // v2.149.0 쓸 수 있는 즐겨찾기가 하나라도 있으면 자동 조합은 즐겨찾기(Lv5)만 만든다. 없으면 기존 자동 조합 그대로
 const favOnly = s => !s.autoNoCombo && Array.isArray(s.autoFav) && s.autoFav.some(k => favRecipe(s, k));
+// v2.155.0 탑 자동 조합: 결과가 Lv5인 조합만 만들고(낮은 레벨 조합 슬라임이 판을 막지 않게) 도핑용 촉매는 남긴다. 직접 하는 조합 · 즐겨찾기 · 챕터 · 레이드는 그대로
+const towerAuto = s => !!s.tower && !s.raid;
 function favMats(s) {   // 즐겨찾기에 필요한 원소 (자동 조합이 꺼졌거나 촉매가 없으면 비움)
   const mats = new Set();
   if (s.catalysts > 0 && !s.autoNoCombo && Array.isArray(s.autoFav)) for (const k of s.autoFav) { const r = favRecipe(s, k); if (r) for (const e of Object.keys(r.need)) mats.add(e); }
@@ -801,12 +803,13 @@ function bestAutoAction(s) {
   if (s.autoMergeOnly || (s.autoNoMega && noCombo)) return best;   // 겹치기만: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
   if ((s.autoNoMega || noCombo) && best) return best;   // v2.77.0 메가만 / 조합만: 배치 · 겹치기를 먼저 끝낸 뒤
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
-  if (s.catalysts > 0 && !noCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
+  if (s.catalysts > (towerAuto(s) ? CFG.DOPE_COST : 0) && !noCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
     const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
     const tryList = list => {
       list.sort((p, q) => p.idx - q.idx);
       const h = recipeHint(s, list); if (!['joke', 'match', 'fusion'].includes(h.state)) return;
       const lv = Math.min(CFG.MAX_LV, Math.ceil(list.reduce((a, c) => a + c.sl.lv, 0) / list.length));
+      if (towerAuto(s) && lv < CFG.MAX_LV) return;
       const res = h.state === 'joke' ? makeJoke(s, h.joke, lv) : h.state === 'match' ? makeCompound(s, h.recipe, lv) : makeFusion(s, h.fusion, lv);
       let gain = V(res, list[0].idx) - list.reduce((a, c) => a + V(c.sl, c.idx), 0) + refillValue(s) * list.slice(1).reduce((a, c) => a + posW(c.idx), 0);
       if (h.state === 'joke' && h.joke.onCreate) gain += (h.joke.onCreate.baseHp || 0) * 2 + (h.joke.onCreate.catalysts || 0) * 3;

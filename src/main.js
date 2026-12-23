@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.154.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.155.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1004,7 +1004,7 @@ function showAutoSettings(after = null) {
     <div class="aopt fix"><span class="ck">✓</span><span class="ic">🫧</span><span><b>배치 · 겹치기</b><small>최우선 · 같은 슬라임은 먼저 겹쳐 레벨업</small></span></div>
     <p class="asec">선택 (자동이 직접 할 일)</p>
     ${row('mega', '🌀', '메가', 'Lv5 같은 슬라임 3개 → 메가 · 같은 메가 겹치기(★)')}
-    ${row('combo', '⚗', '조합', '⭐즐겨찾기가 있으면 그것만 Lv5로 · 없으면 모든 조합')}
+    ${row('combo', '⚗', '조합', '⭐즐겨찾기가 있으면 그것만 Lv5로 · 없으면 모든 조합 (탑은 Lv5 조합만, 도핑용 촉매 15개 남김)')}
     <div class="ares">현재 설정: <b>${autoName(c) === '전부' ? '🫧 겹치기 · 🌀 메가 · ⚗ 조합 (전부)' : `🫧 겹치기${c.mega ? ' → 🌀 메가' : ''}${c.combo ? ' → ⚗ 조합' : ''}`}</b><br>${autoDesc(c)}${c.mega && !c.combo ? '<br>Lv5 슬라임은 메가 재료로 남겨 둡니다.' : ''}</div>
     <p class="anote">💡 게임 화면의 <b>[자동]</b> 버튼을 <b>길게 누르면</b> 이 창이 열립니다. 비밀 족보를 자동으로 처음 만들면 💎 1개 (직접 만들면 2개).</p>`;
   const draw = () => {

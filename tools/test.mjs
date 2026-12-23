@@ -2214,8 +2214,14 @@ for (const c of CHAPTERS) {
   { const s = mk([['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'], autoNoMega: true }); ENG.autoPlay(s, 1); t('자동 즐겨찾기: 조합만 켠 자동에서도 작동', has(s, 'NaCl', 5)); }
   { const s = mk([['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'], autoNoCombo: true }); ENG.autoPlay(s); t('자동 즐겨찾기: 조합을 끈 자동에서는 만들지 않음', !has(s, 'NaCl') && s.catalysts === 5); }
   { const s = mk([['Na', 5], ['Cl', 5]], { autoFav: ['NaCl'], catalysts: 0 }); ENG.autoPlay(s); t('자동 즐겨찾기: 촉매가 없으면 만들지 않음', !has(s, 'NaCl')); }
-  { const L = [['Na', 1], ['FIRE', 1]], a = mk(L, { autoFav: ['NaCl'] }), b = mk(L); ENG.autoPlay(a); ENG.autoPlay(b); t('자동 즐겨찾기: 재료를 다른 자동 조합에 쓰지 않음', has(a, 'Na') && !has(b, 'Na')); }
-  { const L = [['H', 5], ['H', 5], ['O', 5], ['FIRE', 1], ['ELEC', 1]], run = o => { const s = mk(L, o); for (let i = 0; i < 5; i++) ENG.autoPlay(s); return all(s).every(c => c.kind === 'element'); };
+  { const L = [['Na', 1], ['FIRE', 1]], a = mk(L, { autoFav: ['NaCl'], tower: 0 }), b = mk(L, { tower: 0 }); ENG.autoPlay(a); ENG.autoPlay(b); t('자동 즐겨찾기: 재료를 다른 자동 조합에 쓰지 않음', has(a, 'Na') && !has(b, 'Na')); }
+  { // v2.155.0 탑 자동 조합: Lv5 결과만 · 도핑용 촉매 15개 남김
+    const L3 = [['FIRE', 3], ['ELEC', 3]], L5 = [['FIRE', 5], ['ELEC', 5]], go = (L, o) => { const s = mk(L, o); for (let i = 0; i < 5; i++) ENG.autoPlay(s); return [all(s).some(c => c.kind !== 'element'), s.catalysts].join(); };
+    t('탑 자동 조합: 낮은 레벨 결과는 만들지 않음 · 챕터는 그대로', go(L3, { catalysts: 40 }) === 'false,40' && go(L3, { catalysts: 40, tower: 0 }) === 'true,39');
+    t('탑 자동 조합: Lv5 결과는 만듦', go(L5, { catalysts: 16 }) === 'true,15');
+    t('탑 자동 조합: 촉매 15개는 남김 · 챕터는 그대로 · 즐겨찾기는 예외', go(L5, { catalysts: 15 }) === 'false,15' && go(L5, { catalysts: 15, tower: 0 }) === 'true,14' && go([['Na', 5], ['Cl', 5]], { catalysts: 5, autoFav: ['NaCl'] }) === 'true,4');
+    const h = mk(L3, { catalysts: 5 }), c = PATH.slice(0, 2).map(([x, y]) => ({ x, y, z: 0 })); t('탑: 직접 하는 조합은 레벨 · 촉매 제한 없음', ENG.combine(h, c).ok && h.catalysts === 4); }
+  { const L = [['H', 5], ['H', 5], ['O', 5], ['FIRE', 1], ['ELEC', 1]], run = o => { const s = mk(L, { tower: 0, ...o }); for (let i = 0; i < 5; i++) ENG.autoPlay(s); return all(s).every(c => c.kind === 'element'); };
     t('자동 즐겨찾기: 즐겨찾기가 있으면 다른 조합은 하지 않음 · 없으면(또는 레시피 미보유만 있으면) 기존대로', run({ autoFav: ['NaCl'] }) && !run({}) && !run({ autoFav: ['BATTERY'], knownJokes: [] })); }
   { const s = mk([['Na', 5], ['Cl', 5], ['Na', 5], ['Cl', 5], ['C', 5], ['O', 5], ['O', 5]], { autoFav: ['NaCl', 'CO2'] }); ENG.autoPlay(s, 2); t('자동 즐겨찾기: 여러 개면 필드에 적은 것부터', has(s, 'NaCl', 5) && has(s, 'CO2', 5)); }
   { const s = mk([['Li', 5], ['Co', 5], ['O', 5]], { autoFav: ['BATTERY'], knownJokes: [] }); ENG.autoPlay(s, 1); t('자동 즐겨찾기: 레시피가 없는 비밀 족보는 만들지 않음', !has(s, 'BATTERY')); }
