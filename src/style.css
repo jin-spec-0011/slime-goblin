@@ -1092,3 +1092,4 @@ button.stat.dope.on .gauge i { background: #ff8a2e; }
 .genbox small { display: block; color: var(--sub); font-size: 11px; } .genbox b { color: #d7c2ff; font-size: 17px; }
 .genbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; } .genbtns .btn { min-height: 56px; font-weight: 700; } .genbtns small { display: block; font-weight: 400; font-size: 12px; }
 .gennote { color: var(--sub); font-size: 12.5px; line-height: 1.5; margin: 6px 0; } .gennote b { color: var(--text); } .genok { color: var(--ok); font-weight: 700; text-align: center; }
+.genloss { font-size: 13px; color: var(--sub); margin: 6px 0; } .genloss b { color: var(--danger); }

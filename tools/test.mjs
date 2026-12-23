@@ -1748,7 +1748,7 @@ for (const c of CHAPTERS) {
   const ah = readFileSync(new URL('../admin.html', import.meta.url), 'utf8'), aj = readFileSync(new URL('../src/admin.js', import.meta.url), 'utf8');
   t('돌 체력: 운영자 페이지 입력 · 저장 · 기본값 버튼', ['shPct', 'shSave', 'shReset', 'shPrev'].every(id => ah.includes(`id="${id}"`)) && aj.includes('loadStoneHp()'));
   const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  t('돌 체력: 앱 설정 적용 · 환생 탭 표시', mainSrc.includes('setStoneHpConfig(CONF?.stoneHp)') && mainSrc.includes('❤ 체력 +${Math.round(STONE_HP.v * 100 * PROF.stones)}%'));
+  t('돌 체력: 앱 설정 적용 · 환생 탭 표시', mainSrc.includes('setStoneHpConfig(CONF?.stoneHp)') && mainSrc.includes('❤ 체력 +${Math.round(STONE_HP.v * 100 * stoneEff(PROF))}%'));
   t('돌 체력: 운영자 노트는 플레이어에게 숨김', NOTES.NOTES_ALL.some(n => n.v === 'v2.67.0-admin' && n.admin) && !NOTES.NOTES.some(n => n.v === 'v2.67.0-admin') && NOTES.NOTES.some(n => n.v === 'v2.67.0'));
 }
 // v2.77.0 자동 세부 설정 (메가 · 조합) · 덱 슬롯 · 도감 즐겨찾기
@@ -2283,9 +2283,13 @@ for (const c of CHAPTERS) {
   t('각성: 1회 100개 · 2% · 최고 Lv5', M.GEN_UP.cost === 100 && M.GEN_UP.rate === 0.02 && M.GEN_UP.max === 5);
   { const p = mk(1000), a = M.modsOf(p), r = M.buyGen(p, 10, () => 0.02), b = M.modsOf(p);
     t('각성 실패: 돌 1000개 사용 · 레벨 유지 · 시도 기록', r.ok && !r.success && r.cost === 1000 && M.stonesLeft(p) === 0 && M.genLv(p) === 1 && p.genTry === 10);
-    t('각성: 돌을 써도 공격 · 체력 · 골드 보너스와 모은 돌 유지', a.atk === b.atk && a.hp === b.hp && a.goldMul === b.goldMul && p.stones === 1000);
+    const k = Math.pow(0.995, 10), near = (x, y) => Math.abs(x - y) < 1e-9;   // v2.156.0
+    t('각성 실패: 1회마다 돌 보너스 0.5% 감소 (공격 · 체력 · 골드) · 모은 돌 수는 유지', p.genFail === 10 && near(b.stoneAtk, 1 + 0.05 * 1000 * k) && near(b.hp, 1 + META.STONE_HP.v * 1000 * k) && near(b.goldMul, 1 + 0.1 * 1000 * k) && b.stoneAtk < a.stoneAtk && p.stones === 1000);
     t('각성: 돌이 부족하면 거절하고 쓰지 않음', !M.buyGen(p, 1, () => 0).ok && p.stoneSpent === 1000 && M.genLv(p) === 1); }
   { const p = mk(1000); let k = 0; const r = M.buyGen(p, 10, () => (++k === 3 ? 0.0199 : 0.9)); t('각성 연속: 성공하면 멈추고 남은 돌은 쓰지 않음', r.success && r.tries === 3 && M.genLv(p) === 2 && M.stonesLeft(p) === 700 && p.genTry === 0 && M.modsOf(p).genLv === 2); }
+  { const p = mk(1000), a = M.modsOf(p).atk; M.buyGen(p, 1, () => 0); t('각성: 성공만 하면 보너스가 줄지 않음', M.modsOf(p).atk === a && p.genFail === 0);
+    let k = 0; M.buyGen(p, 5, () => (++k === 3 ? 0 : 0.9)); t('각성 연속: 성공 전까지의 실패만 셈', p.genFail === 2); }
+  { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 1000, genTry: 10, genLv: 1 }); t('각성: v2.156.0 전의 실패는 감소에 세지 않음', p.genFail === 0 && M.stoneEff(p) === 1000); }
   { const p = mk(9999); for (let i = 0; i < 6; i++) M.buyGen(p, 1, () => 0); t('각성: Lv5에서 더 쓰지 않음', M.genLv(p) === 5 && p.stoneSpent === 400); }
   { const p = mk(500); M.buyGen(p, 1, () => 0); p.preChance = 1; M.prestige(p); t('환생해도 각성 레벨과 쓴 돌 기록 유지', M.genLv(p) === 2 && M.stonesLeft(p) === p.stones - 100); }
   { const p = M.sanitizeGen({ stones: 50, stoneSpent: 900, genLv: 99, genTry: -3 }), q = M.sanitizeGen({ stones: 300 }); t('각성: 저장값 정리 · 예전 저장은 Lv1에 돌 전부 사용 가능', p.stoneSpent === 50 && p.genLv === 5 && p.genTry === 0 && q.genLv === 1 && M.stonesLeft(q) === 300); }
