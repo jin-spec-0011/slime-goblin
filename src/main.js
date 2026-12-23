@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.151.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.152.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -477,7 +477,7 @@ function drawBoard() {
     ctx.globalAlpha = 1;
   }
   for (const [sl, X, Y] of badges) elemBadge(ctx, sl, X, Y, cw);
-  drawMergeFx(ctx, cw, ch, now);
+  drawMergeFx(ctx, cw, ch, now); drawVolley(ctx, cw, ch, now);
   if (g.tank) {   // v2.89.0 탱커 레이드: 3×3 전장 표시 (바깥 16칸은 슬라임 · 메가 준비 구역)
     const ax = CFG.RAID_TANK_ZX * cw, ay = CFG.RAID_TANK_ZY * ch;
     ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,170,60,0.9)'; ctx.setLineDash([8, 5]); roundRect(ctx, ax + 2, ay + 2, cw * 3 - 4, ch * 3 - 4, 10); ctx.stroke(); ctx.setLineDash([]);
@@ -2383,15 +2383,70 @@ function ultFx(f, now) {
   const fancy = fxFancy(), lite = ui.auto || ui.speed >= 3;
   let el = $('ultBanner');
   if (!el) { el = document.createElement('div'); el.id = 'ultBanner'; el.className = 'ultbanner'; el.setAttribute('role', 'status'); $('app').appendChild(el); }
-  el.innerHTML = f.vol ? `⚡ <b>도핑 필살기</b> ${f.vol.map(t => `${ULT_TYPES[t].icon}${escHtml(ULT_TYPES[t].name)}`).join(' ')}` : `${T.icon} <b>${escHtml(f.name)}</b> 필살기 · ${escHtml(T.name)}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  el.innerHTML = f.vol ? `⚡ <b>도핑 필살기</b> ${f.vol.map(t => ULT_TYPES[t].icon + (f.vol.length > 4 ? '' : escHtml(ULT_TYPES[t].name))).join(' ')}` : `${T.icon} <b>${escHtml(f.name)}</b> 필살기 · ${escHtml(T.name)}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(ui.ultTimer); ui.ultTimer = setTimeout(() => el.classList.remove('show'), 1200);
-  if (ui.mfx.length >= MFX_MAX) ui.mfx.shift();
-  ui.mfx.push({ k: 'ult', x: f.x, y: f.y, t: f.t, col: '#ffd34d', fancy: fancy && !lite, t0: now, seed: Math.random() * 6 });
+  const big = volleyFx(f, now);
+  if (!big && ui.mfx.length >= MFX_MAX) ui.mfx.shift();
+  if (!big) ui.mfx.push({ k: 'ult', x: f.x, y: f.y, t: f.t, col: '#ffd34d', fancy: fancy && !lite, t0: now, seed: Math.random() * 6 });
   const mark = ULT_MARK[f.t];
-  if (mark && !lite) for (const i of [...new Set(f.idx || [])].slice(0, 6)) ui.floats.push({ idx: Math.min(PATH.length - 1, Math.max(0, i)), text: mark, col: '#ffe27a', t0: now, dx: 0 });
+  if (mark && !lite && !big) for (const i of [...new Set(f.idx || [])].slice(0, 6)) ui.floats.push({ idx: Math.min(PATH.length - 1, Math.max(0, i)), text: mark, col: '#ffe27a', t0: now, dx: 0 });
   const ci = PATH_IDX.get(`${f.x},${f.y}`);
   if (ci !== undefined) ui.floats.push({ idx: ci, text: `⚡${T.name}!`, col: '#ffd34d', t0: now, dx: 0 });
   if (fancy && !lite) ui.shake = { t0: now, dur: 300, amp: 3 };
+}
+// v2.152.0 도핑 필살기 전체 화면 이펙트: 길이 1초(실제 시간) · 자동 · 배속에서도 나옴 · VFX_GAP 안에 다시 발동하면 칸 이펙트만
+const VFX_MS = 1000, VFX_GAP = 1500, VFX_COL = { freeze: '#8fd8ff', blast: '#ff8a3a', rescue: '#6dff92', retreat: '#6affe4', confuse: '#ff7bd0', barrier: '#ffd34d', weaken: '#ff5c5c', amp: '#c79bff', bonus: '#ffe04a' };
+const calmFx = () => skipFx() || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;   // 번쩍임 · 흔들림 끄기
+// 같은 묶음(f.vol)의 필살기를 하나의 이펙트로 모은다. 전체 화면 이펙트에 들어가면 true
+function volleyFx(f, now) {
+  if (!f.vol) return false;
+  if (ui.vfx?.vol !== f.vol) {
+    if (now - (ui.vfxAt ?? -1e9) < VFX_GAP) return false;
+    ui.vfxAt = now; ui.vfx = { t0: now, vol: f.vol, list: [], flash: !calmFx() };
+    if (!calmFx() && ui.speed < 5) ui.shake = { t0: now, dur: 260, amp: 3 };
+  }
+  if (ui.vfx.list.length >= 4) return false;   // 한 번에 4종까지만 크게 (나머지는 칸 이펙트)
+  ui.vfx.list.push({ t: f.t, x: f.x, y: f.y, idx: f.idx || [] }); return true;
+}
+function drawVolley(ctx, cw, ch, now) {
+  const v = ui.vfx; if (!v) return;
+  const T = now - v.t0; if (T >= VFX_MS) { ui.vfx = null; return; }
+  const W = cw * CFG.W, H = ch * CFG.H, R = Math.min(cw, ch), at = i => { const [x, y] = PATH[Math.min(PATH.length - 1, Math.max(0, i))]; return [(x + 0.5) * cw, (y + 0.5) * ch]; };
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  // 공통: 도핑 섬광 + 발동 슬라임에서 필드 끝까지 퍼지는 파동
+  if (v.flash && T < 260) { ctx.globalAlpha = 0.30 * (1 - T / 260); ctx.fillStyle = '#ffb347'; ctx.fillRect(0, 0, W, H); }
+  v.list.forEach((e, n) => {
+    const t = T - n * 90; if (t < 0) return;
+    const a = Math.min(1, t / 620), col = VFX_COL[e.t] || '#ffd34d', cx = (e.x + 0.5) * cw, cy = (e.y + 0.5) * ch, fade = 1 - a, ease = 1 - (1 - a) * (1 - a);
+    ctx.globalAlpha = fade * 0.85; ctx.strokeStyle = col; ctx.lineWidth = 9 * fade + 2; ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(1, W * 0.75 * ease), Math.max(1, W * 0.62 * ease), 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = fade * 0.5; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, R * 0.55 * (1 - a * 0.4), 0, Math.PI * 2); ctx.fill();
+    const tg = [...new Set(e.idx)].slice(0, 8);
+    if (e.t === 'blast' && tg.length) {   // 몰린 고블린 가운데에서 폭발
+      const [x, y] = at(tg[0]), r = R * (0.4 + 1.5 * ease), g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, '#fff6d0'); g.addColorStop(0.35, '#ffb040'); g.addColorStop(0.75, 'rgba(255,90,30,.75)'); g.addColorStop(1, 'rgba(255,60,20,0)');
+      ctx.globalAlpha = fade; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 5 * fade + 1; for (let k = 0; k < 10; k++) { const q = k / 10 * 6.283 + 0.3; ctx.beginPath(); ctx.moveTo(x + Math.cos(q) * r * 0.55, y + Math.sin(q) * r * 0.55); ctx.lineTo(x + Math.cos(q) * r * 1.1, y + Math.sin(q) * r * 1.1); ctx.stroke(); }
+    } else if (e.t === 'freeze') {   // 가장자리부터 어는 서리
+      const g = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.75); g.addColorStop(0, 'rgba(160,225,255,.10)'); g.addColorStop(1, 'rgba(120,205,255,.85)');
+      ctx.globalAlpha = fade; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    } else if (e.t === 'rescue') {   // 회복 십자가 떠오름
+      ctx.fillStyle = col; ctx.globalAlpha = fade; for (let k = 0; k < 14; k++) { const x = ((k * 0.37 + 0.08) % 1) * W, y = ((k * 0.61 + 0.2) % 1) * H - ease * ch * 0.7, z = R * 0.10; ctx.fillRect(x - z * 1.4, y - z * 0.5, z * 2.8, z); ctx.fillRect(x - z * 0.5, y - z * 1.4, z, z * 2.8); }
+    } else if (e.t === 'barrier') {   // 거점 앞 보호막
+      const [x, y] = at(PATH.length - 1), r = R * (0.45 + 0.35 * ease), g = ctx.createRadialGradient(x, y, r * 0.4, x, y, r); g.addColorStop(0, 'rgba(255,225,120,.1)'); g.addColorStop(1, 'rgba(255,205,60,.8)');
+      ctx.globalAlpha = fade; ctx.fillStyle = g; ctx.strokeStyle = '#fff0b0'; ctx.lineWidth = 4; ctx.beginPath(); for (let k = 0; k < 6; k++) { const q = k / 6 * 6.283 + 0.52; ctx.lineTo(x + Math.cos(q) * r, y + Math.sin(q) * r); } ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {   // 대상 고블린 위 표시: 혼란 소용돌이 · 약화 조준점 · 후퇴 화살표 등
+      const list = tg.length ? tg : [...new Set(ui.g.goblins.filter(g => !g.dead).map(g => g.idx))].slice(0, 8);
+      ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.globalAlpha = Math.min(1, fade * 1.6);
+      for (const i of list) { const [x, y0] = at(i), y = y0 - ch * 0.12, r = R * 0.26;
+        ctx.beginPath();
+        if (e.t === 'confuse') for (let k = 0; k <= 26; k++) { const q = k / 26 * 11 + t / 90, rr = r * k / 26; ctx.lineTo(x + Math.cos(q) * rr, y + Math.sin(q) * rr); }
+        else if (e.t === 'weaken') { const z = r * (1.6 - 0.6 * ease); ctx.arc(x, y, z, 0, 6.283); for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(x + p * z * 0.5, y + q * z * 0.5); ctx.lineTo(x + p * z * 1.4, y + q * z * 1.4); } }
+        else if (e.t === 'retreat') for (let k = 0; k < 3; k++) { const xx = x + r * (0.8 - k * 0.7) - ease * r; ctx.moveTo(xx, y - r * 0.6); ctx.lineTo(xx - r * 0.6, y); ctx.lineTo(xx, y + r * 0.6); }
+        else ctx.arc(x, y, r * (0.4 + 0.6 * ease), 0, 6.283);
+        ctx.stroke(); }
+    }
+  });
+  ctx.restore(); ctx.globalAlpha = 1;
 }
 function popScale(x, y, now) {
   const t0 = ui.pops.get(`${x},${y}`); if (t0 === undefined) return 1;
@@ -3043,7 +3098,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
 }
 function resetUi() {
   ui.inGame = true; document.body.classList.add('ingame'); ui.fitOver = null; armBack();   // v2.87.0 안드로이드 뒤로 가기: 1번 = 일시정지 · 2번 = 홈
-  rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
+  rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.vfx = null; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
   $('queue').dataset.ids = '';
   ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.recoBtns = new Map(); ui.recoData = null; ui.favSig = ''; ui.recoSig = ''; if ($('recos')) $('recos').innerHTML = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
 }
