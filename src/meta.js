@@ -605,13 +605,29 @@ export const GEN_UP = { cost: 20, rate: 0.01, max: 5, bulk: 10, step: 0.001, rat
 export const genRate = (p, more = 0) => Math.min(GEN_UP.rateMax, GEN_UP.rate + GEN_UP.step * (Math.max(0, p.genTry | 0) + more));
 export const genChance = (p, n) => { let miss = 1; for (let i = 0; i < n; i++) miss *= 1 - genRate(p, i); return 1 - miss; };   // n회 안에 성공할 확률
 export const stonesLeft = p => Math.max(0, (p.stones || 0) - (p.stoneSpent | 0));   // 보유 돌: 화면 표시 · 각성 비용 · 보너스 계산에 모두 쓴다
-export const genLv = p => Math.max(1, Math.min(GEN_UP.max, p.genLv | 0 || 1));
+// v2.162.0 각성 보류: 운영자 외에는 각성을 닫고 기존 각성을 되돌린다 (Lv1 · 쓴 돌 전부 반환 · 각성 칸 비움). 다시 열 때는 GEN_HOLD 기본값을 false로
+//   되돌리기 전 값은 p.genBak에 남긴다: 운영자는 로그인 확인 후 restoreGen으로 복원 (불러오는 시점에는 운영자인지 알 수 없음)
+let GEN_HOLD = true;
+export const setGenHold = on => { GEN_HOLD = !!on; };
+export const genOpen = () => !GEN_HOLD || ADMIN_MODE;
+const rawGenLv = p => Math.max(1, Math.min(GEN_UP.max, p.genLv | 0 || 1));
+export const genLv = p => (genOpen() ? rawGenLv(p) : 1);
+function rollbackGen(p) {
+  if (p.genLv > 1 || p.stoneSpent > 0 || p.genTry > 0 || p.spDeck.length) p.genBak = { lv: p.genLv, spent: p.stoneSpent, tries: p.genTry, miss: p.genMiss, sp: p.spDeck };
+  p.genLv = 1; p.stoneSpent = 0; p.genTry = 0; p.genMiss = 0; p.spDeck = [];
+}
+export function restoreGen(p) {
+  const b = p.genBak; if (!b || typeof b !== 'object') return false;
+  delete p.genBak; Object.assign(p, { genLv: b.lv, stoneSpent: b.spent, genTry: b.tries, genMiss: b.miss, spDeck: b.sp, genV: 3 }); sanitizeGen(p); return true;
+}
 export function sanitizeGen(p) {
-  p.genLv = genLv(p); p.genTry = Math.max(0, p.genTry | 0); delete p.genFail;
+  p.genLv = rawGenLv(p); p.genTry = Math.max(0, p.genTry | 0); delete p.genFail;
   p.stoneSpent = Math.max(0, Math.min(p.stones | 0, p.stoneSpent | 0));
-  if (p.genV !== 2) { p.genMiss = Math.max(0, Math.min(Math.floor(p.stoneSpent / 100), p.genMiss | 0)); p.stoneSpent = p.genMiss * GEN_UP.cost; p.genV = 2; }   // v2.159.0 한 번만 환산
+  if (!(p.genV >= 2)) { p.genMiss = Math.max(0, Math.min(Math.floor(p.stoneSpent / 100), p.genMiss | 0)); p.stoneSpent = p.genMiss * GEN_UP.cost; p.genV = 2; }   // v2.159.0 한 번만 환산
   p.spDeck = Array.isArray(p.spDeck) ? [...new Set(p.spDeck.filter(k => typeof k === 'string'))].slice(0, SP_SLOTS) : [];   // v2.161.0 각성 칸 (보유 여부는 spDeckOf에서 확인)
-  p.genMiss = Math.max(0, Math.min(Math.floor(p.stoneSpent / GEN_UP.cost), p.genMiss | 0)); return p;
+  p.genMiss = Math.max(0, Math.min(Math.floor(p.stoneSpent / GEN_UP.cost), p.genMiss | 0));
+  if (GEN_HOLD && p.genV !== 3) { rollbackGen(p); p.genV = 3; }   // v2.162.0 한 번만
+  return p;
 }
 // v2.161.0 각성 칸: 각성 Lv5가 되면 덱과 별도로 비밀(레시피 보유) · 화학 슬라임을 SP_SLOTS종까지 넣는다. 무한의 탑에서만 지급 (엔진 spPick)
 export const SP_SLOTS = 2;
@@ -620,11 +636,12 @@ export const spOwned = (p, key) => RECIPES.some(r => r.key === key) || (JOKES.so
 export const spDeckOf = (p, owned = k => spOwned(p, k)) => (spOpen(p) && Array.isArray(p.spDeck) ? [...new Set(p.spDeck)].filter(owned).slice(0, SP_SLOTS) : []);
 // n회까지 이어서 시도하고 성공하면 바로 멈춘다 (남은 횟수의 돌은 쓰지 않음)
 export function buyGen(p, n = 1, rnd = Math.random) {
+  if (!genOpen()) return { ok: false, msg: '각성은 지금 잠시 닫혀 있습니다.' };
   const from = genLv(p);
   if (from >= GEN_UP.max) return { ok: false, msg: `이미 최고 지급 레벨(Lv${GEN_UP.max})입니다.` };
   const can = Math.min(Math.max(1, n | 0), Math.floor(stonesLeft(p) / GEN_UP.cost));
   if (can < 1) return { ok: false, msg: `현자의 돌이 부족합니다. (🔮${GEN_UP.cost} 필요 · 사용 가능 ${stonesLeft(p)})` };
-  p.genV = 2;   // 새 프로필이 저장 후 다시 불러올 때 환산되지 않게 표시
+  p.genV = 3;   // 새 프로필이 저장 후 다시 불러올 때 환산되지 않게 표시
   let tries = 0, success = false;
   while (tries < can && !success) { success = rnd() < genRate(p, tries); tries++; }
   const fails = tries - (success ? 1 : 0); p.genMiss = (p.genMiss | 0) + fails;

@@ -8,7 +8,7 @@ import {
   loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
-  GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
+  GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
@@ -70,7 +70,7 @@ let lastSave = 0;
 function applyAdminPerks() {
   let on = false; try { on = isAdminNow(); } catch { on = false; }
   setAdminMode(on);
-  if (on && PROF) { if ((PROF.gold || 0) < ADMIN_GOLD) PROF.gold = ADMIN_GOLD; if ((PROF.crystals || 0) < ADMIN_CRYSTALS) PROF.crystals = ADMIN_CRYSTALS; }
+  if (on && PROF) { if ((PROF.gold || 0) < ADMIN_GOLD) PROF.gold = ADMIN_GOLD; if ((PROF.crystals || 0) < ADMIN_CRYSTALS) PROF.crystals = ADMIN_CRYSTALS; restoreGen(PROF); }   // v2.162.0 각성 보류 중에도 운영자 각성은 복원
   return on;
 }
 function saveProf(force = false) {
@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.161.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.162.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -921,6 +921,7 @@ function resumeSaved() {
     return;
   }
   PROF.gold -= PAUSE_COST; saveProf(true);
+  if (!genOpen()) { if (g.mods) g.mods.genLv = 1; g.spDeck = []; }   // v2.162.0 각성 보류: 저장된 판도 새 슬라임은 Lv1부터
   clearSave();
   ui.g = g; ui.commitGold = g.gold; ui.commitCrys = g.crystals;
   resetUi(); ui.msg = `▶ ${saveLabel(g)}부터 이어서 진행합니다. (💰${PAUSE_COST.toLocaleString()} 차감)`; applyPlayDefaults(); render();
@@ -1069,7 +1070,7 @@ function showModal(title, html, opts = {}) {
 // v2.73.4 강화된 효과 접기 상태 (기기별 기억)
 const mtOpen = () => { try { return localStorage.getItem('esd-mtfold') !== '0'; } catch { return true; } };
 function showUpgrades(tab = 'up', after = null) {
-  const tabs = `<div class="tabs">${[['up', '⬆ 강화'], ['res', '💎 연구'], ['pre', '🔮 환생'], ['gen', '🫧 각성']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['up', '⬆ 강화'], ['res', '💎 연구'], ['pre', '🔮 환생'], ...(genOpen() ? [['gen', '🫧 각성']] : [])].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'up') {
     body = `<p style="color:var(--sub)">💰 ${fmt(PROF.gold)} 보유 · 강화는 진행 중인 게임에도 바로 적용됩니다.</p>` + Object.entries(UPGRADES).map(([k, u]) => {
@@ -1252,6 +1253,7 @@ function showDeck(opts = {}) {
   const canSp = k => RECIPES.some(r => r.key === k) || playRecipes().includes(k);
   const sp = (opts.sp || spDeckOf(PROF, canSp)).filter(canSp);
   const spHtml = () => {
+    if (!genOpen()) return '';   // v2.162.0 각성 보류
     if (!spOpen(PROF)) return `<div class="spbox lock"><b>🔒 각성 칸 ${SP_SLOTS}개</b><small>각성 Lv5가 되면 비밀 · 화학 슬라임을 덱에 넣을 수 있습니다. (지금 Lv${genLv(PROF)})</small></div>`;
     const cell = i => { const v = sp[i] && spInfo(sp[i]); return v ? `<div class="spcell on"><button type="button" class="spmain" data-sp="${i}"><img src="assets/slime_${escHtml(v.key)}.png" alt="" data-hide-on-error><span><b>${escHtml(v.name)}</b><small>${v.kindName} · ⚔${v.atk} ❤${v.hp}</small></span></button><button type="button" class="spx" data-spx="${i}" aria-label="빼기">✕</button></div>`
       : `<button type="button" class="spcell" data-sp="${i}"><span class="plus">＋</span><small>비밀 · 화학 선택</small></button>`; };

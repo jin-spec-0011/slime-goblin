@@ -2278,6 +2278,7 @@ for (const c of CHAPTERS) {
   t('탱커 점수: 피해가 클수록 점수가 같거나 높음', [0, 1e3, 1e5, 1e7, 1e9, 1e11, 1e13].map(SE.tankScore).every((v, i, a) => !i || v >= a[i - 1]));
   t('탱커 점수: 상한 100,000 · 음수/NaN은 0', SE.tankScore(1e15) === 100000 && SE.tankScore(-5) === 0 && SE.tankScore(NaN) === 0);
 }
+META.setGenHold(false);   // 각성 규칙 테스트는 보류를 풀고 확인
 { // v2.154.0 🫧 각성 (탑 지급 레벨)
   const M = META, mk = n => { const p = M.newProfile(); p.stones = n; return p; };
   const near = (x, y) => Math.abs(x - y) < 1e-9;
@@ -2327,5 +2328,21 @@ for (const c of CHAPTERS) {
   { const r = run({ tower: 1 }, 5, ['LION', 'PH3'], true); t('각성 칸: 탑에서 두 종 모두 Lv5로, 원소와 비슷한 확률(합 약 20%)로 지급 · 이어하기 후에도 유지', r.n > 300 && r.cnt.LION > 0 && r.cnt.PH3 > 0 && r.bad === 0 && Math.abs(r.sp / r.n - 0.2) < 0.06, JSON.stringify(r)); }
   t('각성 칸: 각성 Lv5 전이거나 챕터면 나오지 않음', run({ tower: 1 }, 4, ['LION']).sp === 0 && run({}, 5, ['LION']).sp === 0);
   t('자동 모드: 자동 행동 알림을 띄우지 않음', !(await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('ui.msg = `🤖 ${d.msg}`'));
+}
+META.setGenHold(true);
+{ // v2.162.0 각성 보류 · 롤백
+  const M = META, raw = o => ({ getItem: () => JSON.stringify({ ...M.newProfile(), v: 1, stones: 1000, recipes: ['LION'], ...o }), setItem() {} });
+  const up = { genLv: 5, stoneSpent: 700, genTry: 4, genMiss: 30, spDeck: ['LION'], genV: 2 };
+  const p = M.loadProfile(raw(up)), m = M.modsOf(p);
+  t('각성 보류: 플레이어는 Lv1 · 쓴 돌 전부 반환 · 각성 칸 비움', p.genLv === 1 && p.stoneSpent === 0 && p.genTry === 0 && p.spDeck.length === 0 && M.stonesLeft(p) === 1000 && p.stones === 1000 && m.genLv === 1 && Math.abs(m.stoneAtk - 51) < 1e-9);
+  t('각성 보류: 플레이어는 각성할 수 없고 돌도 줄지 않음', !M.buyGen(p, 1, () => 0).ok && M.stonesLeft(p) === 1000 && M.spDeckOf(p).length === 0);
+  const again = M.loadProfile({ getItem: () => JSON.stringify(p), setItem() {} });
+  t('각성 보류: 다시 불러와도 그대로 · 백업 유지', again.genLv === 1 && again.stoneSpent === 0 && again.genBak.lv === 5 && again.genBak.spent === 700);
+  M.setAdminMode(true); const ok = M.restoreGen(again);
+  t('각성 보류: 운영자는 복원되고 계속 사용 가능', ok && M.genLv(again) === 5 && again.stoneSpent === 700 && again.genTry === 4 && M.spDeckOf(again).join() === 'LION' && !again.genBak && M.modsOf(again).genLv === 5 && !M.restoreGen(again));
+  const adm2 = M.loadProfile({ getItem: () => JSON.stringify(again), setItem() {} }); t('각성 보류: 운영자가 다시 불러와도 유지', M.genLv(adm2) === 5 && adm2.stoneSpent === 700);
+  M.setAdminMode(false); t('각성 보류: 운영자 확인 전에는 Lv1로 취급하되 저장값은 유지', M.genLv(adm2) === 1 && adm2.genLv === 5);
+  const old = M.loadProfile(raw({ genLv: 2, stoneSpent: 1000, genMiss: 9 })); t('각성 보류: v2.158 이전 저장(1회 100개)도 돌 전부 반환', old.genLv === 1 && M.stonesLeft(old) === 1000);
+  const none = M.loadProfile(raw({})); t('각성 보류: 각성하지 않은 플레이어는 변화 없음', !none.genBak && none.stones === 1000 && M.stonesLeft(none) === 1000);
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
