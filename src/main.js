@@ -8,7 +8,7 @@ import {
   loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, buyUpgrade, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaPity, buyMegaUp, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
-  GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
+  GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
@@ -92,7 +92,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.160.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.161.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -984,8 +984,7 @@ function applyPlayDefaults() {
 function runAuto() {
   applyAutoCfg();
   const done = autoPlay(ui.g);
-  for (const d of done) {
-    ui.msg = `🤖 ${d.msg}`;
+  for (const d of done) {   // v2.161.0 자동 행동(배치 · 겹치기 · 조합 · 메가)은 알림을 띄우지 않음: 메가 목록 · 층 정보를 계속 가리던 문제
     if (d.joke) discoverJoke(d.joke, true); // 자동 모드에서는 팝업 없이 기록만
   }
   return done.length;
@@ -1215,6 +1214,24 @@ function showTargetPicker(after, kind = 'element', q = '') {
 // ---------- 덱 편성 ----------
 // 덱 편성: 초안(draft)을 고치고, 8~10종일 때만 저장·입장할 수 있다
 // opts: { draft, okText, onConfirm, cancelText, onCancel, note }
+// v2.161.0 각성 칸에 넣을 슬라임 정보 · 고르기 창
+function spInfo(key) {
+  const j = JOKES.find(v => v.key === key), r = j || RECIPES.find(v => v.key === key); if (!r) return null;
+  return { key, name: j ? r.name : `${r.name} ${r.label}`, kind: j ? 'joke' : 'compound', kindName: j ? '비밀' : '화학', atk: r.atk, hp: r.hp, eff: traitEffect(key) || '고유 능력' };
+}
+function showSpPicker(sp, i, back, tab = 'joke', q = '') {
+  sanitizeCxFav(PROF); const fav = new Set(PROF.cxFav), own = [...playRecipes(), ...RECIPES.map(r => r.key)].map(spInfo).filter(Boolean);
+  const inTab = (v, t) => t === 'fav' ? fav.has(v.key) : v.kind === t, qq = q.trim().toLowerCase();
+  const list = own.filter(v => inTab(v, tab) && (!qq || v.name.toLowerCase().includes(qq) || v.eff.includes(qq))).sort((a, b) => b.atk - a.atk || b.hp - a.hp);
+  const tabs = [['joke', '🤫 비밀'], ['compound', '⚗ 화학'], ['fav', '⭐ 즐겨찾기']].map(([k, n]) => `<button class="btn ${k === tab ? 'on' : ''}" data-st="${k}">${n} ${own.filter(v => inTab(v, k)).length}</button>`).join('');
+  const rows = list.map(v => { const at = sp.indexOf(v.key), here = at === i, other = at >= 0 && !here;
+    return `<div class="uprow mtrow ${here ? 'sel' : ''}"><img src="assets/slime_${escHtml(v.key)}.png" alt="" class="mtimg" data-hide-on-error><span class="tx"><b>${escHtml(v.name)}</b><span>⚔${v.atk} ❤${v.hp} · ${escHtml(v.eff)}</span></span><button class="btn ${here || other ? 'cant' : ''}" data-pick="${escHtml(v.key)}" ${here || other ? 'disabled' : ''}>${here ? '선택됨' : other ? '다른 칸' : '선택'}</button></div>`; }).join('')
+    || `<p style="color:var(--sub)">${tab === 'fav' ? '도감에서 즐겨찾기한 비밀 · 화학 슬라임이 없습니다.' : tab === 'joke' && !qq ? '레시피를 얻은 비밀 슬라임만 넣을 수 있습니다.' : '검색 결과가 없습니다.'}</p>`;
+  showModal(`🫧 각성 칸 ${i + 1}`, `<div class="tabs">${tabs}</div><input id="spQ" type="search" placeholder="슬라임 · 효과 검색" value="${escHtml(q)}" style="width:100%;margin:6px 0;min-height:40px;box-sizing:border-box"><p style="font-size:12px;color:var(--sub);margin:0 0 6px">공격력 높은 순 · 비밀 슬라임은 레시피를 얻은 것만 나옵니다.</p><div class="mtlist">${rows}</div>`, { okText: '돌아가기', onOk: () => back(sp) });
+  for (const b of document.querySelectorAll('[data-st]')) b.onclick = () => { closeModal(); showSpPicker(sp, i, back, b.dataset.st, ''); };
+  const qi = $('spQ'); if (qi) qi.onchange = () => { closeModal(); showSpPicker(sp, i, back, tab, qi.value); };
+  for (const b of document.querySelectorAll('[data-pick]')) b.onclick = () => { const n = sp.slice(); n[Math.min(i, n.length)] = b.dataset.pick; sfx('buy'); closeModal(); back(n); };
+}
 function showDeck(opts = {}) {
   // v2.28.2: 슬라임을 누를 때 창을 닫았다 다시 열지 않고 내용만 바꿈 (창 크기가 작아졌다 커지던 문제)
   let draft = opts.draft ? opts.draft.slice() : PROF.deck.slice();
@@ -1222,7 +1239,7 @@ function showDeck(opts = {}) {
     const e = ELEMENTS.find(x => x.sym === sym), on = draft.includes(sym);
     return `<button class="deckcard ${on ? 'on' : ''}" data-sym="${sym}"><img src="assets/slime_${sym}.png" alt="">${e.label || e.name}<small>${ATTRS[e.attr].icon}${ATTRS[e.attr].label}</small></button>`;
   }).join('');
-  const stateHtml = () => deckReady(draft) ? `<p class="dstate ok">✅ ${draft.length}종 · 지급 확률 각 ${+(100 / draft.length).toFixed(1)}%${draft.length < DECK_MAX ? ` · ${DECK_MAX - draft.length}종 더 가능` : ''}${(() => { const i = (PROF.deckSlots || []).findIndex(v => v && v.d.length === draft.length && v.d.every(x => draft.includes(x))); return i >= 0 ? ` · ⭐${i + 1} '${escHtml(PROF.deckSlots[i].n)}'과 같음` : ''; })()}</p>`
+  const stateHtml = () => deckReady(draft) ? `<p class="dstate ok">✅ ${draft.length}종 · 지급 확률 각 ${+(100 / draft.length).toFixed(1)}%${sp.length ? ` (탑은 각성 칸 포함 ${+(100 / (draft.length + sp.length)).toFixed(1)}%)` : ''}${draft.length < DECK_MAX ? ` · ${DECK_MAX - draft.length}종 더 가능` : ''}${(() => { const i = (PROF.deckSlots || []).findIndex(v => v && v.d.length === draft.length && v.d.every(x => draft.includes(x))); return i >= 0 ? ` · ⭐${i + 1} '${escHtml(PROF.deckSlots[i].n)}'과 같음` : ''; })()}</p>`
     : `<p class="dstate">⚠ ${DECK_MIN}~${DECK_MAX}종을 골라야 입장할 수 있습니다. (지금 ${draft.length}종 · ${DECK_MIN - draft.length}종 더 필요)</p>`;
   const okTxt = () => deckReady(draft) ? (opts.okText || '저장') : `${DECK_MIN - draft.length}종 더 필요`;
   // v2.77.0 ⭐ 덱 즐겨찾기 슬롯 1~5: 누르면 불러오기 · 💾 저장으로 지금 덱을 그 슬롯에
@@ -1231,13 +1248,27 @@ function showDeck(opts = {}) {
   const sameDeck = (a, b) => !!a && !!b && a.length === b.length && a.every(x => b.includes(x));
   const slotsHtml = () => PROF.deckSlots.map((v, i) => `<button type="button" class="dslot${i === slot ? ' on' : ''}${v ? '' : ' empty'}${v && sameDeck(v.d, draft) ? ' same' : ''}" data-slot="${i}"><b>${i + 1}</b><span>${v ? escHtml(v.n) : '비어 있음'}</span></button>`).join('');
   const slotInfo = () => { const v = PROF.deckSlots[slot]; return `<span class="dsn">⭐${slot + 1}</span><input id="dName" maxlength="${DECK_SLOT_NAME_MAX}" placeholder="덱 ${slot + 1}" value="${escHtml(v ? v.n : '')}" aria-label="슬롯 이름"><button type="button" class="btn sm" id="dSave">💾 저장</button>`; };
-  showModal(`🃏 덱 편성 (${draft.length}/${DECK_MAX})`, `${opts.note ? `<p class="dnote">${opts.note}</p>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 덱을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div><p style="color:var(--sub);margin:6px 0">지급받을 슬라임을 <b>${DECK_MIN}~${DECK_MAX}종</b> 고르세요. 많으면 조합이 다양하고, 적으면 같은 슬라임이 자주 나옵니다. 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p><div id="dState">${stateHtml()}</div><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
+  // v2.161.0 각성 칸 2개 (각성 Lv5): 비밀 · 화학 슬라임, 탑에서만 지급
+  const canSp = k => RECIPES.some(r => r.key === k) || playRecipes().includes(k);
+  const sp = (opts.sp || spDeckOf(PROF, canSp)).filter(canSp);
+  const spHtml = () => {
+    if (!spOpen(PROF)) return `<div class="spbox lock"><b>🔒 각성 칸 ${SP_SLOTS}개</b><small>각성 Lv5가 되면 비밀 · 화학 슬라임을 덱에 넣을 수 있습니다. (지금 Lv${genLv(PROF)})</small></div>`;
+    const cell = i => { const v = sp[i] && spInfo(sp[i]); return v ? `<div class="spcell on"><button type="button" class="spmain" data-sp="${i}"><img src="assets/slime_${escHtml(v.key)}.png" alt="" data-hide-on-error><span><b>${escHtml(v.name)}</b><small>${v.kindName} · ⚔${v.atk} ❤${v.hp}</small></span></button><button type="button" class="spx" data-spx="${i}" aria-label="빼기">✕</button></div>`
+      : `<button type="button" class="spcell" data-sp="${i}"><span class="plus">＋</span><small>비밀 · 화학 선택</small></button>`; };
+    return `<div class="spbox"><b>🫧 각성 칸 ${sp.length}/${SP_SLOTS}</b><small>무한의 탑에서만 Lv5로 나옵니다 (촉매 불필요)</small><div class="sprow">${Array.from({ length: SP_SLOTS }, (_, i) => cell(i)).join('')}</div></div>`;
+  };
+  const bindSp = () => {
+    const again = next => showDeck({ ...opts, draft, sp: next });
+    for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { closeModal(); showSpPicker(sp, +b.dataset.sp, again); };
+    for (const b of document.querySelectorAll('[data-spx]')) b.onclick = () => { sp.splice(+b.dataset.spx, 1); sfx('click'); $('dSp').innerHTML = spHtml(); bindSp(); };
+  };
+  showModal(`🃏 덱 편성 (${draft.length}/${DECK_MAX})`, `${opts.note ? `<p class="dnote">${opts.note}</p>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 덱을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div><p style="color:var(--sub);margin:6px 0">지급받을 슬라임을 <b>${DECK_MIN}~${DECK_MAX}종</b> 고르세요. 많으면 조합이 다양하고, 적으면 같은 슬라임이 자주 나옵니다. 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p><div id="dSp">${spHtml()}</div><div id="dState">${stateHtml()}</div><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
     { okText: okTxt(), okDisabled: !deckReady(draft),
-      onOk: () => { PROF.deck = draft.slice(); saveProf(true); if (ui.g) ui.g.deck = PROF.deck.slice(); if (opts.onConfirm) opts.onConfirm(); },
+      onOk: () => { PROF.deck = draft.slice(); if (spOpen(PROF)) PROF.spDeck = sp.slice(); saveProf(true); if (ui.g) { ui.g.deck = PROF.deck.slice(); ui.g.spDeck = spDeckOf(PROF, canSp); } if (opts.onConfirm) opts.onConfirm(); },
       altText: opts.cancelText || '취소', onAlt: opts.onCancel || null });
   const refresh = () => {
     $('mTitle').textContent = `🃏 덱 편성 (${draft.length}/${DECK_MAX})`;
-    $('dState').innerHTML = stateHtml();
+    $('dState').innerHTML = stateHtml(); $('dSp').innerHTML = spHtml(); bindSp();
     for (const b of document.querySelectorAll('#dGrid [data-sym]')) b.classList.toggle('on', draft.includes(b.dataset.sym));
     $('mOk').textContent = okTxt(); $('mOk').disabled = !deckReady(draft);
     $('dSlots').innerHTML = slotsHtml(); bindSlots();
@@ -1252,7 +1283,7 @@ function showDeck(opts = {}) {
     const r = saveDeckSlot(PROF, slot, draft, $('dName').value); $('mTitle').textContent = r.msg;
     if (r.ok) { saveProf(true); sfx('buy'); $('dSlots').innerHTML = slotsHtml(); bindSlots(); }
   }; };
-  bindSlots(); bindSave();
+  bindSlots(); bindSave(); bindSp();
   for (const b of document.querySelectorAll('#dGrid [data-sym]')) b.onclick = () => {
     const tmp = { deck: draft.slice() }, r = toggleDeck(tmp, b.dataset.sym);
     if (!r.ok) { $('mTitle').textContent = r.msg; return; }
@@ -3116,7 +3147,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
   const tower = chapter >= TOWER_ID;
   const mods = modsOf(PROF), deck = PROF.deck.slice();
   const diff = tower ? {} : adaptiveDiff(mods, chapter, deck);           // 챕터: 플레이어 전투력에 맞춘 난이도 (탑은 고정)
-  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, floors: FLOORS_ON, towerGem: tower ? { best: PROF.towerBest | 0, left: towerGemLeft(PROF, envDay()) } : null, knownJokes: playRecipes() });
+  ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: tower ? 1 : chapter, tower: tower ? Math.max(1, towerStart) : 0, unlocked: unlockedStage(), mods: { ...mods, ...diff }, deck, spDeck: tower ? spDeckOf(PROF, k => RECIPES.some(r => r.key === k) || playRecipes().includes(k)) : [], floors: FLOORS_ON, towerGem: tower ? { best: PROF.towerBest | 0, left: towerGemLeft(PROF, envDay()) } : null, knownJokes: playRecipes() });
   if (tower) ui.g.fragFrom = ui.g.round;
   ui.commitGold = 0; ui.commitCrys = 0; ui.commitRep = 0;
   resetUi(); ui.msg = !tower && chDebuffText(chapter) ? `⚠ 챕터 ${chapter} 디버프: ${chDebuffText(chapter)}` : '';   // v2.37.0 시작 안내 (안내창)

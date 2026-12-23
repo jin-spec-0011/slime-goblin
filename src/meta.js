@@ -1,6 +1,6 @@
 // 성장(메타) 시스템: 재화·강화·연구·덱·무한의 탑·환생·오프라인 보상
 // DOM 의존 없음 (Node 시뮬레이터·테스트에서도 사용). 저장은 호출측이 storage 객체로 넘긴다.
-import { CFG, ELEMENTS, ATTRS, CHAPTERS } from './data.js';
+import { CFG, ELEMENTS, ATTRS, CHAPTERS, RECIPES, JOKES } from './data.js';
 import { RANDOM_TITLES } from './titles.js';
 import { HOW, MISSIONS, sanitizeSt } from './titlemissions.js';
 import { rollSlimeTrait, applySlimeTrait, sanitizeSlimeTarget, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor } from './slimetrait.js';
@@ -610,8 +610,14 @@ export function sanitizeGen(p) {
   p.genLv = genLv(p); p.genTry = Math.max(0, p.genTry | 0); delete p.genFail;
   p.stoneSpent = Math.max(0, Math.min(p.stones | 0, p.stoneSpent | 0));
   if (p.genV !== 2) { p.genMiss = Math.max(0, Math.min(Math.floor(p.stoneSpent / 100), p.genMiss | 0)); p.stoneSpent = p.genMiss * GEN_UP.cost; p.genV = 2; }   // v2.159.0 한 번만 환산
+  p.spDeck = Array.isArray(p.spDeck) ? [...new Set(p.spDeck.filter(k => typeof k === 'string'))].slice(0, SP_SLOTS) : [];   // v2.161.0 각성 칸 (보유 여부는 spDeckOf에서 확인)
   p.genMiss = Math.max(0, Math.min(Math.floor(p.stoneSpent / GEN_UP.cost), p.genMiss | 0)); return p;
 }
+// v2.161.0 각성 칸: 각성 Lv5가 되면 덱과 별도로 비밀(레시피 보유) · 화학 슬라임을 SP_SLOTS종까지 넣는다. 무한의 탑에서만 지급 (엔진 spPick)
+export const SP_SLOTS = 2;
+export const spOpen = p => genLv(p) >= GEN_UP.max;
+export const spOwned = (p, key) => RECIPES.some(r => r.key === key) || (JOKES.some(j => j.key === key) && Array.isArray(p.recipes) && p.recipes.includes(key));
+export const spDeckOf = (p, owned = k => spOwned(p, k)) => (spOpen(p) && Array.isArray(p.spDeck) ? [...new Set(p.spDeck)].filter(owned).slice(0, SP_SLOTS) : []);
 // n회까지 이어서 시도하고 성공하면 바로 멈춘다 (남은 횟수의 돌은 쓰지 않음)
 export function buyGen(p, n = 1, rnd = Math.random) {
   const from = genLv(p);

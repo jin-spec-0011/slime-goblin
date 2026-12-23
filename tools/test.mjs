@@ -2313,4 +2313,19 @@ for (const c of CHAPTERS) {
   const dropLvs = (o, g) => { const s = createGame(5, { ...o, mods: { ...M.modsOf(M.newProfile()), genLv: g } }); s.cells = s.cells.map(f => f.map(r => r.map(() => null))); s.fx = []; const out = new Set(); for (let k = 0; k < 40 && !out.size; k++) { step(s); for (const c of s.cells[0].flat()) if (c) out.add(c.lv); } return [...out].join(); };
   t('각성 지급: 탑은 시작 레벨대로, 챕터는 Lv1', dropLvs({ tower: 1 }, 3) === '3' && dropLvs({}, 3) === '1' && dropLvs({ tower: 1 }, 1) === '1');
 }
+{ // v2.161.0 각성 칸 (각성 Lv5 · 비밀/화학 덱)
+  const M = META, mk = (lv, sp, rec = ['LION', 'SUN']) => Object.assign(M.newProfile(), { genLv: lv, spDeck: sp, recipes: rec });
+  t('각성 칸: Lv5에서만 열림', M.spDeckOf(mk(4, ['LION'])).length === 0 && M.spDeckOf(mk(5, ['LION'])).join() === 'LION');
+  t('각성 칸: 레시피 없는 비밀 · 없는 슬라임 · 원소는 제외, 화학은 허용', M.spDeckOf(mk(5, ['RAD', 'NOPE'])).length === 0 && M.spDeckOf(mk(5, ['H', 'PH3'])).join() === 'PH3');
+  t('각성 칸: 최대 2종 · 중복 제거', M.spDeckOf(mk(5, ['LION', 'LION', 'SUN', 'PH3'])).join() === 'LION,SUN');
+  t('각성 칸: 저장값 정리', M.sanitizeGen(mk(5, 'x')).spDeck.length === 0 && M.sanitizeGen(mk(5, ['LION', 3, 'SUN', 'PH3'])).spDeck.join() === 'LION,SUN');
+  const DK = ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'];
+  const gob0 = Object.keys((await import('../src/data.js')).GOBLINS)[0];
+  const run = (o, lv, sp, mid) => { let s = createGame(11, { ...o, deck: DK, spDeck: sp, mods: { ...M.modsOf(M.newProfile()), genLv: lv } }); const cnt = {}; let n = 0, bad = 0;
+    for (let k = 0; k < 6000 && n < 1500; k++) { s.phase = 'run'; s.goblins = []; s.spawnList = [gob0, gob0]; s.baseHp = 99; s.cells = s.cells.map(f => f.map(r => r.map(() => null))); if (mid && k === 50) s = ENG.restoreGame(ENG.serializeGame(s)); step(s); for (const c of s.cells[0].flat()) if (c) { n++; cnt[c.key] = (cnt[c.key] || 0) + 1; if (sp.includes(c.key) && c.lv !== 5) bad++; } }
+    return { cnt, n, bad, sp: sp.reduce((a, k) => a + (cnt[k] || 0), 0) }; };
+  { const r = run({ tower: 1 }, 5, ['LION', 'PH3'], true); t('각성 칸: 탑에서 두 종 모두 Lv5로, 원소와 비슷한 확률(합 약 20%)로 지급 · 이어하기 후에도 유지', r.n > 300 && r.cnt.LION > 0 && r.cnt.PH3 > 0 && r.bad === 0 && Math.abs(r.sp / r.n - 0.2) < 0.06, JSON.stringify(r)); }
+  t('각성 칸: 각성 Lv5 전이거나 챕터면 나오지 않음', run({ tower: 1 }, 4, ['LION']).sp === 0 && run({}, 5, ['LION']).sp === 0);
+  t('자동 모드: 자동 행동 알림을 띄우지 않음', !(await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('ui.msg = `🤖 ${d.msg}`'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
