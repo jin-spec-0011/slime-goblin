@@ -591,6 +591,7 @@ export async function adminDeletePlayer(acc, uid, nick, sids = []) {
   if (!uid || uid === acc.uid) return { ok: false, msg: '내 계정은 삭제할 수 없습니다.' };
   const t = await freshToken(acc); if (!t.ok) return t;
   const days = Object.entries((await fetchActivity(t.account, 0)).days || {}).filter(([, v]) => v && v[uid]).map(([d]) => d);   // 접속 기록이 있는 날만
+  const pub = await dropPublic(t.account.idToken, uid); if (!pub.ok) return { ok: false, account: t.account, msg: pub.msg };   // v2.163.0 표시 이름 · 카드
   const w = await req(dbUrl('', t.account.idToken), json('PATCH', deletePathsOf(uid, nick, sids, days)));
   rankMem = null;
   return { ok: w.ok, account: t.account, msg: w.ok ? '' : (w.status === 401 || w.status === 403 ? '권한 오류: Firebase 규칙(삭제 허용)을 먼저 게시하세요.' : dbErr(w)) };
@@ -626,6 +627,7 @@ export async function deleteMyAccount(acc, pw, dayOf, sidOf, now = Date.now()) {
   if (!u.ok && u.status === 0) return { ok: false, msg: dbErr(u) };
   const nick = u.body?.nick || acc.nick;
   const { days, sids } = selfDeleteRanges(u.body?.joined, now, dayOf, sidOf);
+  const pub = await dropPublic(tok, uid); if (!pub.ok) return { ok: false, msg: pub.msg };   // v2.163.0 표시 이름 · 카드
   const w = await req(dbUrl('', tok), json('PATCH', selfDeletePaths(uid, nick, sids, days)));
   if (!w.ok) return { ok: false, msg: dbErr(w) };
   rankMem = null;
@@ -660,4 +662,64 @@ export async function hideFromRanking(acc) {
   if (w.ok) rankMem = null;
   for (const b of RAID_BOSSES) await req(dbUrl(`raid/${b}/${t.account.uid}`, t.account.idToken), { method: 'DELETE' });   // v2.33.1 운영자는 레이드 랭킹에서도 제외
   return { ok: w.ok, account: t.account, msg: w.ok ? '' : dbErr(w) };
+}
+
+// ---------- v2.163.0 표시용 닉네임 · 플레이어 카드 ----------
+// 로그인 아이디(users/{uid}/nick)는 그대로 두고, 화면에 보이는 이름만 따로 둔다
+//   names/{uid} = { n, at } (누구나 읽기 · 본인만 쓰기) · nameKeys/{소문자 이름} = uid (중복 방지)
+//   cards/{uid} = { json, at } (누구나 1명씩 읽기 · 본인만 쓰기 · 항목이 늘어도 규칙 변경 없음)
+// 규칙(database.rules.json)을 게시하기 전에는 401 → 이름은 로그인 아이디로 보이고 나머지 기능은 그대로 동작
+export const NAME_PRICE = 100, CARD_MAX = 3000, CARD_MIN_MS = 60 * 1000;   // 첫 변경 무료, 이후 변경권 💎
+const denied = r => r.status === 401 || r.status === 403;
+const NOT_READY = '닉네임 기능을 준비 중입니다. 잠시 후 다시 시도해 주세요.';
+let nameMem = null;
+export async function fetchNames(force = false) {
+  if (!force && nameMem && Date.now() - nameMem.at < RANK_CACHE_MS) return nameMem;
+  const r = await req(dbUrl('names')), byUid = {};
+  if (r.ok && r.body && typeof r.body === 'object') for (const [uid, v] of Object.entries(r.body)) if (typeof v?.n === 'string' && /^[A-Za-z0-9가-힣]{2,12}$/.test(v.n)) byUid[uid] = v.n;
+  nameMem = { at: Date.now(), ok: r.ok, byUid }; return nameMem;
+}
+export async function nameFree(acc, raw) {
+  const v = validNick(raw); if (!v.ok) return v;
+  const k = encodeURIComponent(nickKey(v.nick)), [a, b] = await Promise.all([req(dbUrl(`nameKeys/${k}`)), req(dbUrl(`nicknames/${k}`))]);
+  if (!a.ok || !b.ok) { const bad = a.ok ? b : a; return { ok: false, msg: denied(bad) ? NOT_READY : dbErr(bad) }; }
+  if ((a.body && a.body !== acc.uid) || (b.body && b.body !== acc.uid)) return { ok: false, msg: '이미 사용 중인 닉네임입니다.' };
+  return { ok: true, nick: v.nick };
+}
+// allowPaid: 화면에서 유료라고 안내했는지. 서버에 이름이 이미 있는데 무료로 안내했다면 바꾸지 않고 알려 준다
+export async function setName(acc, raw, allowPaid = false) {
+  const f = await nameFree(acc, raw); if (!f.ok) return f;
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const a = t.account, cur = await req(dbUrl(`names/${a.uid}`)); if (!cur.ok) return { ok: false, msg: denied(cur) ? NOT_READY : dbErr(cur), account: a };
+  const old = typeof cur.body?.n === 'string' ? cur.body.n : '';
+  if (old && !allowPaid) return { ok: false, needPay: true, old, msg: '이미 닉네임을 바꾼 적이 있어 변경권이 필요합니다.', account: a };
+  if (old === f.nick) return { ok: false, msg: '지금 닉네임과 같습니다.', account: a };
+  const body = { [`nameKeys/${nickKey(f.nick)}`]: a.uid, [`names/${a.uid}`]: { n: f.nick, at: { '.sv': 'timestamp' } } };
+  if (old && nickKey(old) !== nickKey(f.nick)) body[`nameKeys/${nickKey(old)}`] = null;
+  const w = await req(dbUrl('', a.idToken), json('PATCH', body));
+  if (!w.ok) return { ok: false, msg: denied(w) ? '이미 사용 중인 닉네임입니다.' : dbErr(w), account: a };
+  if (nameMem) nameMem.byUid[a.uid] = f.nick;
+  return { ok: true, name: f.nick, paid: !!old, account: { ...a, dname: f.nick } };
+}
+let lastCard = { key: '', at: 0, off: false };
+export async function syncCard(acc, card) {
+  if (!acc || lastCard.off) return { ok: false, skipped: true };
+  const txt = JSON.stringify(card), key = acc.uid + txt, now = Date.now();
+  if (txt.length > CARD_MAX || key === lastCard.key || now - lastCard.at < CARD_MIN_MS) return { ok: true, skipped: true, account: acc };
+  lastCard.at = now;
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const w = await req(dbUrl(`cards/${t.account.uid}`, t.account.idToken), json('PUT', { json: txt, at: { '.sv': 'timestamp' } }));
+  if (w.ok) lastCard.key = key; else if (denied(w)) lastCard.off = true;   // 규칙 게시 전: 이번 접속 동안은 다시 보내지 않음
+  return { ok: w.ok, account: t.account };
+}
+export async function fetchCard(uid) {
+  const r = await req(dbUrl(`cards/${encodeURIComponent(uid)}`)); if (!r.ok) return denied(r) ? { ok: true, card: null, at: 0 } : { ok: false, msg: dbErr(r) };
+  try { const c = r.body ? JSON.parse(r.body.json) : null; return { ok: true, card: c && typeof c === 'object' ? c : null, at: r.body?.at || 0 }; } catch { return { ok: true, card: null, at: 0 }; }
+}
+// 계정 삭제 때 공개 정보(이름 · 카드)도 삭제. 규칙 게시 전(거절)이면 지울 것이 없으므로 넘어간다
+export async function dropPublic(tok, uid) {
+  const n = await req(dbUrl(`names/${uid}`)); if (denied(n)) return { ok: true }; if (!n.ok) return { ok: false, msg: dbErr(n) };
+  const m = { [`names/${uid}`]: null, [`cards/${uid}`]: null }; if (typeof n.body?.n === 'string') m[`nameKeys/${nickKey(n.body.n)}`] = null;
+  const w = await req(dbUrl('', tok), json('PATCH', m)); if (w.ok) nameMem = null;
+  return { ok: w.ok, msg: w.ok ? '' : dbErr(w) };
 }

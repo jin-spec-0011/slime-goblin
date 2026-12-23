@@ -11,7 +11,7 @@ import {
   GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
-import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
+import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
@@ -55,7 +55,15 @@ function chDebuffText(id) {
 const myTitleCode = () => titleCode(PROF.titleOn, titleLv(PROF, PROF.titleOn));
 // v2.70.0 👑 랭킹 칭호: titles/{uid} → 없으면 기록에 함께 저장된 칭호 · 내 줄은 지금 장착한 칭호
 let TTLS = { byUid: {}, byNick: {} };
-const loadTitles = async () => { try { TTLS = await fetchTitles(); } catch { /* 칭호 없이 표시 */ } return TTLS; };
+// v2.163.0 표시용 닉네임: 서버 값이 기준, 내 이름은 계정 정보(ACC.dname)에도 두어 오프라인에서도 표시
+let NAMES = { byUid: {}, ok: false };
+async function loadNames(force = false) {
+  try { const r = await fetchNames(force); if (r.ok) { NAMES = r; if (ACC && (ACC.dname || '') !== (r.byUid[ACC.uid] || '')) setAcc({ ...ACC, dname: r.byUid[ACC.uid] || '' }); } return r; } catch { return { ok: false, byUid: {} }; }
+}
+const loadTitles = async () => { try { [TTLS] = await Promise.all([fetchTitles(), loadNames()]); } catch { /* 칭호 없이 표시 */ } return TTLS; };
+const nameOf = e => (e.uid && NAMES.byUid[e.uid]) || e.nick;              // 랭킹에 보이는 이름 (없으면 로그인 아이디)
+const myName = () => (ACC ? NAMES.byUid[ACC.uid] || ACC.dname || ACC.nick : '게스트');
+const pcAttr = e => (e.uid ? ` data-pc="${escHtml(e.uid)}" data-pn="${escHtml(e.nick)}" role="button" tabindex="0"` : '');
 function rankTtl(e) {
   const code = ACC && e.uid === ACC.uid ? myTitleCode() : (e.uid && TTLS.byUid[e.uid]) || TTLS.byNick[e.nick] || e.ttl, t = parseTitleCode(code);
   const nm = t ? titleName(t.id, t.lv) : ''; return nm ? `<span class="ttl rk">${escHtml(nm)}</span>` : '';
@@ -92,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.162.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.163.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1233,6 +1241,86 @@ function showSpPicker(sp, i, back, tab = 'joke', q = '') {
   const qi = $('spQ'); if (qi) qi.onchange = () => { closeModal(); showSpPicker(sp, i, back, tab, qi.value); };
   for (const b of document.querySelectorAll('[data-pick]')) b.onclick = () => { const n = sp.slice(); n[Math.min(i, n.length)] = b.dataset.pick; sfx('buy'); closeModal(); back(n); };
 }
+// ---------- v2.163.0 🪪 플레이어 카드 · 표시용 닉네임 ----------
+const cInt = v => Math.max(0, Math.floor(+v || 0)), pctOf = v => Math.round(v * 100).toLocaleString();
+const deckChips = d => (Array.isArray(d) ? d : []).slice(0, DECK_MAX).map(k => ELEMENTS.find(e => e.sym === k)).filter(Boolean).map(e => `<span class="dchip"><img src="assets/slime_${e.sym}.png" alt="" data-hide-on-error><small>${escHtml(e.label || e.name)}</small></span>`).join('');
+const slimeNameOf = k => { const e = ELEMENTS.find(x => x.sym === k); return e ? e.label || e.name : JOKES.find(j => j.key === k)?.name || RECIPES.find(r => r.key === k)?.name || ''; };
+const secretKey = k => JOKES.some(j => j.key === k) && !playRecipes().includes(k);   // 보는 사람에게 레시피가 없는 비밀 슬라임은 가린다
+const myHero = () => [PROF.hero, PROF.slimeTarget, PROF.deck?.[0], 'FIRE'].find(k => k && slimeNameOf(k));
+function cardOf(p) {
+  const ss = seasonState();
+  return { v: 1, hero: myHero(), up: { ...p.upgrades }, res: { ...p.research }, mega: megaUpLv(p), pit: pitLv(p), tr: Object.entries(p.slimeTr || {}).sort((a, b) => b[1] - a[1]).slice(0, 3),
+    pre: p.prestiges | 0, st: stonesLeft(p), deck: (p.deck || []).slice(0, DECK_MAX), tower: p.towerBest | 0, ch: chaptersCleared(), codex: titleCtx().codexPct, rcp: (ensureRecipes() || []).length,
+    raid: { sid: ss.sid, s: { ...ss.score }, best: { ...(raidState().best || {}) } } };
+}
+const accHead = () => (ACC
+  ? `<div class="acchead"><div><b>👤 ${escHtml(myName())}</b> ${titleTag()}<small>로그인 아이디: ${escHtml(ACC.nick)}</small></div><div class="accbtns"><button class="btn sm" id="tName">✏ 닉네임 변경</button><button class="btn sm" id="tCard">🪪 내 카드</button></div></div>`
+  : `<div class="acchead"><div><b>👤 게스트</b> ${titleTag()}<small>로그인하면 닉네임을 정하고 랭킹에 참여할 수 있습니다</small></div><div class="accbtns"><button class="btn sm" id="tCard">🪪 내 카드</button></div></div>`);
+function cardHtml(c, name, ttl, rank, mine) {   // mine: 비교할 내 카드 (내 카드를 볼 때는 null)
+  const diff = (a, b) => { if (!mine) return ''; const d = cInt(a) - cInt(b); return `<em class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '='}${d ? Math.abs(d).toLocaleString() : ''}</em>`; };
+  const cell = (label, a, b) => `<div><span>${label}</span><b>Lv ${cInt(a).toLocaleString()}${diff(a, b)}</b></div>`;
+  const up = Object.entries(UPGRADES).map(([k, u]) => cell(`${u.icon} ${u.name.replace(/^슬라임 /, '')}`, c.up?.[k], mine?.up?.[k])).join('');
+  const res = Object.entries(ATTRS).map(([a, at]) => cell(`${at.icon} ${at.label}`, c.res?.[a], mine?.res?.[a])).join('');
+  const hide = k => !!mine && secretKey(k), img = (k, cls = '') => (hide(k) ? `<i class="qm ${cls}">❓</i>` : `<img class="${cls}" src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error>`), nm = k => (hide(k) ? '비밀 슬라임' : escHtml(slimeNameOf(k)));
+  const tr = (Array.isArray(c.tr) ? c.tr : []).slice(0, 3).filter(v => Array.isArray(v) && slimeNameOf(v[0])).map(([k, m]) => `<span class="trchip">${img(k)}${nm(k)} <b>+${Math.round(SLIME_TR_STEP * cInt(m) * 100)}%</b></span>`).join('');
+  const hero = slimeNameOf(c.hero) ? c.hero : 'FIRE', st = cInt(c.st), wb = weeklyBoss(), wk = c.raid?.sid === seasonId() ? cInt(c.raid?.s?.[wb]) : 0;
+  const best = RAID_BOSSES.filter(b => cInt(c.raid?.best?.[b])).map(b => `${BOSS_INFO[b].icon} ${cInt(c.raid.best[b])}초`).join(' · ');
+  return `<div class="pchead">${img(hero, 'pchero')}<div class="pcid"><b>${escHtml(name)}</b>${ttl}<small>대표 ${nm(hero)}</small><div class="pcstat">${rank ? `<span>🏆 탑 ${rank}위</span>` : ''}<span>♾ ${cInt(c.tower)}층</span><span>🗺 챕터 ${Math.min(CHAPTERS.length, cInt(c.ch))}/${CHAPTERS.length}</span></div></div></div>
+    ${mine ? '' : '<button class="btn sm pcpick" id="pcHero">대표 슬라임 변경</button>'}
+    <div class="pcrows"><div><span>⚔ 이번 주 레이드</span><b>${wk ? `${wk.toLocaleString()}점` : '기록 없음'}</b></div>${best ? `<div><span>⏱ 최단 처치</span><b>${best}</b></div>` : ''}<div><span>📚 도감 완성도</span><b>${Math.min(100, cInt(c.codex))}% <small>레시피 ${cInt(c.rcp)}개</small></b></div></div>
+    <h4>🃏 슬라임 덱</h4><div class="mydeck">${deckChips(c.deck)}</div>
+    ${mine ? '<p class="pclegend"><em class="up">+</em> 나보다 높음 · <em class="dn">−</em> 나보다 낮음</p>' : ''}
+    <h4>💰 골드 강화</h4><div class="pcgrid">${up}</div>
+    <h4>💎 속성 강화</h4><div class="pcgrid">${res}</div>
+    <h4>🌀 메가 강화</h4><div class="pcwide"><b>Lv ${cInt(c.mega)}${diff(c.mega, mine?.mega)}</b><span>메가 공격 · 체력 +${pctOf(MEGA_UP.step * cInt(c.mega))}%<br>🕳 구덩이 확장 Lv ${cInt(c.pit)}</span></div>${tr ? `<div class="trs">${tr}</div>` : ''}
+    <h4>🔮 환생</h4><div class="pcwide"><b>${cInt(c.pre).toLocaleString()}회${diff(c.pre, mine?.pre)}</b><span>현자의 돌 ${st.toLocaleString()}개<br>⚔ +${pctOf(STONE_ATK * st)}% · ❤ +${pctOf(STONE_HP.v * st)}% · 💰 +${pctOf(STONE_GOLD * st)}%</span></div>`;
+}
+const closeCard = () => document.getElementById('pcOv')?.remove();
+function overlay(html) {   // 랭킹 창 위에 겹쳐 띄움: 닫으면 보던 순위가 그대로
+  closeCard(); const o = document.createElement('div'); o.id = 'pcOv'; o.className = 'pcov'; o.innerHTML = `<div class="pcbox" role="dialog" aria-modal="true">${html}</div>`;
+  o.onclick = e => { if (e.target === o) closeCard(); }; document.body.append(o); $('pcClose').onclick = closeCard; return o.firstChild;
+}
+async function openCard(uid, nick) {
+  const me = !uid || !!(ACC && uid === ACC.uid), e = { uid, nick };
+  const box = overlay('<div class="pcbody"><p class="tnote">카드를 불러오는 중…</p></div><button class="btn" id="pcClose">닫기</button>');
+  const [r, rk] = await Promise.all([me ? { ok: true, card: cardOf(PROF) } : fetchCard(uid), fetchRanking(STORE)]); if (!box.isConnected) return;
+  const i = rk.ok && uid && !(me && isAdminNow()) ? rk.list.findIndex(v => v.uid === uid) : -1, row = i >= 0 ? rk.list[i] : null, name = me ? myName() : nameOf(e);
+  if (r.ok && r.card) { box.firstChild.innerHTML = cardHtml(r.card, name, me ? titleTag() : rankTtl(e), i + 1, me ? null : cardOf(PROF)); if ($('pcHero')) $('pcHero').onclick = () => pickHero(() => openCard(uid, nick)); return; }
+  box.firstChild.innerHTML = `<div class="pchead"><div class="pcid"><b>${escHtml(name)}</b>${rankTtl(e)}<div class="pcstat">${row ? `<span>🏆 탑 ${i + 1}위</span><span>♾ ${row.floor}층</span>${row.stones ? `<span>🔮 ${row.stones}</span>` : ''}` : ''}</div></div></div><p class="tnote">${r.ok ? '아직 공개된 카드가 없습니다. 이 플레이어가 새 버전으로 접속하면 볼 수 있습니다.' : `카드를 불러오지 못했습니다. ${escHtml(r.msg || '')}`}</p>`;
+}
+function pickHero(done, tab = 'el') {
+  const seen = new Set(PROF.codex || []), own = playRecipes(), pool = { el: DECK_POOL, joke: JOKES.map(j => j.key).filter(k => own.includes(k)), chem: RECIPES.map(r => r.key).filter(k => seen.has(k)) }, cur = myHero();
+  overlay(`<div class="pcbody"><h3>대표 슬라임</h3><div class="tabs">${[['el', '원소'], ['joke', '🤫 비밀'], ['chem', '⚗ 화학']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-ht="${k}">${l} ${pool[k].length}</button>`).join('')}</div>
+    <div class="mydeck">${pool[tab].map(k => `<button type="button" class="dchip${k === cur ? ' on' : ''}" data-hk="${escHtml(k)}"><img src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error><small>${escHtml(slimeNameOf(k))}</small></button>`).join('')}</div>${pool[tab].length ? '' : '<p class="tnote">아직 고를 수 있는 슬라임이 없습니다. 만들어 본 화학 슬라임과 레시피를 얻은 비밀 슬라임이 나옵니다.</p>'}</div><button class="btn" id="pcClose">돌아가기</button>`);
+  $('pcClose').onclick = done;
+  for (const b of document.querySelectorAll('[data-ht]')) b.onclick = () => pickHero(done, b.dataset.ht);
+  for (const b of document.querySelectorAll('[data-hk]')) b.onclick = () => { PROF.hero = b.dataset.hk; saveProf(true); sfx('click'); pushCard(); done(); };
+}
+document.addEventListener('click', e => { const el = e.target.closest?.('[data-pc]'); if (el && !e.target.closest('button')) openCard(el.dataset.pc, el.dataset.pn); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); else if (e.key === 'Enter' && e.target.matches?.('[data-pc]')) openCard(e.target.dataset.pc, e.target.dataset.pn); });
+function pushCard() {   // 운영자는 랭킹 비공개라 카드도 올리지 않는다
+  if (!ACC) return; checkAdmin().then(adm => (adm || !ACC ? null : syncCard(ACC, cardOf(PROF)))).then(r => { if (r?.account && ACC && r.account.uid === ACC.uid) setAcc({ ...ACC, ...r.account }); }).catch(() => {});
+}
+async function showNameForm(done) {
+  const box = overlay('<div class="pcbody"><p class="tnote">닉네임 정보를 확인하는 중…</p></div><button class="btn" id="pcClose">취소</button>');
+  const nm = await loadNames(true); if (!box.isConnected || !ACC) return;
+  if (!nm.ok) { box.firstChild.innerHTML = '<h3>✏ 닉네임 변경</h3><p class="tnote">지금은 닉네임을 바꿀 수 없습니다. 인터넷 연결을 확인하거나 잠시 후 다시 시도해 주세요.</p>'; return; }
+  const paid = !!NAMES.byUid[ACC.uid], cur = myName();
+  box.firstChild.innerHTML = `<h3>✏ 닉네임 변경</h3><p class="tnote">지금 닉네임 <b>${escHtml(cur)}</b><br>로그인할 때는 지금처럼 아이디 <b>${escHtml(ACC.nick)}</b>을(를) 씁니다.</p>
+    <form id="nForm" class="aform"><label>새 닉네임 <small>${NICK_MIN}~${NICK_MAX}자 · 한글·영문·숫자</small><input id="nNew" maxlength="${NICK_MAX}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p class="astat" id="nMsg"></p>
+    <p class="nprice">${paid ? `🎫 닉네임 변경권 <b>💎 ${NAME_PRICE}</b> <small>보유 💎 ${fmt(PROF.crystals)}</small>` : `🎁 <b>첫 변경 무료</b> <small>다음부터 변경권 💎 ${NAME_PRICE}</small>`}</p>
+    <button class="btn go" id="nGo" type="submit">${paid ? `💎 ${NAME_PRICE} 쓰고 변경` : '무료로 변경'}</button></form>`;
+  const msg = (x, ok) => { if ($('nMsg')) { $('nMsg').textContent = x; $('nMsg').classList.toggle('ok', !!ok); } }; let busy = false, chk = 0;   // chk: 늦게 온 중복 확인 결과가 다른 안내를 덮지 않게
+  $('nNew').onchange = async () => { const v = $('nNew').value; if (!v || busy) return; const id = ++chk, r = await nameFree(ACC, v); if (id === chk && $('nNew')?.value === v) msg(r.ok ? '✅ 사용할 수 있는 닉네임입니다.' : r.msg, r.ok); };
+  $('nForm').onsubmit = async ev => {
+    ev.preventDefault(); if (busy) return; chk++; const v = $('nNew').value.normalize('NFC').trim();
+    if (v === cur) return msg('지금 닉네임과 같습니다.'); if (paid && PROF.crystals < NAME_PRICE) return msg(`원소 결정이 부족합니다. (💎${NAME_PRICE} 필요)`);
+    busy = true; $('nGo').disabled = true; msg('변경 중…', true); const r = await setName(ACC, v, paid); busy = false; if (r.account && ACC && r.account.uid === ACC.uid) setAcc({ ...ACC, ...r.account });
+    if (!r.ok) { if (r.needPay && box.isConnected) { showNameForm(done); return; } if ($('nGo')) $('nGo').disabled = false; msg(r.msg); return; }
+    if (r.paid) PROF.crystals = Math.max(0, PROF.crystals - NAME_PRICE);
+    NAMES.byUid[ACC.uid] = r.name; saveProf(true); sfx('buy'); if (box.isConnected) { closeCard(); closeModal(); done(); }
+  };
+}
 function showDeck(opts = {}) {
   // v2.28.2: 슬라임을 누를 때 창을 닫았다 다시 열지 않고 내용만 바꿈 (창 크기가 작아졌다 커지던 문제)
   let draft = opts.draft ? opts.draft.slice() : PROF.deck.slice();
@@ -1589,6 +1677,7 @@ function statsExtra() {
 }
 async function pushStats(force = false) {
   if (!ACC) return;
+  pushCard();                                          // v2.163.0 공개 플레이어 카드
   pushCloud(force);                                    // v2.32.0: 진행 데이터도 계정에 저장
   syncActivity(ACC, actState(), force).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.34.0 이용 지표
   syncTitle(ACC, myTitleCode()).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.70.0 👑 랭킹 칭호
@@ -1955,7 +2044,7 @@ function showHome() {
   const notice = noticeOn() ? `<div class="notice">📢 ${escHtml(CONF.notice.text)}</div>` : '';   // v2.34.0 운영 공지
   // v2.116.0 🏠 홈 개편(A안): 대표 슬라임 허브 — 버튼 id · 동작은 그대로
   const who = ACC
-    ? `<button class="who" id="hTitles" title="계정 · 칭호">👤 <b>${escHtml(ACC.nick)}</b>${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button>`
+    ? `<button class="who" id="hTitles" title="계정 · 칭호">👤 <b>${escHtml(myName())}</b>${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button>`
     : `<button class="who" id="hTitles" title="계정 · 칭호">👤 게스트${titleTag() || ''}</button><button class="lnk" id="hLogin">로그인 · 가입</button>`;
   const q = questState(PROF, envDay()), canAtt = attClaimable().length, mailN = (PROF.mail || []).length;
   const tg = PROF.slimeTarget, trN = tg ? (PROF.slimeTr || {})[tg] | 0 : 0, rcp = ensureRecipes() || [];
@@ -2091,12 +2180,15 @@ function showTitles(after = showHome, got = null) {
   const sync = ACC
     ? `<h4 class="ttlh">☁ 계정 동기화</h4><p class="ttlsum">마지막 동기화 <b>${timeText(PROF.cloudAt)}</b> <small>(진행은 자동으로도 저장됩니다)</small></p><div class="sndrow"><button class="btn sm" id="tCloudSave">⬆ 지금 저장</button><button class="btn sm" id="tCloudLoad">⬇ 불러오기</button></div>`
     : `<h4 class="ttlh">☁ 계정 동기화</h4><p class="ttlsum">로그인하면 기기를 바꿔도 진행을 이어서 할 수 있어요.</p><div class="sndrow"><button class="btn sm" id="tLogin">로그인 · 가입</button></div>`;
-  showModal('👑 계정', `<p class="ttlsum" style="margin-top:0">${ACC ? `👤 <b>${escHtml(ACC.nick)}</b> ${titleTag()}` : '👤 <b>게스트</b>'}</p><h4 class="ttlh">📈 진행 현황</h4>${prog}${sync}${gotLine}<details class="ttlfold"${got ? ' open' : ''}><summary>👑 칭호 보관함 <small>효과 ${cnt}단계 · 공격·체력 +${bonus}%</small></summary><p class="ttlsum">효과 칭호 <b>${cnt}</b>단계 · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호는 Ⅲ(+${Math.round(EMERALD_STEP * 300)}%)까지 · 합계 최대 +${cap}%)</small></p>
+  showModal('👑 계정', `${accHead()}<h4 class="ttlh">🃏 내 슬라임 덱 <small>${(PROF.deck || []).length}종</small></h4><div class="mydeck">${deckChips(PROF.deck)}<button class="btn sm" id="tDeck">덱 변경</button></div><h4 class="ttlh">📈 진행 현황</h4>${prog}${sync}${gotLine}<details class="ttlfold"${got ? ' open' : ''}><summary>👑 칭호 보관함 <small>효과 ${cnt}단계 · 공격·체력 +${bonus}%</small></summary><p class="ttlsum">효과 칭호 <b>${cnt}</b>단계 · 메가 슬라임 공격 · 체력 <b>+${bonus}%</b> <small>(1단계당 +${Math.round(EMERALD_STEP * 100)}% · 같은 칭호는 Ⅲ(+${Math.round(EMERALD_STEP * 300)}%)까지 · 합계 최대 +${cap}%)</small></p>
     <h4 class="ttlh">보유 칭호 <small>${owned.length}</small></h4>
     <div class="ttllist">${owned.length ? owned.map(row).join('') : '<p style="color:var(--sub);font-size:13px;margin:0">아직 칭호가 없습니다. 아래 미션을 달성해 보세요.</p>'}</div>
     <h4 class="ttlh">도전 중인 미션 <small>${todo.length}</small></h4>
     <div class="ttllist">${todo.map(row).join('')}${hid.length ? `<div class="ttlrow lock"><span class="ic">🔒</span><span class="tx"><b>비밀 미션 ${hid.length}종</b><small>비밀 슬라임의 레시피를 얻으면 미션이 공개됩니다</small></span></div>` : ''}</div>
     <p style="color:var(--sub);font-size:12px">${wait ? `🔒 준비 중인 칭호 ${wait}종은 이후 업데이트에서 미션이 열립니다. ` : ''}칭호는 미션을 달성하면 자동으로 받고, 미션 수치를 더 채우면 Ⅱ · Ⅲ 단계로 오릅니다. 챕터 10 · 탑 50층 · 100층 칭호는 환생 회차마다 누적 1회씩 쌓이며 3회째에 Ⅲ이 됩니다. 장착한 칭호는 홈 아이디 옆에 표시되고, 효과는 장착과 관계없이 모은 단계 합계로 적용됩니다.</p></details>`, { okText: '닫기', onOk: after });
+  if ($('tName')) $('tName').onclick = () => showNameForm(() => showTitles(after));
+  if ($('tCard')) $('tCard').onclick = () => openCard(ACC ? ACC.uid : '', ACC?.nick || '게스트');
+  if ($('tDeck')) $('tDeck').onclick = () => { closeModal(); showDeck({ okText: '저장', onConfirm: () => showTitles(after), cancelText: '◀ 계정', onCancel: () => showTitles(after) }); };
   if ($('tCloudSave')) $('tCloudSave').onclick = () => showCloudManual('save', after);
   if ($('tCloudLoad')) $('tCloudLoad').onclick = () => showCloudManual('load', after);
   if ($('tLogin')) $('tLogin').onclick = () => { closeModal(); showAccount('login', showHome); };
@@ -2239,7 +2331,7 @@ const towerOptionsNow = () => (isAdminNow() ? adminTowerOptions() : towerStartOp
 function showTower(force = false) {
   const view = ++towerView, open = towerUnlocked();
   const mine = ACC
-    ? `<div class="mine"><span class="cup">🏆</span><div><b>${escHtml(ACC.nick)}</b><span id="tMyRank">순위 확인 중…</span></div><span class="fl">${PROF.towerBest}F</span></div>`
+    ? `<div class="mine"><span class="cup">🏆</span><div><b>${escHtml(myName())}</b><span id="tMyRank">순위 확인 중…</span></div><span class="fl">${PROF.towerBest}F</span></div>`
     : `<div class="mine guest"><span class="cup">🏆</span><div><b>내 최고 ${PROF.towerBest}층</b><span>로그인하면 랭킹에 등록됩니다</span></div><button class="lnk" id="tLogin">로그인 · 가입</button></div>`;
   const tbLeft = TOWER_BOX.perDay - (PROF.tbox?.day === envDay() ? PROF.tbox.n | 0 : 0);
   const towerRew = `<div class="towrew"><b>🎁 탑 진행 보상</b><div class="twchips">
@@ -2250,7 +2342,7 @@ function showTower(force = false) {
     ${open ? '' : `<p class="tnote">🔒 챕터 ${TOWER_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 랭킹은 지금도 볼 수 있어요.</p>`}
     <div class="rhead"><b>전체 랭킹 TOP 100</b><button class="lnk" id="tRefresh">↻ 새로고침</button></div>
     <ol class="rank" id="tRank"><li class="empty">불러오는 중…</li></ol>
-    <p class="tnote" id="tInfo">같은 층이면 먼저 도달한 사람이 위 · 60초마다 갱신</p>
+    <p class="tnote">👆 플레이어를 누르면 카드를 볼 수 있습니다</p><p class="tnote" id="tInfo">같은 층이면 먼저 도달한 사람이 위 · 60초마다 갱신</p>
     ${open && towerOptionsNow().length > 1 ? `<div class="tstart"><b>⏩ 시작 층 구매</b> <small>${isAdminNow() ? '🛠 운영자: 최대 500층까지 무료' : '최고 기록보다 10층 이상 낮은 곳까지 · 입장할 때 결제'}</small><div class="tsbtns">${towerOptionsNow().slice(1).map(o => `<button class="btn ${PROF.gold < o.price ? 'cant' : ''}" data-start="${o.floor}" data-price="${o.price}">${o.floor}층부터<small>${o.price ? `💰${o.price.toLocaleString()}` : '무료'}</small></button>`).join('')}</div></div>` : ''}`,
     open ? { okText: '1층부터 도전', onOk: () => startGame(TOWER_ID, showTower), altText: '◀ 홈', onAlt: showHome } : { noOk: true, altText: '◀ 홈', onAlt: showHome });
   if ($('tLogin')) $('tLogin').onclick = () => { closeModal(); showAccount('signup', () => showTower(true)); };
@@ -2263,7 +2355,7 @@ function showTower(force = false) {
     if (view !== towerView || $('modal').classList.contains('hidden') || !$('tRank')) return;
     if (!r.ok) { $('tRank').innerHTML = `<li class="empty">랭킹을 불러오지 못했습니다. ${escHtml(r.msg)}</li>`; if ($('tMyRank')) $('tMyRank').textContent = '순위 확인 실패'; return; }
     $('tRank').innerHTML = r.list.length
-      ? r.list.map((e, i) => `<li class="${ACC && e.uid === ACC.uid ? 'me' : ''}${i === 0 ? ' r1' : ''}"><span class="n">${i === 0 ? '👑' : i + 1}</span><span class="nm">${escHtml(e.nick)}${rankTtl(e)}${e.stones ? `<i class="stn" title="현자의 돌">🔮${e.stones}</i>` : ''}${ACC && e.uid === ACC.uid ? '<small>나</small>' : ''}</span><span class="f">${e.floor}F</span></li>`).join('')
+      ? r.list.map((e, i) => `<li class="${ACC && e.uid === ACC.uid ? 'me' : ''}${i === 0 ? ' r1' : ''}"${pcAttr(e)}><span class="n">${i === 0 ? '👑' : i + 1}</span><span class="nm">${escHtml(nameOf(e))}${rankTtl(e)}${e.stones ? `<i class="stn" title="현자의 돌">🔮${e.stones}</i>` : ''}${ACC && e.uid === ACC.uid ? '<small>나</small>' : ''}</span><span class="f">${e.floor}F</span></li>`).join('')
       : '<li class="empty">아직 등록된 기록이 없습니다. 첫 번째 주인공이 되어 보세요!</li>';
     if ($('tMyRank')) {
       const i = ACC ? r.list.findIndex(e => e.uid === ACC.uid) : -1;
@@ -2304,7 +2396,7 @@ function showAccount(mode = 'signup', after = showHome) {
     const r = signup ? await signUp(nick, pw) : await signIn(nick, pw);
     busy = false; if ($('aSubmit')) $('aSubmit').disabled = false;
     if (!r.ok) return msg('aMsg', r.msg);
-    setAcc(r.account); ui.msg = r.msg;
+    setAcc(r.account); ui.msg = r.msg; await loadNames(true);   // v2.163.0 표시용 닉네임
     closeModal(); after(); cloudChecked = false; checkCloud(after); checkGrant();   // v2.32.0: 계정 진행과 비교 · v2.34.0 개별 지급
     syncFloor();                                      // 이 기기의 탑 기록을 바로 등록
     pushStats(true);                                  // 보유 현황 동기화
@@ -2719,8 +2811,8 @@ function showRaid(after = showHome) {
     if (!r.ok) { el.innerHTML = '<p class="empty">순위를 불러오지 못했습니다.</p>'; return; }
     const list = r.list.filter(v => !(ACC && isAdminNow() && v.uid === ACC.uid)), medal = ['🥇', '🥈', '🥉'];
     const mine = v => (ACC && v.uid === ACC.uid ? ' me' : ''), myIdx = ACC ? list.findIndex(v => v.uid === ACC.uid) : -1;
-    const hero = v => `<div class="hero1${mine(v)}"><span class="crown">👑</span><div class="hn"><b>${escHtml(v.nick)}</b>${rankTtl(v)}<small>🥇 1위 · ${(+v.score).toLocaleString()}점</small></div><span class="hrw">💎${RANK_DIA[0]}</span></div>`;
-    const row = (v, i) => `<div class="rrow${mine(v)}"><span class="n">${medal[i] || i + 1}</span><span class="nm">${escHtml(v.nick)}${rankTtl(v)}</span><span class="sc">${(+v.score).toLocaleString()}점</span><span class="rw">${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</span></div>`;
+    const hero = v => `<div class="hero1${mine(v)}"${pcAttr(v)}><span class="crown">👑</span><div class="hn"><b>${escHtml(nameOf(v))}</b>${rankTtl(v)}<small>🥇 1위 · ${(+v.score).toLocaleString()}점</small></div><span class="hrw">💎${RANK_DIA[0]}</span></div>`;
+    const row = (v, i) => `<div class="rrow${mine(v)}"${pcAttr(v)}><span class="n">${medal[i] || i + 1}</span><span class="nm">${escHtml(nameOf(v))}${rankTtl(v)}</span><span class="sc">${(+v.score).toLocaleString()}점</span><span class="rw">${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</span></div>`;
     el.innerHTML = list.length ? `${hero(list[0])}${list.slice(1, 5).map((v, i) => row(v, i + 1)).join('')}${myIdx >= 5 ? `<p class="mine">내 순위 ${myIdx + 1}위 / ${list.length}명</p>` : ''}` : '<p class="empty">아직 기록이 없습니다. 첫 기록의 주인공이 되어 보세요!</p>';
   }).catch(() => {});
   for (const b of raidBossesNow()) fetchSeason(ss.sid, b, 100).then(r => { const e = $(`rtop-${b}`); if (!e) return;
@@ -2739,16 +2831,16 @@ async function showRaidRank(boss, after, tab = 'week') {
   if (tab === 'best') {
     const r = await fetchRaidRanking(boss, 20);
     html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !hideMe(r.list).length ? '<p>아직 기록이 없습니다.</p>'
-      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>처치 시간</th></tr>${hideMe(r.list).map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(v.nick)}${rankTtl(v)}</td><td>${v.sec}초</td></tr>`).join('')}</table><p style="color:var(--sub);font-size:12px">명예 기록 (보상 없음)</p>`;
+      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>처치 시간</th></tr>${hideMe(r.list).map((v, i) => `<tr${rcls(v, i)}${pcAttr(v)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(nameOf(v))}${rankTtl(v)}</td><td>${v.sec}초</td></tr>`).join('')}</table><p style="color:var(--sub);font-size:12px">명예 기록 (보상 없음)</p>`;
   } else if (tab === 'last') {
     const sid = seasonId() - (raidOpen() ? 1 : 0), r = await fetchSeasonResult(sid);
     const w = r.ok && r.result?.winners?.[boss];
-    html = w && w.length ? `<p>${seasonLabel(sid)} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : v.rank}</td><td>${escHtml(v.nick)}${rankTtl(v)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
+    html = w && w.length ? `<p>${seasonLabel(sid)} 결과 (토 17:00 정산)</p><table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>보상</th></tr>${w.map((v, i) => `<tr${rcls(v, i)}${pcAttr(v)}><td>${i === 0 ? '👑' : v.rank}</td><td>${escHtml(nameOf(v))}${rankTtl(v)}</td><td>${(+v.score).toLocaleString()}</td><td>💎${v.dia}</td></tr>`).join('')}</table>`
       : `<p>${seasonLabel(sid)} 결과가 아직 없습니다.</p>`;
   } else {
     const r = await fetchSeason(seasonId(), boss, 50), list = r.ok ? hideMe(r.list) : [];
     html = !r.ok ? `<p>순위를 불러오지 못했습니다. ${escHtml(r.msg || '')}</p>` : !list.length ? '<p>이번 주 기록이 아직 없습니다. 첫 점수에 도전해 보세요!</p>'
-      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>판</th><th>보상</th></tr>${list.map((v, i) => `<tr${rcls(v, i)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(v.nick)}${rankTtl(v)}</td><td>${v.score.toLocaleString()}</td><td>${v.n}</td><td>${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</td></tr>`).join('')}</table>`;
+      : `<table class="rank"><tr><th>순위</th><th>닉네임</th><th>점수</th><th>판</th><th>보상</th></tr>${list.map((v, i) => `<tr${rcls(v, i)}${pcAttr(v)}><td>${i === 0 ? '👑' : i + 1}</td><td>${escHtml(nameOf(v))}${rankTtl(v)}</td><td>${v.score.toLocaleString()}</td><td>${v.n}</td><td>${i < RANK_DIA.length ? `💎${RANK_DIA[i]}` : ''}</td></tr>`).join('')}</table>`;
   }
   if ($('mTitle').textContent !== title) return;
   $('mBody').innerHTML = tabs + html;
@@ -3190,6 +3282,7 @@ function firstScreen() {
     else showHome();
   }
   syncFloor(); pushStats(true);
+  if (ACC) loadNames().then(() => { const b = document.querySelector('#hTitles b'); if (b && ACC) b.textContent = myName(); });   // v2.163.0 표시용 닉네임
   checkCloud(showHome);                               // v2.32.0: 다른 기기에서 진행했는지 확인
   checkGrant();                                       // v2.34.0 운영자 개별 지급
   attTick();                                          // v2.35.0 누적 접속일

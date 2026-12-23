@@ -9,7 +9,7 @@ import { JOKES, RECIPES, FUSIONS, ELEMENTS, CFG } from './data.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, FIXED_TITLES, titleName, parseUse } from './meta.js';
-import { fetchTitles, parseTitleCode, fetchSaveAdmin } from './online.js';
+import { fetchTitles, fetchNames, parseTitleCode, fetchSaveAdmin } from './online.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,8 +79,9 @@ $('copyUid').onclick = async () => { try { await navigator.clipboard.writeText(a
 let players = [], playersAt = 0;
 async function getPlayers(force = false) {
   if (!force && players.length && Date.now() - playersAt < 60000) return { ok: true };
-  const r = await listPlayers(acc); if (r.account) keep(r.account);
-  if (r.ok) { players = r.list.filter(p => p.uid !== acc.uid); playersAt = Date.now(); markFlags(); }
+  const [r, nm] = await Promise.all([listPlayers(acc), fetchNames(force).catch(() => ({ byUid: {} }))]); if (r.account) keep(r.account);
+  if (r.ok) { players = r.list.filter(p => p.uid !== acc.uid).map(p => ({ ...p, dname: nm.byUid[p.uid] || '' }));   // v2.163.0 표시용 닉네임
+    playersAt = Date.now(); markFlags(); }
   return r;
 }
 // 재화 이상치: 가입 후 하루 평균 보유량이 중앙값의 10배 초과 + 기준량 이상
@@ -186,14 +187,14 @@ const questBadge = p => { const k = questState3(p); return k === 'done' ? '<span
 function renderPlayers() {
   const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value, flagOnly = $('pFlagOnly').checked, qf = $('pQFilter')?.value || '';
   const val = p => (key === 'online' ? (presence[p.uid] || p.stats?.at || 0) : key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : key === 'play7' ? act7[p.uid]?.sec : p.stats?.[key]) || 0;
-  const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q)) && (!flagOnly || p.flags.length) && (!qf || questState3(p) === qf)).sort((a, b) => val(b) - val(a));
+  const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q) || (p.dname || '').toLowerCase().includes(q)) && (!flagOnly || p.flags.length) && (!qf || questState3(p) === qf)).sort((a, b) => val(b) - val(a));
   $('pCount').textContent = `· ${list.length} / ${players.length}명`;
   queueMicrotask(updatePresence);
   { const td = envDay(), done = players.filter(p => p.stats?.qDay === td && p.stats?.qDone).length, going = players.filter(p => p.stats?.qDay === td && !p.stats?.qDone && (p.stats.qChap | 0) > 0).length; $('pQuest').textContent = ` · 🎯 오늘 완료 ${done}명 · 진행 중 ${going}명`; }
   $('pList').innerHTML = list.length ? list.map(p => {
     const s = p.stats;
     return `<div class="pcard${p.flags.length ? ' flag' : ''}" data-uid="${esc(p.uid)}">
-      <div class="pc-id"><span class="pdot ${presenceState(presence[p.uid])}" title="접속 상태"></span><b>${esc(p.nick)}</b><span class="pstate ${presenceState(presence[p.uid])}">${presLabel(presence[p.uid]).text}</span>${questBadge(p)}${p.flags.length ? '<span class="pill off">⚠ 이상치</span>' : ''}${s ? '' : '<span class="pill exp">미동기화</span>'}</div>
+      <div class="pc-id"><span class="pdot ${presenceState(presence[p.uid])}" title="접속 상태"></span><b>${esc(p.nick)}</b>${p.dname ? ` <small>(표시 ${esc(p.dname)})</small>` : ''}<span class="pstate ${presenceState(presence[p.uid])}">${presLabel(presence[p.uid]).text}</span>${questBadge(p)}${p.flags.length ? '<span class="pill off">⚠ 이상치</span>' : ''}${s ? '' : '<span class="pill exp">미동기화</span>'}</div>
       <div class="pc-stats"><span>💰 골드 <b>${num(s?.gold)}</b></span><span>🗼 탑 <b>${s ? `${s.towerBest}F` : '-'}</b></span><span>💎 다이아 <b>${num(s?.crystals)}</b></span><span>🔮 돌 <b>${num(s?.stones)}</b></span></div>
       <div class="pc-more">${progressRows(p)}</div>
       <div class="pc-time">🆕 가입 ${p.joined ? fmtDate(p.joined) : '-'} · 🕒 최종 접속 ${s?.at ? since(s.at) : '-'}</div>

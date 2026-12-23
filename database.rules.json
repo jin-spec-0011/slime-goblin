@@ -6,7 +6,7 @@
       "$nick": {
         ".read": true,
         ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()) || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && data.val() !== auth.uid && root.child('admins').child(data.val()).val() !== true))",
-        ".validate": "newData.isString() && $nick.length >= 2 && $nick.length <= 12"
+        ".validate": "newData.isString() && $nick.length >= 2 && $nick.length <= 12 && (!root.child('nameKeys').child($nick).exists() || root.child('nameKeys').child($nick).val() === newData.val())"
       }
     },
     "users": {
@@ -170,7 +170,7 @@
     "titles": {
       ".read": true,
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && $uid !== auth.uid && root.child('admins').child($uid).val() !== true))",
         ".validate": "newData.hasChildren(['t', 'nick']) && newData.child('t').isString() && newData.child('t').val().matches(/^[a-z0-9]{1,6}:[0-9]{1,2}$/) && newData.child('nick').val() === root.child('users').child($uid).child('nick').val()"
       }
     },
@@ -178,6 +178,27 @@
       ".read": true,
       "$sid": {
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      }
+    },
+    "names": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && ((auth.uid === $uid && (!data.exists() || (newData.exists() && newData.child('n').val().toLowerCase() === data.child('n').val().toLowerCase()) || !newData.parent().parent().child('nameKeys').child(data.child('n').val().toLowerCase()).exists())) || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && $uid !== auth.uid && root.child('admins').child($uid).val() !== true))",
+        ".validate": "newData.hasChildren(['n', 'at']) && newData.child('n').isString() && newData.child('n').val().length >= 2 && newData.child('n').val().length <= 12 && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.parent().parent().child('nameKeys').child(newData.child('n').val().toLowerCase()).val() === $uid"
+      }
+    },
+    "nameKeys": {
+      "$name": {
+        ".read": true,
+        ".write": "auth != null && (((!data.exists() || data.val() === auth.uid) && (!newData.exists() || newData.val() === auth.uid)) || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && root.child('admins').child(data.val()).val() !== true))",
+        ".validate": "newData.isString() && $name.length >= 2 && $name.length <= 12 && newData.parent().parent().child('names').child(newData.val()).child('n').val().toLowerCase() === $name && (!root.child('nicknames').child($name).exists() || root.child('nicknames').child($name).val() === newData.val())"
+      }
+    },
+    "cards": {
+      "$uid": {
+        ".read": true,
+        ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists() && $uid !== auth.uid && root.child('admins').child($uid).val() !== true))",
+        ".validate": "newData.hasChildren(['json', 'at']) && newData.child('json').isString() && newData.child('json').val().length <= 3000 && newData.child('at').isNumber() && newData.child('at').val() <= now"
       }
     }
   }

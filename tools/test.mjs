@@ -1443,7 +1443,7 @@ for (const c of CHAPTERS) {
     return { ok: true, status: 200, json: async () => body };
   };
   const d = await ON.deleteMyAccount({ uid: 'UID1', nick: 'kim잔' }, 'pw1234', dayOf, sidOf);
-  const patch = calls.find(c => c[1] === 'PATCH'), del = calls.findIndex(c => c[0].includes('accounts:delete'));
+  const patch = calls.find(c => c[1] === 'PATCH' && c[2].includes('nicknames/')), del = calls.findIndex(c => c[0].includes('accounts:delete'));
   t('본인 삭제: 비밀번호 확인 → 기록 삭제 → 로그인 계정 삭제 순서', d.ok && calls[0][0].includes('signInWithPassword') && del > calls.indexOf(patch) && JSON.parse(patch[2])['nicknames/kim잔'] === null);
   calls = [];
   globalThis.fetch = async (url, o = {}) => { calls.push([String(url), o.method || 'GET']); return { ok: !url.includes('signInWithPassword'), status: 400, json: async () => ({ error: { message: 'INVALID_LOGIN_CREDENTIALS' } }) }; };
@@ -2328,6 +2328,35 @@ META.setGenHold(false);   // 각성 규칙 테스트는 보류를 풀고 확인
   { const r = run({ tower: 1 }, 5, ['LION', 'PH3'], true); t('각성 칸: 탑에서 두 종 모두 Lv5로, 원소와 비슷한 확률(합 약 20%)로 지급 · 이어하기 후에도 유지', r.n > 300 && r.cnt.LION > 0 && r.cnt.PH3 > 0 && r.bad === 0 && Math.abs(r.sp / r.n - 0.2) < 0.06, JSON.stringify(r)); }
   t('각성 칸: 각성 Lv5 전이거나 챕터면 나오지 않음', run({ tower: 1 }, 4, ['LION']).sp === 0 && run({}, 5, ['LION']).sp === 0);
   t('자동 모드: 자동 행동 알림을 띄우지 않음', !(await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('ui.msg = `🤖 ${d.msg}`'));
+}
+{ // v2.163.0 표시용 닉네임 · 플레이어 카드
+  const ON = await import('../src/online.js'), real = globalThis.fetch, acc = { uid: 'A', nick: 'aaa', idToken: 'T', refreshToken: 'R', exp: Date.now() + 1e6 };
+  let db = {}, calls = [], deny = false;
+  globalThis.fetch = async (url, o = {}) => {
+    const path = decodeURIComponent(new URL(url).pathname).replace(/^\/|\.json$/g, ''), m = o.method || 'GET'; calls.push([m, path, o.body ? JSON.parse(o.body) : null]);
+    if (deny) return { ok: false, status: 401, json: async () => ({ error: 'Permission denied' }) };
+    if (m === 'PATCH') for (const [k, v] of Object.entries(JSON.parse(o.body))) { if (v === null) delete db[k]; else db[k] = v; }
+    if (m === 'PUT') db[path] = JSON.parse(o.body);
+    const kids = Object.entries(db).filter(([k]) => k.startsWith(path + '/')), v = db[path] ?? (m === 'GET' && kids.length ? Object.fromEntries(kids.map(([k, x]) => [k.slice(path.length + 1), x])) : null);
+    return { ok: true, status: 200, json: async () => v };
+  };
+  const writes = () => calls.filter(c => c[0] !== 'GET').length;
+  let r = await ON.setName(acc, 'Hero1');
+  t('닉네임: 첫 변경은 무료 · 로그인 아이디 유지', r.ok && !r.paid && r.account.dname === 'Hero1' && r.account.nick === 'aaa' && db['names/A'].n === 'Hero1' && db['nameKeys/hero1'] === 'A');
+  calls = []; r = await ON.setName(acc, 'Hero2'); t('닉네임: 이미 바꾼 적이 있으면 안내 없이 바꾸지 않음', !r.ok && r.needPay && writes() === 0);
+  r = await ON.setName(acc, 'Hero2', true); t('닉네임: 유료 변경 시 옛 이름 반납', r.ok && r.paid && !('nameKeys/hero1' in db) && db['nameKeys/hero2'] === 'A');
+  db['nameKeys/other'] = 'B'; db['nicknames/bbb'] = 'B'; calls = [];
+  t('닉네임: 다른 사람의 닉네임 · 아이디 · 금지어 · 형식 오류는 거절', !(await ON.setName(acc, 'OTHER', true)).ok && !(await ON.setName(acc, 'Bbb', true)).ok && !(await ON.setName(acc, '운영자1', true)).ok && !(await ON.setName(acc, 'a b', true)).ok && writes() === 0);
+  db['names/X'] = { n: '<img>', at: 1 }; t('닉네임: 목록에서 잘못된 이름은 무시', (await ON.fetchNames(true)).byUid.A === 'Hero2' && !(await ON.fetchNames()).byUid.X);
+  await ON.syncCard(acc, { v: 1, mega: 3 }); calls = []; await ON.syncCard(acc, { v: 1, mega: 3 });
+  t('카드: 저장 후 읽기 · 같은 내용은 다시 보내지 않음', (await ON.fetchCard('A')).card.mega === 3 && writes() === 0 && (await ON.fetchCard('Z')).card === null);
+  db['cards/Q'] = { json: '{깨진', at: 1 }; t('카드: 깨진 데이터는 카드 없음으로 처리', (await ON.fetchCard('Q')).ok && (await ON.fetchCard('Q')).card === null);
+  r = await ON.dropPublic('T', 'A'); t('계정 삭제: 표시 이름 · 이름 예약 · 카드 삭제', r.ok && !Object.keys(db).some(k => k.endsWith('/A') || db[k] === 'A'));
+  deny = true; t('규칙 게시 전: 삭제는 계속 진행 · 카드 없음 · 이름 변경은 준비 중', (await ON.dropPublic('T', 'A')).ok && (await ON.fetchCard('A')).card === null && !(await ON.fetchNames(true)).ok && (await ON.setName(acc, 'Hero3')).msg.includes('준비 중'));
+  globalThis.fetch = real;
+  const R = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  t('규칙: 이름 · 카드는 본인만 쓰기, 운영자는 삭제만, 카드는 1명씩 읽기', ['names', 'cards', 'titles'].every(k => R[k].$uid['.write'].includes('auth.uid === $uid') && R[k].$uid['.write'].includes('!newData.exists() && $uid !== auth.uid')) && R.cards['.read'] === undefined && R.cards.$uid['.read'] === true);
+  t('규칙: 카드 길이 제한이 앱과 같음', R.cards.$uid['.validate'].includes(`<= ${ON.CARD_MAX}`));
 }
 META.setGenHold(true);
 { // v2.162.0 각성 보류 · 롤백
