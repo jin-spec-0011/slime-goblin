@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.167.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.168.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -888,6 +888,7 @@ window.addEventListener('popstate', () => {
   const open = !$('modal').classList.contains('hidden');
   if (ui.paused && open && $('mTitle').textContent === '⏸ 일시정지') { $('mAlt').click(); return; }   // 2번째 = 🏠 홈
   armBack();
+  if (document.getElementById('pSheet')) { closeSheet(); return; }   // v2.168.0 고르기 창만 닫기
   if (open) { closeModal(); return; }   // 상점 등 열린 창은 먼저 닫기
   if (!ui.paused) pauseGame();
 });
@@ -1050,7 +1051,7 @@ function showAutoSettings(after = null) {
 }
 // 팝업 버튼은 열 때마다 동작을 지정한다 (ok: 확인 버튼, alt: 보조 버튼)
 let modalOk = null, modalAlt = null;
-const closeModal = () => $('modal').classList.add('hidden');
+const closeModal = () => { closeSheet(); $('modal').classList.add('hidden'); };
 let lastModalFire = 0;
 function bindModalBtn(id, take) {
   const fire = e => {
@@ -1102,6 +1103,53 @@ const gradeTxt = n => { const g = gradeInfo(n); return `${g.name}★${g.star}`; 
 const isJokeKey = k => JOKES.some(j => j.key === k);
 const gradePieceLine = rd => `⭐ <b>${escHtml(traitName(rd.key))} ${gradeTxt(gradeStep(PROF, rd.key))}</b> 등급 조각 +1 (보유 <b>${rd.n}</b> · 필요 ${rd.need})${rd.done ? ' · 최대 등급까지 다 모아 <b>새 레시피</b>로 바뀌었습니다' : rd.n >= rd.need ? ' · <b>강화 → 연구 → 🎖 육성</b>에서 올릴 수 있습니다' : ''}`;
 const fxName = key => traitName(key).replace(/\(.*\)$/, '');
+// v2.168.0 👆 슬라임 바로 고르기: 화면을 옮기지 않고 가로 목록(한 번 터치)이나 전체 창(두 번 터치)에서 선택
+//   mode: 'mega' 메가 특성 받을 슬라임 · 'fx' 특성 · 'gr' 육성(등급). mega와 fx는 같은 대상(p.slimeTarget)을 쓴다
+const stripX = {};
+const pickCur = mode => (mode === 'gr' ? PROF.gradeTarget : PROF.slimeTarget) || '';
+const pickPool = mode => (mode === 'gr' ? growPoolFor(PROF).filter(t => t.kind === 'joke') : traitPoolFor(PROF));
+const pickRank = (mode, k) => (mode === 'gr' ? gradeStep(PROF, k) * 100 + gradePieces(PROF, k) + (k === pieceTarget(PROF) ? 1e5 : 0) : fxLv(PROF, k));
+const pickFull = (mode, k) => (mode === 'gr' ? !gradeInfo(gradeStep(PROF, k)).cost : fxLv(PROF, k) >= fxMaxOf(k));
+const pickVal = (mode, k) => (mode === 'gr' ? `★${gradeInfo(gradeStep(PROF, k)).star}` : `+${Math.round(fxLv(PROF, k) * SLIME_TR_STEP * 100)}%`);
+function pickCell(mode, k, attr) {
+  const gi = mode === 'gr' ? gradeInfo(gradeStep(PROF, k)).i : -1, full = pickFull(mode, k);
+  return `<button class="${gi >= 0 ? `g${gi} ` : ''}${k === pickCur(mode) ? 'on' : ''}${full && mode === 'mega' ? ' full' : ''}" ${attr}="${escHtml(k)}">${gi >= 0 ? gradeBadge(gradeStep(PROF, k)) : ''}<img src="assets/slime_${escHtml(k)}.png" alt="" loading="lazy" data-hide-on-error><b>${escHtml(fxName(k))}</b><i>${full ? '최대' : pickVal(mode, k)}</i></button>`;
+}
+function pickOrder(mode) {   // 올린 슬라임 → 내 덱 → 즐겨찾기 → 나머지 (메가: 최대 레벨은 맨 뒤)
+  const deck = new Set(PROF.deck || []), fav = new Set(PROF.cxFav || []), w = k => (mode === 'mega' && pickFull(mode, k) ? -1 : pickRank(mode, k) ? 3 : deck.has(k) ? 2 : fav.has(k) ? 1 : 0);
+  return pickPool(mode).map(t => t.key).sort((a, b) => w(b) - w(a) || pickRank(mode, b) - pickRank(mode, a));
+}
+function pickStrip(mode) {
+  const cur = pickCur(mode), all = pickOrder(mode); let top = all.slice(0, 12); if (cur && !top.includes(cur)) top = [cur, ...top.slice(0, 11)];
+  return `<div class="pstrip"><button class="pall" data-sheet="${mode}"><span>🔍</span><b>전체</b><i>${all.length}종</i></button><div class="pscroll fxg" data-ps="${mode}">${top.map(k => pickCell(mode, k, 'data-pk')).join('')}</div></div>`;
+}
+function setPick(mode, k) {
+  if (mode === 'mega' && pickFull('fx', k)) { sfx('lose'); return `⚠ ${traitName(k)} 특성이 최대 레벨입니다. 다른 슬라임을 고르세요.`; }
+  const r = (mode === 'gr' ? setGradeTarget : setSlimeTarget)(PROF, k); if (r.ok) { saveProf(true); pushStats(true); } sfx('click'); return r.ok ? '' : `⚠ ${r.msg}`;
+}
+function closeSheet() { document.getElementById('pSheet')?.remove(); }
+function openSheet(mode, onPick, hint = '') {
+  closeSheet(); ensureRecipes(); sanitizeCxFav(PROF);
+  const pool = new Map(pickPool(mode).map(t => [t.key, t])), order = pickOrder(mode), deck = new Set(PROF.deck || []), fav = new Set(PROF.cxFav);
+  const chips = [['all', '전체'], ['up', mode === 'gr' ? '육성 중' : '올린 것'], ['deck', '내 덱'], ['fav', '⭐'], ['element', '원소'], ['compound', '화학'], ['fusion', '합성'], ['joke', '비밀']].filter(([c]) => mode !== 'gr' || ['all', 'up', 'fav'].includes(c));
+  const has = (c, k) => c === 'all' || (c === 'up' ? pickRank(mode, k) > 0 : c === 'deck' ? deck.has(k) : c === 'fav' ? fav.has(k) : pool.get(k).kind === c);
+  const el = document.createElement('div'); el.id = 'pSheet'; el.className = 'psheet';
+  el.innerHTML = `<div class="pbox"><div class="phead"><b>${mode === 'gr' ? '🎖 육성할 슬라임' : mode === 'mega' ? '🎯 메가 특성을 받을 슬라임' : '🎯 특성을 올릴 슬라임'}</b><button class="btn" data-px="1" aria-label="닫기">✕</button></div>${hint ? `<p class="phint">${hint}</p>` : ''}
+    <input type="search" id="pQ" placeholder="이름 · 효과 검색"><div class="pchips">${chips.map(([c, l]) => `<button data-pc="${c}">${l}</button>`).join('')}</div><div class="pgrid fxg"></div></div>`;
+  let chip = 'all'; const grid = el.querySelector('.pgrid'), qi = el.querySelector('#pQ');
+  const draw = () => {
+    const q = qi.value.trim().toLowerCase(), list = order.filter(k => has(chip, k) && (!q || pool.get(k).name.toLowerCase().includes(q) || (traitEffect(k) || '').includes(q)));
+    grid.innerHTML = list.map(k => pickCell(mode, k, 'data-pg')).join('') || `<p>${chip === 'fav' ? '즐겨찾기한 슬라임이 없습니다. 도감에서 추가할 수 있습니다.' : '해당하는 슬라임이 없습니다.'}</p>`;
+    for (const b of el.querySelectorAll('[data-pc]')) b.classList.toggle('on', b.dataset.pc === chip);
+  };
+  qi.oninput = draw;
+  el.onclick = e => {
+    const b = e.target.closest('button'); if (e.target === el || b?.dataset.px) { sfx('click'); closeSheet(); return; }
+    if (b?.dataset.pc) { chip = b.dataset.pc; grid.scrollTop = 0; draw(); return; }
+    if (b?.dataset.pg) { const msg = setPick(mode, b.dataset.pg); if (msg) { let h = el.querySelector('.phint'); if (!h) { h = document.createElement('p'); h.className = 'phint'; el.querySelector('.phead').after(h); } h.textContent = msg; return; } closeSheet(); onPick(); }
+  };
+  draw(); $('modal').appendChild(el);
+}
 function upTabHtml() {
   const m = modsOf(PROF), plan = planUpgrades(PROF), keys = Object.keys(UPGRADES), done = keys.filter(k => isMaxed(k, PROF.upgrades[k]));
   const addTxt = keys.filter(k => plan.add[k]).map(k => `${UPGRADES[k].name.replace('슬라임 ', '')} +${plan.add[k]}`).join(' · ');
@@ -1122,53 +1170,44 @@ function megaGift(lv) {
   const up = `+${Math.round(SLIME_TR_STEP * 100)}%`;
   if (lv + 1 < TRAIT_FROM) return `🎯 Lv${TRAIT_FROM}부터는 지정한 슬라임 특성도 함께 ${up}`;
   const { key, why } = megaTarget(PROF);
-  return key ? `🎯 <b>${escHtml(traitName(key))}</b> 특성도 함께 <b>${up}</b> <small>(🎯 특성에서 지정)</small>` : why === 'all' ? '🎯 모든 슬라임 특성이 최대 레벨입니다' : `🎯 <b>${NEED_TXT(why)}</b>`;
+  return key ? `🎯 <b>${escHtml(traitName(key))}</b> 특성도 함께 <b>${up}</b>` : why === 'all' ? '🎯 모든 슬라임 특성이 최대 레벨입니다' : `🎯 <b>${NEED_TXT(why)}</b>`;
 }
 // v2.166.3 특성을 받을 슬라임을 골라야 하는 이유
 const NEED_TXT = why => { const nm = escHtml(traitName(PROF.slimeTarget)); return why === 'max' ? `${nm} 특성이 최대 레벨입니다. 다른 슬라임을 고르세요` : why === 'none' ? `${nm}에는 강화할 고유 효과가 없습니다. 다른 슬라임을 고르세요` : '특성을 받을 슬라임을 고르세요'; };
-function askTarget(why, after) {
-  closeModal(); sfx('click');
-  showModal('🎯 슬라임을 골라 주세요', `<p><b>${NEED_TXT(why)}.</b></p><p>메가 강화에 성공하면 고른 슬라임의 고유 효과가 <b>+${Math.round(SLIME_TR_STEP * 100)}%</b> 오릅니다. 아직 💎은 사용하지 않았습니다.</p>`, { okText: '슬라임 고르기', onOk: () => showTargetPicker(after, 'fx'), altText: '취소', onAlt: () => showUpgrades('res', after) });
-}
 function resTabHtml() {
   ensureRecipes();
   const cry = PROF.crystals | 0, pct = v => Math.round(v * 100), rateTxt = r => `${+(r * 100).toFixed(1)}%`;
   // 🌀 메가 강화
   const lv = megaUpLv(PROF), rate = megaUpRate(PROF), sure = megaSure(lv), mb = megaBulk(PROF), em = emeraldBonus(PROF);
   const mega = `<div class="rcard"><h4><span>🌀 메가 강화 Lv${lv}</span><em>+${pct(megaUpBonus(PROF))}%</em></h4>
-    <p>성공하면 메가 공격 · 체력 <b>+${pct(megaUpBonus(PROF) + MEGA_UP.step)}%</b>${em ? ` <small>(👑 칭호 +${pct(em)}% 별도)</small>` : ''}<br>${megaGift(lv)}<br>성공률 <b>${rateTxt(rate)}</b></p>
+    <p>성공하면 메가 공격 · 체력 <b>+${pct(megaUpBonus(PROF) + MEGA_UP.step)}%</b>${em ? ` <small>(👑 칭호 +${pct(em)}% 별도)</small>` : ''}<br>성공률 <b>${rateTxt(rate)}</b></p>
     ${sure ? gauge(PROF.megaFail | 0, sure) : ''}
+    <div class="pwho"><p>${megaGift(lv)}</p>${lv + 1 >= TRAIT_FROM && megaTarget(PROF).why !== 'all' ? pickStrip('mega') : ''}</div>
     <div class="r2">${btn2('data-mega="1"', cry >= MEGA_UP.cost, '1회 도전', `💎 ${MEGA_UP.cost}`)}${btn2('data-mega="10"', mb.n > 0, `연속 ${mb.n || 10}회`, `성공 시 멈춤 · 최대 💎${(mb.n || 10) * MEGA_UP.cost}`, true)}</div></div>`;
   const step = pct(SLIME_TR_STEP);
   // 🎁 받지 못한 메가 강화 효과 (한 번)
   const owe = PROF.megaTrOwe | 0, mt = owe ? megaTarget(PROF) : null;
   const gift = !owe || mt.why === 'all' ? '' : `<div class="rcard"><h4><span>🎁 받을 특성 ${owe}레벨</span></h4><p>메가 강화에 성공했지만 받지 못했던 특성입니다.<br>${mt.key ? `받은 뒤에는 다른 슬라임으로 <b>옮길 수 없습니다.</b>` : `<b>${NEED_TXT(mt.why)}.</b>`}</p>
       <div class="r2">${btn2('id="oweBtn"', true, mt.key ? `${escHtml(fxName(mt.key))}에 받기` : '슬라임 고르기', mt.key ? `특성 +${Math.min(owe, fxMaxOf(mt.key) - fxLv(PROF, mt.key)) * step}%` : `특성 ${owe}레벨`, true)}</div></div>`;
-  const pickTop = (keys, sel) => { const top = keys.slice(0, 5); return sel && !top.includes(sel) ? [sel, ...top.slice(0, 4)] : top; };
-  const addBtn = id => `<button class="add" id="${id}"><span>＋</span><b>다른</b><i>슬라임</i></button>`;
   // 🎯 특성: 💎으로 고유 특성 강화 · 메가 강화 특성도 여기서 지정한 슬라임이 받음
   const gold = k => /^(COIN|ALCH|RARE|SISOL|COPPERCOIN)$/.test(k), fxPool = new Set(traitPoolFor(PROF).map(t => t.key)), fs = fxPool.has(PROF.slimeTarget) ? PROF.slimeTarget : '';
-  const fxTop = pickTop(Object.keys(PROF.slimeTr || {}).filter(k => fxPool.has(k)).sort((x, y) => fxLv(PROF, y) - fxLv(PROF, x)), fs);
   const fxBody = () => {
     const n = fxLv(PROF, fs), max = fxMaxOf(fs), full = n >= max, one = fxBulk(PROF, fs, 1), five = fxBulk(PROF, fs, 5);
-    return `<p><b>${escHtml(traitName(fs))} Lv${n}${full ? ' (최대)' : ` → ${n + 1}`}</b><br>${escHtml(traitEffect(fs) || '고유 능력')} +${n * step}%${full ? '' : ` → <b>+${(n + 1) * step}%</b>`}${gold(fs) ? ' <small>(골드 효과는 절반)</small>' : ''} · 성공률 <b>100%</b> <small>(최대 Lv${Math.max(max, n)})</small></p>
+    return `<div class="shead"><img src="assets/slime_${escHtml(fs)}.png" alt="" data-hide-on-error><p><b class="sn">${escHtml(traitName(fs))} Lv${n}${full ? ' (최대)' : ` → ${n + 1}`}</b><br>${escHtml(traitEffect(fs) || '고유 능력')} +${n * step}%${full ? '' : ` → <b>+${(n + 1) * step}%</b>`}${gold(fs) ? ' <small>(골드 효과는 절반)</small>' : ''} · 성공률 <b>100%</b> <small>(최대 Lv${Math.max(max, n)})</small></p></div>
       ${full ? '' : `<div class="r2">${btn2(`data-fx="${escHtml(fs)}"`, cry >= one.cost, '1회 강화', `💎 ${one.cost}`)}${btn2('id="fx5"', cry >= five.cost, `+${five.n} 강화`, `+${(n + five.n) * step}%까지 · 💎${fmt(five.cost)}`, true)}</div>`}`;
   };
   const fx = `<div class="rcard"><h4><span>🎯 특성 강화</span><small>고유 효과 · 모든 슬라임</small></h4>
-      ${fxOpen(PROF) ? `<div class="fxg">${fxTop.map(k => `<button class="${k === fs ? 'on' : ''}" data-fxs="${escHtml(k)}"><img src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error><b>${escHtml(fxName(k))}</b><i>+${fxLv(PROF, k) * step}%</i></button>`).join('')}${addBtn('fxPick')}</div>
-      ${fs ? fxBody() : `<p><b>${fxTop.length ? '특성을 올릴 슬라임을 누르세요. 다른 슬라임은 ＋로 고를 수 있습니다.' : '＋를 눌러 특성을 올릴 슬라임을 고르세요.'}</b></p>`}` : `<p>🔒 메가 강화 Lv${TRAIT_FROM}부터 열립니다.</p>`}</div>`;
+      ${fxOpen(PROF) ? `${pickStrip('fx')}${fs ? fxBody() : '<p><b>👆 특성을 올릴 슬라임을 누르세요.</b></p>'}` : `<p>🔒 메가 강화 Lv${TRAIT_FROM}부터 열립니다.</p>`}</div>`;
   // 🎖 육성: 📜 조각으로 비밀 슬라임 등급
   const to = pieceTarget(PROF), left = JOKES.length - PROF.recipes.length, gs = gradeOwned(PROF, PROF.gradeTarget) ? PROF.gradeTarget : '';
-  const grTop = pickTop([...new Set([to, ...Object.keys(PROF.grade || {}), ...Object.keys(PROF.gradePc || {})])].filter(k => k && gradeOwned(PROF, k)).sort((x, y) => (y === to) - (x === to) || gradeStep(PROF, y) - gradeStep(PROF, x)), gs);
   const grBody = () => {
     const g = gradeInfo(gradeStep(PROF, gs)), nx = g.cost ? gradeInfo(g.n + 1) : null, have = gradePieces(PROF, gs), nm = escHtml(fxName(gs)), can = nx && have >= g.cost;
     const route = `<div class="upseg"><button class="btn ${to ? '' : 'on'}" data-pt="" ${left || to ? '' : 'disabled'}>${left ? '📜 새 레시피에 모으기' : '📜 레시피 모두 완성'}</button><button class="btn ${to === gs ? 'on' : ''}" data-pt="${escHtml(gs)}" ${gradeLeft(PROF, gs) ? '' : 'disabled'}>⭐ ${nm} 등급에 모으기</button></div>${to && to !== gs ? `<p class="rto">지금은 <b>${escHtml(traitName(to))}</b> 등급에 모으는 중입니다.</p>` : ''}`;
-    return `<p><b>${escHtml(traitName(gs))}</b> ${gradeBadge(g.n)} ${gradeStars(g.n)}<br>공격 · 체력 +${g.pct}%${nx ? ` → <b>+${nx.pct}%</b> · 성공률 <b>100%</b>` : ' <b>(최대 등급)</b>'}</p>
+    return `<div class="shead"><img src="assets/slime_${escHtml(gs)}.png" alt="" data-hide-on-error><p><b class="sn">${escHtml(traitName(gs))}</b> ${gradeBadge(g.n)} ${gradeStars(g.n)}<br>공격 · 체력 +${g.pct}%${nx ? ` → <b>+${nx.pct}%</b> · 성공률 <b>100%</b>` : ' <b>(최대 등급)</b>'}</p></div>
       ${nx ? `<div class="sureg"><span>📜 보유 조각 ${have}개 <b>필요 ${g.cost}개</b></span><u><i style="width:${Math.min(100, have / g.cost * 100)}%"></i></u></div><div class="r2">${btn2(`data-gr="${escHtml(gs)}"`, can, nx.i > g.i ? `${nx.name}로 승급` : `★${nx.star}로 올리기`, can ? `📜 조각 ${g.cost}` : `조각 ${g.cost - have}개 더 필요`, true)}</div>` : ''}${route}`;
   };
   const grow = `<div class="rcard"><h4><span>🎖 슬라임 육성</span><small>📜 레시피 ${PROF.recipes.length}/${JOKES.length}</small></h4>
-      ${PROF.recipes.length ? `<div class="fxg">${grTop.map(k => { const g = gradeInfo(gradeStep(PROF, k)); return `<button class="g${g.i} ${k === gs ? 'on' : ''}" data-grs="${escHtml(k)}">${gradeBadge(g.n)}<img src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error><b>${escHtml(fxName(k))}</b><i>★${g.star}</i></button>`; }).join('')}${addBtn('grPick')}</div>
-      ${gs ? grBody() : `<p><b>${grTop.length ? '등급을 올릴 비밀 슬라임을 누르세요. 다른 슬라임은 ＋로 고를 수 있습니다.' : '＋를 눌러 등급을 올릴 비밀 슬라임을 고르세요.'}</b></p>`}` : '<p>🔒 비밀 슬라임 <b>레시피</b>를 하나 완성하면 열립니다. 레시피 조각은 챕터 승리와 박스에서 얻습니다.</p>'}</div>`;
+      ${PROF.recipes.length ? `${pickStrip('gr')}${gs ? grBody() : '<p><b>👆 등급을 올릴 비밀 슬라임을 누르세요.</b></p>'}` : '<p>🔒 비밀 슬라임 <b>레시피</b>를 하나 완성하면 열립니다. 레시피 조각은 챕터 승리와 박스에서 얻습니다.</p>'}</div>`;
   // ⚔ 속성 연구
   const use = {}; for (const s of PROF.deck || []) { const a = ELEMENTS.find(e => e.sym === s)?.attr; if (a) use[a] = (use[a] || 0) + 1; }
   if (!ATTRS[resSel]) resSel = Object.keys(ATTRS).sort((a, b) => (use[b] || 0) - (use[a] || 0))[0];
@@ -1250,11 +1289,9 @@ function showUpgrades(tab = 'up', after = null) {
     if ($('resN')) $('resN').onclick = () => { const r = buyResearchN(PROF, resSel); sfx(r.ok && r.success ? 'win' : 'lose'); resDone(r); };
     for (const b of document.querySelectorAll('[data-pit]')) b.onclick = () => { const r = buyPit(PROF, chapterCleared); resNote = r.ok ? `✨ ${r.msg}` : `⚠ ${r.msg}`; reopen(r, 'res'); };   // v2.100.0
     // 🎯 특성 강화 (💎 직접 강화 · 메가 강화 성공 시에도 +1)
-    if ($('fxPick')) $('fxPick').onclick = () => { closeModal(); showTargetPicker(after, 'fx'); };
-    if ($('grPick')) $('grPick').onclick = () => { closeModal(); showTargetPicker(after, 'gr'); };
+    for (const d of document.querySelectorAll('[data-ps]')) { const m = d.dataset.ps; d.scrollLeft = stripX[m] || 0; d.onscroll = () => { stripX[m] = d.scrollLeft; }; for (const b of d.querySelectorAll('[data-pk]')) b.onclick = () => { resNote = setPick(m, b.dataset.pk); redraw('res'); }; }
+    for (const b of document.querySelectorAll('[data-sheet]')) b.onclick = () => { sfx('click'); openSheet(b.dataset.sheet, () => { resNote = ''; stripX[b.dataset.sheet] = 0; redraw('res'); }); };
     for (const b of document.querySelectorAll('[data-rt]')) b.onclick = () => { resTab = b.dataset.rt; resNote = ''; sfx('click'); redraw('res'); };
-    for (const b of document.querySelectorAll('[data-grs]')) b.onclick = () => { const r = setGradeTarget(PROF, b.dataset.grs); resNote = r.ok ? '' : `⚠ ${r.msg}`; if (r.ok) saveProf(true); sfx('click'); redraw('res'); };
-    for (const b of document.querySelectorAll('[data-fxs]')) b.onclick = () => { const r = setSlimeTarget(PROF, b.dataset.fxs); resNote = r.ok ? '' : `⚠ ${r.msg}`; if (r.ok) saveProf(true); sfx('click'); redraw('res'); };
     const fxDone = r => { resNote = r.ok ? `✨ ${traitName(r.key)} 특성 +${r.pct}% (Lv${r.lv})` : `⚠ ${r.msg}`; if (r.ok) setSlimeTarget(PROF, r.key); sfx(r.ok ? 'buy' : 'lose'); reopen(r, 'res'); };
     for (const b of document.querySelectorAll('[data-fx]')) b.onclick = () => fxDone(buyFx(PROF, b.dataset.fx));
     // 🎖 v2.166.0 등급: 별은 한 줄 안내, 등급이 오르면 결과 창
@@ -1274,14 +1311,14 @@ function showUpgrades(tab = 'up', after = null) {
     if ($('fx5')) $('fx5').onclick = () => fxDone(buyFx(PROF, document.querySelector('[data-fx]').dataset.fx, 5));
     // 🌀 메가 강화: v2.49.0 결과는 먼저 확정 · 저장하고, 연출을 보여 준 뒤 화면을 갱신 (설정 '이펙트 넘기기'로 생략 가능)
     if ($('oweBtn')) $('oweBtn').onclick = () => {   // 🎁 v2.166.3
-      if (!megaTarget(PROF).key) { closeModal(); showTargetPicker(after, 'fx'); return; }
+      if (!megaTarget(PROF).key) { openSheet('mega', () => { resNote = ''; redraw('res'); }); return; }
       const r = claimMegaTraits(PROF); resNote = r.ok ? `🎁 ${traitName(r.key)} 특성 +${r.pct}%${r.left ? ` · 남은 ${r.left}레벨은 다른 슬라임에 받을 수 있습니다` : ''}` : `⚠ ${r.msg}`;
       sfx(r.ok ? 'win' : 'lose'); if (r.ok) { pushCloud(true); pushStats(true); } reopen(r, 'res');
     };
     let busy = false;
     for (const mub of document.querySelectorAll('[data-mega]')) mub.onclick = async () => {
       if (busy) return;
-      const need = (PROF.crystals | 0) >= MEGA_UP.cost ? megaNeedPick(PROF) : ''; if (need) { askTarget(need, after); return; }
+      const need = (PROF.crystals | 0) >= MEGA_UP.cost ? megaNeedPick(PROF) : ''; if (need) { openSheet('mega', () => { resNote = ''; redraw('res'); }, `${NEED_TXT(need)}. 아직 💎은 사용하지 않았습니다.`); return; }
       busy = true;
       const r = buyMegaUpN(PROF, +mub.dataset.mega), snd = () => sfx(r.ok && r.success ? 'win' : 'lose');
       if (r.ok) { saveProf(true); setMods(ui.g, modsOf(PROF)); }
@@ -1313,28 +1350,6 @@ function showUpgrades(tab = 'up', after = null) {
     const r = prestige(PROF); ui.msg = r.msg;
     if (r.ok) { saveProf(true); syncFloor(); closeModal(); showModal('🔮 환생 완료', `<p>현자의 돌 <b>+${r.gain}</b> (보유 ${stonesLeft(PROF).toLocaleString()}개)</p><p>더 강해졌습니다. 다시 성장해 보세요!</p>`, { okText: '새로 시작', onOk: () => { newGame(1); showHome(); } }); }
   };
-}
-
-// v2.107.0 🎯 특성 강화 대상 고르기: 종류 탭 + 검색 · 선택은 무료, 언제든 변경
-function showTargetPicker(after, mode = 'fx', kind = mode === 'gr' ? 'joke' : 'element', q = '') {   // mode: 'fx' 특성 · 'gr' 육성(등급)
-  ensureRecipes();
-  sanitizeCxFav(PROF); const fav = new Set(PROF.cxFav);   // 도감 ⭐ 즐겨찾기 연동
-  const gr = mode === 'gr', pool = gr ? growPoolFor(PROF).filter(t => t.kind === 'joke') : traitPoolFor(PROF), kinds = gr ? ['joke'] : Object.keys(TRAIT_KIND), cur = gr ? PROF.gradeTarget : PROF.slimeTarget;
-  const lvOf = k => gr ? gradeStep(PROF, k) || gradePieces(PROF, k) : fxLv(PROF, k), setCur = gr ? setGradeTarget : setSlimeTarget;
-  const cnt = k => k === 'up' ? pool.filter(t => lvOf(t.key)).length : k === 'fav' ? pool.filter(t => fav.has(t.key)).length : pool.filter(t => t.kind === k).length, qq = q.trim().toLowerCase();
-  const list = pool.filter(t => (kind === 'up' ? lvOf(t.key) : kind === 'fav' ? fav.has(t.key) : t.kind === kind) && (!qq || t.name.toLowerCase().includes(qq) || (traitEffect(t.key) || '').includes(qq)));
-  const tabs = `<div class="tabs">${['up', 'fav', ...kinds].map(k => `<button class="btn ${k === kind ? 'on' : ''}" data-tk="${k}">${k === 'up' ? `${gr ? '🎖 육성' : '🎯 강화'} 중` : k === 'fav' ? '⭐ 즐겨찾기' : TRAIT_KIND[k]} ${cnt(k)}</button>`).join('')}</div>`;
-  const rows = list.map(t => { const n = (PROF.slimeTr || {})[t.key] | 0, on = cur === t.key, g = gradeInfo(gradeStep(PROF, t.key));
-    return `<div class="uprow mtrow ${on ? 'sel' : ''}"><img src="assets/slime_${escHtml(t.key)}.png" alt="" class="mtimg" data-hide-on-error><span class="tx"><b>${escHtml(t.name)}${gr ? ` ${gradeBadge(g.n)} ★${g.star}` : ''}</b><span>${gr ? `공격 · 체력 <b>+${g.pct}%</b>` : `${escHtml(traitEffect(t.key) || '고유 능력')} · 현재 <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b>${n >= fxMaxOf(t.key) ? ' (최대)' : ''}`}</span></span>
-      <button class="btn" data-tf="${escHtml(t.key)}" title="도감 즐겨찾기" style="min-width:40px">${fav.has(t.key) ? '⭐' : '☆'}</button><button class="btn ${on ? 'cant' : ''}" data-tp="${escHtml(t.key)}">${on ? '선택됨' : '선택'}</button></div>`; }).join('') || `<p style="color:var(--sub)">${kind === 'fav' ? '즐겨찾기한 슬라임이 없습니다. 도감이나 ☆로 추가하세요.' : kind === 'joke' ? '레시피를 얻은 비밀 슬라임만 표시됩니다.' : '검색 결과가 없습니다.'}</p>`;
-  showModal(gr ? '🎖 육성할 비밀 슬라임' : '🎯 특성을 올릴 슬라임', `${tabs}<input id="mtQ" type="search" placeholder="슬라임 · 효과 검색" value="${escHtml(q)}" style="width:100%;margin:6px 0;min-height:40px;box-sizing:border-box">
-    <div class="mtlist">${rows}</div>
-    ${cur ? '<button class="btn" id="mtClear" style="width:100%;margin-top:6px">선택 해제</button>' : ''}`, { okText: '돌아가기', onOk: () => showUpgrades('res', after) });
-  for (const b of document.querySelectorAll('[data-tk]')) b.onclick = () => { closeModal(); showTargetPicker(after, mode, b.dataset.tk, ''); };
-  for (const b of document.querySelectorAll('[data-tf]')) b.onclick = () => { toggleCxFav(PROF, b.dataset.tf); saveProf(true); sfx('click'); closeModal(); showTargetPicker(after, mode, kind, q); };
-  const qi = document.getElementById('mtQ'); if (qi) qi.onchange = () => { closeModal(); showTargetPicker(after, mode, kind, qi.value); };
-  for (const b of document.querySelectorAll('[data-tp]')) b.onclick = () => { const r = setCur(PROF, b.dataset.tp); if (r.ok) { saveProf(true); pushStats(true); } closeModal(); showUpgrades('res', after); };
-  const mc = document.getElementById('mtClear'); if (mc) mc.onclick = () => { setCur(PROF, ''); saveProf(true); pushStats(true); closeModal(); showUpgrades('res', after); };
 }
 
 // ---------- 덱 편성 ----------
@@ -1591,9 +1606,9 @@ const CODEX_TABS = [['slime', '🧪 슬라임'], ['fav', '⭐ 즐겨찾기'], ['
 const CX_CATS = [['element', '원소'], ['compound', '화학 족보'], ['fusion', '속성 합성'], ['joke', '비밀 족보']];
 const CX_COLOR = { element: '#6fc3ff', compound: '#ffd34d', fusion: '#ff9de2', joke: '#9be36a' };
 const CX_FKEY = 'esd.cxFilter';   // v2.140.0 도감 정렬 · 필터 저장
-const CX_SORTS = [['atk', '⚔ 공격'], ['def', '🛡 방어'], ['hp', '❤ HP'], ['cnt', '재료수']];
+const CX_SORTS = [['atk', '⚔ 공격'], ['def', '🛡 방어'], ['hp', '❤ HP'], ['cnt', '재료수'], ['grade', '🎖 등급']];
 const cxSt = (() => {
-  const st = { on: new Set(CX_CATS.map(c => c[0])), q: '', sort: null, dir: -1, attrs: new Set(), sts: new Set(), pierce: false, mine: false, panel: null };
+  const st = { on: new Set(CX_CATS.map(c => c[0])), q: '', sort: null, dir: -1, attrs: new Set(), sts: new Set(), grs: new Set(), pierce: false, mine: false, panel: null };
   try {
     const o = JSON.parse(lsGet(CX_FKEY) || 'null');
     if (o && typeof o === 'object') {
@@ -1601,12 +1616,13 @@ const cxSt = (() => {
       st.dir = o.dir === 1 ? 1 : -1;
       st.attrs = new Set((Array.isArray(o.attrs) ? o.attrs : []).filter(a => ATTRS[a]));
       st.sts = new Set((Array.isArray(o.sts) ? o.sts : []).filter(x => typeof x === 'string').slice(0, 40));
+      st.grs = new Set((Array.isArray(o.grs) ? o.grs : []).filter(x => GRADES.some(g => g.name === x)));   // v2.168.0 등급 조회
       st.pierce = o.pierce === true; st.mine = o.mine === true;
     }
   } catch { /* 저장값이 깨졌으면 기본값 */ }
   return st;
 })();
-const cxSave = () => lsSet(CX_FKEY, JSON.stringify({ sort: cxSt.sort, dir: cxSt.dir, attrs: [...cxSt.attrs], sts: [...cxSt.sts], pierce: cxSt.pierce, mine: cxSt.mine }));   // 도감 필터 상태 (화면을 다시 그려도 유지)
+const cxSave = () => lsSet(CX_FKEY, JSON.stringify({ sort: cxSt.sort, dir: cxSt.dir, attrs: [...cxSt.attrs], sts: [...cxSt.sts], grs: [...cxSt.grs], pierce: cxSt.pierce, mine: cxSt.mine }));   // 도감 필터 상태 (화면을 다시 그려도 유지)
 function codexList(kind) {
   if (kind === 'element') return ELEMENTS.filter(e => !e.noDrop).map(e => e.sym);   // 물은 H₂O(화학 족보)로 대체
   if (kind === 'fusion') return FUSIONS.map(f => f.key);
@@ -1671,13 +1687,13 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const trN = (PROF.slimeTr || {})[key] | 0;
     const tr = trN ? `<div class="tr">🎰 특성 강화 +${Math.round(SLIME_TR_STEP * 100 * trN)}% · ${[...boostedStatusInfo(sl.status).map(i => `${i.label} ${i.what}`), ...(sl.fx || sl.healAura ? ['특수 능력'] : [])].join(' · ') || '고유 능력'}</div>` : '';
     const grd = cat === 'joke' && !secret ? `<div class="tr">🎖 등급 ${gradeBadge(gradeStep(PROF, key))} ★${gradeInfo(gradeStep(PROF, key)).star} · 공격 · 체력 +${gradeInfo(gradeStep(PROF, key)).pct}%</div>` : '';
-    const isMade = made.has(key);
+    const isMade = made.has(key), grade = cat === 'joke' && !secret ? gradeStep(PROF, key) : -1;   // -1 = 등급 없음 (원소 · 화학 · 합성 · 레시피 미보유)
     const need = cat === 'joke' ? j.need : cat === 'compound' ? RECIPES.find(x => x.key === key)?.need : null;
     const attrKeys = fu?.needEl ? [ELEMENTS.find(e => e.sym === fu.needEl)?.attr, fu.pair[1], fu.alt?.[1]].filter(Boolean) : (sl.attrs || []);
     const stLabels = [...new Set((sl.status || []).filter(Boolean).map(x => STATUS[x.name]?.label).filter(Boolean))];
-    return { cat, key, lock: false, atk: sl.atk, def: sl.def, hp: sl.maxhp, guard: sl.fx?.guard || 0, cnt: need ? Object.values(need).reduce((a, n) => a + n, 0) : 1, attrKeys, stLabels, pierce: !!sl.pierce, made: isMade, text: [key, sl.label, sl.name, at, recipe, eff, trN ? '특성 강화 특성' : ''].join(' ').toLowerCase(),
+    return { cat, key, lock: false, grade, atk: sl.atk, def: sl.def, hp: sl.maxhp, guard: sl.fx?.guard || 0, cnt: need ? Object.values(need).reduce((a, n) => a + n, 0) : 1, attrKeys, stLabels, pierce: !!sl.pierce, made: isMade, text: [key, sl.label, sl.name, at, recipe, eff, trN ? '특성 강화 특성' : ''].join(' ').toLowerCase(),
       html: (rk, hi) => `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><button type="button" class="cxfav${fav.has(key) ? ' on' : ''}" data-fav="${key}" aria-label="즐겨찾기">${fav.has(key) ? '⭐' : '☆'}</button><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
-        <div class="t">${rk ? `<i class="rk">${rk}</i>` : ''}<b>${escHtml(sl.label)}</b><span>${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
+        <div class="t">${rk ? `<i class="rk">${rk}</i>` : ''}<b>${escHtml(sl.label)}</b><span>${grade >= 0 ? `${gradeBadge(grade)}★${gradeInfo(grade).star} ` : ''}${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
         <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp, 0, 'hp', hi)}${stat('⚔ 공격', b.atk, sl.atk, 1, 'atk', hi)}${stat('🛡 방어', b.def, sl.def, 1, 'def', hi)}</div>
         <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${ultTxt(cat, key)}${grd}${tr}</article>` };
   })).filter(Boolean);
@@ -1694,10 +1710,12 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const sortChips = [chip(!cxSt.sort, 'data-sort=""', '기본'), ...CX_SORTS.map(([k, n]) => chip(cxSt.sort === k, `data-sort="${k}"`, `${n}${cxSt.sort === k ? (cxSt.dir < 0 ? ' ▼' : ' ▲') : ''}`))].join('');
     const fl = [chip(cxSt.attrs.size, 'data-pn="attr"', `🔎 속성${cxSt.attrs.size ? ' ' + cxSt.attrs.size : ''} ${cxSt.panel === 'attr' ? '▴' : '▾'}`),
       chip(cxSt.sts.size, 'data-pn="st"', `상태이상${cxSt.sts.size ? ' ' + cxSt.sts.size : ''} ${cxSt.panel === 'st' ? '▴' : '▾'}`),
+      chip(cxSt.grs.size, 'data-pn="gr"', `🎖 등급${cxSt.grs.size ? ' ' + [...cxSt.grs].join('·') : ''} ${cxSt.panel === 'gr' ? '▴' : '▾'}`),
       chip(cxSt.pierce, 'data-tg="pierce"', '방어 관통'), chip(cxSt.mine, 'data-tg="mine"', '내가 만든 것'),
-      cxSt.sort || cxSt.attrs.size || cxSt.sts.size || cxSt.pierce || cxSt.mine ? chip(false, 'data-reset="1"', '↺ 초기화') : ''].join('');
+      cxSt.sort || cxSt.attrs.size || cxSt.sts.size || cxSt.grs.size || cxSt.pierce || cxSt.mine ? chip(false, 'data-reset="1"', '↺ 초기화') : ''].join('');
     const pn = cxSt.panel === 'attr' ? `<div class="cxpanel">${allAttrs.map(a => chip(cxSt.attrs.has(a), `data-fa="${a}"`, attrTxt(a))).join('')}</div>`
-      : cxSt.panel === 'st' ? `<div class="cxpanel">${allSts.map(x => chip(cxSt.sts.has(x), `data-fs2="${escHtml(x)}"`, escHtml(x))).join('')}</div>` : '';
+      : cxSt.panel === 'st' ? `<div class="cxpanel">${allSts.map(x => chip(cxSt.sts.has(x), `data-fs2="${escHtml(x)}"`, escHtml(x))).join('')}</div>`
+      : cxSt.panel === 'gr' ? `<div class="cxpanel">${GRADES.map(g => chip(cxSt.grs.has(g.name), `data-fg="${g.name}"`, `${g.name} <small>${items.filter(it => it.grade >= 0 && gradeInfo(it.grade).name === g.name).length}</small>`)).join('')}<small class="cxhint">레시피를 가진 비밀 슬라임만 등급이 있습니다</small></div>` : '';
     $('cxFilt').innerHTML = `<div class="cxrow"><span class="cxlab">정렬</span>${sortChips}</div><div class="cxrow">${fl}</div>${pn}`;
   };
   const render = () => {
@@ -1707,25 +1725,27 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const attrOn = cxSt.attrs.size, stOn = cxSt.sts.size;
     let list = items.filter(it => cxSt.on.has(it.cat) && (!q || it.text.includes(q)) && (tab !== 'fav' || (!it.lock && fav.has(it.key)))
       && (!attrOn || (!it.lock && it.attrKeys.some(a => cxSt.attrs.has(a)))) && (!stOn || (!it.lock && it.stLabels.some(x => cxSt.sts.has(x))))
+      && (!cxSt.grs.size || (it.grade >= 0 && cxSt.grs.has(gradeInfo(it.grade).name)))
       && (!cxSt.pierce || (!it.lock && it.pierce)) && (!cxSt.mine || (!it.lock && it.made)));
     if (cxSt.sort) {   // 미발견 비밀 족보(수치 비공개)는 항상 맨 뒤
       const k = cxSt.sort, d = cxSt.dir;
       const v = it => (k === 'cnt' ? it.cnt : it[k]);
-      list = list.map((it, i) => ({ it, i })).sort((a, b) => (a.it.lock - b.it.lock) || (a.it.lock ? 0 : (v(a.it) - v(b.it)) * d
+      list = list.map((it, i) => ({ it, i })).sort((a, b) => (a.it.lock - b.it.lock) || (k === 'grade' ? (b.it.grade >= 0) - (a.it.grade >= 0) : 0) || (a.it.lock ? 0 : (v(a.it) - v(b.it)) * d
         || (k === 'def' ? (a.it.guard - b.it.guard) * d : 0) || (b.it.atk - a.it.atk)) || (a.i - b.i)).map(o => o.it);
     }
     let rk = 0;
-    $('cxGrid').innerHTML = list.length ? list.map(it => it.lock ? it.html() : it.html(cxSt.sort ? ++rk : 0, cxSt.sort || '')).join('') : `<div class="cx-empty">${tab === 'fav' && !fav.size ? '즐겨찾기한 슬라임이 없습니다. 🧪 슬라임 탭에서 카드의 ☆를 눌러 추가하세요.' : '조건에 맞는 슬라임이 없습니다.'}</div>`;
-    $('cxCnt').textContent = `${list.length}종 표시${cxSt.sort ? ' · 내 강화 반영 수치 기준' : ''}`;
+    $('cxGrid').innerHTML = list.length ? list.map(it => it.lock ? it.html() : it.html(cxSt.sort && (cxSt.sort !== 'grade' || it.grade >= 0) ? ++rk : 0, cxSt.sort || '')).join('') : `<div class="cx-empty">${tab === 'fav' && !fav.size ? '즐겨찾기한 슬라임이 없습니다. 🧪 슬라임 탭에서 카드의 ☆를 눌러 추가하세요.' : '조건에 맞는 슬라임이 없습니다.'}</div>`;
+    $('cxCnt').textContent = `${list.length}종 표시${cxSt.sort === 'grade' ? ` · 등급 ${cxSt.dir < 0 ? '높은' : '낮은'} 순` : cxSt.sort ? ' · 내 강화 반영 수치 기준' : ''}`;
   };
   $('cxFilt').onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.sort !== undefined) { const k = t.dataset.sort; if (!k) cxSt.sort = null; else if (cxSt.sort === k) cxSt.dir = -cxSt.dir; else { cxSt.sort = k; cxSt.dir = -1; } }
+    if (t.dataset.sort !== undefined) { const k = t.dataset.sort; if (!k) cxSt.sort = null; else if (cxSt.sort === k) cxSt.dir = -cxSt.dir; else { cxSt.sort = k; cxSt.dir = -1; if (k === 'grade') cxSt.on.add('joke'); } }
     else if (t.dataset.pn) cxSt.panel = cxSt.panel === t.dataset.pn ? null : t.dataset.pn;
     else if (t.dataset.fa) { cxSt.attrs.has(t.dataset.fa) ? cxSt.attrs.delete(t.dataset.fa) : cxSt.attrs.add(t.dataset.fa); }
     else if (t.dataset.fs2) { cxSt.sts.has(t.dataset.fs2) ? cxSt.sts.delete(t.dataset.fs2) : cxSt.sts.add(t.dataset.fs2); }
+    else if (t.dataset.fg) { cxSt.grs.has(t.dataset.fg) ? cxSt.grs.delete(t.dataset.fg) : cxSt.grs.add(t.dataset.fg); if (cxSt.grs.size) cxSt.on.add('joke'); }   // 비밀 분류가 꺼져 있으면 함께 켬
     else if (t.dataset.tg) cxSt[t.dataset.tg] = !cxSt[t.dataset.tg];
-    else if (t.dataset.reset) { cxSt.sort = null; cxSt.dir = -1; cxSt.attrs.clear(); cxSt.sts.clear(); cxSt.pierce = false; cxSt.mine = false; cxSt.panel = null; }
+    else if (t.dataset.reset) { cxSt.sort = null; cxSt.dir = -1; cxSt.attrs.clear(); cxSt.sts.clear(); cxSt.grs.clear(); cxSt.pierce = false; cxSt.mine = false; cxSt.panel = null; }
     else return;
     cxSave(); sfx('click'); render();
   };
@@ -2215,7 +2235,7 @@ function showHome() {
     </div></div>`, { noOk: true, full: true });
   $('modal').classList.add('hubmode');   // 홈 전용 배경 (showModal 이 다른 화면을 열 때 지움)
   $('hQBtn').onclick = () => { closeModal(); showBoxOpen(); };
-  $('hHero').onclick = () => { closeModal(); showTargetPicker(showHome, 'fx'); };
+  $('hHero').onclick = () => openSheet('fx', () => { closeModal(); showHome(); });
   $('hColl').onclick = () => { closeModal(); showCodex(showHome); };
   $('hAtt').onclick = () => { closeModal(); showAttendance(showHome); };   // v2.108.0
   $('hMail').onclick = () => { closeModal(); showMail(showHome); };
