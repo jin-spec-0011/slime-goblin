@@ -3,8 +3,8 @@
 import { CFG, ELEMENTS, ATTRS, CHAPTERS, RECIPES, JOKES } from './data.js';
 import { RANDOM_TITLES } from './titles.js';
 import { HOW, MISSIONS, sanitizeSt } from './titlemissions.js';
-import { rollSlimeTrait, applySlimeTrait, sanitizeSlimeTarget, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor } from './slimetrait.js';
-export { rollSlimeTrait, applySlimeTrait, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor };
+import { rollSlimeTrait, applySlimeTrait, sanitizeSlimeTarget, fxMaxOf, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor } from './slimetrait.js';
+export { rollSlimeTrait, applySlimeTrait, fxMaxOf, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor };
 
 export const PROFILE_KEY = 'esd.profile.v1';
 export const DECK_MIN = 8, DECK_MAX = 10;   // 덱 편성 종류 수 (v2.151.0 8종 고정 → 8~10종)
@@ -35,9 +35,10 @@ export const dropEvery = lv => Math.max(1, CFG.DROP_EVERY - 0.5 * lv); // 4초 -
 export const RESEARCH_PER = 0.1;
 export const researchCost = lv => 1 + lv;
 // v2.120.0 Lv30부터 확률 진행 (메가 강화 방식): 기본 성공률 + 실패마다 보정(최대 pityMax회) · 실패해도 레벨 유지, 💎은 소모 · 속성별 실패 횟수 p.resFail
-export const RESEARCH_PROB = { from: 30, rate: 0.2, pity: 0.01, pityMax: 5 };
+//   v2.165.0 확정 게이지: 실패가 쌓여 sure번째 도전이면 반드시 성공 (p.resFail = 연속 실패 횟수, 확률 보정은 pityMax까지만)
+export const RESEARCH_PROB = { from: 30, rate: 0.2, pity: 0.01, pityMax: 5, sure: 10 };
 export const researchRate = (p, attr) => {
-  const lv = Math.max(0, p?.research?.[attr] | 0); if (lv < RESEARCH_PROB.from) return 1;
+  const lv = Math.max(0, p?.research?.[attr] | 0); if (lv < RESEARCH_PROB.from || (p?.resFail?.[attr] | 0) >= RESEARCH_PROB.sure - 1) return 1;
   return Math.min(1, RESEARCH_PROB.rate + RESEARCH_PROB.pity * Math.min(RESEARCH_PROB.pityMax, Math.max(0, p?.resFail?.[attr] | 0)));
 };
 
@@ -178,7 +179,7 @@ export function loadProfile(storage) {
     const base = newProfile();
     const out = { ...base, ...p, upgrades: { ...base.upgrades, ...p.upgrades }, research: { ...base.research, ...p.research } };
     sweepProfileClean(out);   // v2.124.0 ⚡ 빠른 클리어 기록
-    out.resFail = Object.fromEntries(Object.keys(base.research).map(k => [k, Math.max(0, Math.min(RESEARCH_PROB.pityMax, Math.floor(+(p.resFail && p.resFail[k]) || 0)))]));
+    out.resFail = Object.fromEntries(Object.keys(base.research).map(k => [k, Math.max(0, Math.min(RESEARCH_PROB.sure - 1, Math.floor(+(p.resFail && p.resFail[k]) || 0)))]));
     // v2.38.0 비밀 조합 감각(jsense) 폐지: 들인 골드를 돌려줌 (기본 5,000 · ×2.5)
     if (out.upgrades.jsense > 0) { let g = 0; for (let l = 0; l < out.upgrades.jsense; l++) g += Math.round(5000 * Math.pow(2.5, l)); out.gold = (out.gold || 0) + g; out.jsenseRefund = g; }
     delete out.upgrades.jsense;
@@ -222,8 +223,57 @@ export function buyResearch(p, attr, rnd = Math.random()) {
   p.crystals -= cost;
   if (!p.resFail || typeof p.resFail !== 'object') p.resFail = {};
   if (rnd < rate) { p.research[attr] = lv + 1; p.resFail[attr] = 0; return { ok: true, success: true, rate, msg: `${ATTRS[attr].label} 연구 Lv${lv + 1}` }; }
-  p.resFail[attr] = Math.min(RESEARCH_PROB.pityMax, (p.resFail[attr] | 0) + 1);
+  p.resFail[attr] = Math.min(RESEARCH_PROB.sure - 1, (p.resFail[attr] | 0) + 1);
   return { ok: true, success: false, rate, msg: `💥 ${ATTRS[attr].label} 연구 실패 (Lv${lv} 유지 · 다음 성공률 ${+(researchRate(p, attr) * 100).toFixed(1)}%)` };
+}
+
+// v2.165.0 ⚡ 골드 강화 여러 단계: 한 항목을 n단계(want = Infinity면 살 수 있는 만큼) 올릴 때의 단계 수와 비용
+export function upgradeBulk(p, key, want = 1) {
+  let n = 0, cost = 0; const lv = p.upgrades[key] | 0;
+  if (upgradeLocked(p, key)) return { n, cost };
+  while (n < want && n < 2000 && !isMaxed(key, lv + n)) {
+    const c = upgradeCost(key, lv + n); if (want === Infinity && cost + c > p.gold) break;
+    cost += c; n++;
+  }
+  return { n, cost };
+}
+export function buyUpgradeN(p, key, want = 1) {
+  if (want === 1) return buyUpgrade(p, key);
+  const { n, cost } = upgradeBulk(p, key, want);
+  if (!n) return buyUpgrade(p, key);   // 최대 · 잠김 · 골드 부족 안내
+  if (p.gold < cost) return { ok: false, msg: `골드가 부족합니다 (${fmt(cost)} 필요)` };
+  p.gold -= cost; p.upgrades[key] += n;
+  return { ok: true, n, cost, msg: `${UPGRADES[key].name} +${n} (Lv${p.upgrades[key]})` };
+}
+// 한 번에 강화: 잠기지 않은 항목 중 가장 싼 것부터 가진 골드로 살 수 있을 때까지 → { add: { 키: 단계 }, n, cost }
+export function planUpgrades(p) {
+  const lv = { ...p.upgrades }, add = {}; let gold = p.gold, cost = 0, n = 0;
+  while (n < 5000) {
+    let key = '', best = Infinity;
+    for (const k of Object.keys(UPGRADES)) { if (isMaxed(k, lv[k] | 0) || upgradeLocked({ upgrades: lv }, k)) continue; const c = upgradeCost(k, lv[k] | 0); if (c < best) { best = c; key = k; } }
+    if (!key || best > gold) break;
+    gold -= best; cost += best; lv[key] = (lv[key] | 0) + 1; add[key] = (add[key] || 0) + 1; n++;
+  }
+  return { add, n, cost };
+}
+export function buyUpgradeAll(p) {
+  const r = planUpgrades(p); if (!r.n) return { ok: false, msg: '지금 살 수 있는 강화가 없습니다.' };
+  p.gold = Math.max(0, p.gold - r.cost); for (const [k, v] of Object.entries(r.add)) p.upgrades[k] = (p.upgrades[k] | 0) + v;
+  return { ok: true, ...r, msg: `한 번에 강화 +${r.n}` };
+}
+// v2.165.0 속성 연구 연속: 100% 구간은 최대 want단계(확률 구간 전까지), 확률 구간은 성공하면 멈춤 → 이번에 할 횟수와 최대 비용
+export function researchBulk(p, attr, want = 10) {
+  const lv = p.research[attr] | 0, sureLv = lv < RESEARCH_PROB.from, most = sureLv ? RESEARCH_PROB.from - lv : RESEARCH_PROB.sure - (p.resFail?.[attr] | 0);
+  let n = 0, cost = 0; const top = Math.min(want, most);
+  while (n < top) { const c = researchCost(sureLv ? lv + n : lv); if (cost + c > p.crystals) break; cost += c; n++; }
+  return { n, cost, sureLv };
+}
+export function buyResearchN(p, attr, want = 10, rnd = Math.random) {
+  if (!p.research || !(attr in p.research)) return { ok: false, msg: '알 수 없는 속성입니다.' };
+  const { n, sureLv } = researchBulk(p, attr, want); if (!n) return buyResearch(p, attr, rnd());
+  const from = p.research[attr], had = p.crystals; let tries = 0, r = null;
+  while (tries < n) { r = buyResearch(p, attr, rnd()); tries++; if (r.success && !sureLv) break; }
+  return { ...r, tries, spent: had - p.crystals, from, to: p.research[attr] };
 }
 
 // ---------- 무한의 탑 시작층 구매 (골드 소모처) ----------
@@ -388,19 +438,23 @@ export function sanitizeTitles(p) {
   sanitizeSlimeTarget(p);
   return p;
 }
-// v2.42.0 💎 메가 강화: 시도 1회 💎20 · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
+// v2.42.0 💎 메가 강화: 시도 1회 💎20 (v2.165.0부터 💎18) · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
 //   성공률: Lv0→1 100% · 1→2 80% · 2→3 60% · 3→4 40% · 4→5 20% · Lv5 이후 5% (실패마다 +1%p, 최대 10%, 성공하면 초기화)
-export const MEGA_UP = { cost: 20, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5, pityHiFrom: 30, pityHi: 0.001 };   // v2.119.0 Lv30부터 실패 보정 +0.1%p
+//   v2.165.0 확정 게이지: Lv5~29는 sure번째, Lv30부터는 sureHi번째 도전이면 반드시 성공 (p.megaFail = 연속 실패 횟수)
+export const MEGA_UP = { cost: 18, sure: 30, sureHi: 50, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5, pityHiFrom: 30, pityHi: 0.001 };   // v2.119.0 Lv30부터 실패 보정 +0.1%p
 export const megaPity = lv => (lv >= MEGA_UP.pityHiFrom ? MEGA_UP.pityHi : MEGA_UP.pity);
 export const megaUpLv = p => Math.max(0, p?.megaUp | 0);
+export const megaSure = lv => (lv < MEGA_UP.rates.length ? 0 : lv < MEGA_UP.pityHiFrom ? MEGA_UP.sure : MEGA_UP.sureHi);
 export const megaUpBonus = p => MEGA_UP.step * megaUpLv(p);
 export function megaUpRate(p) {
   const lv = megaUpLv(p);
   if (lv < MEGA_UP.rates.length) return MEGA_UP.rates[lv];
+  if ((p?.megaFail | 0) >= megaSure(lv) - 1) return 1;
   return MEGA_UP.high + megaPity(lv) * Math.min(MEGA_UP.pityMax, Math.max(0, p?.megaFail | 0));
 }
 // v2.72.0 메가 특성 6종 → v2.73.0 🎰 슬라임 고유 특성 강화 (src/slimetrait.js)
 //   Lv6부터 강화에 성공할 때마다 전체 슬라임 중 무작위 1종의 고유 능력 +2% (기본 메가 +5%는 그대로)
+//   v2.165.0 🎯 효과 강화 분리: 메가 성공과 상관없이 고른 슬라임을 💎으로 직접 강화 (성공률 100% · 메가 Lv6부터 · 이미 올린 효과는 유지)
 export const TRAIT_FROM = 6;
 // 이미 Lv6 이상인 플레이어 (v2.72.0 특성 6종을 받은 경우 포함): 특성 6종을 지우고 성공했던 단계만큼 슬라임 특성으로 1회 재추첨
 export function retroSlimeTraits(p, rnd = Math.random) {
@@ -410,7 +464,7 @@ export function retroSlimeTraits(p, rnd = Math.random) {
   for (let l = TRAIT_FROM; l <= megaUpLv(p); l++) out.push(rollSlimeTrait(p, rnd));
   return out;
 }
-// v2.107.0 🎯 효과 강화 대상 지정 (무료 · 언제든 변경 · '' = 무작위)
+// v2.107.0 🎯 효과 강화 대상 지정 (무료 · 언제든 변경 · '' = 고르지 않음)
 export function setSlimeTarget(p, key) {
   if (!key) { p.slimeTarget = ''; return { ok: true }; }
   if (!traitPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '지정할 수 없는 슬라임입니다.' };
@@ -423,13 +477,41 @@ export function buyMegaUp(p, rnd = Math.random()) {
   if (rnd < rate) {
     const before = megaUpBonus(p);
     p.megaUp = lv + 1; p.megaFail = 0;
-    if (p.slimeTarget) sanitizeSlimeTarget(p);
-    const trait = lv + 1 >= TRAIT_FROM ? applySlimeTrait(p, p.slimeTarget) : null;
-    return { ok: true, success: true, rate, trait, fromLv: lv, toLv: lv + 1, from: before, to: megaUpBonus(p),
-      msg: `✨ 메가 강화 성공! Lv${lv} → Lv${lv + 1} (메가 +${Math.round(before * 100)}% → +${Math.round(megaUpBonus(p) * 100)}%)${trait ? ` · 🎰 ${trait.name} ${trait.effect} +2% (누적 +${trait.pct}%)` : ''}` };
+    p.slimeTrRetro = 1;   // v2.73.0 소급 지급은 예전 방식으로 올린 레벨에만
+    return { ok: true, success: true, rate, fromLv: lv, toLv: lv + 1, from: before, to: megaUpBonus(p),
+      msg: `✨ 메가 강화 성공! Lv${lv} → Lv${lv + 1} (메가 +${Math.round(before * 100)}% → +${Math.round(megaUpBonus(p) * 100)}%)` };
   }
-  if (lv >= MEGA_UP.rates.length) p.megaFail = Math.min(MEGA_UP.pityMax, (p.megaFail | 0) + 1);
+  if (lv >= MEGA_UP.rates.length) p.megaFail = Math.min(megaSure(lv) - 1, (p.megaFail | 0) + 1);
   return { ok: true, success: false, rate, msg: `💥 메가 강화 실패 (Lv${lv} 유지 · 다음 성공률 ${+(megaUpRate(p) * 100).toFixed(1)}%)` };
+}
+// v2.165.0 연속 도전: 성공하면 멈춤 · 💎이 모자라거나 확정까지 남은 횟수가 적으면 그만큼만
+export function megaBulk(p, want = 10) {
+  const left = megaSure(megaUpLv(p)) ? megaSure(megaUpLv(p)) - (p.megaFail | 0) : want;
+  const n = Math.max(0, Math.min(want, left, Math.floor((p.crystals | 0) / MEGA_UP.cost))); return { n, cost: n * MEGA_UP.cost };
+}
+export function buyMegaUpN(p, want = 10, rnd = Math.random) {
+  const { n } = megaBulk(p, want); if (!n) return buyMegaUp(p, rnd());
+  let tries = 0, r = null; while (tries < n) { r = buyMegaUp(p, rnd()); tries++; if (r.success) break; }
+  return { ...r, tries, spent: tries * MEGA_UP.cost };
+}
+// v2.165.0 🎯 효과 강화: 💎(base + 현재 레벨 × step) · 성공률 100% · 상한은 슬라임마다 fxMaxOf (이미 넘긴 레벨은 유지)
+export const FX_UP = { base: 10, step: 5 };
+export const fxLv = (p, key) => Math.max(0, p?.slimeTr?.[key] | 0);
+export const fxCost = lv => FX_UP.base + FX_UP.step * lv;
+export const fxOpen = p => megaUpLv(p) >= TRAIT_FROM;
+export function fxBulk(p, key, want = 1) {
+  const lv = fxLv(p, key), n = Math.max(0, Math.min(want, fxMaxOf(key) - lv)); let cost = 0;
+  for (let i = 0; i < n; i++) cost += fxCost(lv + i);
+  return { n, cost };
+}
+export function buyFx(p, key, want = 1) {
+  if (!fxOpen(p)) return { ok: false, msg: `메가 강화 Lv${TRAIT_FROM}부터 열립니다.` };
+  if (!traitPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '강화할 수 없는 슬라임입니다.' };
+  const { n, cost } = fxBulk(p, key, want);
+  if (!n) return { ok: false, msg: '최대 레벨입니다.' };
+  if ((p.crystals | 0) < cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${cost} 필요)` };
+  p.crystals -= cost; let r = null; for (let i = 0; i < n; i++) r = applySlimeTrait(p, key);
+  return { ok: true, n, cost, key, lv: r.n, pct: r.pct, msg: `🎯 ${r.name} 효과 Lv${r.n}` };
 }
 // v2.43.0 🫧 겹치기 이용권: 💎price로 minutes분 동안 '겹치기 전용 자동' 사용 (남은 시간에 이어서 연장)
 //   운영자 페이지 config/mergePass = { price, minutes } 로 변경 (없거나 잘못되면 기본값)

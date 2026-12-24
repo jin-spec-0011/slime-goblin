@@ -41,6 +41,9 @@ export function traitEffect(key) {
   return out.slice(0, 2).join(' · ');
 }
 
+// v2.165.0 효과 강화 상한: 기본 Lv50(+100%) · 주변 공격을 올리는 오라형은 여러 마리가 겹쳐 쌓이므로 Lv15(+30%)
+export const FX_MAX = 50, FX_MAX_AURA = 15;
+export const fxMaxOf = key => { const f = DEF_MAP.get(key)?.fx; return f && (f.auraAtk || f.auraJoke) ? FX_MAX_AURA : FX_MAX; };
 export const trMul = n => 1 + SLIME_TR_STEP * Math.max(0, n | 0);
 
 // 상태 이상 목록 · 특수 능력 · 회복 오라를 강화 횟수 n만큼 키운 복사본 (원본 데이터는 건드리지 않음)
