@@ -26,7 +26,7 @@ export const TRAIT_POOL = [
   ...JOKES.filter(boostable).map(j => ({ key: j.key, name: j.name, kind: 'joke' })),
 ];
 const POOL_MAP = new Map(TRAIT_POOL.map(t => [t.key, t]));
-export const traitName = key => POOL_MAP.get(key)?.name || key;
+export const traitName = key => POOL_MAP.get(key)?.name || DEF_MAP.get(key)?.name || key;   // 강화할 효과가 없는 비밀 슬라임도 이름은 표시
 // v2.73.3 특성 칩 표시용: 무엇이 강해지는지 짧게 (예: '감속 지속', '화상 피해', '특수 능력')
 const DEF_MAP = new Map([...ELEMENTS.map(e => [e.sym, e]), ...RECIPES.map(r => [r.key, r]), ...FUSIONS.map(f => [f.key, f]), ...JOKES.map(j => [j.key, j])]);
 export function traitEffect(key) {
@@ -76,6 +76,12 @@ export function traitPoolFor(p) {
   const own = new Set(Array.isArray(p?.recipes) ? p.recipes : []);
   return TRAIT_POOL.filter(t => t.kind !== 'joke' || own.has(t.key));
 }
+// v2.166.0 🎯 육성 대상: 효과를 강화할 수 있는 슬라임 + 효과는 없지만 등급을 올릴 수 있는 비밀 슬라임
+const GROW_POOL = [...TRAIT_POOL, ...JOKES.filter(j => !POOL_MAP.has(j.key)).map(j => ({ key: j.key, name: j.name, kind: 'joke' }))];
+export function growPoolFor(p) {
+  const own = new Set(Array.isArray(p?.recipes) ? p.recipes : []);
+  return GROW_POOL.filter(t => t.kind !== 'joke' || own.has(t.key));
+}
 // 무작위 1종 +1회 → { key, name, kind, kindName, effect, n(누적 횟수), pct(누적 %) }
 export function rollSlimeTrait(p, rnd = Math.random) {
   const pool = traitPoolFor(p);
@@ -95,7 +101,7 @@ export function applySlimeTrait(p, key, rnd = Math.random) {
 }
 export function sanitizeSlimeTarget(p) {
   const k = typeof p.slimeTarget === 'string' ? p.slimeTarget : '';
-  const pool = Array.isArray(p.recipes) ? traitPoolFor(p) : TRAIT_POOL;   // 레시피 미이전(null)이면 비밀 족보 지정을 지우지 않음
+  const pool = Array.isArray(p.recipes) ? growPoolFor(p) : GROW_POOL;   // 레시피 미이전(null)이면 비밀 족보 지정을 지우지 않음
   p.slimeTarget = pool.some(t => t.key === k) ? k : '';
   return p;
 }

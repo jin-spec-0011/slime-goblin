@@ -5,7 +5,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, megaSure, megaBulk, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
+  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradePieces, gradeOwned, gradeLeft, pieceTarget, setPieceTo, buyGrade, growPoolFor, megaSure, megaBulk, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.165.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.166.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -439,6 +439,7 @@ function drawBoard() {
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + 14, 10, '#c27bff', 'right');
       hpBar(ctx, X + 8, Y + ch - 8, cw - 16, sl.hp / sl.maxhp, '#6be08a');
       if (pk !== 1) ctx.restore();
+      if (sl.kind === 'joke') { const gi = gradeInfo(gradeStep(PROF, sl.key)); if (gi.i > 0) { ctx.strokeStyle = gi.color; ctx.lineWidth = 2.5; roundRect(ctx, X + 2, Y + 2, cw - 4, ch - 4, 7); ctx.stroke(); } }   // v2.166.0 등급 색 테두리 (S부터)
     } else if (trapped.length) {
       // 메가 구역 안에 갇힌 고블린
       const pair = trapped.every(o => !isBig(o)) ? pitPair(trapped) : null;
@@ -1094,6 +1095,12 @@ let upN = [1, 10, Infinity].includes(+lsGet('esd.upN')) ? +lsGet('esd.upN') : 1,
 const xMul = v => (v < 100 ? `×${+v.toFixed(1)}` : `×${fmt(v)}`);
 const gauge = (n, max) => `<div class="sureg"><span>확정 게이지 <b>${n}/${max}</b></span><u><i style="width:${Math.min(100, n / max * 100)}%"></i></u></div>`;
 const btn2 = (attr, on, main, sub, pri = false) => `<button class="btn ${pri ? 'pri' : ''} ${on ? '' : 'cant'}" ${attr}>${main}<small>${sub}</small></button>`;
+// v2.166.0 🎖 비밀 슬라임 등급 표시
+const gradeBadge = n => { const g = gradeInfo(n); return `<em class="gb g${g.i}">${g.name}</em>`; };
+const gradeStars = n => { const k = gradeInfo(n).star; return `<span class="gstar">${'★'.repeat(k)}${'☆'.repeat(GRADE.stars - k)}</span>`; };
+const gradeTxt = n => { const g = gradeInfo(n); return `${g.name}★${g.star}`; };
+const isJokeKey = k => JOKES.some(j => j.key === k);
+const gradePieceLine = rd => `⭐ <b>${escHtml(traitName(rd.key))} ${gradeTxt(gradeStep(PROF, rd.key))}</b> 등급 조각 +1 (보유 <b>${rd.n}</b> · 필요 ${rd.need})${rd.done ? ' · 최대 등급까지 다 모아 <b>새 레시피</b>로 바뀌었습니다' : rd.n >= rd.need ? ' · <b>강화 → 연구</b>에서 올릴 수 있습니다' : ''}`;
 const fxName = key => traitName(key).replace(/\(.*\)$/, '');
 function upTabHtml() {
   const m = modsOf(PROF), plan = planUpgrades(PROF), keys = Object.keys(UPGRADES), done = keys.filter(k => isMaxed(k, PROF.upgrades[k]));
@@ -1119,18 +1126,29 @@ function resTabHtml() {
     <p>성공하면 메가 공격 · 체력 <b>+${pct(megaUpBonus(PROF) + MEGA_UP.step)}%</b>${em ? ` <small>(👑 칭호 +${pct(em)}% 별도)</small>` : ''}<br>성공률 <b>${rateTxt(rate)}</b></p>
     ${sure ? gauge(PROF.megaFail | 0, sure) : ''}
     <div class="r2">${btn2('data-mega="1"', cry >= MEGA_UP.cost, '1회 도전', `💎 ${MEGA_UP.cost}`)}${btn2('data-mega="10"', mb.n > 0, `연속 ${mb.n || 10}회`, `성공 시 멈춤 · 최대 💎${(mb.n || 10) * MEGA_UP.cost}`, true)}</div></div>`;
-  // 🎯 효과 강화
-  const tr = Object.entries(PROF.slimeTr || {}).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]), pool = new Set(traitPoolFor(PROF).map(t => t.key));
-  const sel = pool.has(PROF.slimeTarget) ? PROF.slimeTarget : tr.map(([k]) => k).find(k => pool.has(k)) || '';
-  let top = tr.slice(0, 5).map(([k]) => k); if (sel && !top.includes(sel)) top = [sel, ...top.slice(0, 4)];
-  const gold = k => /^(COIN|ALCH|RARE|SISOL|COPPERCOIN)$/.test(k);
-  const fx = !fxOpen(PROF) ? `<div class="rslim"><span>🎯 효과 강화</span><span>🔒 메가 강화 Lv${TRAIT_FROM}부터</span></div>` : (() => {
-    const n = sel ? fxLv(PROF, sel) : 0, max = sel ? fxMaxOf(sel) : 0, full = n >= max, one = sel ? fxBulk(PROF, sel, 1) : null, five = sel ? fxBulk(PROF, sel, 5) : null, step = pct(SLIME_TR_STEP);
-    return `<div class="rcard"><h4><span>🎯 효과 강화</span><small>강화한 슬라임 ${tr.length}종</small></h4>
-      <div class="fxg">${top.map(k => `<button class="${k === sel ? 'on' : ''}" data-fxs="${escHtml(k)}"><img src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error><b>${escHtml(fxName(k))}</b><i>+${fxLv(PROF, k) * step}%</i></button>`).join('')}<button class="add" id="fxPick"><span>＋</span><b>다른</b><i>슬라임</i></button></div>
-      ${sel ? `<p><b>${escHtml(traitName(sel))} Lv${n}${full ? ' (최대)' : ` → ${n + 1}`}</b><br>${escHtml(traitEffect(sel) || '고유 능력')} +${n * step}%${full ? '' : ` → <b>+${(n + 1) * step}%</b>`}${gold(sel) ? ' <small>(골드 효과는 절반)</small>' : ''} · 성공률 <b>100%</b> <small>(최대 Lv${Math.max(max, n)})</small></p>
-      ${full ? '' : `<div class="r2">${btn2(`data-fx="${escHtml(sel)}"`, cry >= one.cost, '1회 강화', `💎 ${one.cost}`)}${btn2('id="fx5"', cry >= five.cost, `+${five.n} 강화`, `+${(n + five.n) * step}%까지 · 💎${fmt(five.cost)}`, true)}</div>`}` : '<p>＋를 눌러 효과를 키울 슬라임을 고르세요. 그 슬라임과 그 슬라임의 메가에 적용됩니다.</p>'}</div>`;
-  })();
+  // 🎯 슬라임 육성 = 등급(📜 조각, 비밀 슬라임) + 효과 강화(💎)
+  const step = pct(SLIME_TR_STEP), pool = new Set(growPoolFor(PROF).map(t => t.key)), fxPool = new Set(traitPoolFor(PROF).map(t => t.key)), to = pieceTarget(PROF);
+  const grown = [...new Set([...Object.keys(PROF.grade || {}), ...Object.keys(PROF.gradePc || {}), ...Object.keys(PROF.slimeTr || {})])].filter(k => pool.has(k)).sort((x, y) => (y === to) - (x === to) || gradeStep(PROF, y) - gradeStep(PROF, x) || fxLv(PROF, y) - fxLv(PROF, x));
+  const sel = pool.has(PROF.slimeTarget) ? PROF.slimeTarget : grown[0] || '';
+  let top = grown.slice(0, 5); if (sel && !top.includes(sel)) top = [sel, ...top.slice(0, 4)];
+  const gold = k => /^(COIN|ALCH|RARE|SISOL|COPPERCOIN)$/.test(k), left = JOKES.length - PROF.recipes.length;
+  const gradeHtml = () => {
+    if (!isJokeKey(sel)) return '<p>🎖 등급은 <b>레시피를 가진 비밀 슬라임</b>만 올릴 수 있습니다.</p>';
+    const g = gradeInfo(gradeStep(PROF, sel)), nx = g.cost ? gradeInfo(g.n + 1) : null, have = gradePieces(PROF, sel), nm = escHtml(fxName(sel)), can = nx && have >= g.cost;
+    const route = `<div class="upseg"><button class="btn ${to ? '' : 'on'}" data-pt="" ${left || to ? '' : 'disabled'}>${left ? '📜 새 레시피에 모으기' : '📜 레시피 모두 완성'}</button><button class="btn ${to === sel ? 'on' : ''}" data-pt="${escHtml(sel)}" ${gradeLeft(PROF, sel) ? '' : 'disabled'}>⭐ ${nm} 등급에 모으기</button></div>${to && to !== sel ? `<p class="rto">지금은 <b>${escHtml(traitName(to))}</b> 등급에 모으는 중입니다.</p>` : ''}`;
+    return `<p><b>${escHtml(traitName(sel))}</b> ${gradeBadge(g.n)} ${gradeStars(g.n)}<br>공격 · 체력 +${g.pct}%${nx ? ` → <b>+${nx.pct}%</b> · 성공률 <b>100%</b>` : ' <b>(최대 등급)</b>'}</p>
+      ${nx ? `<div class="sureg"><span>📜 보유 조각 ${have}개 <b>필요 ${g.cost}개</b></span><u><i style="width:${Math.min(100, have / g.cost * 100)}%"></i></u></div><div class="r2">${btn2(`data-gr="${escHtml(sel)}"`, can, nx.i > g.i ? `${nx.name}로 승급` : `★${nx.star}로 올리기`, can ? `📜 조각 ${g.cost}` : `조각 ${g.cost - have}개 더 필요`, true)}</div>` : ''}${route}`;
+  };
+  const fxHtml = () => {
+    if (!fxOpen(PROF)) return `<p>🔒 고유 효과 강화는 메가 강화 Lv${TRAIT_FROM}부터 열립니다.</p>`;
+    if (!fxPool.has(sel)) return '<p>이 슬라임은 강화할 고유 효과가 없습니다.</p>';
+    const n = fxLv(PROF, sel), max = fxMaxOf(sel), full = n >= max, one = fxBulk(PROF, sel, 1), five = fxBulk(PROF, sel, 5);
+    return `<p><b>${isJokeKey(sel) ? '효과' : escHtml(traitName(sel))} Lv${n}${full ? ' (최대)' : ` → ${n + 1}`}</b><br>${escHtml(traitEffect(sel) || '고유 능력')} +${n * step}%${full ? '' : ` → <b>+${(n + 1) * step}%</b>`}${gold(sel) ? ' <small>(골드 효과는 절반)</small>' : ''} · 성공률 <b>100%</b> <small>(최대 Lv${Math.max(max, n)})</small></p>
+      ${full ? '' : `<div class="r2">${btn2(`data-fx="${escHtml(sel)}"`, cry >= one.cost, '효과 1회 강화', `💎 ${one.cost}`)}${btn2('id="fx5"', cry >= five.cost, `효과 +${five.n} 강화`, `+${(n + five.n) * step}%까지 · 💎${fmt(five.cost)}`)}</div>`}`;
+  };
+  const fx = `<div class="rcard"><h4><span>🎯 슬라임 육성</span><small>📜 레시피 ${PROF.recipes.length}/${JOKES.length}</small></h4>
+      <div class="fxg">${top.map(k => { const jk = isJokeKey(k), g = gradeInfo(gradeStep(PROF, k)); return `<button class="${k === sel ? 'on' : ''}${jk ? ` g${g.i}` : ''}" data-fxs="${escHtml(k)}">${jk ? gradeBadge(g.n) : ''}<img src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error><b>${escHtml(fxName(k))}</b><i>${jk ? `★${g.star}` : `+${fxLv(PROF, k) * step}%`}</i></button>`; }).join('')}<button class="add" id="fxPick"><span>＋</span><b>다른</b><i>슬라임</i></button></div>
+      ${sel ? `${gradeHtml()}<div class="rdash"></div>${fxHtml()}` : '<p>＋를 눌러 키울 슬라임을 고르세요. 비밀 슬라임은 📜 조각으로 <b>등급</b>을, 모든 슬라임은 💎으로 <b>고유 효과</b>를 올릴 수 있습니다.</p>'}</div>`;
   // ⚔ 속성 연구
   const use = {}; for (const s of PROF.deck || []) { const a = ELEMENTS.find(e => e.sym === s)?.attr; if (a) use[a] = (use[a] || 0) + 1; }
   if (!ATTRS[resSel]) resSel = Object.keys(ATTRS).sort((a, b) => (use[b] || 0) - (use[a] || 0))[0];
@@ -1152,6 +1170,11 @@ function showResHelp(back) {
   showModal('❓ 연구 도움말', `<ul class="resdesc"><li>💎 원소 결정은 챕터 클리어, 탑 5층마다, 비밀 족보 첫 발견으로 얻습니다. 연구는 환생해도 유지됩니다.</li></ul>
     <h4 class="ressec">🌀 메가 강화</h4><ul class="resdesc"><li>💎 ${MEGA_UP.cost}개로 도전 · 성공하면 <b>메가 공격 · 체력 +${Math.round(MEGA_UP.step * 100)}%</b> · 실패해도 레벨은 내려가지 않습니다.</li>
       <li>Lv${MEGA_UP.rates.length}부터 실패할 때마다 성공률이 조금씩 오르고, <b>확정 게이지</b>가 가득 차는 도전은 반드시 성공합니다. (Lv${MEGA_UP.pityHiFrom - 1}까지 ${MEGA_UP.sure}번째, 그 뒤는 ${MEGA_UP.sureHi}번째)</li></ul>
+    <h4 class="ressec">🎖 비밀 슬라임 등급</h4><ul class="resdesc"><li>레시피를 가진 비밀 슬라임은 <b>A★1</b>에서 시작합니다. ★5 다음은 다음 등급의 ★1입니다. (${GRADES.map(g => g.name).join(' → ')})</li>
+      <li>한 단계마다 <b>공격 · 체력 +${Math.round(GRADE.step * 100)}%</b>, UR★5는 +${gradeInfo(GRADE.max).pct}%입니다. 그 슬라임과 그 슬라임의 메가에 적용되고 성공률은 100%입니다.</li>
+      <li>단계당 📜 레시피 조각: ${GRADES.map(g => `${g.name} ${g.cost}개`).join(' · ')}</li>
+      <li><b>등급에 모으기</b>를 고르면 새로 나오는 조각이 종류와 상관없이 모두 그 슬라임에 쌓이고, 그동안 새 레시피는 늘지 않습니다. 언제든 바꿀 수 있고 모아 둔 조각은 그대로 남습니다. (다른 슬라임으로 옮길 수는 없습니다)</li>
+      <li>완성한 레시피는 등급을 올려도 사라지지 않습니다.</li></ul>
     <h4 class="ressec">🎯 효과 강화</h4><ul class="resdesc"><li>고른 슬라임 1종의 고유 효과가 1레벨에 <b>+${Math.round(SLIME_TR_STEP * 100)}%</b> · 성공률 100% · 비용 💎 ${FX_UP.base} + 레벨 × ${FX_UP.step}</li>
       <li>화상 · 독 · 연쇄 · 폭발 → <b>피해</b> · 감속 · 질식 · 빙결 · 기절 → <b>지속 시간</b> · 방깎 → <b>효과량</b> · 회피 · 피해 감소 · 회복 등 → <b>특수 능력</b></li>
       <li>그 슬라임과 그 슬라임의 메가에 적용됩니다. (재료 슬라임에는 적용 안 됨 · 골드 효과는 절반)</li>
@@ -1210,6 +1233,20 @@ function showUpgrades(tab = 'up', after = null) {
     for (const b of document.querySelectorAll('[data-fxs]')) b.onclick = () => { const r = setSlimeTarget(PROF, b.dataset.fxs); resNote = r.ok ? '' : `⚠ ${r.msg}`; if (r.ok) saveProf(true); sfx('click'); redraw('res'); };
     const fxDone = r => { resNote = r.ok ? `✨ ${traitName(r.key)} 효과 +${r.pct}% (Lv${r.lv})` : `⚠ ${r.msg}`; if (r.ok) setSlimeTarget(PROF, r.key); sfx(r.ok ? 'buy' : 'lose'); reopen(r, 'res'); };
     for (const b of document.querySelectorAll('[data-fx]')) b.onclick = () => fxDone(buyFx(PROF, b.dataset.fx));
+    // 🎖 v2.166.0 등급: 별은 한 줄 안내, 등급이 오르면 결과 창
+    for (const b of document.querySelectorAll('[data-gr]')) b.onclick = () => {
+      const r = buyGrade(PROF, b.dataset.gr); sfx(r.ok ? (r.up ? 'win' : 'buy') : 'lose');
+      if (!r.ok || !r.up) { resNote = r.ok ? `✨ ${traitName(r.key)} ${gradeTxt(r.to.n)} · 공격 · 체력 +${r.to.pct}%` : `⚠ ${r.msg}`; reopen(r, 'res'); return; }
+      resNote = ''; reopen(r, 'res'); closeModal();
+      showModal('✨ 등급 상승!', `<div class="mures gup"><div class="gart g${r.to.i}">${gradeBadge(r.to.n)}<img src="assets/slime_${escHtml(r.key)}.png" alt="" data-hide-on-error><b>${escHtml(traitName(r.key))}</b></div>
+        <p class="lv">${gradeBadge(r.from.n)} ★${r.from.star} → ${gradeBadge(r.to.n)} <b>★${r.to.star}</b></p><p>⚔ 공격 · ❤ 체력 <b>+${r.from.pct}% → +${r.to.pct}%</b></p></div>`, { okText: '확인', onOk: () => showUpgrades('res', after) });
+    };
+    for (const b of document.querySelectorAll('[data-pt]')) b.onclick = () => {
+      const k = b.dataset.pt; if (k === pieceTarget(PROF)) return;
+      const go = () => { const r = setPieceTo(PROF, k); if (r.ok) saveProf(true); resNote = r.ok ? `📜 이제 새 조각은 ${k ? `${traitName(k)} 등급` : '새 레시피'}에 모입니다.` : `⚠ ${r.msg}`; sfx(r.ok ? 'click' : 'lose'); redraw('res'); };
+      if (!k || lsGet('esd.ptAsk') || PROF.recipes.length >= JOKES.length) { go(); return; }
+      closeModal(); showModal('⭐ 등급에 조각 모으기', `<p>새로 나오는 📜 레시피 조각이 모두 <b>${escHtml(traitName(k))}</b> 등급에 쌓입니다.</p><p>그동안 <b>새 레시피는 늘지 않습니다.</b> 언제든 다시 바꿀 수 있습니다.</p>`, { okText: '모으기', onOk: () => { lsSet('esd.ptAsk', '1'); go(); }, altText: '취소', onAlt: () => showUpgrades('res', after) });
+    };
     if ($('fx5')) $('fx5').onclick = () => fxDone(buyFx(PROF, document.querySelector('[data-fx]').dataset.fx, 5));
     // 🌀 메가 강화: v2.49.0 결과는 먼저 확정 · 저장하고, 연출을 보여 준 뒤 화면을 갱신 (설정 '이펙트 넘기기'로 생략 가능)
     let busy = false;
@@ -1250,15 +1287,15 @@ function showUpgrades(tab = 'up', after = null) {
 function showTargetPicker(after, kind = 'element', q = '') {
   ensureRecipes();
   sanitizeCxFav(PROF); const fav = new Set(PROF.cxFav);   // 도감 ⭐ 즐겨찾기 연동
-  const pool = traitPoolFor(PROF), kinds = Object.keys(TRAIT_KIND);
-  const lvOf = k => fxLv(PROF, k);
+  const pool = growPoolFor(PROF), kinds = Object.keys(TRAIT_KIND);
+  const lvOf = k => fxLv(PROF, k) || gradeStep(PROF, k);
   const cnt = k => k === 'up' ? pool.filter(t => lvOf(t.key)).length : k === 'fav' ? pool.filter(t => fav.has(t.key)).length : pool.filter(t => t.kind === k).length, qq = q.trim().toLowerCase();
   const list = pool.filter(t => (kind === 'up' ? lvOf(t.key) : kind === 'fav' ? fav.has(t.key) : t.kind === kind) && (!qq || t.name.toLowerCase().includes(qq) || (traitEffect(t.key) || '').includes(qq)));
-  const tabs = `<div class="tabs">${['up', 'fav', ...kinds].map(k => `<button class="btn ${k === kind ? 'on' : ''}" data-tk="${k}">${k === 'up' ? '🎯 강화함' : k === 'fav' ? '⭐ 즐겨찾기' : TRAIT_KIND[k]} ${cnt(k)}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${['up', 'fav', ...kinds].map(k => `<button class="btn ${k === kind ? 'on' : ''}" data-tk="${k}">${k === 'up' ? '🎯 육성 중' : k === 'fav' ? '⭐ 즐겨찾기' : TRAIT_KIND[k]} ${cnt(k)}</button>`).join('')}</div>`;
   const rows = list.map(t => { const n = (PROF.slimeTr || {})[t.key] | 0, on = PROF.slimeTarget === t.key;
-    return `<div class="uprow mtrow ${on ? 'sel' : ''}"><img src="assets/slime_${escHtml(t.key)}.png" alt="" class="mtimg" data-hide-on-error><span class="tx"><b>${escHtml(t.name)}</b><span>${escHtml(traitEffect(t.key) || '고유 능력')} · 현재 <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></span></span>
-      <button class="btn" data-tf="${escHtml(t.key)}" title="도감 즐겨찾기" style="min-width:40px">${fav.has(t.key) ? '⭐' : '☆'}</button><button class="btn ${on ? 'cant' : ''}" data-tp="${escHtml(t.key)}">${on ? '지정됨' : '지정'}</button></div>`; }).join('') || `<p style="color:var(--sub)">${kind === 'fav' ? '즐겨찾기한 슬라임이 없습니다. 도감이나 ☆로 추가하세요.' : kind === 'joke' ? '레시피를 얻은 비밀 슬라임만 표시됩니다.' : '검색 결과가 없습니다.'}</p>`;
-  showModal('🎯 효과 강화 대상', `${tabs}<input id="mtQ" type="search" placeholder="슬라임 · 효과 검색" value="${escHtml(q)}" style="width:100%;margin:6px 0;min-height:40px;box-sizing:border-box">
+    return `<div class="uprow mtrow ${on ? 'sel' : ''}"><img src="assets/slime_${escHtml(t.key)}.png" alt="" class="mtimg" data-hide-on-error><span class="tx"><b>${escHtml(t.name)}${t.kind === 'joke' ? ` ${gradeBadge(gradeStep(PROF, t.key))} ★${gradeInfo(gradeStep(PROF, t.key)).star}` : ''}</b><span>${escHtml(traitEffect(t.key) || '고유 능력')} · 현재 <b>+${Math.round(SLIME_TR_STEP * n * 100)}%</b></span></span>
+      <button class="btn" data-tf="${escHtml(t.key)}" title="도감 즐겨찾기" style="min-width:40px">${fav.has(t.key) ? '⭐' : '☆'}</button><button class="btn ${on ? 'cant' : ''}" data-tp="${escHtml(t.key)}">${on ? '선택됨' : '선택'}</button></div>`; }).join('') || `<p style="color:var(--sub)">${kind === 'fav' ? '즐겨찾기한 슬라임이 없습니다. 도감이나 ☆로 추가하세요.' : kind === 'joke' ? '레시피를 얻은 비밀 슬라임만 표시됩니다.' : '검색 결과가 없습니다.'}</p>`;
+  showModal('🎯 육성할 슬라임', `${tabs}<input id="mtQ" type="search" placeholder="슬라임 · 효과 검색" value="${escHtml(q)}" style="width:100%;margin:6px 0;min-height:40px;box-sizing:border-box">
     <div class="mtlist">${rows}</div>
     ${PROF.slimeTarget ? '<button class="btn" id="mtClear" style="width:100%;margin-top:6px">선택 해제</button>' : ''}`, { okText: '돌아가기', onOk: () => showUpgrades('res', after) });
   for (const b of document.querySelectorAll('[data-tk]')) b.onclick = () => { closeModal(); showTargetPicker(after, b.dataset.tk, ''); };
@@ -1298,6 +1335,7 @@ const myHero = () => [PROF.hero, PROF.slimeTarget, PROF.deck?.[0], 'FIRE'].find(
 function cardOf(p) {
   const ss = seasonState();
   return { v: 1, hero: myHero(), up: { ...p.upgrades }, res: { ...p.research }, mega: megaUpLv(p), pit: pitLv(p), tr: Object.entries(p.slimeTr || {}).sort((a, b) => b[1] - a[1]).slice(0, 3),
+    gr: Object.entries(p.grade || {}).sort((a, b) => b[1] - a[1]).slice(0, 3), hg: gradeStep(p, myHero()),
     pre: p.prestiges | 0, st: stonesLeft(p), deck: (p.deck || []).slice(0, DECK_MAX), tower: p.towerBest | 0, ch: chaptersCleared(), codex: titleCtx().codexPct, rcp: (ensureRecipes() || []).length,
     raid: { sid: ss.sid, s: { ...ss.score }, best: { ...(raidState().best || {}) } } };
 }
@@ -1311,9 +1349,10 @@ function cardHtml(c, name, ttl, rank, mine) {   // mine: 비교할 내 카드 (�
   const res = Object.entries(ATTRS).map(([a, at]) => cell(`${at.icon} ${at.label}`, c.res?.[a], mine?.res?.[a])).join('');
   const hide = k => !!mine && secretKey(k), img = (k, cls = '') => (hide(k) ? `<i class="qm ${cls}">❓</i>` : `<img class="${cls}" src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error>`), nm = k => (hide(k) ? '비밀 슬라임' : escHtml(slimeNameOf(k)));
   const tr = (Array.isArray(c.tr) ? c.tr : []).slice(0, 3).filter(v => Array.isArray(v) && slimeNameOf(v[0])).map(([k, m]) => `<span class="trchip">${img(k)}${nm(k)} <b>+${Math.round(SLIME_TR_STEP * cInt(m) * 100)}%</b></span>`).join('');
+  const gr = (Array.isArray(c.gr) ? c.gr : []).slice(0, 3).filter(v => Array.isArray(v) && isJokeKey(v[0])).map(([k, m]) => `<span class="trchip">${img(k)}${nm(k)} ${gradeBadge(cInt(m))} <b>★${gradeInfo(cInt(m)).star}</b></span>`).join('');
   const hero = slimeNameOf(c.hero) ? c.hero : 'FIRE', st = cInt(c.st), wb = weeklyBoss(), wk = c.raid?.sid === seasonId() ? cInt(c.raid?.s?.[wb]) : 0;
   const best = RAID_BOSSES.filter(b => cInt(c.raid?.best?.[b])).map(b => `${BOSS_INFO[b].icon} ${cInt(c.raid.best[b])}초`).join(' · ');
-  return `<div class="pchead">${img(hero, 'pchero')}<div class="pcid"><b>${escHtml(name)}</b>${ttl}<small>대표 ${nm(hero)}</small><div class="pcstat">${rank ? `<span>🏆 탑 ${rank}위</span>` : ''}<span>♾ ${cInt(c.tower)}층</span><span>🗺 챕터 ${Math.min(CHAPTERS.length, cInt(c.ch))}/${CHAPTERS.length}</span></div></div></div>
+  return `<div class="pchead">${img(hero, 'pchero')}<div class="pcid"><b>${escHtml(name)}</b>${ttl}<small>대표 ${nm(hero)}${isJokeKey(hero) ? ` ${gradeBadge(cInt(c.hg))} ★${gradeInfo(cInt(c.hg)).star}` : ''}</small><div class="pcstat">${rank ? `<span>🏆 탑 ${rank}위</span>` : ''}<span>♾ ${cInt(c.tower)}층</span><span>🗺 챕터 ${Math.min(CHAPTERS.length, cInt(c.ch))}/${CHAPTERS.length}</span></div></div></div>
     ${mine ? '' : '<button class="btn sm pcpick" id="pcHero">대표 슬라임 변경</button>'}
     <div class="pcrows"><div><span>⚔ 이번 주 레이드</span><b>${wk ? `${wk.toLocaleString()}점` : '기록 없음'}</b></div>${best ? `<div><span>⏱ 최단 처치</span><b>${best}</b></div>` : ''}<div><span>📚 도감 완성도</span><b>${Math.min(100, cInt(c.codex))}% <small>레시피 ${cInt(c.rcp)}개</small></b></div></div>
     <h4>🃏 슬라임 덱</h4><div class="mydeck">${deckChips(c.deck)}</div>
@@ -1321,6 +1360,7 @@ function cardHtml(c, name, ttl, rank, mine) {   // mine: 비교할 내 카드 (�
     <h4>💰 골드 강화</h4><div class="pcgrid">${up}</div>
     <h4>💎 속성 강화</h4><div class="pcgrid">${res}</div>
     <h4>🌀 메가 강화</h4><div class="pcwide"><b>Lv ${cInt(c.mega)}${diff(c.mega, mine?.mega)}</b><span>메가 공격 · 체력 +${pctOf(MEGA_UP.step * cInt(c.mega))}%<br>🕳 구덩이 확장 Lv ${cInt(c.pit)}</span></div>${tr ? `<div class="trs">${tr}</div>` : ''}
+    ${gr ? `<h4>🎖 비밀 슬라임 등급</h4><div class="trs">${gr}</div>` : ''}
     <h4>🔮 환생</h4><div class="pcwide"><b>${cInt(c.pre).toLocaleString()}회${diff(c.pre, mine?.pre)}</b><span>현자의 돌 ${st.toLocaleString()}개<br>⚔ +${pctOf(STONE_ATK * st)}% · ❤ +${pctOf(STONE_HP.v * st)}% · 💰 +${pctOf(STONE_GOLD * st)}%</span></div>`;
 }
 const closeCard = () => document.getElementById('pcOv')?.remove();
@@ -1577,7 +1617,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const rows = [...JOKES].sort((a, b) => pc(b.key) - pc(a.key)).map(j => owned.has(j.key)   // 보유 → 조각 많은 순
       ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" data-hide-on-error><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}${j.effect ? `<br><small class="rc-eff">${escHtml(j.effect)}</small>` : ''}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
       : `<li class="rc-lock${(PROF.rpieces || {})[j.key] ? ' rc-part' : ''}"><img src="${hintArt(j.key)}" alt="" data-hide-on-error><b>${escHtml(j.label)}</b><span>${escHtml(j.name)} · 레시피 미보유</span><em>🧩 조각 ${(PROF.rpieces || {})[j.key] | 0}/${RECIPE_PIECES}</em><small>완성하면 재료 · 효과 공개</small></li>`).join('');   // v2.41.0 미보유 = 이름 · 그림 공개 (재료 숨김)
-    const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각은 아직 없는 레시피 중 무작위 하나의 조각 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성</small></div>`;
+    const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각은 아직 없는 레시피 중 무작위 하나의 조각 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성${pieceTarget(PROF) ? `<br>⭐ 지금은 <b>${escHtml(traitName(pieceTarget(PROF)))}</b> 등급에 모으는 중이라 새 레시피 조각이 나오지 않습니다` : ''}</small></div>`;
     showModal('📚 도감', head + tabs + pieces + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
     document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, 'slime', +el.dataset.cxlv); });
@@ -1598,6 +1638,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const stat = (n, a, c, d = 0, id = '', hi = '') => { const f = v => (d ? v.toFixed(d) : String(Math.round(v))); return `<div${id && id === hi ? ' class="hi"' : ''}>${n}<b>${f(c)}</b>${c > a + 1e-9 ? `<em>+${f(c - a)}</em>` : ''}</div>`; };
     const trN = (PROF.slimeTr || {})[key] | 0;
     const tr = trN ? `<div class="tr">🎰 효과 강화 +${Math.round(SLIME_TR_STEP * 100 * trN)}% · ${[...boostedStatusInfo(sl.status).map(i => `${i.label} ${i.what}`), ...(sl.fx || sl.healAura ? ['특수 능력'] : [])].join(' · ') || '고유 능력'}</div>` : '';
+    const grd = cat === 'joke' && !secret ? `<div class="tr">🎖 등급 ${gradeBadge(gradeStep(PROF, key))} ★${gradeInfo(gradeStep(PROF, key)).star} · 공격 · 체력 +${gradeInfo(gradeStep(PROF, key)).pct}%</div>` : '';
     const isMade = made.has(key);
     const need = cat === 'joke' ? j.need : cat === 'compound' ? RECIPES.find(x => x.key === key)?.need : null;
     const attrKeys = fu?.needEl ? [ELEMENTS.find(e => e.sym === fu.needEl)?.attr, fu.pair[1], fu.alt?.[1]].filter(Boolean) : (sl.attrs || []);
@@ -1606,7 +1647,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
       html: (rk, hi) => `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><button type="button" class="cxfav${fav.has(key) ? ' on' : ''}" data-fav="${key}" aria-label="즐겨찾기">${fav.has(key) ? '⭐' : '☆'}</button><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
         <div class="t">${rk ? `<i class="rk">${rk}</i>` : ''}<b>${escHtml(sl.label)}</b><span>${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
         <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp, 0, 'hp', hi)}${stat('⚔ 공격', b.atk, sl.atk, 1, 'atk', hi)}${stat('🛡 방어', b.def, sl.def, 1, 'def', hi)}</div>
-        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${ultTxt(cat, key)}${tr}</article>` };
+        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${ultTxt(cat, key)}${grd}${tr}</article>` };
   })).filter(Boolean);
   const madeIn = cat => codexList(cat).filter(k => made.has(k)).length;
   const strip = `<div class="cxstrip" id="cxCats">${CX_CATS.map(([k, n]) => `<button data-k="${k}" style="flex:${codexList(k).length} 1 0;background:${CX_COLOR[k]}">${n}<small>${madeIn(k)}/${codexList(k).length}</small></button>`).join('')}</div>`;
@@ -1977,10 +2018,12 @@ function applyBoxReward(b) {   // 상자 보상 적용 → 안내 줄 목록
   if (b.crystals) { PROF.crystals = (PROF.crystals || 0) + b.crystals; lines.push(`💎 다이아 ${b.crystals}`); }
   if (b.frag) { const ch = addFrags(PROF, b.frag); lines.push(`🧩 탑 조각 +${b.frag}${ch ? ` → <b>환생 기회 +${ch}</b>` : ` (${PROF.frag | 0}/10)`}`); }
   if (b.rpiece) {
-    const done = []; let got = 0;
-    for (let i = 0; i < b.rpiece; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(v => v.key === rd.key); done.push(`${j.label} ${j.name}`); } }
+    const done = [], grs = []; let got = 0;
+    for (let i = 0; i < b.rpiece; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length && !pieceTarget(PROF)) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.grade) { const v = grs.find(x => x.key === rd.key); if (v) { v.c++; v.rd = rd; } else grs.push({ key: rd.key, c: 1, rd }); } if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(v => v.key === rd.key); done.push(`${j.label} ${j.name}`); } }
     lines.got = got;
-    lines.push(got ? `📜 레시피 조각 +${got}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}` : '📜 모든 레시피를 보유해 💎 5로 바뀌었습니다');
+    for (const v of grs) lines.push(gradePieceLine(v.rd).replace('조각 +1', `조각 +${v.c}`));
+    const newN = got - grs.reduce((a, v) => a + v.c, 0);
+    if (newN || !got) lines.push(got ? `📜 레시피 조각 +${newN}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}` : '📜 모든 레시피를 보유해 💎 5로 바뀌었습니다 (강화 → 연구에서 등급을 올릴 비밀 슬라임을 고르면 조각이 쌓입니다)');
     if (!got) { PROF.crystals = (PROF.crystals || 0) + 5; }
   }
   return lines;
@@ -2018,7 +2061,7 @@ function showBoxOpen() {
       ${n > 1 ? `<button class="btn primary" id="bxAll">모두 열기 (${all}개)</button>` : ''}
     </div>${n > BOX_BATCH_MAX ? `<p style="color:var(--sub);font-size:12px;text-align:center">한 번에 최대 ${BOX_BATCH_MAX}개까지 열 수 있습니다.</p>` : ''}`
     : `<p style="text-align:center;color:var(--sub)">열 수 있는 박스가 없습니다.<br>챕터를 하루 ${QUEST.chap}회 클리어하면 ⭐ 1개 = 박스 1개를 받습니다.</p>`;
-  showModal('📦 박스 열기', `<div class="boxhead"><span class="bi">${CHEST_IMG}</span><b>보유 박스 ${n}개</b><small>⭐ 이번 주 별 ${q.stamps}/${QUEST.stamps}</small></div>${btns}`, { okText: '◀ 홈', onOk: showHome });
+  showModal('📦 박스 열기', `<div class="boxhead"><span class="bi">${CHEST_IMG}</span><b>보유 박스 ${n}개</b><small>⭐ 이번 주 별 ${q.stamps}/${QUEST.stamps} · 📜 조각 모으는 곳: ${pieceTarget(PROF) ? `${escHtml(traitName(pieceTarget(PROF)))} 등급` : '새 레시피'}</small></div>${btns}`, { okText: '◀ 홈', onOk: showHome });
   const go = k => { closeModal(); openBoxes(k); };
   if ($('bxOne')) $('bxOne').onclick = () => go(1);
   if ($('bxTen')) $('bxTen').onclick = () => go(10);
@@ -2109,8 +2152,8 @@ function showHome() {
         <button class="hib" id="hQBtn"><span class="ic">${CHEST_IMG}</span><small>퀘스트</small>${q.boxes ? `<i>${q.boxes}</i>` : ''}</button>
         <button class="hib" id="hMail"><span class="ic">📮</span><small>우체통</small>${mailN ? `<i>${mailN}</i>` : ''}</button>
       </div>
-      <button class="hhero" id="hHero" aria-label="효과 강화 대상 슬라임 선택"><img src="assets/slime_${escHtml(heroKey)}.png" alt="" data-hide-on-error>
-        <span class="plate"><b>${tg ? `${escHtml(traitName(tg))} <em>고유 능력 +${Math.round(SLIME_TR_STEP * 100 * trN)}%</em>` : '효과 강화 대상 없음'}</b><span>${tg ? '🎯 효과 강화 대상 · 누르면 변경' : '🎯 누르면 대상 슬라임을 고를 수 있어요'} · 🌀 메가 Lv${megaUpLv(PROF)}</span></span></button>
+      <button class="hhero" id="hHero" aria-label="육성할 슬라임 선택"><img src="assets/slime_${escHtml(heroKey)}.png" alt="" data-hide-on-error>
+        <span class="plate"><b>${tg ? `${escHtml(traitName(tg))} <em>${isJokeKey(tg) ? `${gradeTxt(gradeStep(PROF, tg))} · ` : ''}고유 능력 +${Math.round(SLIME_TR_STEP * 100 * trN)}%</em>` : '육성 중인 슬라임 없음'}</b><span>${tg ? '🎯 육성 중 · 누르면 변경' : '🎯 누르면 키울 슬라임을 고를 수 있어요'} · 🌀 메가 Lv${megaUpLv(PROF)}</span></span></button>
     </div>
     <button class="hcoll" id="hColl"><div class="r1"><b>🧪 비밀 슬라임 수집</b><span>${jokeHave} / ${jokeN}</span></div><div class="bar"><i style="width:${Math.round(jokeHave / Math.max(1, jokeN) * 100)}%"></i></div><div class="r2"><span>📚 도감 ${cxPct}%</span><span>${cxPct >= 100 ? '도감 완성!' : `${nextT}% 달성 시 📦 박스 ${CODEX_BOX}개`}</span></div></button>
     ${resume}
@@ -2354,7 +2397,7 @@ function showSweepConfirm(ch) {
     <div class="rw-card">
       <div class="rw-tile"><div class="rw-ic">💰</div><b>${ex ? fmt(ex.gold + bonus) : '-'}</b><small>${ex ? `예상 골드${bonus ? ` (🔥 ${fmt(bonus)} 포함)` : ''}` : '골드'}</small></div>
       <div class="rw-tile ${ex && ex.crys ? '' : 'none'}"><div class="rw-ic">💎</div><b>${ex ? ex.crys : '-'}</b><small>예상 다이아</small></div>
-      <div class="rw-tile"><div class="rw-ic">📜</div><b>${Math.round(recipeDropRate(ch) * 100)}%</b><small>레시피 조각 확률</small></div></div>
+      <div class="rw-tile"><div class="rw-ic">📜</div><b>${Math.round(recipeDropRate(ch) * 100)}%</b><small>${pieceTarget(PROF) ? `조각 확률 · ⭐ ${escHtml(fxName(pieceTarget(PROF)))} 등급` : '조각 확률 · 📜 새 레시피'}</small></div></div>
     <p style="color:var(--sub);font-size:12px">비용 <b>💎${cost}</b> · 오늘 남은 횟수 <b>${left}/${SWEEP.perDay}</b>${ex.est ? ' · 클리어 기록이 없어 <b>추정 보상</b>(보수적)' : ` · 최근 ${ex.n}회 클리어 평균 기준`}<br>퀘스트 · 칭호 미션 · 기록 · 버닝 단계에는 반영되지 않습니다.</p>${why ? `<p class="err">${why}</p>` : ''}`,
     { okText: `⚡ 💎${cost} 사용`, onOk: () => runSweep(ch), altText: '취소', onAlt: showChapterSelect, ...(why ? { noOk: true } : {}) });
 }
@@ -2363,11 +2406,11 @@ function runSweep(ch) {
   if (!r.ok) { showModal('⚡ 빠른 클리어', `<p class="err">${escHtml(r.msg)}</p>`, { okText: '확인', onOk: showChapterSelect }); return; }
   saveProf(true); pushStats(true); sfx('win');
   const rj = r.rd.key ? JOKES.find(j => j.key === r.rd.key) : null;
-  const rc = r.rd.complete ? `<p class="burnbonus">📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)} 레시피 완성!</b></p>` : r.rd.piece ? `<p class="burnbonus">📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)}</b> 레시피 조각 +1 (${r.rd.n}/${RECIPE_PIECES})</p>` : '';
+  const rc = r.rd.grade ? `<p class="burnbonus">${gradePieceLine(r.rd)}</p>` : r.rd.complete ? `<p class="burnbonus">📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)} 레시피 완성!</b></p>` : r.rd.piece ? `<p class="burnbonus">📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)}</b> 레시피 조각 +1 (${r.rd.n}/${RECIPE_PIECES})</p>` : '';
   showModal(`⚡ 챕터 ${ch} 빠른 클리어 완료`, `<div class="rw-card">
       <div class="rw-tile"><div class="rw-ic">💰</div><b>${fmt(r.gold)}</b><small>${r.bonus ? `기본 ${fmt(r.base)} + 🔥 ${fmt(r.bonus)}` : '골드'}</small></div>
       <div class="rw-tile ${r.crys ? '' : 'none'}"><div class="rw-ic">💎</div><b>${r.crys}</b><small>다이아 (사용 💎${r.cost})</small></div>
-      <div class="rw-tile ${r.rd.piece ? 'gold' : 'none'}"><div class="rw-ic">📜</div><b>${r.rd.piece ? '+1' : '-'}</b><small>레시피 조각</small></div></div>${rc}
+      <div class="rw-tile ${r.rd.piece ? 'gold' : 'none'}"><div class="rw-ic">📜</div><b>${r.rd.piece ? '+1' : '-'}</b><small>${r.rd.grade || (!r.rd.piece && pieceTarget(PROF)) ? '등급 조각' : '레시피 조각'}</small></div></div>${rc}
     <p style="color:var(--sub);font-size:12px">오늘 남은 빠른 클리어 ${isAdminNow() ? '∞' : r.left + '/' + SWEEP.perDay}</p>`,
     { okText: r.left > 0 || isAdminNow() ? '⚡ 한 번 더' : '확인', onOk: () => (r.left > 0 || isAdminNow() ? showSweepConfirm(ch) : showChapterSelect()), altText: '챕터 선택', onAlt: showChapterSelect });
 }
@@ -2939,9 +2982,10 @@ function rewardCard(g, bonus, rd, rj, emGot) {
   const tiles = [
     tile('💰', fmt((g.gold | 0) + (bonus | 0)), bonus ? `판 ${fmt(g.gold | 0)} + 🔥 ${fmt(bonus)}` : '골드'),
     tile('💎', g.crystals | 0, '다이아', g.crystals ? '' : 'none'),
-    rd?.complete ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `${escHtml(rj.label)}`, `📜 완성!`, 'gold')
+    rd?.grade ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `+1 <small>(보유 ${rd.n})</small>`, `⭐ ${escHtml(rj.name)} 등급`, 'gold')
+      : rd?.complete ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `${escHtml(rj.label)}`, `📜 완성!`, 'gold')
       : rd?.piece ? tile(`<img src="${hintArt(rj.key)}" alt="">`, `+1 <small>(${rd.n}/${RECIPE_PIECES})</small>`, `📜 ${escHtml(rj.label)} 조각`, 'gold')
-      : tile('📜', '-', '레시피 조각', 'none'),
+      : tile('📜', '-', pieceTarget(PROF) ? '등급 조각' : '레시피 조각', 'none'),
   ];
   if (emGot) tiles.push(tile('👑', escHtml(emGot), '칭호', 'gold'));
   return `<div class="rw-card">${tiles.join('')}</div>`;
@@ -2991,7 +3035,7 @@ function checkEnd() {
     const rd = won ? recipeDrop(PROF, Math.random(), JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)), n) : { piece: false };
     const rj = rd.key ? JOKES.find(j => j.key === rd.key) : null;
     if (rd.complete) { PROF.recipes.push(rd.key); } if (rd.piece) saveProf(true);
-    const rcpLine = rd.complete ? `<p class="burnbonus">📜 <b>${rj.label} ${rj.name} 레시피 완성!</b> (조각 ${RECIPE_PIECES}/${RECIPE_PIECES}) = <b>${needText(rj.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length})</small></p>`
+    const rcpLine = rd.grade ? `<p class="burnbonus">${gradePieceLine(rd)}</p>` : rd.complete ? `<p class="burnbonus">📜 <b>${rj.label} ${rj.name} 레시피 완성!</b> (조각 ${RECIPE_PIECES}/${RECIPE_PIECES}) = <b>${needText(rj.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length})</small></p>`
       : rd.piece ? `<p class="burnbonus"><img class="rc-mini" src="${hintArt(rj.key)}" alt=""> 📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)}</b> 레시피 조각 +1 (<b>${rd.n}/${RECIPE_PIECES}</b>) <small>· 같은 레시피 ${RECIPE_PIECES}개면 완성</small></p>` : '';
     let emLine = '', emGot = '';
     if (won && last && !PROF.emeraldCycle) { const tr = grantTitle(PROF, 'ch10'); PROF.emeraldCycle = true; saveProf(true); pushCloud(true); emGot = tr ? tr.name : ''; emLine = `<p class="burnbonus">👑 칭호 <b>${escHtml(emGot)}</b> 획득! (메가 슬라임 +${Math.round(emeraldBonus(PROF) * 100)}% · 홈 아이디를 누르면 칭호 보관함)</p>`; }

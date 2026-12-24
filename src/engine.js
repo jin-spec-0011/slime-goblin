@@ -325,9 +325,10 @@ const ingAttr = c => { const k = ingKey(c); return k ? EL[k].attr : null; };
 
 // 강화(공격·체력) + 속성 연구(슬라임 속성들의 평균 배율)
 export const DEFAULT_MODS = { atk: 1, hp: 1, atkUp: 1, stoneAtk: 1, twin: 0, jokeAuto: 0, attrAtk: {}, dropEvery: CFG.DROP_EVERY, catPerRound: 1, baseHp: CFG.BASE_HP, startSlimes: CFG.START_SLIMES, goldMul: 1, diffHp: 1, diffAtk: 1, diffGold: 1, diffBase: 1 };
+const grMul = (mods, key) => mods?.slimeGr?.[key] || 1;   // v2.166.0 비밀 슬라임 등급 배율 (공격 · 체력 · 그 슬라임의 메가에도 적용)
 function applySlimeMods(s, sl) {
   const at = sl.attrs.length ? sl.attrs.reduce((a, k) => a + (s.mods.attrAtk[k] || 1), 0) / sl.attrs.length : 1;
-  sl.modAtk = s.mods.atk * at; sl.modHp = s.mods.hp;
+  const gr = grMul(s.mods, sl.key); sl.modAtk = s.mods.atk * at * gr; sl.modHp = s.mods.hp * gr;
 }
 // 게임 중 강화를 사면 즉시 반영 (필드 슬라임 재계산·회복, 거점 체력 증가분 추가)
 // 메가 공격 배율 = 강화 공격(골드×환생) × 속성 연구(메가 속성 평균) · 체력 배율 = 강화 체력
@@ -347,7 +348,8 @@ export function setMods(s, mods) {
   // v2.26.9: 이미 만든 메가(쉬는 층 포함)에도 강화 반영. 이전 배율로 나눠 기본값을 구한 뒤 새 배율을 곱함
   // 체력은 받은 피해를 유지한 채 최대 체력 증가분만큼 더함 (줄어들면 현재 체력은 최대치로 제한)
   for (const m of allMegas(s)) {
-    const oa = megaAtkMul(oldMods, m.attrs), na = megaAtkMul(s.mods, m.attrs), oh = (oldMods.hp || 1) * (oldMods.megaMul || 1), nh = (s.mods.hp || 1) * (s.mods.megaMul || 1);
+    const og = grMul(oldMods, m.artKey), ng = grMul(s.mods, m.artKey);
+    const oa = megaAtkMul(oldMods, m.attrs) * og, na = megaAtkMul(s.mods, m.attrs) * ng, oh = (oldMods.hp || 1) * (oldMods.megaMul || 1) * og, nh = (s.mods.hp || 1) * (s.mods.megaMul || 1) * ng;
     if (oa !== na) m.atk = m.atk / oa * na;
     if (oh !== nh) { const mx = Math.max(1, Math.round(m.maxhp / oh * nh)); m.hp = Math.max(1, Math.min(mx, m.hp + (mx - m.maxhp))); m.maxhp = mx; }
   }
@@ -719,7 +721,7 @@ export function makeMega(s, list) {
     const research = src.attrs.reduce((a, at) => a + (s.mods.attrAtk[at] || 1), 0) / src.attrs.length;
     mega = {
       id: s.nextId++, kind: 'mega', combo: true, artKey: src.key, key: src.key + 'M', label: src.label, name: `메가 ${src.name}`, els: src.els, attrs: src.attrs, lv: 6,
-      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1),
+      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1) * grMul(s.mods, src.key)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1) * grMul(s.mods, src.key),
       def: b.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: src.status, pierce: !!src.pierce, color: src.color, zx, zy, cd: 0, sealed: 0,
       fx: src.fx ? { ...src.fx } : null, healAura: src.healAura || 0,   // v2.66.0 특수 능력 전부 계승 (자해 패널티는 제외)
     };

@@ -3,8 +3,8 @@
 import { CFG, ELEMENTS, ATTRS, CHAPTERS, RECIPES, JOKES } from './data.js';
 import { RANDOM_TITLES } from './titles.js';
 import { HOW, MISSIONS, sanitizeSt } from './titlemissions.js';
-import { rollSlimeTrait, applySlimeTrait, sanitizeSlimeTarget, fxMaxOf, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor } from './slimetrait.js';
-export { rollSlimeTrait, applySlimeTrait, fxMaxOf, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor };
+import { rollSlimeTrait, applySlimeTrait, sanitizeSlimeTarget, fxMaxOf, sanitizeSlimeTr, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor, growPoolFor } from './slimetrait.js';
+export { rollSlimeTrait, applySlimeTrait, fxMaxOf, TRAIT_POOL, traitName, SLIME_TR_STEP, traitPoolFor, growPoolFor };
 
 export const PROFILE_KEY = 'esd.profile.v1';
 export const DECK_MIN = 8, DECK_MAX = 10;   // 덱 편성 종류 수 (v2.151.0 8종 고정 → 8~10종)
@@ -194,6 +194,7 @@ export function loadProfile(storage) {
     out.speedPass = sanitizeSpeedPass(out.speedPass);   // v2.106.0
     out.use = sanitizeUse(out.use); out.useRuns = Math.max(0, out.useRuns | 0);   // v2.98.0
     sanitizeGen(out);   // v2.154.0 지급 레벨
+    sanitizeGrade(out);   // v2.166.0 비밀 슬라임 등급
     sanitizeTitles(out);   // v2.68.0 칭호
     sanitizeDeckSlots(out); sanitizeCxFav(out);   // v2.77.0 덱 슬롯 · 도감 즐겨찾기
     return out;
@@ -338,11 +339,53 @@ export const RECIPE_DROP = 0.06, RECIPE_PIECES = 4;
 export const recipeDropRate = ch => RECIPE_DROP_BY_CH[ch] ?? RECIPE_DROP;
 // v2.40.1 레시피별 조각: 조각마다 아직 없는 레시피 중 하나(무작위)의 조각 · 같은 레시피 조각 RECIPE_PIECES개 = 그 레시피 완성
 export function recipeDrop(p, rnd = Math.random(), unowned = [], ch = 0, rnd2 = Math.random()) {
-  if (!unowned.length || rnd >= (ch ? recipeDropRate(ch) : RECIPE_DROP)) return { piece: false, complete: false };
+  const to = pieceTarget(p);   // v2.166.0 등급에 모으기를 고르면 새 조각은 모두 그 슬라임에 쌓인다
+  if ((!to && !unowned.length) || rnd >= (ch ? recipeDropRate(ch) : RECIPE_DROP)) return { piece: false, complete: false };
+  if (to) return addGradePiece(p, to);
   const key = unowned[Math.min(unowned.length - 1, Math.floor(rnd2 * unowned.length))];
   p.rpieces ||= {}; p.rpieces[key] = (p.rpieces[key] | 0) + 1;
   if (p.rpieces[key] >= RECIPE_PIECES) { delete p.rpieces[key]; return { piece: true, complete: true, key, n: RECIPE_PIECES }; }
   return { piece: true, complete: false, key, n: p.rpieces[key] };
+}
+// v2.166.0 🎖 비밀 슬라임 등급: 레시피를 가진 비밀 슬라임을 📜 레시피 조각으로 A★1 → UR★5까지 키운다 (성공률 100%)
+//   p.grade = { 비밀 키: 단계 0~24 } · p.gradePc = { 비밀 키: 모아 둔 조각 } · p.pieceTo = 조각을 모을 비밀 키 ('' = 새 레시피)
+//   단계 5개(★1~★5)마다 다음 등급 · 단계당 공격 · 체력 +step, 마지막 단계는 +last를 더해 +50%
+export const GRADES = [{ name: 'A', color: '#8d7b69', cost: 1 }, { name: 'S', color: '#4f9e56', cost: 1 }, { name: 'SR', color: '#3f86d8', cost: 2 }, { name: 'SSR', color: '#9a5cf0', cost: 2 }, { name: 'UR', color: '#ffb83d', cost: 3 }];
+export const GRADE = { stars: 5, max: 24, step: 0.02, last: 0.02 };
+const gStep = v => Math.max(0, Math.min(GRADE.max, Math.floor(+v || 0)));
+export const gradeStep = (p, key) => gStep(p?.grade?.[key]);
+export const gradeMul = n => 1 + GRADE.step * gStep(n) + (gStep(n) >= GRADE.max ? GRADE.last : 0);
+export const gradeInfo = n => { n = gStep(n); const i = Math.floor(n / GRADE.stars), g = GRADES[i]; return { n, i, name: g.name, color: g.color, star: n % GRADE.stars + 1, pct: Math.round((gradeMul(n) - 1) * 100), cost: n < GRADE.max ? g.cost : 0 }; };
+export const gradePieces = (p, key) => Math.max(0, p?.gradePc?.[key] | 0);
+export const gradeOwned = (p, key) => JOKES.some(j => j.key === key) && Array.isArray(p?.recipes) && p.recipes.includes(key);
+export const gradeLeft = (p, key) => { let c = 0; for (let n = gradeStep(p, key); n < GRADE.max; n++) c += gradeInfo(n).cost; return Math.max(0, c - gradePieces(p, key)); };   // 최대까지 더 모아야 할 조각
+export const pieceTarget = p => (p?.pieceTo && gradeOwned(p, p.pieceTo) && gradeLeft(p, p.pieceTo) > 0 ? p.pieceTo : '');
+export function setPieceTo(p, key) {
+  if (!key) { p.pieceTo = ''; return { ok: true }; }
+  if (!gradeOwned(p, key)) return { ok: false, msg: '레시피를 가진 비밀 슬라임만 등급을 올릴 수 있습니다.' };
+  if (!gradeLeft(p, key)) return { ok: false, msg: '최대 등급까지 필요한 조각을 모두 모았습니다.' };
+  p.pieceTo = key; return { ok: true };
+}
+export function addGradePiece(p, key) {
+  p.gradePc = p.gradePc && typeof p.gradePc === 'object' ? p.gradePc : {}; p.gradePc[key] = gradePieces(p, key) + 1;
+  const done = !gradeLeft(p, key); if (done) p.pieceTo = '';   // 최대까지 다 모으면 새 레시피로 자동 전환
+  return { piece: true, complete: false, grade: true, key, n: p.gradePc[key], need: gradeInfo(gradeStep(p, key)).cost, done };
+}
+export function buyGrade(p, key) {
+  if (!gradeOwned(p, key)) return { ok: false, msg: '레시피를 가진 비밀 슬라임만 등급을 올릴 수 있습니다.' };
+  const from = gradeInfo(gradeStep(p, key)); if (!from.cost) return { ok: false, msg: '최대 등급입니다.' };
+  const have = gradePieces(p, key); if (have < from.cost) return { ok: false, msg: `조각이 부족합니다 (${have}/${from.cost})` };
+  p.gradePc[key] = have - from.cost; if (!p.gradePc[key]) delete p.gradePc[key];
+  p.grade = p.grade && typeof p.grade === 'object' ? p.grade : {}; p.grade[key] = from.n + 1;
+  const to = gradeInfo(from.n + 1); return { ok: true, key, from, to, up: to.i > from.i, msg: `${to.name}★${to.star}` };
+}
+export function sanitizeGrade(p) {
+  const g = {}, c = {}, src = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), ok = k => JOKES.some(j => j.key === k);
+  for (const [k, v] of Object.entries(src(p.grade))) if (ok(k) && gStep(v)) g[k] = gStep(v);
+  p.grade = g;
+  for (const [k, v] of Object.entries(src(p.gradePc))) { const n = Math.min(Math.max(0, Math.floor(+v || 0)), gradeLeft({ grade: g }, k)); if (ok(k) && n) c[k] = n; }
+  p.gradePc = c; p.pieceTo = typeof p.pieceTo === 'string' && ok(p.pieceTo) ? p.pieceTo : '';
+  return p;
 }
 export const piecesTotal = p => Object.values(p?.rpieces || {}).reduce((a, v) => a + (v | 0), 0);
 export const recordGain = p => (p.towerBest >= PRESTIGE_MIN_FLOOR ? Math.max(0, Math.floor(Math.pow(p.towerBest / 5, 1.5)) - (p.stonesFromBest || 0)) : 0);
@@ -467,7 +510,7 @@ export function retroSlimeTraits(p, rnd = Math.random) {
 // v2.107.0 🎯 효과 강화 대상 지정 (무료 · 언제든 변경 · '' = 고르지 않음)
 export function setSlimeTarget(p, key) {
   if (!key) { p.slimeTarget = ''; return { ok: true }; }
-  if (!traitPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '지정할 수 없는 슬라임입니다.' };
+  if (!growPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '지정할 수 없는 슬라임입니다.' };
   p.slimeTarget = key; return { ok: true };
 }
 export function buyMegaUp(p, rnd = Math.random()) {
@@ -673,6 +716,7 @@ export function modsOf(p) {
     twin: 0.1 * (u.twin || 0),   // v2.38.0 비밀 조합 감각(jsense) 폐지
     megaMul: 1 + emeraldBonus(p) + megaUpBonus(p),
     pitMega: pitCells(p),   // v2.100.0 메가층이 열린 구덩이 칸 수 (입구부터)
+    slimeGr: Object.fromEntries(Object.entries(p.grade || {}).filter(([, n]) => n > 0).map(([k, n]) => [k, gradeMul(n)])),   // v2.166.0 비밀 슬라임 등급 (공격 · 체력 배율)
     slimeTr: { ...(p.slimeTr || {}) },                              // v2.73.0 🎰 슬라임 고유 특성 강화 횟수                  // v2.36.0 💚 에메랄드 + v2.42.0 💎 메가 강화: 메가 공격 · 체력
   };
 }

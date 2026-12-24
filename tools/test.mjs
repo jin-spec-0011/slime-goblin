@@ -2402,6 +2402,32 @@ META.setGenHold(true);
     t('효과 강화: 레시피 없는 비밀 슬라임은 거절', !M.buyFx(P({ crystals: 1000, megaUp: 6 }), 'OHOH').ok);
     const f = P({ crystals: 9, megaUp: 6 }); t('효과 강화: 💎 부족이면 그대로', !M.buyFx(f, 'U').ok && f.crystals === 9 && !M.fxLv(f, 'U')); }
 }
+{ // v2.166.0 비밀 슬라임 등급
+  const M = META, D = await import('../src/data.js'), P = o => Object.assign(M.newProfile(), { recipes: ['SUSHI', 'LION', 'SONIC'] }, o), un = D.JOKES.map(j => j.key).filter(k => !['SUSHI', 'LION', 'SONIC'].includes(k));
+  const seq = Array.from({ length: 25 }, (_, n) => { const g = M.gradeInfo(n); return g.name + g.star; });
+  t('등급: A1~A5 → S1 … UR5, 25칸', seq.slice(0, 6).join() === 'A1,A2,A3,A4,A5,S1' && seq[10] === 'SR1' && seq[15] === 'SSR1' && seq[20] === 'UR1' && seq[24] === 'UR5');
+  t('등급: 능력치 A5 +8 · S1 +10 · SR1 +20 · SSR1 +30 · UR1 +40 · UR5 +50', [4, 5, 10, 15, 20, 24].map(n => M.gradeInfo(n).pct).join() === '8,10,20,30,40,50');
+  t('등급: A1에서 UR5까지 조각 42개', M.gradeLeft(P(), 'SUSHI') === 42);
+  { const p = P(); const r = M.recipeDrop(p, 0, un, 10, 0); t('조각: 기본은 새 레시피', r.piece && !r.grade && un.includes(r.key) && !p.gradePc?.SUSHI);
+    t('조각: 등급에 모으기를 고르면 그 슬라임에', M.setPieceTo(p, 'SUSHI').ok && M.recipeDrop(p, 0, un, 10, 0.7).grade && p.gradePc.SUSHI === 1 && Object.keys(p.rpieces).length === 1);
+    t('조각: 확률은 그대로 (꽝이면 없음)', !M.recipeDrop(p, 0.99, un, 10, 0).piece && p.gradePc.SUSHI === 1);
+    t('조각: 레시피를 다 모아도 등급에는 쌓임', M.recipeDrop(p, 0, [], 10, 0).grade && p.gradePc.SUSHI === 2);
+    t('조각: 레시피 없는 비밀 · 원소는 거절', !M.setPieceTo(p, 'OHOH').ok && !M.setPieceTo(p, 'Fe').ok && p.pieceTo === 'SUSHI');
+    t('조각: 새 레시피로 되돌리기 · 모은 조각 유지', M.setPieceTo(p, '').ok && !M.recipeDrop(p, 0, un, 10, 0).grade && p.gradePc.SUSHI === 2); }
+  { const p = P(); M.setPieceTo(p, 'SUSHI'); let n = 0, last; while (M.pieceTarget(p)) { last = M.recipeDrop(p, 0, un, 10, 0); n++; } t('조각: 42개를 모으면 새 레시피로 자동 전환', n === 42 && last.done && p.pieceTo === '' && !M.setPieceTo(p, 'SUSHI').ok);
+    let k = 0, ups = 0, r; while ((r = M.buyGrade(p, 'SUSHI')).ok) { k++; if (r.up) ups++; } t('등급: 24번 올려 UR★5 · 등급 상승 4번 · 조각 0개', k === 24 && ups === 4 && p.grade.SUSHI === 24 && !p.gradePc.SUSHI && r.msg === '최대 등급입니다.'); }
+  { const p = P({ gradePc: { SUSHI: 1 }, grade: { SUSHI: 10 } }); t('등급: 조각이 모자라면 그대로', !M.buyGrade(p, 'SUSHI').ok && p.grade.SUSHI === 10 && p.gradePc.SUSHI === 1); }
+  { const p = P({ grade: { SUSHI: 24 } }), a = ENG.codexSlime('joke', 'SUSHI', M.modsOf(P()), 5), b = ENG.codexSlime('joke', 'SUSHI', M.modsOf(p), 5), c = ENG.codexSlime('joke', 'LION', M.modsOf(P()), 5), d = ENG.codexSlime('joke', 'LION', M.modsOf(p), 5);
+    t('등급: UR★5 공격 · 체력 ×1.5, 다른 슬라임은 그대로', Math.abs(b.atk / a.atk - 1.5) < 1e-9 && Math.abs(b.maxhp / a.maxhp - 1.5) < 0.01 && c.atk === d.atk && c.maxhp === d.maxhp);
+    const mk = q => { const s = createGame(3, { chapter: 5, mods: M.modsOf(q) }); s.round = 60; for (let x = 0; x < 3; x++) { const v = ENG.codexSlime('joke', 'SUSHI', M.modsOf(q), 5); v.id = 9e5 + x; s.cells[0][0][x] = v; } const res = makeMega(s, [0, 1, 2].map(x => ({ x, y: 0, z: 0 }))); return { s, m: s.megas[0], res }; };
+    const A = mk(P()), B = mk(p); t('등급: 메가에도 ×1.5', A.m && B.m && Math.abs(B.m.atk / A.m.atk - 1.5) < 1e-9 && Math.abs(B.m.maxhp / A.m.maxhp - 1.5) < 0.01);
+    setMods(A.s, M.modsOf(p)); t('등급: 전투 중에 올려도 메가에 바로 반영', Math.abs(A.m.atk / B.m.atk - 1) < 1e-9 && Math.abs(A.m.maxhp - B.m.maxhp) <= 2); }
+  { const L = o => M.loadProfile({ getItem: () => JSON.stringify({ ...M.newProfile(), recipes: ['SUSHI'], ...o }) });
+    const q = L({ grade: { SUSHI: 7, Fe: 3, LION: 'x' }, gradePc: { SUSHI: 5, U: 3 }, pieceTo: 'SUSHI' }); t('등급: 저장 후 유지 · 잘못된 값 제거', q.grade.SUSHI === 7 && q.gradePc.SUSHI === 5 && q.pieceTo === 'SUSHI' && Object.keys(q.grade).length === 1 && Object.keys(q.gradePc).length === 1);
+    const z = L({ grade: { SUSHI: 999 }, gradePc: { SUSHI: 999 }, pieceTo: 'zz' }); t('등급: 과한 값은 상한으로', z.grade.SUSHI === 24 && !z.gradePc.SUSHI && z.pieceTo === '');
+    const old = L({}); t('등급: 예전 저장도 정상', M.gradeStep(old, 'SUSHI') === 0 && M.pieceTarget(old) === '' && !Object.keys(M.modsOf(old).slimeGr).length); }
+  { const p = P({ crystals: 100, megaUp: 6 }); t('육성: 효과가 없는 비밀 슬라임도 고를 수 있고 효과 강화만 거절', M.setSlimeTarget(p, 'SONIC').ok && !M.buyFx(p, 'SONIC').ok && p.crystals === 100 && M.traitName('SONIC') === '소닉'); }
+}
 META.setGenHold(true);
 { // v2.162.0 각성 보류 · 롤백
   const M = META, raw = o => ({ getItem: () => JSON.stringify({ ...M.newProfile(), v: 1, stones: 1000, recipes: ['LION'], ...o }), setItem() {} });
