@@ -36,7 +36,7 @@ export const RESEARCH_PER = 0.1;
 export const researchCost = lv => 1 + lv;
 // v2.120.0 Lv30부터 확률 진행 (메가 강화 방식): 기본 성공률 + 실패마다 보정(최대 pityMax회) · 실패해도 레벨 유지, 💎은 소모 · 속성별 실패 횟수 p.resFail
 //   v2.165.0 확정 게이지: 실패가 쌓여 sure번째 도전이면 반드시 성공 (p.resFail = 연속 실패 횟수, 확률 보정은 pityMax까지만)
-export const RESEARCH_PROB = { from: 30, rate: 0.2, pity: 0.01, pityMax: 5, sure: 10 };
+export const RESEARCH_PROB = { from: 30, rate: 0.2, pity: 0.01, pityMax: 5, sure: 15 };   // v2.165.1 10 → 15
 export const researchRate = (p, attr) => {
   const lv = Math.max(0, p?.research?.[attr] | 0); if (lv < RESEARCH_PROB.from || (p?.resFail?.[attr] | 0) >= RESEARCH_PROB.sure - 1) return 1;
   return Math.min(1, RESEARCH_PROB.rate + RESEARCH_PROB.pity * Math.min(RESEARCH_PROB.pityMax, Math.max(0, p?.resFail?.[attr] | 0)));
@@ -440,8 +440,8 @@ export function sanitizeTitles(p) {
 }
 // v2.42.0 💎 메가 강화: 시도 1회 💎20 (v2.165.0부터 💎18) · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
 //   성공률: Lv0→1 100% · 1→2 80% · 2→3 60% · 3→4 40% · 4→5 20% · Lv5 이후 5% (실패마다 +1%p, 최대 10%, 성공하면 초기화)
-//   v2.165.0 확정 게이지: Lv5~29는 sure번째, Lv30부터는 sureHi번째 도전이면 반드시 성공 (p.megaFail = 연속 실패 횟수)
-export const MEGA_UP = { cost: 18, sure: 30, sureHi: 50, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5, pityHiFrom: 30, pityHi: 0.001 };   // v2.119.0 Lv30부터 실패 보정 +0.1%p
+//   v2.165.0 확정 게이지 (v2.165.1 30 · 50 → 40 · 60): Lv5~29는 sure번째, Lv30부터는 sureHi번째 도전이면 반드시 성공 (p.megaFail = 연속 실패 횟수)
+export const MEGA_UP = { cost: 18, sure: 40, sureHi: 60, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5, pityHiFrom: 30, pityHi: 0.001 };   // v2.119.0 Lv30부터 실패 보정 +0.1%p
 export const megaPity = lv => (lv >= MEGA_UP.pityHiFrom ? MEGA_UP.pityHi : MEGA_UP.pity);
 export const megaUpLv = p => Math.max(0, p?.megaUp | 0);
 export const megaSure = lv => (lv < MEGA_UP.rates.length ? 0 : lv < MEGA_UP.pityHiFrom ? MEGA_UP.sure : MEGA_UP.sureHi);
