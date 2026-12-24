@@ -1201,9 +1201,17 @@ for (const c of CHAPTERS) {
     t('v2.107.0 지정: 보유하지 않은 비밀 족보 거부', (() => { const j = ST.TRAIT_POOL.find(x => x.kind === 'joke'); return !META.setSlimeTarget(q, j.key).ok; })());
     const key = ST.TRAIT_POOL.find(x => x.kind === 'element').key;
     t('v2.107.0 지정: 원소 지정 성공', META.setSlimeTarget(q, key).ok && q.slimeTarget === key);
-    const r0 = META.buyMegaUp(q, 0); t('v2.165.0 메가 성공은 효과 강화를 주지 않음', r0.success && q.megaUp === 6 && !r0.trait && !Object.keys(q.slimeTr || {}).length);
+    const r0 = META.buyMegaUp(q, 0); t('v2.166.1 메가 Lv6 성공: 고른 슬라임 효과 +2%', r0.success && q.megaUp === 6 && r0.trait.key === key && r0.trait.picked && r0.trait.beforePct === 0 && r0.trait.pct === 2 && q.slimeTr[key] === 1);
+    { const p = Object.assign(META.newProfile(), { megaUp: 4, crystals: 1000, recipes: ['SONIC'], slimeTarget: key }), sum = () => Object.values(p.slimeTr || {}).reduce((a, b) => a + b, 0);
+      t('v2.166.1 메가 Lv5까지는 효과 없음', META.buyMegaUp(p, 0).trait === null && p.megaUp === 5 && sum() === 0);
+      t('v2.166.1 메가 실패는 효과 없음', !META.buyMegaUp(p, 0.999).trait && sum() === 0);
+      p.slimeTr = { [key]: META.fxMaxOf(key) }; const a = META.buyMegaUp(p, 0).trait; t('v2.166.1 고른 슬라임이 최대면 다른 슬라임 무작위 · 상한 유지', a.key !== key && !a.picked && a.why === 'max' && p.slimeTr[key] === META.fxMaxOf(key) && p.slimeTarget === key);
+      META.setSlimeTarget(p, 'SONIC'); const b = META.buyMegaUp(p, 0).trait; t('v2.166.1 효과 없는 비밀 슬라임을 골랐으면 무작위', b && !b.picked && b.why === 'none' && !p.slimeTr.SONIC);
+      META.setSlimeTarget(p, ''); const c = META.buyMegaUp(p, 0).trait; t('v2.166.1 고르지 않으면 무작위', c && !c.picked && c.why === '');
+      p.slimeTr = Object.fromEntries(ST.TRAIT_POOL.map(x => [x.key, META.fxMaxOf(x.key)])); const d = JSON.stringify(p.slimeTr), e = META.buyMegaUp(p, 0); t('v2.166.1 모두 최대면 메가만 오름', e.success && e.trait === null && JSON.stringify(p.slimeTr) === d);
+      const n = Object.assign(META.newProfile(), { megaUp: 10, crystals: 1e6, recipes: [], slimeTarget: key }), r = META.buyMegaUpN(n, 10, () => 0); t('v2.166.1 연속 도전도 성공 1번에 +1', r.success && r.trait.key === key && n.slimeTr[key] === 1); }
     const rA = META.buyFx(q, key), rB = META.buyFx(q, key), rF = META.buyMegaUp(q, 0.99);
-    t('v2.165.0 효과 강화: 고른 슬라임에 +2%씩 · 💎10 → 15', rA.ok && rA.pct === 2 && rA.cost === 10 && rB.pct === 4 && rB.cost === 15 && q.slimeTr[key] === 2);
+    t('v2.165.0 효과 강화: 고른 슬라임에 +2%씩 · 💎15 → 20', rA.ok && rA.pct === 4 && rA.cost === 15 && rB.pct === 6 && rB.cost === 20 && q.slimeTr[key] === 3);
     t('v2.107.0 실패해도 지정 유지', !rF.success && q.slimeTarget === key);
     const q3 = META.newProfile(); q3.megaUp = 5; q3.crystals = 100; q3.recipes = [];
     const c3 = q3.crystals; t('v2.165.0 효과 강화: 메가 Lv6 전에는 잠김 · 💎 그대로', !META.buyFx(q3, key).ok && q3.crystals === c3);

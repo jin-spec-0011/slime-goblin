@@ -497,7 +497,7 @@ export function megaUpRate(p) {
 }
 // v2.72.0 메가 특성 6종 → v2.73.0 🎰 슬라임 고유 특성 강화 (src/slimetrait.js)
 //   Lv6부터 강화에 성공할 때마다 전체 슬라임 중 무작위 1종의 고유 능력 +2% (기본 메가 +5%는 그대로)
-//   v2.165.0 🎯 효과 강화 분리: 메가 성공과 상관없이 고른 슬라임을 💎으로 직접 강화 (성공률 100% · 메가 Lv6부터 · 이미 올린 효과는 유지)
+//   v2.165.0 🎯 효과 강화 분리: 고른 슬라임을 💎으로 직접 강화 (성공률 100% · 메가 Lv6부터 · 이미 올린 효과는 유지)
 export const TRAIT_FROM = 6;
 // 이미 Lv6 이상인 플레이어 (v2.72.0 특성 6종을 받은 경우 포함): 특성 6종을 지우고 성공했던 단계만큼 슬라임 특성으로 1회 재추첨
 export function retroSlimeTraits(p, rnd = Math.random) {
@@ -513,6 +513,15 @@ export function setSlimeTarget(p, key) {
   if (!growPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '지정할 수 없는 슬라임입니다.' };
   p.slimeTarget = key; return { ok: true };
 }
+// v2.166.1 🎯 메가 강화 성공 보너스(원복): Lv6부터 성공할 때마다 고른 슬라임 효과 +1레벨
+//   고르지 않았거나, 고른 슬라임이 최대 레벨 · 효과 없음이면 최대가 아닌 슬라임 중 무작위 1종 (why: 'max' · 'none')
+export function megaTrait(p, rnd = Math.random) {
+  if (p.slimeTarget) sanitizeSlimeTarget(p);
+  const k = p.slimeTarget || '', pool = traitPoolFor(p), open = pool.filter(t => fxLv(p, t.key) < fxMaxOf(t.key));
+  const hit = open.find(t => t.key === k), t = hit || open[Math.min(open.length - 1, Math.floor(rnd() * open.length))];
+  if (!t) return null;
+  return { ...applySlimeTrait(p, t.key), picked: !!hit, why: hit || !k ? '' : pool.some(x => x.key === k) ? 'max' : 'none', want: k };
+}
 export function buyMegaUp(p, rnd = Math.random()) {
   if ((p.crystals | 0) < MEGA_UP.cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${MEGA_UP.cost} 필요)` };
   const lv = megaUpLv(p), rate = megaUpRate(p);
@@ -521,8 +530,9 @@ export function buyMegaUp(p, rnd = Math.random()) {
     const before = megaUpBonus(p);
     p.megaUp = lv + 1; p.megaFail = 0;
     p.slimeTrRetro = 1;   // v2.73.0 소급 지급은 예전 방식으로 올린 레벨에만
-    return { ok: true, success: true, rate, fromLv: lv, toLv: lv + 1, from: before, to: megaUpBonus(p),
-      msg: `✨ 메가 강화 성공! Lv${lv} → Lv${lv + 1} (메가 +${Math.round(before * 100)}% → +${Math.round(megaUpBonus(p) * 100)}%)` };
+    const trait = lv + 1 >= TRAIT_FROM ? megaTrait(p) : null;
+    return { ok: true, success: true, rate, trait, fromLv: lv, toLv: lv + 1, from: before, to: megaUpBonus(p),
+      msg: `✨ 메가 강화 성공! Lv${lv} → Lv${lv + 1} (메가 +${Math.round(before * 100)}% → +${Math.round(megaUpBonus(p) * 100)}%)${trait ? ` · 🎯 ${trait.name} ${trait.effect} +${trait.pct}%` : ''}` };
   }
   if (lv >= MEGA_UP.rates.length) p.megaFail = Math.min(megaSure(lv) - 1, (p.megaFail | 0) + 1);
   return { ok: true, success: false, rate, msg: `💥 메가 강화 실패 (Lv${lv} 유지 · 다음 성공률 ${+(megaUpRate(p) * 100).toFixed(1)}%)` };
