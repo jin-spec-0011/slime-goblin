@@ -1334,7 +1334,7 @@ for (const c of CHAPTERS) {
 // v2.42.0 💎 메가 강화
 {
   const M = META, p = M.newProfile(); p.crystals = 1000;
-  t('메가 강화: Lv0→1 100% · 💎18', M.megaUpRate(p) === 1 && M.buyMegaUp(p, 0.999).success && p.megaUp === 1 && p.crystals === 982);
+  t('메가 강화: Lv0→1 100% · 💎20', M.megaUpRate(p) === 1 && M.buyMegaUp(p, 0.999).success && p.megaUp === 1 && p.crystals === 980);
   t('메가 강화: Lv1→2 80% (0.8 이상이면 실패 · 레벨 유지 · 누적 없음)', M.megaUpRate(p) === 0.8 && !M.buyMegaUp(p, 0.8).success && p.megaUp === 1 && (p.megaFail | 0) === 0);
   p.megaUp = 5;
   t('메가 강화: Lv5 이후 5%', Math.abs(M.megaUpRate(p) - 0.05) < 1e-9);
@@ -1350,7 +1350,7 @@ for (const c of CHAPTERS) {
   t('v2.121.2 운영자 잔고 바닥: 조 단위 비용을 감당', M.ADMIN_GOLD >= 1e21 && M.ADMIN_CRYSTALS >= 1e8);
   t('메가 강화: 성공하면 실패 누적 초기화', M.buyMegaUp(p, 0.05).success && p.megaUp === 6 && p.megaFail === 0);
   t('메가 강화: 레벨당 메가 +5% (칭호 1%와 합산)', (() => { const q = M.newProfile(); q.megaUp = 4; q.emerald = 2; return Math.abs(M.modsOf(q).megaMul - 1.22) < 1e-9; })());
-  t('메가 강화: 다이아 부족이면 실패 · 차감 없음', (() => { const q = M.newProfile(); q.crystals = 17; const r = M.buyMegaUp(q, 0); return !r.ok && q.crystals === 17 && !q.megaUp; })());
+  t('메가 강화: 다이아 부족이면 실패 · 차감 없음', (() => { const q = M.newProfile(); q.crystals = 19; const r = M.buyMegaUp(q, 0); return !r.ok && q.crystals === 19 && !q.megaUp; })());
   t('메가 강화: 환생해도 유지', (() => { const q = M.newProfile(); q.megaUp = 3; q.towerBest = 60; M.prestige(q); return q.megaUp === 3; })());
 }
 // v2.42.1 조합 메가 제한 해제 · 균등 지급
@@ -2390,9 +2390,9 @@ META.setGenHold(true);
     t('확정 게이지: 메가 Lv5~29는 40번째, Lv30부터 60번째에 반드시 성공', worst(5, 70) === 40 && worst(29, 70) === 40 && worst(30, 70) === 60);
     const p = P({ crystals: 1e6 }); p.research.fire = 30; let n = 0; while (!M.buyResearch(p, 'fire', 0.9999).success && n < 50) n++; t('확정 게이지: 속성 연구는 15번째에 성공 · 성공 뒤 초기화', n === 14 && p.research.fire === 31 && p.resFail.fire === 0);
     const q = P({ crystals: 1e6 }); q.research.fire = 30; q.resFail = { fire: 14 }; t('확정 게이지: 저장 후 불러와도 유지', M.loadProfile({ getItem: () => JSON.stringify(q) }).resFail.fire === 14); }
-  { const p = P({ crystals: 1000, megaUp: 10 }), r = M.buyMegaUpN(p, 10, () => 0.9999); t('메가 연속 10회: 모두 실패하면 10회 · 💎180', !r.success && r.tries === 10 && r.spent === 180 && p.crystals === 820 && p.megaFail === 10);
-    let k = 0; const s = M.buyMegaUpN(p, 10, () => (++k < 3 ? 0.9999 : 0)); t('메가 연속: 성공하면 바로 멈춤', s.success && s.tries === 3 && p.megaUp === 11 && p.crystals === 820 - 54);
-    const z = P({ crystals: 40, megaUp: 10 }), y = M.buyMegaUpN(z, 10, () => 0.9999); t('메가 연속: 💎이 모자라면 가능한 횟수만', y.tries === 2 && z.crystals === 4);
+  { const p = P({ crystals: 1000, megaUp: 10 }), r = M.buyMegaUpN(p, 10, () => 0.9999); t('메가 연속 10회: 모두 실패하면 10회 · 💎200', !r.success && r.tries === 10 && r.spent === 200 && p.crystals === 800 && p.megaFail === 10);
+    let k = 0; const s = M.buyMegaUpN(p, 10, () => (++k < 3 ? 0.9999 : 0)); t('메가 연속: 성공하면 바로 멈춤', s.success && s.tries === 3 && p.megaUp === 11 && p.crystals === 800 - 60);
+    const z = P({ crystals: 44, megaUp: 10 }), y = M.buyMegaUpN(z, 10, () => 0.9999); t('메가 연속: 💎이 모자라면 가능한 횟수만', y.tries === 2 && z.crystals === 4);
     const u = P({ crystals: 9999 }); u.research.fire = 25; const v = M.buyResearchN(u, 'fire', 10, () => 0.9999); t('연구 연속: 100% 구간은 Lv30에서 멈춤 · 비용 합계', v.success && u.research.fire === 30 && v.tries === 5 && v.spent === 26 + 27 + 28 + 29 + 30);
     const w = M.buyResearchN(u, 'fire', 10, () => 0.9999); const w2 = M.buyResearchN(u, 'fire', 10, () => 0.9999); t('연구 연속: 확률 구간은 10회씩 · 남은 횟수만큼만 돌고 확정', !w.success && w.tries === 10 && w2.success && w2.tries === 5 && u.research.fire === 31); }
   { const p = P({ crystals: 1e6, megaUp: 6 }), r = M.buyFx(p, 'U', 5); t('효과 강화 +5: 비용 10+15+20+25+30', r.ok && r.cost === 100 && p.slimeTr.U === 5);

@@ -438,10 +438,10 @@ export function sanitizeTitles(p) {
   sanitizeSlimeTarget(p);
   return p;
 }
-// v2.42.0 💎 메가 강화: 시도 1회 💎20 (v2.165.0부터 💎18) · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
+// v2.42.0 💎 메가 강화: 시도 1회 💎20 (v2.165.0~1은 💎18) · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
 //   성공률: Lv0→1 100% · 1→2 80% · 2→3 60% · 3→4 40% · 4→5 20% · Lv5 이후 5% (실패마다 +1%p, 최대 10%, 성공하면 초기화)
 //   v2.165.0 확정 게이지 (v2.165.1 30 · 50 → 40 · 60): Lv5~29는 sure번째, Lv30부터는 sureHi번째 도전이면 반드시 성공 (p.megaFail = 연속 실패 횟수)
-export const MEGA_UP = { cost: 18, sure: 40, sureHi: 60, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5, pityHiFrom: 30, pityHi: 0.001 };   // v2.119.0 Lv30부터 실패 보정 +0.1%p
+export const MEGA_UP = { cost: 20, sure: 40, sureHi: 60, step: 0.05, rates: [1, 0.8, 0.6, 0.4, 0.2], high: 0.05, pity: 0.01, pityMax: 5, pityHiFrom: 30, pityHi: 0.001 };   // v2.119.0 Lv30부터 실패 보정 +0.1%p
 export const megaPity = lv => (lv >= MEGA_UP.pityHiFrom ? MEGA_UP.pityHi : MEGA_UP.pity);
 export const megaUpLv = p => Math.max(0, p?.megaUp | 0);
 export const megaSure = lv => (lv < MEGA_UP.rates.length ? 0 : lv < MEGA_UP.pityHiFrom ? MEGA_UP.sure : MEGA_UP.sureHi);
