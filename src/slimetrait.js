@@ -101,7 +101,7 @@ export function applySlimeTrait(p, key, rnd = Math.random) {
 }
 export function sanitizeSlimeTarget(p) {
   const k = typeof p.slimeTarget === 'string' ? p.slimeTarget : '';
-  const pool = Array.isArray(p.recipes) ? growPoolFor(p) : GROW_POOL;   // 레시피 미이전(null)이면 비밀 족보 지정을 지우지 않음
+  const pool = Array.isArray(p.recipes) ? traitPoolFor(p) : TRAIT_POOL;   // 레시피 미이전(null)이면 비밀 족보 지정을 지우지 않음
   p.slimeTarget = pool.some(t => t.key === k) ? k : '';
   return p;
 }

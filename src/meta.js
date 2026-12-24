@@ -385,6 +385,9 @@ export function sanitizeGrade(p) {
   p.grade = g;
   for (const [k, v] of Object.entries(src(p.gradePc))) { const n = Math.min(Math.max(0, Math.floor(+v || 0)), gradeLeft({ grade: g }, k)); if (ok(k) && n) c[k] = n; }
   p.gradePc = c; p.pieceTo = typeof p.pieceTo === 'string' && ok(p.pieceTo) ? p.pieceTo : '';
+  // v2.167.0 처음 한 번은 조각을 모으던 슬라임이나 고르던 비밀 슬라임을 이어받음
+  const gt = typeof p.gradeTarget === 'string' ? p.gradeTarget : p.pieceTo || p.slimeTarget || '';
+  p.gradeTarget = gradeOwned(p, gt) ? gt : '';
   return p;
 }
 export const piecesTotal = p => Object.values(p?.rpieces || {}).reduce((a, v) => a + (v | 0), 0);
@@ -498,7 +501,7 @@ export function megaUpRate(p) {
 }
 // v2.72.0 메가 특성 6종 → v2.73.0 🎰 슬라임 고유 특성 강화 (src/slimetrait.js)
 //   Lv6부터 강화에 성공할 때마다 전체 슬라임 중 무작위 1종의 고유 능력 +2% (기본 메가 +5%는 그대로)
-//   v2.165.0 🎯 효과 강화 분리: 고른 슬라임을 💎으로 직접 강화 (성공률 100% · 메가 Lv6부터 · 이미 올린 효과는 유지)
+//   v2.165.0 🎯 특성 강화 분리: 고른 슬라임을 💎으로 직접 강화 (성공률 100% · 메가 Lv6부터 · 이미 올린 효과는 유지)
 export const TRAIT_FROM = 6;
 // 이미 Lv6 이상인 플레이어 (v2.72.0 특성 6종을 받은 경우 포함): 특성 6종을 지우고 성공했던 단계만큼 슬라임 특성으로 1회 재추첨
 export function retroSlimeTraits(p, rnd = Math.random) {
@@ -508,11 +511,16 @@ export function retroSlimeTraits(p, rnd = Math.random) {
   for (let l = TRAIT_FROM; l <= megaUpLv(p); l++) out.push(rollSlimeTrait(p, rnd));
   return out;
 }
-// v2.107.0 🎯 효과 강화 대상 지정 (무료 · 언제든 변경 · '' = 고르지 않음)
+// v2.107.0 🎯 특성 강화 대상 지정 (무료 · 언제든 변경 · '' = 고르지 않음)
 export function setSlimeTarget(p, key) {
   if (!key) { p.slimeTarget = ''; return { ok: true }; }
-  if (!growPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '지정할 수 없는 슬라임입니다.' };
+  if (!traitPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '지정할 수 없는 슬라임입니다.' };
   p.slimeTarget = key; return { ok: true };
+}
+// v2.167.0 🎖 육성(등급) 대상은 특성 대상과 따로 저장
+export function setGradeTarget(p, key) {
+  if (key && !gradeOwned(p, key)) return { ok: false, msg: '레시피를 가진 비밀 슬라임만 고를 수 있습니다.' };
+  p.gradeTarget = key || ''; return { ok: true };
 }
 // v2.166.3 🎯 메가 강화 성공 보너스: Lv6부터 성공할 때마다 '지정한' 슬라임 효과 +1레벨 (무작위 없음)
 //   → { key, why } · key = 받을 슬라임('' = 없음) · why: '' 정상 · 'pick' 지정 안 함 · 'max' 최대 레벨 · 'none' 고유 효과 없음 · 'all' 모든 슬라임이 최대
@@ -542,8 +550,8 @@ export function fixMegaTraits(p) {
 export function claimMegaTraits(p) {
   const { key, why } = megaTarget(p), owe = p.megaTrOwe | 0;
   if (!owe) return { ok: false, msg: '받을 효과가 없습니다.' };
-  if (why === 'all') { p.megaTrOwe = 0; return { ok: false, msg: '모든 슬라임의 효과가 최대 레벨입니다.' }; }
-  if (!key) return { ok: false, why, msg: '효과를 받을 슬라임을 먼저 고르세요.' };
+  if (why === 'all') { p.megaTrOwe = 0; return { ok: false, msg: '모든 슬라임의 특성이 최대 레벨입니다.' }; }
+  if (!key) return { ok: false, why, msg: '특성을 받을 슬라임을 먼저 고르세요.' };
   const n = Math.min(owe, fxMaxOf(key) - fxLv(p, key)); let r = null;
   for (let i = 0; i < n; i++) r = applySlimeTrait(p, key);
   p.megaTrOwe = owe - n;
@@ -551,7 +559,7 @@ export function claimMegaTraits(p) {
 }
 export function buyMegaUp(p, rnd = Math.random()) {
   if ((p.crystals | 0) < MEGA_UP.cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${MEGA_UP.cost} 필요)` };
-  const need = megaNeedPick(p); if (need) return { ok: false, need, msg: '효과를 받을 슬라임을 먼저 고르세요.' };   // 💎을 쓰기 전에 확인
+  const need = megaNeedPick(p); if (need) return { ok: false, need, msg: '특성을 받을 슬라임을 먼저 고르세요.' };   // 💎을 쓰기 전에 확인
   const lv = megaUpLv(p), rate = megaUpRate(p);
   p.crystals -= MEGA_UP.cost;
   if (rnd < rate) {
@@ -575,7 +583,7 @@ export function buyMegaUpN(p, want = 10, rnd = Math.random) {
   let tries = 0, r = null; while (tries < n) { r = buyMegaUp(p, rnd()); tries++; if (r.success) break; }
   return { ...r, tries, spent: tries * MEGA_UP.cost };
 }
-// v2.165.0 🎯 효과 강화: 💎(base + 현재 레벨 × step) · 성공률 100% · 상한은 슬라임마다 fxMaxOf (이미 넘긴 레벨은 유지)
+// v2.165.0 🎯 특성 강화: 💎(base + 현재 레벨 × step) · 성공률 100% · 상한은 슬라임마다 fxMaxOf (이미 넘긴 레벨은 유지)
 export const FX_UP = { base: 10, step: 5 };
 export const fxLv = (p, key) => Math.max(0, p?.slimeTr?.[key] | 0);
 export const fxCost = lv => FX_UP.base + FX_UP.step * lv;
