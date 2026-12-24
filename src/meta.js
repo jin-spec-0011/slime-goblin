@@ -514,37 +514,51 @@ export function setSlimeTarget(p, key) {
   if (!growPoolFor(p).some(t => t.key === key)) return { ok: false, msg: '지정할 수 없는 슬라임입니다.' };
   p.slimeTarget = key; return { ok: true };
 }
-// v2.166.1 🎯 메가 강화 성공 보너스(원복): Lv6부터 성공할 때마다 고른 슬라임 효과 +1레벨
-//   고르지 않았거나, 고른 슬라임이 최대 레벨 · 효과 없음이면 최대가 아닌 슬라임 중 무작위 1종 (why: 'max' · 'none')
-export function megaTrait(p, rnd = Math.random) {
+// v2.166.3 🎯 메가 강화 성공 보너스: Lv6부터 성공할 때마다 '지정한' 슬라임 효과 +1레벨 (무작위 없음)
+//   → { key, why } · key = 받을 슬라임('' = 없음) · why: '' 정상 · 'pick' 지정 안 함 · 'max' 최대 레벨 · 'none' 고유 효과 없음 · 'all' 모든 슬라임이 최대
+export function megaTarget(p) {
   if (p.slimeTarget) sanitizeSlimeTarget(p);
-  const k = p.slimeTarget || '', pool = traitPoolFor(p), open = pool.filter(t => fxLv(p, t.key) < fxMaxOf(t.key));
-  const hit = open.find(t => t.key === k), t = hit || open[Math.min(open.length - 1, Math.floor(rnd() * open.length))];
-  if (!t) return null;
-  return { ...applySlimeTrait(p, t.key), picked: !!hit, why: hit || !k ? '' : pool.some(x => x.key === k) ? 'max' : 'none', want: k };
+  const k = p.slimeTarget || '', pool = traitPoolFor(p), room = t => fxLv(p, t.key) < fxMaxOf(t.key), hit = pool.find(t => t.key === k);
+  if (hit && room(hit)) return { key: k, why: '' };
+  if (!pool.some(room)) return { key: '', why: 'all' };
+  return { key: '', why: !k ? 'pick' : hit ? 'max' : 'none' };
 }
-// v2.166.2 🎁 v2.165.0~2.166.0에서 메가 강화에 성공했지만 받지 못한 효과를 한 번 소급 지급
+// 이번 도전 전에 슬라임을 골라야 하면 이유('pick' · 'max' · 'none'), 아니면 ''
+export function megaNeedPick(p) {
+  if (megaUpLv(p) + 1 < TRAIT_FROM) return '';
+  const { why } = megaTarget(p); return why === 'all' ? '' : why;
+}
+// 🎁 v2.165.0~2.166.0에서 메가 강화에 성공했지만 받지 못한 효과: 수만 한 번 계산해 두고(p.megaTrOwe), 플레이어가 고른 슬라임에 받는다
 //   모자란 수 = (메가 Lv - 5) - 효과 레벨 합계. 레시피 이전 전(null)이면 다음에 불러올 때 계산
-export function fixMegaTraits(p, rnd = Math.random) {
-  if (p.megaTrFix || !Array.isArray(p.recipes)) return [];
+export function fixMegaTraits(p) {
+  p.megaTrOwe = Math.max(0, Math.min(999, Math.floor(+p.megaTrOwe || 0)));
+  if (p.megaTrFix || !Array.isArray(p.recipes)) return p;
   p.megaTrFix = 1;
-  const sum = Object.values(p.slimeTr || {}).reduce((a, v) => a + (v | 0), 0), got = new Map();
-  for (let n = megaUpLv(p) - (TRAIT_FROM - 1) - sum; n > 0; n--) {
-    const t = megaTrait(p, rnd); if (!t) break;
-    const g = got.get(t.key); got.set(t.key, { key: t.key, name: t.name, effect: t.effect, from: g ? g.from : t.beforePct, to: t.pct });
-  }
-  const out = [...got.values()]; if (out.length) p.megaTrFixNew = out;
-  return out;
+  const sum = Object.values(p.slimeTr || {}).reduce((a, v) => a + (v | 0), 0);
+  p.megaTrOwe = Math.max(0, megaUpLv(p) - (TRAIT_FROM - 1) - sum);
+  return p;
+}
+// 받을 수 있는 만큼 지정한 슬라임에 지급 (최대 레벨까지 · 남은 수는 유지)
+export function claimMegaTraits(p) {
+  const { key, why } = megaTarget(p), owe = p.megaTrOwe | 0;
+  if (!owe) return { ok: false, msg: '받을 효과가 없습니다.' };
+  if (why === 'all') { p.megaTrOwe = 0; return { ok: false, msg: '모든 슬라임의 효과가 최대 레벨입니다.' }; }
+  if (!key) return { ok: false, why, msg: '효과를 받을 슬라임을 먼저 고르세요.' };
+  const n = Math.min(owe, fxMaxOf(key) - fxLv(p, key)); let r = null;
+  for (let i = 0; i < n; i++) r = applySlimeTrait(p, key);
+  p.megaTrOwe = owe - n;
+  return { ok: true, key, n, left: p.megaTrOwe, pct: r.pct, msg: `🎁 ${r.name} 효과 +${n}레벨` };
 }
 export function buyMegaUp(p, rnd = Math.random()) {
   if ((p.crystals | 0) < MEGA_UP.cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${MEGA_UP.cost} 필요)` };
+  const need = megaNeedPick(p); if (need) return { ok: false, need, msg: '효과를 받을 슬라임을 먼저 고르세요.' };   // 💎을 쓰기 전에 확인
   const lv = megaUpLv(p), rate = megaUpRate(p);
   p.crystals -= MEGA_UP.cost;
   if (rnd < rate) {
     const before = megaUpBonus(p);
     p.megaUp = lv + 1; p.megaFail = 0;
     p.slimeTrRetro = 1;   // v2.73.0 소급 지급은 예전 방식으로 올린 레벨에만
-    const trait = lv + 1 >= TRAIT_FROM ? megaTrait(p) : null;
+    const trait = lv + 1 >= TRAIT_FROM && megaTarget(p).key ? applySlimeTrait(p, p.slimeTarget) : null;
     return { ok: true, success: true, rate, trait, fromLv: lv, toLv: lv + 1, from: before, to: megaUpBonus(p),
       msg: `✨ 메가 강화 성공! Lv${lv} → Lv${lv + 1} (메가 +${Math.round(before * 100)}% → +${Math.round(megaUpBonus(p) * 100)}%)${trait ? ` · 🎯 ${trait.name} ${trait.effect} +${trait.pct}%` : ''}` };
   }
@@ -557,7 +571,7 @@ export function megaBulk(p, want = 10) {
   const n = Math.max(0, Math.min(want, left, Math.floor((p.crystals | 0) / MEGA_UP.cost))); return { n, cost: n * MEGA_UP.cost };
 }
 export function buyMegaUpN(p, want = 10, rnd = Math.random) {
-  const { n } = megaBulk(p, want); if (!n) return buyMegaUp(p, rnd());
+  const { n } = megaBulk(p, want); if (!n || megaNeedPick(p)) return buyMegaUp(p, rnd());
   let tries = 0, r = null; while (tries < n) { r = buyMegaUp(p, rnd()); tries++; if (r.success) break; }
   return { ...r, tries, spent: tries * MEGA_UP.cost };
 }

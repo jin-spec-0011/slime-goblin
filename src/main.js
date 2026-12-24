@@ -5,7 +5,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradePieces, gradeOwned, gradeLeft, pieceTarget, setPieceTo, buyGrade, growPoolFor, megaSure, megaBulk, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
+  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradePieces, gradeOwned, gradeLeft, pieceTarget, setPieceTo, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.166.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.166.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1119,9 +1119,16 @@ function upTabHtml() {
 }
 // v2.166.1 메가 강화 성공 시 함께 오르는 효과 안내
 function megaGift(lv) {
-  if (lv + 1 < TRAIT_FROM) return `🎯 Lv${TRAIT_FROM}부터는 슬라임 효과도 함께 +${Math.round(SLIME_TR_STEP * 100)}%`;
-  const k = PROF.slimeTarget, ok = k && traitPoolFor(PROF).some(t => t.key === k) && fxLv(PROF, k) < fxMaxOf(k);
-  return `🎯 ${ok ? `<b>${escHtml(traitName(k))}</b> 효과` : '무작위 슬라임 효과'}도 함께 <b>+${Math.round(SLIME_TR_STEP * 100)}%</b>`;
+  const up = `+${Math.round(SLIME_TR_STEP * 100)}%`;
+  if (lv + 1 < TRAIT_FROM) return `🎯 Lv${TRAIT_FROM}부터는 지정한 슬라임 효과도 함께 ${up}`;
+  const { key, why } = megaTarget(PROF);
+  return key ? `🎯 <b>${escHtml(traitName(key))}</b> 효과도 함께 <b>${up}</b>` : why === 'all' ? '🎯 모든 슬라임 효과가 최대 레벨입니다' : `🎯 <b>${NEED_TXT(why)}</b>`;
+}
+// v2.166.3 효과를 받을 슬라임을 골라야 하는 이유
+const NEED_TXT = why => { const nm = escHtml(traitName(PROF.slimeTarget)); return why === 'max' ? `${nm} 효과가 최대 레벨입니다. 다른 슬라임을 고르세요` : why === 'none' ? `${nm}에는 강화할 고유 효과가 없습니다. 다른 슬라임을 고르세요` : '효과를 받을 슬라임을 고르세요'; };
+function askTarget(why, after) {
+  closeModal(); sfx('click');
+  showModal('🎯 슬라임을 골라 주세요', `<p><b>${NEED_TXT(why)}.</b></p><p>메가 강화에 성공하면 고른 슬라임의 고유 효과가 <b>+${Math.round(SLIME_TR_STEP * 100)}%</b> 오릅니다. 아직 💎은 사용하지 않았습니다.</p>`, { okText: '슬라임 고르기', onOk: () => showTargetPicker(after), altText: '취소', onAlt: () => showUpgrades('res', after) });
 }
 function resTabHtml() {
   ensureRecipes();
@@ -1132,10 +1139,14 @@ function resTabHtml() {
     <p>성공하면 메가 공격 · 체력 <b>+${pct(megaUpBonus(PROF) + MEGA_UP.step)}%</b>${em ? ` <small>(👑 칭호 +${pct(em)}% 별도)</small>` : ''}<br>${megaGift(lv)}<br>성공률 <b>${rateTxt(rate)}</b></p>
     ${sure ? gauge(PROF.megaFail | 0, sure) : ''}
     <div class="r2">${btn2('data-mega="1"', cry >= MEGA_UP.cost, '1회 도전', `💎 ${MEGA_UP.cost}`)}${btn2('data-mega="10"', mb.n > 0, `연속 ${mb.n || 10}회`, `성공 시 멈춤 · 최대 💎${(mb.n || 10) * MEGA_UP.cost}`, true)}</div></div>`;
+  // 🎁 받지 못한 메가 강화 효과 (한 번)
+  const owe = PROF.megaTrOwe | 0, mt = owe ? megaTarget(PROF) : null;
+  const gift = !owe || mt.why === 'all' ? '' : `<div class="rcard"><h4><span>🎁 받을 효과 ${owe}레벨</span></h4><p>메가 강화에 성공했지만 받지 못했던 효과입니다.<br>${mt.key ? `받은 뒤에는 다른 슬라임으로 <b>옮길 수 없습니다.</b>` : `<b>${NEED_TXT(mt.why)}.</b>`}</p>
+      <div class="r2">${btn2('id="oweBtn"', true, mt.key ? `${escHtml(fxName(mt.key))}에 받기` : '슬라임 고르기', mt.key ? `효과 +${Math.min(owe, fxMaxOf(mt.key) - fxLv(PROF, mt.key)) * Math.round(SLIME_TR_STEP * 100)}%` : `효과 ${owe}레벨`, true)}</div></div>`;
   // 🎯 슬라임 육성 = 등급(📜 조각, 비밀 슬라임) + 효과 강화(💎)
   const step = pct(SLIME_TR_STEP), pool = new Set(growPoolFor(PROF).map(t => t.key)), fxPool = new Set(traitPoolFor(PROF).map(t => t.key)), to = pieceTarget(PROF);
   const grown = [...new Set([...Object.keys(PROF.grade || {}), ...Object.keys(PROF.gradePc || {}), ...Object.keys(PROF.slimeTr || {})])].filter(k => pool.has(k)).sort((x, y) => (y === to) - (x === to) || gradeStep(PROF, y) - gradeStep(PROF, x) || fxLv(PROF, y) - fxLv(PROF, x));
-  const sel = pool.has(PROF.slimeTarget) ? PROF.slimeTarget : grown[0] || '';
+  const sel = pool.has(PROF.slimeTarget) ? PROF.slimeTarget : '';   // v2.166.3 테두리 = 실제로 지정한 슬라임
   let top = grown.slice(0, 5); if (sel && !top.includes(sel)) top = [sel, ...top.slice(0, 4)];
   const gold = k => /^(COIN|ALCH|RARE|SISOL|COPPERCOIN)$/.test(k), left = JOKES.length - PROF.recipes.length;
   const gradeHtml = () => {
@@ -1154,7 +1165,7 @@ function resTabHtml() {
   };
   const fx = `<div class="rcard"><h4><span>🎯 슬라임 육성</span><small>📜 레시피 ${PROF.recipes.length}/${JOKES.length}</small></h4>
       <div class="fxg">${top.map(k => { const jk = isJokeKey(k), g = gradeInfo(gradeStep(PROF, k)); return `<button class="${k === sel ? 'on' : ''}${jk ? ` g${g.i}` : ''}" data-fxs="${escHtml(k)}">${jk ? gradeBadge(g.n) : ''}<img src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error><b>${escHtml(fxName(k))}</b><i>${jk ? `★${g.star}` : `+${fxLv(PROF, k) * step}%`}</i></button>`; }).join('')}<button class="add" id="fxPick"><span>＋</span><b>다른</b><i>슬라임</i></button></div>
-      ${sel ? `${gradeHtml()}<div class="rdash"></div>${fxHtml()}` : '<p>＋를 눌러 키울 슬라임을 고르세요. 비밀 슬라임은 📜 조각으로 <b>등급</b>을, 모든 슬라임은 💎으로 <b>고유 효과</b>를 올릴 수 있습니다.</p>'}</div>`;
+      ${sel ? `${gradeHtml()}<div class="rdash"></div>${fxHtml()}` : `<p><b>${top.length ? '키울 슬라임을 누르세요. 다른 슬라임은 ＋로 고를 수 있습니다.' : '＋를 눌러 키울 슬라임을 고르세요.'}</b><br>메가 강화 효과도 고른 슬라임이 받습니다. 비밀 슬라임은 📜 조각으로 <b>등급</b>을, 모든 슬라임은 💎으로 <b>고유 효과</b>를 올릴 수 있습니다.</p>`}</div>`;
   // ⚔ 속성 연구
   const use = {}; for (const s of PROF.deck || []) { const a = ELEMENTS.find(e => e.sym === s)?.attr; if (a) use[a] = (use[a] || 0) + 1; }
   if (!ATTRS[resSel]) resSel = Object.keys(ATTRS).sort((a, b) => (use[b] || 0) - (use[a] || 0))[0];
@@ -1169,13 +1180,13 @@ function resTabHtml() {
   const pit = !nx ? `<div class="rslim"><span>🕳 구덩이 확장 Lv${pl}</span><span>✅ 완료 · ${pitCells(PROF)}칸</span></div>`
     : `<div class="rcard"><h4><span>🕳 구덩이 확장 Lv${pl}</span><em>${pitCells(PROF)}칸</em></h4><p>입구에서 <b>${nx.cells}칸</b>까지 고블린이 한 마리 더 빠집니다.${nx.locked ? `<br>🔒 ${escHtml(chName(nx.chapter))}(챕터 ${nx.chapter}) 클리어 필요` : ' · 성공률 <b>100%</b>'}</p>
       <div class="r2">${nx.locked ? btn2('data-pit="1"', false, `🔒 챕터 ${nx.chapter}`, `💎 ${fmt(nx.cost)}`) : btn2('data-pit="1"', cry >= nx.cost, `Lv${nx.lv}로 확장`, `💎 ${fmt(nx.cost)}`, true)}</div></div>`;
-  return `<div class="ghead"><span>💎 ${fmt(PROF.crystals)} 보유</span><button class="lnk" id="resHelp">❓ 도움말</button></div>${resNote ? `<p class="rnote ${/^(💥|⚠)/u.test(resNote) ? 'bad' : ''}">${escHtml(resNote)}</p>` : ''}${mega}${fx}${res}${pit}`;
+  return `<div class="ghead"><span>💎 ${fmt(PROF.crystals)} 보유</span><button class="lnk" id="resHelp">❓ 도움말</button></div>${resNote ? `<p class="rnote ${/^(💥|⚠)/u.test(resNote) ? 'bad' : ''}">${escHtml(resNote)}</p>` : ''}${gift}${mega}${fx}${res}${pit}`;
 }
 function showResHelp(back) {
   const attrs = Object.values(ATTRS).map(v => v.icon + v.label).join(' ');
   showModal('❓ 연구 도움말', `<ul class="resdesc"><li>💎 원소 결정은 챕터 클리어, 탑 5층마다, 비밀 족보 첫 발견으로 얻습니다. 연구는 환생해도 유지됩니다.</li></ul>
     <h4 class="ressec">🌀 메가 강화</h4><ul class="resdesc"><li>💎 ${MEGA_UP.cost}개로 도전 · 성공하면 <b>메가 공격 · 체력 +${Math.round(MEGA_UP.step * 100)}%</b> · 실패해도 레벨은 내려가지 않습니다.</li>
-      <li>Lv${TRAIT_FROM}부터는 성공할 때마다 <b>육성 중인 슬라임의 고유 효과 +${Math.round(SLIME_TR_STEP * 100)}%</b>를 함께 받습니다. 고른 슬라임이 없거나 최대 레벨이면 무작위 1종이 오릅니다.</li>
+      <li>Lv${TRAIT_FROM}부터는 성공할 때마다 <b>지정한 슬라임의 고유 효과 +${Math.round(SLIME_TR_STEP * 100)}%</b>를 함께 받습니다. 슬라임 육성에서 테두리가 있는 슬라임이 지정한 슬라임입니다.</li>
       <li>Lv${MEGA_UP.rates.length}부터 실패할 때마다 성공률이 조금씩 오르고, <b>확정 게이지</b>가 가득 차는 도전은 반드시 성공합니다. (Lv${MEGA_UP.pityHiFrom - 1}까지 ${MEGA_UP.sure}번째, 그 뒤는 ${MEGA_UP.sureHi}번째)</li></ul>
     <h4 class="ressec">🎖 비밀 슬라임 등급</h4><ul class="resdesc"><li>레시피를 가진 비밀 슬라임은 <b>A★1</b>에서 시작합니다. ★5 다음은 다음 등급의 ★1입니다. (${GRADES.map(g => g.name).join(' → ')})</li>
       <li>한 단계마다 <b>공격 · 체력 +${Math.round(GRADE.step * 100)}%</b>, UR★5는 +${gradeInfo(GRADE.max).pct}%입니다. 그 슬라임과 그 슬라임의 메가에 적용되고 성공률은 100%입니다.</li>
@@ -1256,9 +1267,16 @@ function showUpgrades(tab = 'up', after = null) {
     };
     if ($('fx5')) $('fx5').onclick = () => fxDone(buyFx(PROF, document.querySelector('[data-fx]').dataset.fx, 5));
     // 🌀 메가 강화: v2.49.0 결과는 먼저 확정 · 저장하고, 연출을 보여 준 뒤 화면을 갱신 (설정 '이펙트 넘기기'로 생략 가능)
+    if ($('oweBtn')) $('oweBtn').onclick = () => {   // 🎁 v2.166.3
+      if (!megaTarget(PROF).key) { closeModal(); showTargetPicker(after); return; }
+      const r = claimMegaTraits(PROF); resNote = r.ok ? `🎁 ${traitName(r.key)} 효과 +${r.pct}%${r.left ? ` · 남은 ${r.left}레벨은 다른 슬라임에 받을 수 있습니다` : ''}` : `⚠ ${r.msg}`;
+      sfx(r.ok ? 'win' : 'lose'); if (r.ok) { pushCloud(true); pushStats(true); } reopen(r, 'res');
+    };
     let busy = false;
     for (const mub of document.querySelectorAll('[data-mega]')) mub.onclick = async () => {
-      if (busy) return; busy = true;
+      if (busy) return;
+      const need = (PROF.crystals | 0) >= MEGA_UP.cost ? megaNeedPick(PROF) : ''; if (need) { askTarget(need, after); return; }
+      busy = true;
       const r = buyMegaUpN(PROF, +mub.dataset.mega), snd = () => sfx(r.ok && r.success ? 'win' : 'lose');
       if (r.ok) { saveProf(true); setMods(ui.g, modsOf(PROF)); }
       if (r.ok && !skipFx()) { try { await playMegaEffect(r.success, { level: megaUpLv(PROF), onReveal: snd }); } catch { snd(); } } else snd();
@@ -1266,7 +1284,7 @@ function showUpgrades(tab = 'up', after = null) {
         const t = r.trait, pctOf = v => Math.round(v * 100); resNote = ''; closeModal();
         showModal('✨ 메가 강화 성공!', `<div class="mures"><p class="lv">Lv${r.fromLv} → <b>Lv${r.toLv}</b></p>
           <p>🌀 메가 공격 · 체력 <b>+${pctOf(r.from)}% → +${pctOf(r.to)}%</b> <em>(+${pctOf(r.to - r.from)}%p)</em></p>
-          ${t ? `<div class="mutr"><img src="assets/slime_${escHtml(t.key)}.png" alt="" data-hide-on-error><div><small>🎯 효과 강화 · ${escHtml(t.kindName)}</small><b>${escHtml(t.name)}</b><span>${escHtml(t.effect || '고유 능력')} <b>+${t.beforePct}% → +${t.pct}%</b></span><small>${t.picked ? '육성 중인 슬라임' : t.why === 'max' ? `${escHtml(traitName(t.want))} 최대 레벨 → 무작위` : t.why === 'none' ? `${escHtml(traitName(t.want))} 고유 효과 없음 → 무작위` : '고른 슬라임 없음 → 무작위'}</small></div></div>` : ''}
+          ${t ? `<div class="mutr"><img src="assets/slime_${escHtml(t.key)}.png" alt="" data-hide-on-error><div><small>🎯 효과 강화 · ${escHtml(t.kindName)}</small><b>${escHtml(t.name)}</b><span>${escHtml(t.effect || '고유 능력')} <b>+${t.beforePct}% → +${t.pct}%</b></span><small>지정한 슬라임</small></div></div>` : ''}
           <p class="sub">${r.tries}회 도전 · 💎${fmt(r.spent)} 사용${r.toLv === TRAIT_FROM ? '<br>🎯 효과 강화가 열렸습니다!' : ''}</p></div>`, { okText: '확인', onOk: () => showUpgrades('res', after) });
         return;
       }
@@ -2133,6 +2151,11 @@ function showHome() {
   if (Array.isArray(PROF.megaTrFixNew) && PROF.megaTrFixNew.length) {   // v2.166.2 🎁 메가 강화 효과 소급 안내 (한 번)
     const got = PROF.megaTrFixNew; delete PROF.megaTrFixNew; saveProf(true); pushCloud(true); pushStats(true); sfx('win');
     showModal('🎁 메가 강화 효과 지급', `<p>메가 강화에 성공했지만 받지 못했던 <b>슬라임 고유 효과</b>를 드립니다.</p>${got.slice(0, 6).map(g => `<div class="mutr"><img src="assets/slime_${escHtml(g.key)}.png" alt="" data-hide-on-error><div><b>${escHtml(g.name)}</b><span>${escHtml(g.effect || '고유 능력')} <b>+${g.from | 0}% → +${g.to | 0}%</b></span></div></div>`).join('')}${got.length > 6 ? `<p>외 ${got.length - 6}종</p>` : ''}<p style="color:var(--sub)">강화 → 연구 → 슬라임 육성에서 확인할 수 있습니다.</p>`, { okText: '받기', onOk: showHome });
+    return;
+  }
+  if ((PROF.megaTrOwe | 0) > 0 && !ui.oweSeen && megaTarget(PROF).why !== 'all') {   // v2.166.3 🎁 접속마다 한 번 안내, 받는 곳은 연구 탭
+    ui.oweSeen = true;
+    showModal('🎁 받을 효과가 있습니다', `<p>메가 강화에 성공했지만 받지 못했던 <b>슬라임 고유 효과 ${PROF.megaTrOwe | 0}레벨</b>을 드립니다.</p><p>강화 → 연구에서 <b>원하는 슬라임을 고른 뒤</b> 받을 수 있습니다.</p>`, { okText: '받으러 가기', onOk: () => showUpgrades('res', showHome), altText: '나중에', onAlt: showHome });
     return;
   }
   if (PROF.t50Retro > 0 && !PROF.t50RetroSeen) {   // v2.70.1 소급 지급 안내 (한 번)

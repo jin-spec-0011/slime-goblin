@@ -1201,21 +1201,25 @@ for (const c of CHAPTERS) {
     t('v2.107.0 지정: 보유하지 않은 비밀 족보 거부', (() => { const j = ST.TRAIT_POOL.find(x => x.kind === 'joke'); return !META.setSlimeTarget(q, j.key).ok; })());
     const key = ST.TRAIT_POOL.find(x => x.kind === 'element').key;
     t('v2.107.0 지정: 원소 지정 성공', META.setSlimeTarget(q, key).ok && q.slimeTarget === key);
-    const r0 = META.buyMegaUp(q, 0); t('v2.166.1 메가 Lv6 성공: 고른 슬라임 효과 +2%', r0.success && q.megaUp === 6 && r0.trait.key === key && r0.trait.picked && r0.trait.beforePct === 0 && r0.trait.pct === 2 && q.slimeTr[key] === 1);
-    { const L = o => META.loadProfile({ getItem: () => JSON.stringify({ ...META.newProfile(), slimeTrRetro: 1, recipes: [], ...o }) }), tot = p => Object.values(p.slimeTr).reduce((a, b) => a + b, 0);
-      const a = L({ megaUp: 9, slimeTr: { [key]: 1 }, slimeTarget: key }); t('v2.166.2 소급: 메가 Lv9 · 효과 1 → 3개 지급 · 안내 1종', tot(a) === 4 && a.slimeTr[key] === 4 && a.megaTrFixNew.length === 1 && a.megaTrFixNew[0].from === 2 && a.megaTrFixNew[0].to === 8);
-      const b = META.loadProfile({ getItem: () => JSON.stringify(a) }); t('v2.166.2 소급: 다시 불러와도 한 번만 · 안내는 볼 때까지 유지', tot(b) === 4 && b.megaTrFixNew.length === 1);
-      t('v2.166.2 소급: 이미 받았거나 직접 더 올렸으면 없음', [4, 9].every(n => { const c = L({ megaUp: 9, slimeTr: { [key]: n } }); return tot(c) === n && !c.megaTrFixNew; }));
-      t('v2.166.2 소급: Lv5 이하 · 새 플레이어는 없음', [0, 5].every(n => { const c = L({ megaUp: n }); return tot(c) === 0 && !c.megaTrFixNew && c.megaTrFix === 1; }));
-      const d = L({ megaUp: 60, slimeTr: { [key]: META.fxMaxOf(key) }, slimeTarget: key }); t('v2.166.2 소급: 최대 레벨은 넘지 않고 다른 슬라임으로', d.slimeTr[key] === META.fxMaxOf(key) && tot(d) === 55);
-      const e = L({ megaUp: 9, recipes: null }); t('v2.166.2 소급: 레시피 이전 전이면 보류', !e.megaTrFix && tot(e) === 0);
-      const f = L({ megaUp: 9, slimeTrRetro: 0 }); t('v2.166.2 소급: 예전 소급과 겹치지 않음', tot(f) === 4 && !f.megaTrFixNew); }
-    { const p = Object.assign(META.newProfile(), { megaUp: 4, crystals: 1000, recipes: ['SONIC'], slimeTarget: key }), sum = () => Object.values(p.slimeTr || {}).reduce((a, b) => a + b, 0);
-      t('v2.166.1 메가 Lv5까지는 효과 없음', META.buyMegaUp(p, 0).trait === null && p.megaUp === 5 && sum() === 0);
-      t('v2.166.1 메가 실패는 효과 없음', !META.buyMegaUp(p, 0.999).trait && sum() === 0);
-      p.slimeTr = { [key]: META.fxMaxOf(key) }; const a = META.buyMegaUp(p, 0).trait; t('v2.166.1 고른 슬라임이 최대면 다른 슬라임 무작위 · 상한 유지', a.key !== key && !a.picked && a.why === 'max' && p.slimeTr[key] === META.fxMaxOf(key) && p.slimeTarget === key);
-      META.setSlimeTarget(p, 'SONIC'); const b = META.buyMegaUp(p, 0).trait; t('v2.166.1 효과 없는 비밀 슬라임을 골랐으면 무작위', b && !b.picked && b.why === 'none' && !p.slimeTr.SONIC);
-      META.setSlimeTarget(p, ''); const c = META.buyMegaUp(p, 0).trait; t('v2.166.1 고르지 않으면 무작위', c && !c.picked && c.why === '');
+    const r0 = META.buyMegaUp(q, 0); t('v2.166.1 메가 Lv6 성공: 고른 슬라임 효과 +2%', r0.success && q.megaUp === 6 && r0.trait.key === key && r0.trait.beforePct === 0 && r0.trait.pct === 2 && q.slimeTr[key] === 1);
+    { const L = o => META.loadProfile({ getItem: () => JSON.stringify({ ...META.newProfile(), slimeTrRetro: 1, recipes: [], ...o }) }), tot = p => Object.values(p.slimeTr).reduce((a, b) => a + b, 0), max = META.fxMaxOf(key);
+      const a = L({ megaUp: 9, slimeTr: { [key]: 1 } }); t('v2.166.3 소급: 메가 Lv9 · 효과 1 → 받을 수 3 (바로 지급하지 않음)', a.megaTrOwe === 3 && tot(a) === 1);
+      t('v2.166.3 소급: 지정 전에는 받지 못함 · 수 유지', !META.claimMegaTraits(a).ok && a.megaTrOwe === 3 && tot(a) === 1);
+      META.setSlimeTarget(a, key); const c1 = META.claimMegaTraits(a); t('v2.166.3 소급: 지정한 슬라임에 3레벨 · 한 번만', c1.ok && c1.n === 3 && a.slimeTr[key] === 4 && a.megaTrOwe === 0 && !META.claimMegaTraits(a).ok);
+      const b = META.loadProfile({ getItem: () => JSON.stringify(a) }), b2 = META.loadProfile({ getItem: () => JSON.stringify(L({ megaUp: 9 })) }); t('v2.166.3 소급: 다시 불러와도 다시 생기지 않음 · 안 받은 수는 유지', b.megaTrOwe === 0 && tot(b) === 4 && b2.megaTrOwe === 4);
+      t('v2.166.3 소급: 이미 받았거나 직접 더 올렸으면 없음', [4, 9].every(n => L({ megaUp: 9, slimeTr: { [key]: n } }).megaTrOwe === 0));
+      t('v2.166.3 소급: Lv5 이하 · v2.166.2에서 이미 받은 플레이어는 없음', [0, 5].every(n => L({ megaUp: n }).megaTrOwe === 0) && L({ megaUp: 20, megaTrFix: 1 }).megaTrOwe === 0);
+      const d = L({ megaUp: 60, slimeTr: { [key]: max - 2 }, slimeTarget: key }), o = d.megaTrOwe, r = META.claimMegaTraits(d); t('v2.166.3 소급: 최대 레벨까지만 · 남은 수는 유지', r.n === 2 && d.slimeTr[key] === max && d.megaTrOwe === o - 2 && META.claimMegaTraits(d).why === 'max');
+      const e = L({ megaUp: 9, recipes: null }); t('v2.166.3 소급: 레시피 이전 전이면 보류', !e.megaTrFix && e.megaTrOwe === 0);
+      t('v2.166.3 소급: 예전 소급과 겹치지 않음', L({ megaUp: 9, slimeTrRetro: 0 }).megaTrOwe === 0); }
+    { const p = Object.assign(META.newProfile(), { megaUp: 4, crystals: 1000, recipes: ['SONIC'] }), sum = () => Object.values(p.slimeTr || {}).reduce((a, b) => a + b, 0), c0 = () => p.crystals;
+      t('v2.166.3 메가 Lv5까지는 지정 없이 도전 가능 · 효과 없음', META.buyMegaUp(p, 0).trait === null && p.megaUp === 5 && sum() === 0);
+      const same = why => { const c = c0(), m = p.megaUp, f = p.megaFail | 0, s0 = sum(), r = META.buyMegaUp(p, 0), n = META.buyMegaUpN(p, 10, () => 0); return !r.ok && r.need === why && !n.ok && n.need === why && c0() === c && p.megaUp === m && (p.megaFail | 0) === f && sum() === s0; };
+      t('v2.166.3 지정하지 않으면 도전 거절 · 💎 그대로', same('pick'));
+      META.setSlimeTarget(p, key); t('v2.166.1 메가 실패는 효과 없음', !META.buyMegaUp(p, 0.999).trait && sum() === 0);
+      let ok = true; for (let i = 0; i < 20; i++) { const r = META.buyMegaUp(p, 0); if (r.trait.key !== key) ok = false; } t('v2.166.3 20번 성공 모두 지정한 슬라임에 (무작위 없음)', ok && p.slimeTr[key] === 20 && sum() === 20);
+      p.slimeTr = { [key]: META.fxMaxOf(key) }; t('v2.166.3 지정한 슬라임이 최대면 거절 · 💎 그대로', same('max'));
+      META.setSlimeTarget(p, 'SONIC'); t('v2.166.3 효과 없는 비밀 슬라임이면 거절 · 💎 그대로', same('none'));
       p.slimeTr = Object.fromEntries(ST.TRAIT_POOL.map(x => [x.key, META.fxMaxOf(x.key)])); const d = JSON.stringify(p.slimeTr), e = META.buyMegaUp(p, 0); t('v2.166.1 모두 최대면 메가만 오름', e.success && e.trait === null && JSON.stringify(p.slimeTr) === d);
       const n = Object.assign(META.newProfile(), { megaUp: 10, crystals: 1e6, recipes: [], slimeTarget: key }), r = META.buyMegaUpN(n, 10, () => 0); t('v2.166.1 연속 도전도 성공 1번에 +1', r.success && r.trait.key === key && n.slimeTr[key] === 1); }
     const rA = META.buyFx(q, key), rB = META.buyFx(q, key), rF = META.buyMegaUp(q, 0.99);
@@ -1231,7 +1235,7 @@ for (const c of CHAPTERS) {
     t('v2.107.0 골드 효과는 절반 효율 (n=10: 골드 +10% · 회피 +20%)', Math.abs(g1.killGold - 1.1) < 1e-9 && Math.abs(g1.roundGold - 110) < 1e-9 && Math.abs(g1.dodge - 0.24) < 1e-9);
     t('v2.107.0 statsOf 강화 분포 필드', ON.statsOf({ trStr: 'H:3,He:1', trTot: 4, trTarget: 'H' }).trStr === 'H:3,He:1' && ON.statsOf({ trTot: 4 }).trTot === 4); }
   { const ST = await import('../src/slimetrait.js');
-    const q = META.newProfile(); q.megaUp = 5; q.crystals = 1000;
+    const q = META.newProfile(); q.megaUp = 5; q.crystals = 1000; q.slimeTarget = 'FIRE';
     const r1 = META.buyMegaUp(q, 0);
     t('메가 강화 Lv6 성공: 메가 +30% · 소급 지급 대상에서 제외', r1.success && q.megaUp === 6 && q.slimeTrRetro === 1 && Math.abs(META.megaUpBonus(q) - 0.3) < 1e-9);
     t('v2.73.0 🎰 추첨 대상: 능력 있는 전체 슬라임 (원소 · 화학 · 합성 · 비밀 족보)', ST.TRAIT_POOL.length > 100 && ['element', 'compound', 'fusion', 'joke'].every(k => ST.TRAIT_POOL.some(x => x.kind === k)));
@@ -1247,7 +1251,7 @@ for (const c of CHAPTERS) {
     { const ST2 = ST, pj = { recipes: ['SUN'] }, pool = ST2.traitPoolFor(pj), jk = pool.filter(t => t.kind === 'joke').map(t => t.key);
       t('v2.74.1 🎰 효과 강화: 레시피 없는 비밀 족보 제외 (보유한 것만)', jk.length === 1 && jk[0] === 'SUN' && pool.length === ST2.TRAIT_POOL.filter(t => t.kind !== 'joke').length + 1);
       let ok = true; const pp = { recipes: [] }; for (let i = 0; i < 300; i++) { const r = ST2.rollSlimeTrait(pp, Math.random); if (r.kind === 'joke') ok = false; } t('v2.74.1 🎰 레시피 0개면 비밀 족보는 절대 안 뽑힘 (300회)', ok);
-      const pm = META.newProfile(); pm.crystals = 100; pm.megaUp = 7; pm.recipes = []; const rr2 = META.buyMegaUp(pm, 0);
+      const pm = META.newProfile(); pm.crystals = 100; pm.megaUp = 7; pm.recipes = []; pm.slimeTarget = 'FIRE'; const rr2 = META.buyMegaUp(pm, 0);
       t('v2.74.1 🌀 성공 결과: Lv · 수치 전후', rr2.success && rr2.fromLv === 7 && rr2.toLv === 8 && rr2.to > rr2.from); }
     const q4 = META.newProfile(); q4.megaUp = 9; q4.megaTr = { atk: 0.05 }; const rr = META.retroSlimeTraits(q4, () => 0.5);
     t('v2.73.0 🎰 기존 Lv9 → 슬라임 특성 4회 소급 · 예전 특성 6종 삭제 (1회만)', rr.length === 4 && !q4.megaTr && Object.values(q4.slimeTr).reduce((a, b) => a + b, 0) === 4 && META.retroSlimeTraits(q4).length === 0);
@@ -1350,13 +1354,14 @@ for (const c of CHAPTERS) {
 // v2.42.0 💎 메가 강화
 {
   const M = META, p = M.newProfile(); p.crystals = 1000;
+  p.slimeTarget = 'FIRE';
   t('메가 강화: Lv0→1 100% · 💎20', M.megaUpRate(p) === 1 && M.buyMegaUp(p, 0.999).success && p.megaUp === 1 && p.crystals === 980);
   t('메가 강화: Lv1→2 80% (0.8 이상이면 실패 · 레벨 유지 · 누적 없음)', M.megaUpRate(p) === 0.8 && !M.buyMegaUp(p, 0.8).success && p.megaUp === 1 && (p.megaFail | 0) === 0);
   p.megaUp = 5;
   t('메가 강화: Lv5 이후 5%', Math.abs(M.megaUpRate(p) - 0.05) < 1e-9);
   for (let i = 0; i < 7; i++) M.buyMegaUp(p, 0.99);
   t('메가 강화: 실패마다 +1%p, 최대 10%', p.megaFail === 7 && Math.abs(M.megaUpRate(p) - 0.10) < 1e-9 && p.megaUp === 5);
-  { const z = { crystals: 999, megaUp: 30 }; M.buyMegaUp(z, 0.99); M.buyMegaUp(z, 0.99); t('v2.119.0 메가 강화 Lv30~: 실패 보정 1%p → 0.1%p', z.megaFail === 2 && Math.abs(M.megaUpRate(z) - 0.052) < 1e-9 && M.megaPity(29) === 0.01); for (let i = 0; i < 9; i++) M.buyMegaUp(z, 0.99); t('v2.119.0 Lv30~ 최대 5.5%', Math.abs(M.megaUpRate(z) - 0.055) < 1e-9); }
+  { const z = { crystals: 999, megaUp: 30, slimeTarget: 'FIRE' }; M.buyMegaUp(z, 0.99); M.buyMegaUp(z, 0.99); t('v2.119.0 메가 강화 Lv30~: 실패 보정 1%p → 0.1%p', z.megaFail === 2 && Math.abs(M.megaUpRate(z) - 0.052) < 1e-9 && M.megaPity(29) === 0.01); for (let i = 0; i < 9; i++) M.buyMegaUp(z, 0.99); t('v2.119.0 Lv30~ 최대 5.5%', Math.abs(M.megaUpRate(z) - 0.055) < 1e-9); }
   { const r = M.newProfile ? M.newProfile() : null; if (r) { r.crystals = 9999; r.research.fire = 29; const a = M.buyResearch(r, 'fire', 0.99); t('v2.120.0 속성 연구 Lv29→30은 100%', a.success && r.research.fire === 30 && M.researchRate(r, 'fire') === 0.2);
     const b = M.buyResearch(r, 'fire', 0.5); t('v2.120.0 Lv30~ 실패: 레벨 유지 · 💎 소모 · 보정 +1%p', !b.success && r.research.fire === 30 && r.resFail.fire === 1 && Math.abs(M.researchRate(r, 'fire') - 0.21) < 1e-9 && r.crystals === 9999 - 30 - 31);
     for (let i = 0; i < 6; i++) M.buyResearch(r, 'fire', 0.99); t('v2.120.0 보정 최대 5회(25%)', Math.abs(M.researchRate(r, 'fire') - 0.25) < 1e-9);
@@ -2402,13 +2407,13 @@ META.setGenHold(true);
     const d = P({ gold: 1e4 }); M.buyUpgradeN(d, 'atk', Infinity); t('최대 강화: 살 수 있는 만큼 · 골드 음수 없음', d.gold >= 0 && d.gold < M.upgradeCost('atk', d.upgrades.atk));
     const e = P({ gold: 1e9 }); M.buyUpgradeN(e, 'cat', 10); t('×10 강화: 최대 레벨을 넘지 않음', e.upgrades.cat === M.UPGRADES.cat.max && !M.buyUpgradeN(e, 'cat', 10).ok);
     t('×10 강화: 잠긴 항목은 거절', !M.buyUpgradeN(P({ gold: 1e9 }), 'twin', 10).ok); }
-  { const worst = (lv, tries) => { const p = P({ crystals: 1e6, megaUp: lv }); for (let i = 1; i <= tries; i++) { const r = M.buyMegaUp(p, 0.9999); if (r.success) return i; } return 0; };
+  { const worst = (lv, tries) => { const p = P({ crystals: 1e6, megaUp: lv, slimeTarget: 'FIRE' }); for (let i = 1; i <= tries; i++) { const r = M.buyMegaUp(p, 0.9999); if (r.success) return i; } return 0; };
     t('확정 게이지: 메가 Lv5~29는 40번째, Lv30부터 60번째에 반드시 성공', worst(5, 70) === 40 && worst(29, 70) === 40 && worst(30, 70) === 60);
     const p = P({ crystals: 1e6 }); p.research.fire = 30; let n = 0; while (!M.buyResearch(p, 'fire', 0.9999).success && n < 50) n++; t('확정 게이지: 속성 연구는 15번째에 성공 · 성공 뒤 초기화', n === 14 && p.research.fire === 31 && p.resFail.fire === 0);
     const q = P({ crystals: 1e6 }); q.research.fire = 30; q.resFail = { fire: 14 }; t('확정 게이지: 저장 후 불러와도 유지', M.loadProfile({ getItem: () => JSON.stringify(q) }).resFail.fire === 14); }
-  { const p = P({ crystals: 1000, megaUp: 10 }), r = M.buyMegaUpN(p, 10, () => 0.9999); t('메가 연속 10회: 모두 실패하면 10회 · 💎200', !r.success && r.tries === 10 && r.spent === 200 && p.crystals === 800 && p.megaFail === 10);
+  { const p = P({ crystals: 1000, megaUp: 10, slimeTarget: 'FIRE' }), r = M.buyMegaUpN(p, 10, () => 0.9999); t('메가 연속 10회: 모두 실패하면 10회 · 💎200', !r.success && r.tries === 10 && r.spent === 200 && p.crystals === 800 && p.megaFail === 10);
     let k = 0; const s = M.buyMegaUpN(p, 10, () => (++k < 3 ? 0.9999 : 0)); t('메가 연속: 성공하면 바로 멈춤', s.success && s.tries === 3 && p.megaUp === 11 && p.crystals === 800 - 60);
-    const z = P({ crystals: 44, megaUp: 10 }), y = M.buyMegaUpN(z, 10, () => 0.9999); t('메가 연속: 💎이 모자라면 가능한 횟수만', y.tries === 2 && z.crystals === 4);
+    const z = P({ crystals: 44, megaUp: 10, slimeTarget: 'FIRE' }), y = M.buyMegaUpN(z, 10, () => 0.9999); t('메가 연속: 💎이 모자라면 가능한 횟수만', y.tries === 2 && z.crystals === 4);
     const u = P({ crystals: 9999 }); u.research.fire = 25; const v = M.buyResearchN(u, 'fire', 10, () => 0.9999); t('연구 연속: 100% 구간은 Lv30에서 멈춤 · 비용 합계', v.success && u.research.fire === 30 && v.tries === 5 && v.spent === 26 + 27 + 28 + 29 + 30);
     const w = M.buyResearchN(u, 'fire', 10, () => 0.9999); const w2 = M.buyResearchN(u, 'fire', 10, () => 0.9999); t('연구 연속: 확률 구간은 10회씩 · 남은 횟수만큼만 돌고 확정', !w.success && w.tries === 10 && w2.success && w2.tries === 5 && u.research.fire === 31); }
   { const p = P({ crystals: 1e6, megaUp: 6 }), r = M.buyFx(p, 'U', 5); t('효과 강화 +5: 비용 10+15+20+25+30', r.ok && r.cost === 100 && p.slimeTr.U === 5);
