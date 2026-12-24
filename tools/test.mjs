@@ -1202,6 +1202,14 @@ for (const c of CHAPTERS) {
     const key = ST.TRAIT_POOL.find(x => x.kind === 'element').key;
     t('v2.107.0 지정: 원소 지정 성공', META.setSlimeTarget(q, key).ok && q.slimeTarget === key);
     const r0 = META.buyMegaUp(q, 0); t('v2.166.1 메가 Lv6 성공: 고른 슬라임 효과 +2%', r0.success && q.megaUp === 6 && r0.trait.key === key && r0.trait.picked && r0.trait.beforePct === 0 && r0.trait.pct === 2 && q.slimeTr[key] === 1);
+    { const L = o => META.loadProfile({ getItem: () => JSON.stringify({ ...META.newProfile(), slimeTrRetro: 1, recipes: [], ...o }) }), tot = p => Object.values(p.slimeTr).reduce((a, b) => a + b, 0);
+      const a = L({ megaUp: 9, slimeTr: { [key]: 1 }, slimeTarget: key }); t('v2.166.2 소급: 메가 Lv9 · 효과 1 → 3개 지급 · 안내 1종', tot(a) === 4 && a.slimeTr[key] === 4 && a.megaTrFixNew.length === 1 && a.megaTrFixNew[0].from === 2 && a.megaTrFixNew[0].to === 8);
+      const b = META.loadProfile({ getItem: () => JSON.stringify(a) }); t('v2.166.2 소급: 다시 불러와도 한 번만 · 안내는 볼 때까지 유지', tot(b) === 4 && b.megaTrFixNew.length === 1);
+      t('v2.166.2 소급: 이미 받았거나 직접 더 올렸으면 없음', [4, 9].every(n => { const c = L({ megaUp: 9, slimeTr: { [key]: n } }); return tot(c) === n && !c.megaTrFixNew; }));
+      t('v2.166.2 소급: Lv5 이하 · 새 플레이어는 없음', [0, 5].every(n => { const c = L({ megaUp: n }); return tot(c) === 0 && !c.megaTrFixNew && c.megaTrFix === 1; }));
+      const d = L({ megaUp: 60, slimeTr: { [key]: META.fxMaxOf(key) }, slimeTarget: key }); t('v2.166.2 소급: 최대 레벨은 넘지 않고 다른 슬라임으로', d.slimeTr[key] === META.fxMaxOf(key) && tot(d) === 55);
+      const e = L({ megaUp: 9, recipes: null }); t('v2.166.2 소급: 레시피 이전 전이면 보류', !e.megaTrFix && tot(e) === 0);
+      const f = L({ megaUp: 9, slimeTrRetro: 0 }); t('v2.166.2 소급: 예전 소급과 겹치지 않음', tot(f) === 4 && !f.megaTrFixNew); }
     { const p = Object.assign(META.newProfile(), { megaUp: 4, crystals: 1000, recipes: ['SONIC'], slimeTarget: key }), sum = () => Object.values(p.slimeTr || {}).reduce((a, b) => a + b, 0);
       t('v2.166.1 메가 Lv5까지는 효과 없음', META.buyMegaUp(p, 0).trait === null && p.megaUp === 5 && sum() === 0);
       t('v2.166.1 메가 실패는 효과 없음', !META.buyMegaUp(p, 0.999).trait && sum() === 0);

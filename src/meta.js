@@ -479,6 +479,7 @@ export function sanitizeTitles(p) {
   sanitizeSlimeTr(p);
   if (!p.slimeTrRetro) { const got = retroSlimeTraits(p); if (got.length) p.slimeTrNew = got; }
   sanitizeSlimeTarget(p);
+  fixMegaTraits(p);
   return p;
 }
 // v2.42.0 💎 메가 강화: 시도 1회 💎20 (v2.165.0~1은 💎18) · 레벨당 메가 공격 · 체력 +5% (상한 없음, 환생해도 유지)
@@ -521,6 +522,19 @@ export function megaTrait(p, rnd = Math.random) {
   const hit = open.find(t => t.key === k), t = hit || open[Math.min(open.length - 1, Math.floor(rnd() * open.length))];
   if (!t) return null;
   return { ...applySlimeTrait(p, t.key), picked: !!hit, why: hit || !k ? '' : pool.some(x => x.key === k) ? 'max' : 'none', want: k };
+}
+// v2.166.2 🎁 v2.165.0~2.166.0에서 메가 강화에 성공했지만 받지 못한 효과를 한 번 소급 지급
+//   모자란 수 = (메가 Lv - 5) - 효과 레벨 합계. 레시피 이전 전(null)이면 다음에 불러올 때 계산
+export function fixMegaTraits(p, rnd = Math.random) {
+  if (p.megaTrFix || !Array.isArray(p.recipes)) return [];
+  p.megaTrFix = 1;
+  const sum = Object.values(p.slimeTr || {}).reduce((a, v) => a + (v | 0), 0), got = new Map();
+  for (let n = megaUpLv(p) - (TRAIT_FROM - 1) - sum; n > 0; n--) {
+    const t = megaTrait(p, rnd); if (!t) break;
+    const g = got.get(t.key); got.set(t.key, { key: t.key, name: t.name, effect: t.effect, from: g ? g.from : t.beforePct, to: t.pct });
+  }
+  const out = [...got.values()]; if (out.length) p.megaTrFixNew = out;
+  return out;
 }
 export function buyMegaUp(p, rnd = Math.random()) {
   if ((p.crystals | 0) < MEGA_UP.cost) return { ok: false, msg: `원소 결정이 부족합니다 (💎${MEGA_UP.cost} 필요)` };

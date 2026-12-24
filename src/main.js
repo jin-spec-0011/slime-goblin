@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.166.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.166.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2128,6 +2128,11 @@ function showHome() {
   if (Array.isArray(PROF.slimeTrNew) && PROF.slimeTrNew.length) {   // v2.73.0 🎰 슬라임 특성 소급 안내 (한 번)
     const got = PROF.slimeTrNew; delete PROF.slimeTrNew; saveProf(true); pushStats(true);
     showModal('🎰 슬라임 특성 강화', `<p>메가 강화 <b>Lv${TRAIT_FROM} 이상</b>에 성공했던 단계만큼 슬라임 고유 특성을 강화했습니다.</p><p class="grantlist"><b>${got.map(g => `${escHtml(g.name)} 고유 능력 +${Math.round(SLIME_TR_STEP * 100)}%`).join('<br>')}</b></p><p style="color:var(--sub)">⬆ 강화 → 연구 탭 효과 강화에서 확인할 수 있습니다.</p>`, { okText: '확인', onOk: showHome });
+    return;
+  }
+  if (Array.isArray(PROF.megaTrFixNew) && PROF.megaTrFixNew.length) {   // v2.166.2 🎁 메가 강화 효과 소급 안내 (한 번)
+    const got = PROF.megaTrFixNew; delete PROF.megaTrFixNew; saveProf(true); pushCloud(true); pushStats(true); sfx('win');
+    showModal('🎁 메가 강화 효과 지급', `<p>메가 강화에 성공했지만 받지 못했던 <b>슬라임 고유 효과</b>를 드립니다.</p>${got.slice(0, 6).map(g => `<div class="mutr"><img src="assets/slime_${escHtml(g.key)}.png" alt="" data-hide-on-error><div><b>${escHtml(g.name)}</b><span>${escHtml(g.effect || '고유 능력')} <b>+${g.from | 0}% → +${g.to | 0}%</b></span></div></div>`).join('')}${got.length > 6 ? `<p>외 ${got.length - 6}종</p>` : ''}<p style="color:var(--sub)">강화 → 연구 → 슬라임 육성에서 확인할 수 있습니다.</p>`, { okText: '받기', onOk: showHome });
     return;
   }
   if (PROF.t50Retro > 0 && !PROF.t50RetroSeen) {   // v2.70.1 소급 지급 안내 (한 번)
