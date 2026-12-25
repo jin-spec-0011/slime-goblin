@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.175.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.176.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1216,7 +1216,7 @@ function resTabHtml() {
   const grBody = () => {
     const g = gradeInfo(gradeStep(PROF, gs)), nx = g.cost ? gradeInfo(g.n + 1) : null, have = growPieces(PROF), nm = escHtml(fxName(gs)), can = nx && have >= g.cost;
     const td = growToday(PROF, envDay()), way = `<div class="mast"><div class="mdots">오늘 챕터에서 받은 ⭐ ${Array.from({ length: GROW.perDay }, (_, i) => `<i class="${i < td ? 'on' : ''}">${i < td ? '✓' : ''}</i>`).join('')}<small>${td >= GROW.perDay ? '오늘은 다 받았습니다 · 08:00에 초기화' : `챕터 승리 시 ${Math.round(growRate(1) * 100)}~${Math.round(growRate(10) * 100)}% · 📦 박스에서도 나옵니다`}</small></div></div>`;
-    return `<div class="shead"><img src="assets/slime_${escHtml(gs)}.png" alt="" data-hide-on-error><p><b class="sn">${escHtml(traitName(gs))}</b> ${gradeBadge(g.n)} ${gradeStars(g.n)}<br>공격 · 체력 +${g.pct}%${nx ? ` → <b>+${nx.pct}%</b><br>성공률 <b>${Math.round(GRADE.rate * 100)}%</b> · 실패하면 조각만 소모` : ' <b>(최대 등급)</b>'}</p></div>
+    return `<div class="shead"><img src="assets/slime_${escHtml(gs)}.png" alt="" data-hide-on-error><p><b class="sn">${escHtml(traitName(gs))}</b> ${gradeBadge(g.n)} ${gradeStars(g.n)}<br>공격 · 체력 +${g.pct}%${nx ? ` → <b>+${nx.pct}%</b><br>성공률 <b>${Math.round(g.rate * 100)}%</b>${g.rate < 1 ? ' · 실패하면 조각만 소모' : ''}` : ' <b>(최대 등급)</b>'}</p></div>
       ${nx ? `<div class="sureg"><span>⭐ 육성 조각 <b>${have}/${g.cost}</b></span><u><i style="width:${Math.min(100, have / g.cost * 100)}%"></i></u></div><div class="r2">${btn2(`data-gr="${escHtml(gs)}"`, can, nx.i > g.i ? `${nx.name}로 승급` : `★${nx.star}로 올리기`, can ? `⭐ 육성 조각 ${g.cost}` : `육성 조각 ${g.cost - have}개 더 필요`, true)}</div>` : ''}${way}`;
   };
   const grow = `<div class="rcard"><h4><span>🎖 슬라임 육성</span><small>⭐ 육성 조각 <b>${growPieces(PROF)}</b>개 보유</small></h4>
@@ -1245,7 +1245,8 @@ function showResHelp(back) {
       <li>Lv${MEGA_UP.rates.length}부터 실패할 때마다 성공률이 조금씩 오르고, <b>확정 게이지</b>가 가득 차는 도전은 반드시 성공합니다. (Lv${MEGA_UP.pityHiFrom - 1}까지 ${MEGA_UP.sure}번째, 그 뒤는 ${MEGA_UP.sureHi}번째)</li></ul>
     <h4 class="ressec">🎖 비밀 슬라임 등급</h4><ul class="resdesc"><li>레시피를 가진 비밀 슬라임은 <b>A★1</b>에서 시작합니다. ★5 다음은 다음 등급의 ★1입니다. (${GRADES.map(g => g.name).join(' → ')})</li>
       <li>한 단계마다 <b>공격 · 체력 +${Math.round(GRADE.step * 100)}%</b>, UR★5는 +${gradeInfo(GRADE.max).pct}%입니다. 그 슬라임과 그 슬라임의 메가에 적용됩니다.</li>
-      <li>성공률은 <b>${Math.round(GRADE.rate * 100)}%</b>입니다. 실패하면 육성 조각만 소모되고 <b>등급과 별은 내려가지 않습니다.</b></li>
+      <li>성공률: ${GRADES.map(g => `${g.name} <b>${Math.round(g.rate * 100)}%</b>`).join(' · ')} (도전할 때의 등급 기준)</li>
+      <li>실패하면 육성 조각만 소모되고 <b>등급과 별은 내려가지 않습니다.</b></li>
       <li>1회 도전에 드는 ⭐ 육성 조각: ${GRADES.map(g => `${g.name} ${g.cost}개`).join(' · ')}</li>
       <li>⭐ 육성 조각은 레시피를 가진 <b>어떤 비밀 슬라임에든</b> 쓸 수 있습니다. 챕터 승리 시 ${Math.round(growRate(1) * 100)}~${Math.round(growRate(10) * 100)}% 확률(하루 최대 ${GROW.perDay}개)과 📦 박스에서 얻습니다.</li>
       <li>완성한 레시피는 등급을 올려도 사라지지 않습니다.</li></ul>
@@ -1957,6 +1958,7 @@ function mailItems(m) {
   if (+m.crystals > 0) out.push(`💎 ${+m.crystals}`);
   if (+m.stones > 0) out.push(`🔮 ${+m.stones}`);
   if (+m.boxes > 0) out.push(`${CHEST_IMG} 박스 ${+m.boxes}`);
+  if (+m.grow > 0) out.push(`⭐ 육성 조각 ${+m.grow}`);   // v2.176.0
   if (m.raid) out.push('⚔ 오늘 레이드 도전 3회 다시 채움');
   if (m.quest) out.push('🎯 오늘의 퀘스트 클리어 처리');
   if (m.recipes && typeof m.recipes === 'object') for (const j of JOKES) if (m.recipes[j.key]) out.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피`);
@@ -1968,6 +1970,7 @@ function applyMail(g) {
   PROF.gold += gold; PROF.crystals = (PROF.crystals || 0) + crys; PROF.stones = (PROF.stones || 0) + stones;
   const boxes = Math.max(0, Math.min(9999, Math.floor(+g.boxes || 0)));
   if (boxes) questState(PROF, envDay()).boxes += boxes;
+  const grow = Math.max(0, Math.min(1000, Math.floor(+g.grow || 0))); if (grow) addGrow(PROF, grow);
   if (g.raid) { const st = raidState(); st.ts = []; st.n = 0; }
   const qGot = [];
   if (g.quest) { const r = questForceClear(PROF, envDay()); qGot.push(r.already ? '🎯 오늘의 퀘스트는 이미 완료 상태입니다' : r.box ? `🎯 오늘의 퀘스트 클리어 · ⭐ 이번 주 ${r.q.stamps}/${QUEST.stamps} · ${CHEST_IMG} 박스 1개` : `🎯 오늘의 퀘스트 클리어 (이번 주 별 ${QUEST.stamps}/${QUEST.stamps} 상한이라 박스는 없음)`); }
@@ -1976,7 +1979,7 @@ function applyMail(g) {
     const have = ensureRecipes();
     for (const j of JOKES) if (g.recipes[j.key]) { if (!have.includes(j.key)) { PROF.recipes.push(j.key); if (PROF.rpieces) delete PROF.rpieces[j.key]; tGot.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피 (${escHtml(needText(j.need))})`); } else tGot.push(`🧪 ${escHtml(j.label)} 레시피 (이미 알고 있음)`); }
   }
-  return [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...qGot, ...tGot].filter(Boolean);
+  return [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, grow && `⭐ 육성 조각 ${grow} (연구 → 육성에서 사용)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...qGot, ...tGot].filter(Boolean);
 }
 const mailDate = at => { const d = new Date(+at || 0); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function claimMails(ids) {

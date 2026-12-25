@@ -1524,15 +1524,19 @@ for (const c of CHAPTERS) {
   const v = ON.validGrant({ boxes: 3 });
   t('지원 박스: 박스만 보내도 됨', v.ok && v.grant.boxes === 3);
   t('지원 박스: 50개 제한 해제 · 범위 밖 거부 (10,000개 · 음수)', ON.validGrant({ boxes: 51 }).ok && !ON.validGrant({ boxes: 10000 }).ok && !ON.validGrant({ boxes: -1 }).ok);
+  { const M = META, p = M.newProfile(), gv = ON.validGrant({ grow: 7 }); t('v2.176.0 육성 조각 지원: 단독 지급 가능 · 1,000개까지', gv.ok && gv.grant.grow === 7 && ON.validGrant({ grow: 1000 }).ok && !ON.validGrant({ grow: 1001 }).ok && !ON.validGrant({ grow: -1 }).ok && ON.validGrant({ gold: 1 }).grant.grow === 0);
+    M.addMail(p, { grow: 7, at: 1700000000000 }); t('v2.176.0 육성 조각 지원: 우편에 보관 · 저장 후 유지', p.mail[0].grow === 7 && M.loadProfile({ getItem: () => JSON.stringify(p) }).mail[0].grow === 7 && M.sanitizeMail([{ id: 'a', at: 1, grow: 1e9 }])[0].grow === 1000); }
   t('지원 박스: 없으면 0', ON.validGrant({ gold: 10 }).grant.boxes === 0);
   let sent = null; const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); const b = !o.method || o.method === 'GET' ? { gold: 5, crystals: 0, stones: 0, boxes: 49, raid: false, at: 1 } : {}; return { ok: true, status: 200, json: async () => b }; };
+  globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); const b = !o.method || o.method === 'GET' ? { gold: 5, crystals: 0, stones: 0, boxes: 49, grow: 4, raid: false, at: 1 } : {}; return { ok: true, status: 200, json: async () => b }; };
   const r = await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { boxes: 3 });
   t('지원 박스: 받기 전 재지급은 합산 (49 + 3 = 52)', r.ok && sent.boxes === 52 && sent.gold === 5);
+  t('v2.176.0 육성 조각 지원: 다른 지급을 보내도 받기 전 조각 유지', sent.grow === 4);
+  await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { grow: 6 }); t('v2.176.0 육성 조각 지원: 받기 전 재지급은 합산 (4 + 6 = 10)', sent.grow === 10 && sent.boxes === 49);
   sent = null;
   globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); return { ok: true, status: 200, json: async () => null }; };
   await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { gold: 100 });
-  t('지원 박스: 0개면 boxes 항목을 쓰지 않음', sent && !('boxes' in sent) && sent.gold === 100);
+  t('지원 박스: 0개면 boxes 항목을 쓰지 않음', sent && !('boxes' in sent) && !('grow' in sent) && sent.gold === 100);
   globalThis.fetch = realFetch;
 }
 // v2.60.0 CSP (콘텐츠 보안 정책, 메타 태그)
@@ -2461,8 +2465,9 @@ META.setGenHold(true);
     const a = L({ slimeTarget: 'SUSHI' }), b = L({ slimeTarget: 'SONIC' }), c = L({ slimeTarget: 'U', pieceTo: 'SUSHI' }), d = L({ slimeTarget: 'U' }), e = L({ slimeTarget: 'SUSHI', gradeTarget: '' });
     t('v2.167.0 예전 저장 이어받기: 육성 대상', a.gradeTarget === 'SUSHI' && a.slimeTarget === 'SUSHI' && b.gradeTarget === 'SONIC' && b.slimeTarget === '' && c.gradeTarget === 'SUSHI' && c.slimeTarget === 'U' && d.gradeTarget === '' && e.gradeTarget === ''); }
   { const p = P({ growPc: 5, grade: { SUSHI: 14 } }), f = M.buyGrade(p, 'SUSHI', 0.5), a = [f.ok, f.success, f.up, p.grade.SUSHI, p.growPc].join(), s = M.buyGrade(p, 'SUSHI', 0.499);
-    t('v2.175.0 등급: 성공률 50% · 실패하면 조각만 소모하고 등급 유지', M.GRADE.rate === 0.5 && a === 'true,false,false,14,3' && s.success && s.up && p.grade.SUSHI === 15 && p.growPc === 1);
-    const z = P({ growPc: 3 }); M.buyGrade(z, 'SUSHI', 0.9); t('v2.175.0 등급: 처음 도전에 실패해도 A★1 유지', M.gradeStep(z, 'SUSHI') === 0 && z.growPc === 2); }
+    t('등급: 실패하면 조각만 소모하고 등급 유지', a === 'true,false,false,14,3' && s.success && s.up && p.grade.SUSHI === 15 && p.growPc === 1);
+    const at = (n, r) => M.buyGrade(P({ growPc: 9, grade: { SUSHI: n } }), 'SUSHI', r).success;
+    t('v2.176.0 등급별 성공률: A 100 · S 70 · SR 50 · SSR 30 · UR 20 (도전할 때의 등급)', M.GRADES.map(g => g.rate).join() === '1,0.7,0.5,0.3,0.2' && [[0, 1], [4, 1], [5, .7], [9, .7], [10, .5], [15, .3], [19, .3], [20, .2], [23, .2]].every(([n, r]) => at(n, r - 1e-6) && (r === 1 || !at(n, r))) && M.gradeInfo(24).rate === 0); }
   { const p = P({ growPc: 1, grade: { SUSHI: 10 } }); t('등급: 조각이 모자라면 그대로', !M.buyGrade(p, 'SUSHI').ok && p.grade.SUSHI === 10 && p.growPc === 1); }
   { const p = P({ grade: { SUSHI: 24 } }), a = ENG.codexSlime('joke', 'SUSHI', M.modsOf(P()), 5), b = ENG.codexSlime('joke', 'SUSHI', M.modsOf(p), 5), c = ENG.codexSlime('joke', 'LION', M.modsOf(P()), 5), d = ENG.codexSlime('joke', 'LION', M.modsOf(p), 5);
     t('등급: UR★5 공격 · 체력 ×1.5, 다른 슬라임은 그대로', Math.abs(b.atk / a.atk - 1.5) < 1e-9 && Math.abs(b.maxhp / a.maxhp - 1.5) < 0.01 && c.atk === d.atk && c.maxhp === d.maxhp);
