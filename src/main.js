@@ -5,7 +5,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs, clearArtCache } from './sprites.js';
 import {
-  GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
+  gradeString, GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   GEN_MAX, GEN_MISSION, genGoals, genReady, genSlots, awaken, setAwakenConfig, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.177.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.178.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1887,7 +1887,7 @@ function statsExtra() {
   return { ...PROF, ...(adm ? { gold: 0, crystals: 0 } : {}), megaUp: megaUpLv(PROF), pitLv: pitLv(PROF), rpiece: piecesTotal(PROF), chCleared: chaptersCleared(), chOpen: Math.min(CHAPTERS.length, unlocked()), recipes: ensureRecipes(),
     upSum: Object.values(PROF.upgrades || {}).reduce((a, v) => a + (v | 0), 0), burn: burnLevel(PROF),
     deckStr: (PROF.deck || []).join(','), useStr: useString(PROF), useRuns: PROF.useRuns | 0,
-    trStr: Object.entries(PROF.slimeTr || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${k}:${n}`).join(','), trTot: Object.values(PROF.slimeTr || {}).reduce((a, v) => a + (v | 0), 0), trTarget: PROF.slimeTarget || '' };   // v2.98.0 덱 · 슬라임 사용 현황
+    trStr: Object.entries(PROF.slimeTr || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${k}:${n}`).join(','), trTot: Object.values(PROF.slimeTr || {}).reduce((a, v) => a + (v | 0), 0), trTarget: PROF.slimeTarget || '', gradeStr: gradeString(PROF) };   // v2.98.0 덱 · 슬라임 사용 현황
 }
 async function pushStats(force = false) {
   if (!ACC) return;
@@ -1959,6 +1959,7 @@ function mailItems(m) {
   if (+m.stones > 0) out.push(`🔮 ${+m.stones}`);
   if (+m.boxes > 0) out.push(`${CHEST_IMG} 박스 ${+m.boxes}`);
   if (+m.grow > 0) out.push(`⭐ 육성 조각 ${+m.grow}`);   // v2.176.0
+  if (+m.rpiece > 0) out.push(`📜 레시피 조각 ${+m.rpiece}`);   // v2.178.0
   if (m.raid) out.push('⚔ 오늘 레이드 도전 3회 다시 채움');
   if (m.quest) out.push('🎯 오늘의 퀘스트 클리어 처리');
   if (m.recipes && typeof m.recipes === 'object') for (const j of JOKES) if (m.recipes[j.key]) out.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피`);
@@ -1979,6 +1980,7 @@ function applyMail(g) {
     const have = ensureRecipes();
     for (const j of JOKES) if (g.recipes[j.key]) { if (!have.includes(j.key)) { PROF.recipes.push(j.key); if (PROF.rpieces) delete PROF.rpieces[j.key]; tGot.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피 (${escHtml(needText(j.need))})`); } else tGot.push(`🧪 ${escHtml(j.label)} 레시피 (이미 알고 있음)`); }
   }
+  const rp = Math.max(0, Math.min(400, Math.floor(+g.rpiece || 0))); if (rp) tGot.push(...giveRecipePieces(rp).lines);
   return [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, grow && `⭐ 육성 조각 ${grow} (연구 → 육성에서 사용)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...qGot, ...tGot].filter(Boolean);
 }
 const mailDate = at => { const d = new Date(+at || 0); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -2139,19 +2141,21 @@ function questTick(kind) {   // 진행 +1 → 화면에 보여 줄 안내 문장
   if (r.capped) return `${prog}<br>🎉 오늘의 퀘스트 완료! 이번 주 박스 ${QUEST.stamps}개를 모두 받았어요 (월요일 08:00에 초기화)`;
   return prog;
 }
+// 레시피 조각 n개를 하나씩 적용 (절반은 가장 많이 모은 레시피, 나머지는 무작위) · 모든 레시피를 보유했으면 육성 조각으로 (박스 · 운영자 선물 공용)
+function giveRecipePieces(n) {
+  const lines = [], done = []; let got = 0;
+  for (let i = 0; i < n; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(x => x.key === rd.key); done.push(`${j.label} ${j.name}`); } }
+  if (got) lines.push(`📜 레시피 조각 +${got}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}`);
+  if (got < n) { addGrow(PROF, n - got); lines.push(`📜 모든 레시피를 보유해 ⭐ 육성 조각 +${n - got}로 바뀌었습니다`); }
+  return { lines, got };
+}
 function applyBoxReward(b) {   // 상자 보상 적용 → 안내 줄 목록
   const lines = [];
   if (b.gold) { PROF.gold += b.gold; PROF.totalGold = (PROF.totalGold || 0) + b.gold; lines.push(`💰 ${b.gold.toLocaleString()}`); }
   if (b.crystals) { PROF.crystals = (PROF.crystals || 0) + b.crystals; lines.push(`💎 다이아 ${b.crystals}`); }
   if (b.frag) { const ch = addFrags(PROF, b.frag); lines.push(`🧩 탑 조각 +${b.frag}${ch ? ` → <b>환생 기회 +${ch}</b>` : ` (${PROF.frag | 0}/10)`}`); }
   if (b.grow) lines.push(`⭐ 육성 조각 +${b.grow} (보유 ${addGrow(PROF, b.grow)})`);
-  if (b.rpiece) {
-    const done = []; let got = 0;
-    for (let i = 0; i < b.rpiece; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(x => x.key === rd.key); done.push(`${j.label} ${j.name}`); } }
-    lines.got = got; const left = b.rpiece - got;
-    if (got) lines.push(`📜 레시피 조각 +${got}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}`);
-    if (left) { addGrow(PROF, left); lines.push(`📜 모든 레시피를 보유해 ⭐ 육성 조각 +${left}로 바뀌었습니다`); }
-  }
+  if (b.rpiece) { const r = giveRecipePieces(b.rpiece); lines.got = r.got; lines.push(...r.lines); }
   return lines;
 }
 // v2.62.0 박스 열기 통일: 하나 열기 · 모두 열기 모두 같은 카드 연출, 맨 아래 안내는 아이템별 합계(골드 · 다이아 · 탑 조각 · 레시피 조각)

@@ -9,7 +9,7 @@ import { JOKES, RECIPES, FUSIONS, ELEMENTS, CFG } from './data.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
 import { TS_FIRST, TS_BUFF, tsNo, tsStart, tsEnd, tsFive, tsDeck, validTsConf } from './tseason.js';
-import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, GEN_MISSION, genSlots, validAwaken, FIXED_TITLES, titleName, parseUse } from './meta.js';
+import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, GEN_MISSION, genSlots, validAwaken, FIXED_TITLES, titleName, parseUse, GRADES, gradeInfo, parseGrades } from './meta.js';
 import { fetchTitles, fetchNames, parseTitleCode, fetchSaveAdmin } from './online.js';
 
 const $ = id => document.getElementById(id);
@@ -26,9 +26,10 @@ const fromLocalInput = v => (v ? new Date(v).getTime() : 0);
 const mins = sec => (sec >= 3600 ? `${(sec / 3600).toFixed(1)}시간` : `${Math.round(sec / 60)}분`);
 // 두 번 눌러 확정 (3초 안에)
 function confirmTwice(b, label) {
+  clearTimeout(b.confirmTimer);   // v2.178.0 앞선 시도의 타이머가 새 확인 상태를 지우지 않게
   if (b.dataset.confirm === '1') { b.dataset.confirm = ''; return true; }
   b.dataset.confirm = '1'; const t0 = b.dataset.label || b.textContent; b.dataset.label = t0; b.textContent = label;
-  setTimeout(() => { if (b.isConnected && b.dataset.confirm === '1') { b.dataset.confirm = ''; b.textContent = t0; } }, 3000);
+  b.confirmTimer = setTimeout(() => { if (b.isConnected && b.dataset.confirm === '1') { b.dataset.confirm = ''; b.textContent = t0; } }, 3000);
   return false;
 }
 const restore = b => { if (b.dataset.label) b.textContent = b.dataset.label; b.dataset.confirm = ''; b.disabled = false; };
@@ -168,16 +169,34 @@ function questText(s, has) {
   const mark = (v, n) => `<b${v >= n ? ' style="color:var(--ok)"' : ''}>${v}/${n}</b>`;
   return `🎯 오늘 퀘스트 ${s.qDone ? '<span class="pill on">✅ 완료</span>' : '<span class="pill exp">진행 중</span>'} 🗺 ${mark(s.qChap | 0, 5)} · ★ <b>${s.qStamps | 0}/5</b> · 📦 <b>${s.qBoxes | 0}</b>`;
 }
+// v2.178.0 🎖 육성 현황: 보유 육성 조각 · 등급별 슬라임 수 (한 번이라도 올린 비밀 슬라임만)
+const gradePill = (i, txt) => `<i class="gpill" style="background:${GRADES[i].color}">${txt}</i>`;
+const jokeName = k => JOKES.find(j => j.key === k)?.name || k;
+const gradeTxt = n => { const g = gradeInfo(n); return `${g.name}★${g.star}`; };
+function gradeText(s) {
+  if (s.growPc === undefined) return '🎖 육성 <b>-</b> <small>(새 버전 미접속)</small>';
+  const L = parseGrades(s.gradeStr), cnt = GRADES.map((_, i) => L.filter(x => gradeInfo(x.n).i === i).length);
+  return `⭐ 육성 조각 <b>${num(s.growPc)}개</b> · 🎖 ${L.length ? `${cnt.map((n, i) => (n ? gradePill(i, `${GRADES[i].name} ${n}`) : '')).reverse().join('')} <small>최고 ${esc(jokeName(L[0].key))} ${gradeTxt(L[0].n)}</small>` : '<small>올린 슬라임 없음</small>'}`;
+}
+function renderGrow() {
+  const P = players.filter(p => p.stats?.growPc !== undefined).map(p => ({ p, pc: +p.stats.growPc || 0, L: parseGrades(p.stats.gradeStr) })), el = $('pGrow'); if (!el) return;
+  const all = P.flatMap(x => x.L), sum = P.reduce((a, x) => a + x.pc, 0), use = {}; for (const x of all) { const u = use[x.key] ||= { n: 0, top: 0 }; u.n++; u.top = Math.max(u.top, x.n); }
+  const top = Object.entries(use).sort((a, b) => b[1].n - a[1].n || b[1].top - a[1].top).slice(0, 5);
+  el.innerHTML = !P.length ? '<p class="empty">아직 집계된 플레이어가 없습니다. v2.178.0 이상으로 접속하면 표시됩니다.</p>' : `<p class="hint">집계 ${P.length} / ${players.length}명 (v2.178.0 이상으로 접속한 플레이어) · ⭐ 보유 합계 <b>${num(sum)}개</b> · 1인 평균 <b>${(sum / P.length).toFixed(1)}개</b></p>
+    <div class="ggrid">${GRADES.map((g, i) => `<div>${gradePill(i, g.name)}<b>${all.filter(x => gradeInfo(x.n).i === i).length}마리</b><small>최고 등급 ${P.filter(x => x.L.length && gradeInfo(x.L[0].n).i === i).length}명</small></div>`).join('')}</div>
+    <p class="hint">한 번이라도 올린 비밀 슬라임만 셉니다. 아직 올리지 않은 플레이어 ${P.filter(x => !x.L.length).length}명</p>
+    ${top.length ? `<p class="hint">많이 키우는 슬라임: ${top.map(([k, u]) => `<b>${esc(jokeName(k))}</b> ${u.n}명 (최고 ${gradeTxt(u.top)})`).join(' · ')}</p>` : ''}`;
+}
 // v2.40.0 진행 현황 줄 (v2.40.0 이전 버전 플레이어는 '-')
 function progressRows(p) {
   const s = p.stats || {}, has = s.recipes !== undefined || s.chCleared !== undefined, d = v => (has ? num(v || 0) : '-');
   const a = act7[p.uid], g = p.grant;
-  const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.boxes && `📦${g.boxes}`, g.grow && `⭐${g.grow}`, g.recipes && `🧪${Object.keys(g.recipes).length}`, g.quest && '🎯미션', g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
+  const gtxt = g ? `🎁 미수령: ${[g.gold && `💰${num(g.gold)}`, g.crystals && `💎${g.crystals}`, g.stones && `🔮${g.stones}`, g.boxes && `📦${g.boxes}`, g.grow && `⭐${g.grow}`, g.rpiece && `📜조각${g.rpiece}`, g.recipes && `🧪${Object.keys(g.recipes).length}`, g.quest && '🎯미션', g.raid && '⚔횟수'].filter(Boolean).join(' ') || '있음'} (${since(g.at || Date.now())})` : '🎁 미수령 없음';
   return `<span>🗺 챕터 <b>${d(s.chCleared)}/10</b>${s.chOpen ? ` <small>(열림 ${s.chOpen})</small>` : ''}</span><span>📜 레시피 <b>${d(s.recipes)}/${JOKES.length}</b> <small>조각 ${d(s.rpiece)}개</small></span>
     <span>👑 칭호 <b>${d(s.emerald)}</b>단계 · 🌀 메가 <b>Lv${d(s.megaUp)}</b> · 🔁 환생 <b>${d(s.prestiges)}</b></span><span>🧩 기회 <b>${d(s.preChance)}</b> <small>조각 ${d(s.frag)}/10</small></span>
     <span>📅 접속 <b>${d(s.att)}일</b></span><span>⬆ 강화 <b>${d(s.upSum)}</b> · 🔥 <b>${d(s.burn)}</b></span>
     <span>⏱ 7일 <b>${a ? mins(a.sec) : '-'}</b> · ⚔ <b>${a ? a.raid : 0}회</b></span><span>☁ 저장 <b>${s.cloudAt ? fmtTime(s.cloudAt) : '-'}</b></span>
-    <span class="full">${questText(s, has)}</span><span class="full">${gtxt}</span>`;
+    <span class="full">${gradeText(s)}</span><span class="full">${questText(s, has)}</span><span class="full">${gtxt}</span>`;
 }
 // v2.104.2 오늘의 미션 상태: done(클리어) · going(진행 중) · none(미진행 / 새 버전 미접속)
 function questState3(p) {
@@ -187,10 +206,10 @@ function questState3(p) {
 const questBadge = p => { const k = questState3(p); return k === 'done' ? '<span class="pill on" title="오늘의 미션 클리어">🎯 ✅ 클리어</span>' : k === 'going' ? '<span class="pill exp" title="오늘의 미션 진행 중">🎯 진행 중</span>' : '<span class="pill" style="background:var(--card2,#2a3347);color:var(--sub)" title="오늘의 미션 미진행">🎯 미진행</span>'; };
 function renderPlayers() {
   const q = $('pSearch').value.trim().toLowerCase(), key = $('pSort').value, flagOnly = $('pFlagOnly').checked, qf = $('pQFilter')?.value || '';
-  const val = p => (key === 'online' ? (presence[p.uid] || p.stats?.at || 0) : key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : key === 'play7' ? act7[p.uid]?.sec : p.stats?.[key]) || 0;
+  const val = p => (key === 'online' ? (presence[p.uid] || p.stats?.at || 0) : key === 'joined' ? p.joined : key === 'at' ? p.stats?.at : key === 'play7' ? act7[p.uid]?.sec : key === 'grade' ? parseGrades(p.stats?.gradeStr).reduce((a, x, i) => a + (i ? 0 : x.n * 1e4) + x.n, 0) : p.stats?.[key]) || 0;
   const list = players.filter(p => (!q || p.nick.toLowerCase().includes(q) || (p.dname || '').toLowerCase().includes(q)) && (!flagOnly || p.flags.length) && (!qf || questState3(p) === qf)).sort((a, b) => val(b) - val(a));
   $('pCount').textContent = `· ${list.length} / ${players.length}명`;
-  queueMicrotask(updatePresence);
+  queueMicrotask(updatePresence); renderGrow();
   { const td = envDay(), done = players.filter(p => p.stats?.qDay === td && p.stats?.qDone).length, going = players.filter(p => p.stats?.qDay === td && !p.stats?.qDone && (p.stats.qChap | 0) > 0).length; $('pQuest').textContent = ` · 🎯 오늘 완료 ${done}명 · 진행 중 ${going}명`; }
   $('pList').innerHTML = list.length ? list.map(p => {
     const s = p.stats;
@@ -203,7 +222,8 @@ function renderPlayers() {
       <div class="row"><button class="sm" data-act="grant" type="button">🎁 지원</button><button class="sm" data-act="save" type="button">☁ 저장 확인</button><button class="sm warn" data-act="del" type="button">🗑 삭제</button></div>
       <div class="savebox hidden" data-save></div>
       <div class="gpanel hidden">
-        <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>📦 박스<input data-f="boxes" type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="0"></label><label>⭐ 육성 조각<input data-f="grow" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="0"></label></div>
+        <div class="g3"><label>💰 골드<input data-f="gold" type="number" min="0" step="1000" inputmode="numeric" placeholder="0"></label><label>💎 다이아<input data-f="crystals" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>🔮 돌<input data-f="stones" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>📦 박스<input data-f="boxes" type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="0"></label><label>⭐ 육성 조각<input data-f="grow" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="0"></label><label>📜 레시피 조각<input data-f="rpiece" type="number" min="0" max="400" step="1" inputmode="numeric" placeholder="0"></label></div>
+        <p class="hint" style="margin:0">📜 레시피 조각은 아직 없는 레시피에 무작위로 들어갑니다. 같은 레시피 4개면 완성되고, 79종을 모두 가진 플레이어에게는 ⭐ 육성 조각으로 바뀝니다.</p>
         <div class="g3 gt"><label>🧪 비밀 슬라임 레시피 <small>선택한 슬라임의 조합식을 바로 알려 줍니다</small><select data-f="recipe"><option value="">지급 안 함</option>${JOKES.map(j => `<option value="${j.key}">${esc(j.label)} · ${esc(j.name)}</option>`).join('')}</select></label></div>
         <label class="chk"><input data-f="raid" type="checkbox"> ⚔ 오늘 레이드 도전 3회 다시 채우기</label>
         <label class="chk"><input data-f="quest" type="checkbox"> 🎯 오늘의 미션 클리어 처리 <small>(별 1개 · 박스 1개, 받는 날 기준 · 이미 완료면 무시)</small></label>
@@ -262,7 +282,7 @@ async function showSave(b, card) {
   const up = p.upgrades && typeof p.upgrades === 'object' ? Object.values(p.upgrades).reduce((s, v) => s + (+v || 0), 0) : 0;
   box.innerHTML = `<div class="savesum"><b>☁ 저장 있음</b> · ${ts} (${since(r.at)}) · ${num(r.size)}자${r.legacy ? ' · 예전 위치' : ''}
     <div class="g3" style="margin-top:6px"><span>💰 <b>${num(p.gold || 0)}</b></span><span>💎 <b>${num(p.crystals || 0)}</b></span><span>🔮 <b>${num(p.stones || 0)}</b></span>
-    <span>🗼 탑 <b>${num(p.towerBest || 0)}F</b></span><span>🗺 챕터 <b>${cleared}/10</b> <small>(열림 ${esc(String(d.unlocked || 1))})</small></span><span>📜 레시피 <b>${rec}</b></span><span>⭐ 육성 조각 <b>${num(p.growPc || 0)}</b></span>
+    <span>🗼 탑 <b>${num(p.towerBest || 0)}F</b></span><span>🗺 챕터 <b>${cleared}/10</b> <small>(열림 ${esc(String(d.unlocked || 1))})</small></span><span>📜 레시피 <b>${rec}</b></span><span>📜 레시피 조각 <b>${num(Object.values(p.rpieces || {}).reduce((a, v) => a + (+v || 0), 0))}</b></span><span>⭐ 육성 조각 <b>${num(p.growPc || 0)}</b></span>
     <span>⬆ 강화 <b>${up}</b></span><span>🔁 환생 <b>${num(p.prestiges || 0)}</b></span><span>📅 접속 <b>${Array.isArray(p.att?.days) ? p.att.days.length : (typeof p.att === 'number' ? p.att : '-')}일</b></span></div>
     <p class="hint" style="margin:6px 0">복구: 플레이어가 같은 계정으로 로그인 → "☁ 계정 진행 불러오기"에서 <b>☁ 계정 불러오기</b> 선택. 이 화면은 읽기 전용이며 아무것도 바꾸지 않습니다.</p>
     <button class="sm" data-act="savecopy" type="button">📋 백업 JSON 복사</button></div>`;
@@ -276,7 +296,7 @@ $('pList').addEventListener('click', async e => {
   if (b.dataset.act === 'save') { showSave(b, card); return; }
   if (b.dataset.act === 'savecopy') { const raw = savesRaw[card.dataset.uid]; if (!raw) return; try { await navigator.clipboard.writeText(raw); b.textContent = '✅ 복사됨'; } catch { b.textContent = '복사 실패 (브라우저 권한)'; } return; }
   const f = k => card.querySelector(`[data-f="${k}"]`);
-  const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, boxes: +f('boxes').value || 0, grow: +f('grow').value || 0, raid: f('raid').checked, quest: f('quest').checked, memo: f('memo').value };
+  const g = { gold: +f('gold').value || 0, crystals: +f('crystals').value || 0, stones: +f('stones').value || 0, boxes: +f('boxes').value || 0, grow: +f('grow').value || 0, rpiece: +f('rpiece').value || 0, raid: f('raid').checked, quest: f('quest').checked, memo: f('memo').value };
   const rk = f('recipe').value; if (rk) g.recipes = { [rk]: true };   // v2.97.0 🧪 비밀 슬라임
   const nick = players.find(p => p.uid === card.dataset.uid)?.nick || '';
   if (!confirmTwice(b, `${nick}에게 보낼까요?`)) return;

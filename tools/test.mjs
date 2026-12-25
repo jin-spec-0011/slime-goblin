@@ -1526,17 +1526,22 @@ for (const c of CHAPTERS) {
   t('지원 박스: 50개 제한 해제 · 범위 밖 거부 (10,000개 · 음수)', ON.validGrant({ boxes: 51 }).ok && !ON.validGrant({ boxes: 10000 }).ok && !ON.validGrant({ boxes: -1 }).ok);
   { const M = META, p = M.newProfile(), gv = ON.validGrant({ grow: 7 }); t('v2.176.0 육성 조각 지원: 단독 지급 가능 · 1,000개까지', gv.ok && gv.grant.grow === 7 && ON.validGrant({ grow: 1000 }).ok && !ON.validGrant({ grow: 1001 }).ok && !ON.validGrant({ grow: -1 }).ok && ON.validGrant({ gold: 1 }).grant.grow === 0);
     M.addMail(p, { grow: 7, at: 1700000000000 }); t('v2.176.0 육성 조각 지원: 우편에 보관 · 저장 후 유지', p.mail[0].grow === 7 && M.loadProfile({ getItem: () => JSON.stringify(p) }).mail[0].grow === 7 && M.sanitizeMail([{ id: 'a', at: 1, grow: 1e9 }])[0].grow === 1000); }
+  { const M = META, p = M.newProfile(); t('v2.178.0 레시피 조각 지원: 단독 지급 · 400개까지', ON.validGrant({ rpiece: 4 }).grant.rpiece === 4 && ON.validGrant({ rpiece: 400 }).ok && !ON.validGrant({ rpiece: 401 }).ok && !ON.validGrant({ rpiece: -1 }).ok);
+    M.addMail(p, { rpiece: 9, at: 1700000000000 }); t('v2.178.0 레시피 조각 지원: 우편에 보관 · 저장 후 유지', M.loadProfile({ getItem: () => JSON.stringify(p) }).mail[0].rpiece === 9);
+    const g = { recipes: ['SUSHI', 'LION'], grade: { SUSHI: 3, LION: 21, SONIC: 9 }, growPc: 17 }, s = M.gradeString(g), st = ON.statsOf({ ...g, gradeStr: s });
+    t('v2.178.0 육성 현황: 높은 순 · 보유한 레시피만 · 통계에 포함', s === 'LION:21,SUSHI:3' && st.growPc === 17 && M.parseGrades(st.gradeStr).map(x => x.key + x.n).join() === 'LION21,SUSHI3' && !M.parseGrades('X:3,SUSHI:0,').length);
+    const D = await import('../src/data.js'), full = Object.fromEntries(D.JOKES.map(j => [j.key, 24])), fs = M.gradeString({ recipes: D.JOKES.map(j => j.key), grade: full }); t('v2.178.0 육성 현황: 79종을 모두 올려도 잘리지 않음', M.parseGrades(ON.statsOf({ gradeStr: fs }).gradeStr).length === D.JOKES.length); }
   t('지원 박스: 없으면 0', ON.validGrant({ gold: 10 }).grant.boxes === 0);
   let sent = null; const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); const b = !o.method || o.method === 'GET' ? { gold: 5, crystals: 0, stones: 0, boxes: 49, grow: 4, raid: false, at: 1 } : {}; return { ok: true, status: 200, json: async () => b }; };
+  globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); const b = !o.method || o.method === 'GET' ? { gold: 5, crystals: 0, stones: 0, boxes: 49, grow: 4, rpiece: 2, raid: false, at: 1 } : {}; return { ok: true, status: 200, json: async () => b }; };
   const r = await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { boxes: 3 });
   t('지원 박스: 받기 전 재지급은 합산 (49 + 3 = 52)', r.ok && sent.boxes === 52 && sent.gold === 5);
   t('v2.176.0 육성 조각 지원: 다른 지급을 보내도 받기 전 조각 유지', sent.grow === 4);
-  await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { grow: 6 }); t('v2.176.0 육성 조각 지원: 받기 전 재지급은 합산 (4 + 6 = 10)', sent.grow === 10 && sent.boxes === 49);
+  await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { grow: 6, rpiece: 3 }); t('v2.176.0 육성 조각 지원: 받기 전 재지급은 합산 (4 + 6 = 10)', sent.grow === 10 && sent.rpiece === 5 && sent.boxes === 49);
   sent = null;
   globalThis.fetch = async (url, o = {}) => { if (o.method === 'PUT') sent = JSON.parse(o.body); return { ok: true, status: 200, json: async () => null }; };
   await ON.sendGrant({ uid: 'A', idToken: 'T', exp: Date.now() + 1e6 }, 'U2', { gold: 100 });
-  t('지원 박스: 0개면 boxes 항목을 쓰지 않음', sent && !('boxes' in sent) && !('grow' in sent) && sent.gold === 100);
+  t('지원 박스: 0개면 boxes 항목을 쓰지 않음', sent && !('boxes' in sent) && !('grow' in sent) && !('rpiece' in sent) && sent.gold === 100);
   globalThis.fetch = realFetch;
 }
 // v2.60.0 CSP (콘텐츠 보안 정책, 메타 태그)

@@ -129,7 +129,7 @@ export function sanitizeMail(arr) {
   for (const m of arr) {
     if (!m || typeof m !== 'object' || !(+m.at > 0) || typeof m.id !== 'string' || !m.id) continue;
     const n = (v, max) => Math.max(0, Math.min(max, Math.floor(+v || 0)));
-    const o = { id: m.id.slice(0, 20), at: +m.at, gold: n(m.gold, 1e9), crystals: n(m.crystals, 10000), stones: n(m.stones, 1000), boxes: n(m.boxes, 9999), grow: n(m.grow, 1000), emerald: n(m.emerald, 100), raid: !!m.raid, quest: !!m.quest, memo: String(m.memo || '').slice(0, 120) };
+    const o = { id: m.id.slice(0, 20), at: +m.at, gold: n(m.gold, 1e9), crystals: n(m.crystals, 10000), stones: n(m.stones, 1000), boxes: n(m.boxes, 9999), grow: n(m.grow, 1000), rpiece: n(m.rpiece, 400), emerald: n(m.emerald, 100), raid: !!m.raid, quest: !!m.quest, memo: String(m.memo || '').slice(0, 120) };
     if (m.titles && typeof m.titles === 'object') { const t = {}; for (const [k, v] of Object.entries(m.titles)) { const c = n(v, 10); if (c && /^[a-z0-9]{1,8}$/.test(k)) t[k] = c; } if (Object.keys(t).length) o.titles = t; }
     if (m.recipes && typeof m.recipes === 'object') { const r = {}; for (const [k, v] of Object.entries(m.recipes)) if (v && /^[\w+-]{1,16}$/.test(k)) r[k] = true; if (Object.keys(r).length) o.recipes = r; }
     if (!out.some(x => x.id === o.id)) out.push(o);
@@ -373,6 +373,9 @@ const gStep = v => Math.max(0, Math.min(GRADE.max, Math.floor(+v || 0)));
 export const gradeStep = (p, key) => gStep(p?.grade?.[key]);
 export const gradeMul = n => 1 + GRADE.step * gStep(n) + (gStep(n) >= GRADE.max ? GRADE.last : 0);
 export const gradeInfo = n => { n = gStep(n); const i = Math.floor(n / GRADE.stars), g = GRADES[i]; return { n, i, name: g.name, color: g.color, star: n % GRADE.stars + 1, pct: Math.round((gradeMul(n) - 1) * 100), cost: n < GRADE.max ? g.cost : 0, rate: n < GRADE.max ? g.rate : 0 }; };
+// v2.178.0 운영자 페이지용 육성 현황: 한 번이라도 올린 비밀 슬라임 'KEY:단계' (높은 순) ↔ [{ key, n }]
+export const gradeString = p => Object.entries(p?.grade || {}).filter(([k, v]) => gStep(v) && gradeOwned(p, k)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k}:${gStep(v)}`).join(',');
+export const parseGrades = str => String(str || '').split(',').map(x => x.split(':')).filter(([k, v]) => JOKES.some(j => j.key === k) && gStep(v)).map(([key, v]) => ({ key, n: gStep(v) }));
 export const gradeOwned = (p, key) => JOKES.some(j => j.key === key) && Array.isArray(p?.recipes) && p.recipes.includes(key);
 export const gradeLeft = (p, key) => { let c = 0; for (let n = gradeStep(p, key); n < GRADE.max; n++) c += gradeInfo(n).cost; return c; };   // 최대까지 필요한 조각 (실패가 없을 때)
 export function buyGrade(p, key, rnd = Math.random()) {

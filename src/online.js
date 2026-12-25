@@ -319,12 +319,12 @@ export function validBurn(b) {
 export const saveBurn = (acc, b) => { const v = validBurn(b); return v.ok ? adminPut(acc, 'config/burn', v.burn) : Promise.resolve(v); };
 export const clearBurn = acc => adminPut(acc, 'config/burn', null, 'DELETE');
 
-// 개별 지원: users/{uid}/grant = { gold, crystals, stones, boxes(📦 박스, v2.57.0), grow(⭐ 육성 조각, v2.176.0), raid(true면 오늘 레이드 횟수 초기화), memo, at } · 운영자 쓰기, 본인은 받은 뒤 삭제만
+// 개별 지원: users/{uid}/grant = { gold, crystals, stones, boxes(📦 박스, v2.57.0), grow(⭐ 육성 조각, v2.176.0), rpiece(📜 레시피 조각, v2.178.0), raid(true면 오늘 레이드 횟수 초기화), memo, at } · 운영자 쓰기, 본인은 받은 뒤 삭제만
 export const BOX_GIFT_MAX = 9999;   // v2.61.0 운영자 지원 · 쿠폰 📦 박스 50개 제한 해제 (입력 실수 방지용 상한만)
-export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000, boxes: BOX_GIFT_MAX, grow: 1000 };
-const GRANT_NAME = { gold: '💰 골드', crystals: '💎 다이아', stones: '🔮 돌', boxes: '📦 박스', grow: '⭐ 육성 조각' };
+export const GRANT_MAX = { gold: 1e9, crystals: 10000, stones: 1000, boxes: BOX_GIFT_MAX, grow: 1000, rpiece: 400 };
+const GRANT_NAME = { gold: '💰 골드', crystals: '💎 다이아', stones: '🔮 돌', boxes: '📦 박스', grow: '⭐ 육성 조각', rpiece: '📜 레시피 조각' };
 export function validGrant(g) {
-  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), boxes: Math.floor(+g?.boxes || 0), grow: Math.floor(+g?.grow || 0), raid: !!g?.raid, quest: !!g?.quest, memo: String(g?.memo || '').trim().slice(0, 60) };
+  const out = { gold: Math.floor(+g?.gold || 0), crystals: Math.floor(+g?.crystals || 0), stones: Math.floor(+g?.stones || 0), boxes: Math.floor(+g?.boxes || 0), grow: Math.floor(+g?.grow || 0), rpiece: Math.floor(+g?.rpiece || 0), raid: !!g?.raid, quest: !!g?.quest, memo: String(g?.memo || '').trim().slice(0, 60) };
   for (const k of Object.keys(GRANT_NAME)) if (!(out[k] >= 0 && out[k] <= GRANT_MAX[k])) return { ok: false, msg: `${GRANT_NAME[k]} 값은 0~${GRANT_MAX[k].toLocaleString()} 사이여야 합니다.` };
   const rcp = {};   // v2.97.0 🧪 비밀 슬라임 레시피 { KEY: true }
   if (g?.recipes && typeof g.recipes === 'object') for (const [k, v] of Object.entries(g.recipes)) {
@@ -333,7 +333,7 @@ export function validGrant(g) {
     rcp[k] = true;
   }
   if (Object.keys(rcp).length) out.recipes = rcp;
-  if (!out.gold && !out.crystals && !out.stones && !out.boxes && !out.grow && !out.raid && !out.quest && !out.recipes) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
+  if (!out.gold && !out.crystals && !out.stones && !out.boxes && !out.grow && !out.rpiece && !out.raid && !out.quest && !out.recipes) return { ok: false, msg: '지급할 항목을 하나 이상 고르세요.' };
   return { ok: true, grant: out };
 }
 // 받기 전에 또 보내면 합산 (레이드 초기화는 OR)
@@ -343,7 +343,7 @@ export async function sendGrant(acc, uid, g) {
   const cur = await req(dbUrl(`users/${uid}/grant`, t.account.idToken)), c = cur.ok && cur.body ? cur.body : {};
   const n = v.grant, merged = { gold: Math.min(GRANT_MAX.gold, (+c.gold || 0) + n.gold), crystals: Math.min(GRANT_MAX.crystals, (+c.crystals || 0) + n.crystals), stones: Math.min(GRANT_MAX.stones, (+c.stones || 0) + n.stones), raid: !!c.raid || n.raid, quest: !!c.quest || n.quest, memo: n.memo || String(c.memo || ''), at: { '.sv': 'timestamp' } };
   const bx = Math.min(GRANT_MAX.boxes, (+c.boxes || 0) + n.boxes); if (bx > 0) merged.boxes = bx;   // 0이면 항목 자체를 안 씀
-  const gp = Math.min(GRANT_MAX.grow, (+c.grow || 0) + n.grow); if (gp > 0) merged.grow = gp;
+  for (const k of ['grow', 'rpiece']) { const v2 = Math.min(GRANT_MAX[k], (+c[k] || 0) + n[k]); if (v2 > 0) merged[k] = v2; }
   const rc = {}; for (const j of JOKES) if (c.recipes?.[j.key] || n.recipes?.[j.key]) rc[j.key] = true;   // v2.97.0 받기 전 지급과 합산
   if (Object.keys(rc).length) merged.recipes = rc;
   const w = await req(dbUrl(`users/${uid}/grant`, t.account.idToken), json('PUT', merged));
@@ -556,6 +556,8 @@ export const statsOf = p => ({
   deck: String(p?.deckStr || '').slice(0, 80), use: String(p?.useStr || '').slice(0, 600), useRuns: nn(p?.useRuns),
   // v2.107.0 🎯 효과 강화 분포: 상위 12종 'KEY:횟수' · 총 횟수 · 지정 대상
   trStr: String(p?.trStr || '').slice(0, 160), trTot: nn(p?.trTot), trTarget: String(p?.trTarget || '').slice(0, 24),
+  // v2.178.0 🎖 육성 현황: 보유 육성 조각 · 올린 비밀 슬라임 'KEY:단계'
+  growPc: nn(p?.growPc), gradeStr: String(p?.gradeStr || '').slice(0, 1200),
   // v2.54.0 오늘의 퀘스트 진척 (운영자 페이지)
   qDay: nn(p?.quest?.day), qRaid: nn(p?.quest?.raid), qChap: nn(p?.quest?.chap), qDone: p?.quest?.done ? 1 : 0, qStamps: nn(p?.quest?.stamps), qBoxes: nn(p?.quest?.boxes),
 });
