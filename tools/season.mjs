@@ -7,6 +7,19 @@
 import { signIn, isAdmin, fetchConfig, sendGrant, fetchSeasonAll, fetchActivity, fetchSeasonResult, saveSeasonResult } from '../src/online.js';
 import { settle, settleTarget, raidOpen, seasonId, seasonStart, seasonClose, seasonLabel, sidOfNo, raidBossOfSeason, isSeasonLastWeek, seasonAttDays, seasonAttReward, seasonAttCount, GOLD_DEFAULT, validGoldCfg } from '../src/season.js';
 
+// 로그인 거부 원문 보존: src/online.js 는 오류 문구의 첫 단어만 남기므로, 실패한 인증 응답을 여기서 따로 기록한다
+let authDetail = '';
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts) => {
+  const res = await realFetch(url, opts);
+  if (!res.ok && String(url).startsWith('https://identitytoolkit.googleapis.com/')) {
+    const body = await res.clone().json().catch(() => null);
+    authDetail = `HTTP ${res.status} ${body?.error?.status || ''} ${body?.error?.message || '(본문 없음)'}`
+      .replace(/AIza[0-9A-Za-z_-]+/g, '<api-key>').replace(/\s+/g, ' ').trim();
+  }
+  return res;
+};
+
 const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
 const DRY = args.includes('--dry');
@@ -29,7 +42,7 @@ async function main() {
 
   const nick = process.env.ADMIN_NICK, pw = process.env.ADMIN_PW;
   if (!nick || !pw) throw new Error('ADMIN_NICK / ADMIN_PW 가 없습니다. GitHub 저장소 Settings → Secrets and variables → Actions 에 등록하세요.');
-  const li = await signIn(nick, pw); if (!li.ok) throw new Error(`운영자 로그인 실패: ${li.msg}`);
+  const li = await signIn(nick, pw); if (!li.ok) throw new Error(`운영자 로그인 실패: ${li.msg}${authDetail ? ` | 원문: ${authDetail}` : ''}`);
   let acc = li.account;
   const ad = await isAdmin(acc); if (ad.account) acc = ad.account;
   if (!ad.ok || !ad.admin) throw new Error('이 계정은 운영자(admins)가 아닙니다.');
