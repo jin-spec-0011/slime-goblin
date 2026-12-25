@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.179.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.179.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -447,7 +447,7 @@ function drawBoard() {
       attrIcons(ctx, sl, X, Y, cw);
       if (g.tse) {   // v2.173.0 탑 시즌: 🌀 메가 가능 원소 · 재료 원소 · 버프 받는 조합 슬라임
         if (sl.kind === 'element') { const ok = tseMegaOk(g, sl.key); pixelText(ctx, ok ? '🌀' : '재료', X + cw - 6, Y + 33, ok ? 14 : 10, ok ? '#d9a8ff' : '#e6d8ca', 'right'); }
-        else { const bf = tseBuff(g, sl.kind, sl.key); if (bf > 1) pixelText(ctx, `▲${bf}배`, X + cw - 5, Y + 33, 11, bf > g.tse.b ? '#ffd34d' : '#7dffb0', 'right'); }
+        else { const bf = tseBuff(g, sl.kind, sl.key); if (bf > g.tse.b) pixelText(ctx, `▲${bf}배`, X + cw - 5, Y + 33, 11, '#ffd34d', 'right'); }   // v2.179.1 기본 1.5배는 표시하지 않고 추천 조합 2배만
       }
       if (ultReady(g, sl)) pixelText(ctx, '⚡', X + cw - 10, Y + ch - 14, 13, '#ffd34d', 'center');   // v2.82.0 필살기 사용 가능
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + 14, 10, '#c27bff', 'right');
