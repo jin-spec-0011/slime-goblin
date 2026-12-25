@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.174.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.175.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1216,7 +1216,7 @@ function resTabHtml() {
   const grBody = () => {
     const g = gradeInfo(gradeStep(PROF, gs)), nx = g.cost ? gradeInfo(g.n + 1) : null, have = growPieces(PROF), nm = escHtml(fxName(gs)), can = nx && have >= g.cost;
     const td = growToday(PROF, envDay()), way = `<div class="mast"><div class="mdots">오늘 챕터에서 받은 ⭐ ${Array.from({ length: GROW.perDay }, (_, i) => `<i class="${i < td ? 'on' : ''}">${i < td ? '✓' : ''}</i>`).join('')}<small>${td >= GROW.perDay ? '오늘은 다 받았습니다 · 08:00에 초기화' : `챕터 승리 시 ${Math.round(growRate(1) * 100)}~${Math.round(growRate(10) * 100)}% · 📦 박스에서도 나옵니다`}</small></div></div>`;
-    return `<div class="shead"><img src="assets/slime_${escHtml(gs)}.png" alt="" data-hide-on-error><p><b class="sn">${escHtml(traitName(gs))}</b> ${gradeBadge(g.n)} ${gradeStars(g.n)}<br>공격 · 체력 +${g.pct}%${nx ? ` → <b>+${nx.pct}%</b> · 성공률 <b>100%</b>` : ' <b>(최대 등급)</b>'}</p></div>
+    return `<div class="shead"><img src="assets/slime_${escHtml(gs)}.png" alt="" data-hide-on-error><p><b class="sn">${escHtml(traitName(gs))}</b> ${gradeBadge(g.n)} ${gradeStars(g.n)}<br>공격 · 체력 +${g.pct}%${nx ? ` → <b>+${nx.pct}%</b><br>성공률 <b>${Math.round(GRADE.rate * 100)}%</b> · 실패하면 조각만 소모` : ' <b>(최대 등급)</b>'}</p></div>
       ${nx ? `<div class="sureg"><span>⭐ 육성 조각 <b>${have}/${g.cost}</b></span><u><i style="width:${Math.min(100, have / g.cost * 100)}%"></i></u></div><div class="r2">${btn2(`data-gr="${escHtml(gs)}"`, can, nx.i > g.i ? `${nx.name}로 승급` : `★${nx.star}로 올리기`, can ? `⭐ 육성 조각 ${g.cost}` : `육성 조각 ${g.cost - have}개 더 필요`, true)}</div>` : ''}${way}`;
   };
   const grow = `<div class="rcard"><h4><span>🎖 슬라임 육성</span><small>⭐ 육성 조각 <b>${growPieces(PROF)}</b>개 보유</small></h4>
@@ -1244,8 +1244,9 @@ function showResHelp(back) {
       <li>Lv${TRAIT_FROM}부터는 성공할 때마다 <b>🎯 특성에서 지정한 슬라임의 고유 효과 +${Math.round(SLIME_TR_STEP * 100)}%</b>를 함께 받습니다. 🎖 육성에서 고른 슬라임과는 따로입니다.</li>
       <li>Lv${MEGA_UP.rates.length}부터 실패할 때마다 성공률이 조금씩 오르고, <b>확정 게이지</b>가 가득 차는 도전은 반드시 성공합니다. (Lv${MEGA_UP.pityHiFrom - 1}까지 ${MEGA_UP.sure}번째, 그 뒤는 ${MEGA_UP.sureHi}번째)</li></ul>
     <h4 class="ressec">🎖 비밀 슬라임 등급</h4><ul class="resdesc"><li>레시피를 가진 비밀 슬라임은 <b>A★1</b>에서 시작합니다. ★5 다음은 다음 등급의 ★1입니다. (${GRADES.map(g => g.name).join(' → ')})</li>
-      <li>한 단계마다 <b>공격 · 체력 +${Math.round(GRADE.step * 100)}%</b>, UR★5는 +${gradeInfo(GRADE.max).pct}%입니다. 그 슬라임과 그 슬라임의 메가에 적용되고 성공률은 100%입니다.</li>
-      <li>단계당 ⭐ 육성 조각: ${GRADES.map(g => `${g.name} ${g.cost}개`).join(' · ')}</li>
+      <li>한 단계마다 <b>공격 · 체력 +${Math.round(GRADE.step * 100)}%</b>, UR★5는 +${gradeInfo(GRADE.max).pct}%입니다. 그 슬라임과 그 슬라임의 메가에 적용됩니다.</li>
+      <li>성공률은 <b>${Math.round(GRADE.rate * 100)}%</b>입니다. 실패하면 육성 조각만 소모되고 <b>등급과 별은 내려가지 않습니다.</b></li>
+      <li>1회 도전에 드는 ⭐ 육성 조각: ${GRADES.map(g => `${g.name} ${g.cost}개`).join(' · ')}</li>
       <li>⭐ 육성 조각은 레시피를 가진 <b>어떤 비밀 슬라임에든</b> 쓸 수 있습니다. 챕터 승리 시 ${Math.round(growRate(1) * 100)}~${Math.round(growRate(10) * 100)}% 확률(하루 최대 ${GROW.perDay}개)과 📦 박스에서 얻습니다.</li>
       <li>완성한 레시피는 등급을 올려도 사라지지 않습니다.</li></ul>
     <h4 class="ressec">🎯 특성 강화</h4><ul class="resdesc"><li>고른 슬라임 1종의 고유 효과가 1레벨에 <b>+${Math.round(SLIME_TR_STEP * 100)}%</b> · 성공률 100% · 비용 💎 ${FX_UP.base} + 레벨 × ${FX_UP.step}</li>
@@ -1310,8 +1311,8 @@ function showUpgrades(tab = 'up', after = null) {
     for (const b of document.querySelectorAll('[data-fx]')) b.onclick = () => fxDone(buyFx(PROF, b.dataset.fx));
     // 🎖 v2.166.0 등급: 별은 한 줄 안내, 등급이 오르면 결과 창
     for (const b of document.querySelectorAll('[data-gr]')) b.onclick = () => {
-      const r = buyGrade(PROF, b.dataset.gr); sfx(r.ok ? (r.up ? 'win' : 'buy') : 'lose');
-      if (!r.ok || !r.up) { resNote = r.ok ? `✨ ${traitName(r.key)} ${gradeTxt(r.to.n)} · 공격 · 체력 +${r.to.pct}%` : `⚠ ${r.msg}`; reopen(r, 'res'); return; }
+      const r = buyGrade(PROF, b.dataset.gr); sfx(r.success ? (r.up ? 'win' : 'buy') : 'lose');
+      if (!r.ok || !r.up) { resNote = r.ok && !r.success ? `💥 ${traitName(r.key)} 실패 · 육성 조각 ${r.from.cost}개 사용 (${gradeTxt(r.from.n)} 유지)` : r.ok ? `✨ ${traitName(r.key)} ${gradeTxt(r.to.n)} · 공격 · 체력 +${r.to.pct}%` : `⚠ ${r.msg}`; reopen(r, 'res'); return; }
       resNote = ''; reopen(r, 'res'); closeModal();
       showModal('✨ 등급 상승!', `<div class="mures gup"><div class="gart g${r.to.i}">${gradeBadge(r.to.n)}<img src="assets/slime_${escHtml(r.key)}.png" alt="" data-hide-on-error><b>${escHtml(traitName(r.key))}</b></div>
         <p class="lv">${gradeBadge(r.from.n)} ★${r.from.star} → ${gradeBadge(r.to.n)} <b>★${r.to.star}</b></p><p>⚔ 공격 · ❤ 체력 <b>+${r.from.pct}% → +${r.to.pct}%</b></p></div>`, { okText: '확인', onOk: () => showUpgrades('res', after) });

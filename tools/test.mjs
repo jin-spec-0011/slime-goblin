@@ -2454,12 +2454,15 @@ META.setGenHold(true);
     M.addGrow(p, 5); t('육성 조각: 박스 몫은 하루 최대에 세지 않음', M.growPieces(p) === 8 && M.growToday(p, 1) === 3);
     t('육성 조각: 다음 날 다시 받음 · 빠른 클리어의 문자열 날짜도 같은 날', M.growDrop(p, 10, 2, 0).got === 1 && M.growToday(p, '2') === 1); }
   { const p = P(); M.addGrow(p, M.gradeLeft(p, 'SUSHI'));
-    let k = 0, ups = 0, r; while ((r = M.buyGrade(p, 'SUSHI')).ok) { k++; if (r.up) ups++; } t('등급: 24번 올려 UR★5 · 등급 상승 4번 · 조각 0개', k === 24 && ups === 4 && p.grade.SUSHI === 24 && M.growPieces(p) === 0 && r.msg === '최대 등급입니다.'); }
+    let k = 0, ups = 0, r; while ((r = M.buyGrade(p, 'SUSHI', 0)).ok) { k++; if (r.up) ups++; } t('등급: 24번 올려 UR★5 · 등급 상승 4번 · 조각 0개', k === 24 && ups === 4 && p.grade.SUSHI === 24 && M.growPieces(p) === 0 && r.msg === '최대 등급입니다.'); }
   { const p = P(), L = o => M.loadProfile({ getItem: () => JSON.stringify({ ...M.newProfile(), recipes: ['SUSHI', 'SONIC'], ...o }) }); M.setSlimeTarget(p, 'Fe'); M.setGradeTarget(p, 'SUSHI');
     t('v2.167.0 특성 대상과 육성 대상은 따로', p.slimeTarget === 'Fe' && p.gradeTarget === 'SUSHI' && M.setSlimeTarget(p, 'LION').ok && p.gradeTarget === 'SUSHI' && M.setGradeTarget(p, '').ok && p.slimeTarget === 'LION');
     t('v2.167.0 육성: 레시피 없는 비밀 · 원소는 거절', !M.setGradeTarget(p, 'OHOH').ok && !M.setGradeTarget(p, 'Fe').ok);
     const a = L({ slimeTarget: 'SUSHI' }), b = L({ slimeTarget: 'SONIC' }), c = L({ slimeTarget: 'U', pieceTo: 'SUSHI' }), d = L({ slimeTarget: 'U' }), e = L({ slimeTarget: 'SUSHI', gradeTarget: '' });
     t('v2.167.0 예전 저장 이어받기: 육성 대상', a.gradeTarget === 'SUSHI' && a.slimeTarget === 'SUSHI' && b.gradeTarget === 'SONIC' && b.slimeTarget === '' && c.gradeTarget === 'SUSHI' && c.slimeTarget === 'U' && d.gradeTarget === '' && e.gradeTarget === ''); }
+  { const p = P({ growPc: 5, grade: { SUSHI: 14 } }), f = M.buyGrade(p, 'SUSHI', 0.5), a = [f.ok, f.success, f.up, p.grade.SUSHI, p.growPc].join(), s = M.buyGrade(p, 'SUSHI', 0.499);
+    t('v2.175.0 등급: 성공률 50% · 실패하면 조각만 소모하고 등급 유지', M.GRADE.rate === 0.5 && a === 'true,false,false,14,3' && s.success && s.up && p.grade.SUSHI === 15 && p.growPc === 1);
+    const z = P({ growPc: 3 }); M.buyGrade(z, 'SUSHI', 0.9); t('v2.175.0 등급: 처음 도전에 실패해도 A★1 유지', M.gradeStep(z, 'SUSHI') === 0 && z.growPc === 2); }
   { const p = P({ growPc: 1, grade: { SUSHI: 10 } }); t('등급: 조각이 모자라면 그대로', !M.buyGrade(p, 'SUSHI').ok && p.grade.SUSHI === 10 && p.growPc === 1); }
   { const p = P({ grade: { SUSHI: 24 } }), a = ENG.codexSlime('joke', 'SUSHI', M.modsOf(P()), 5), b = ENG.codexSlime('joke', 'SUSHI', M.modsOf(p), 5), c = ENG.codexSlime('joke', 'LION', M.modsOf(P()), 5), d = ENG.codexSlime('joke', 'LION', M.modsOf(p), 5);
     t('등급: UR★5 공격 · 체력 ×1.5, 다른 슬라임은 그대로', Math.abs(b.atk / a.atk - 1.5) < 1e-9 && Math.abs(b.maxhp / a.maxhp - 1.5) < 0.01 && c.atk === d.atk && c.maxhp === d.maxhp);
