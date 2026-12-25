@@ -67,12 +67,32 @@ export function tsDeck(no) {
 // 판에 넘기는 규칙: createGame(…, { tse: tsRules(no) })
 export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), b: TS_BUFF, kinds: TS_BUFF_KINDS.slice() } : null);
 
-// ---------- 저장: p.ts = { no, best, sent(서버에 올린 층), deck(시즌 덱 또는 null), seen(시작 안내를 봤는지) } ----------
+// ---------- 시즌 보상 (v2.174.0) ----------
+// 층 보상: 단계마다 시즌에 1번, 판이 끝나는 즉시 · 순위 보상: 시즌이 끝난 뒤 tools/tseason.mjs 가 우편으로 지급
+export const TS_FLOORS = [{ f: 30, dia: 5, box: 0, grow: 0 }, { f: 60, dia: 5, box: 1, grow: 0 }, { f: 90, dia: 0, box: 0, grow: 3 }, { f: 110, dia: 0, box: 1, grow: 5 }];
+export const TS_RANKS = [{ to: 1, dia: 30, box: 3 }, { to: 2, dia: 20, box: 2 }, { to: 3, dia: 10, box: 1 }, { to: 10, dia: 5, box: 0 }];
+export const tsRankReward = rank => (rank >= 1 && TS_RANKS.find(r => rank <= r.to)) || null;
+// 아직 안 받은 층 보상을 모두 받음 표시하고 합계를 돌려준다 (없으면 null)
+export function tsClaim(p, no) {
+  const t = p.ts; if (!t || t.no !== no) return null;
+  const L = TS_FLOORS.filter(x => x.f > (t.got | 0) && x.f <= t.best); if (!L.length) return null;
+  t.got = L[L.length - 1].f;
+  return { floors: L.map(x => x.f), dia: L.reduce((a, x) => a + x.dia, 0), box: L.reduce((a, x) => a + x.box, 0), grow: L.reduce((a, x) => a + x.grow, 0) };
+}
+// 시즌 순위 정산 (순수 함수): entries = { uid: { nick, floor, score, at } }, 시즌이 끝난 뒤 늦게 도착한 기록은 10분까지만 인정
+export const TS_LATE_MS = 10 * 60000;
+export function tsSettle(entries, no, exclude = new Set()) {
+  const list = Object.entries(entries || {}).filter(([uid, v]) => !exclude.has(uid) && v && +v.floor >= 1 && !(+v.at > tsEnd(no) + TS_LATE_MS)).map(([uid, v]) => ({ uid, nick: String(v.nick || '플레이어').slice(0, 12), floor: Math.floor(+v.floor), score: +v.score || 0 })).sort((a, b) => b.score - a.score || (a.uid < b.uid ? -1 : 1));
+  const top = list.slice(0, TS_RANKS[TS_RANKS.length - 1].to).map((v, i) => ({ rank: i + 1, uid: v.uid, nick: v.nick, floor: v.floor, dia: tsRankReward(i + 1).dia, box: tsRankReward(i + 1).box }));
+  return { players: list.length, top };
+}
+
+// ---------- 저장: p.ts = { no, best, sent(서버에 올린 층), got(받은 층 보상 중 가장 높은 층), deck(시즌 덱 또는 null), seen(시작 안내를 봤는지) } ----------
 const okDeck = (d, no) => Array.isArray(d) && d.length >= 8 && d.length <= 10 && new Set(d).size === d.length && d.every(k => TS_POOL.includes(k)) && no > 0;
 export function sanitizeTs(p) {
   const t = p.ts; if (!t || typeof t !== 'object' || !(Math.floor(+t.no) >= TS_FIRST)) { delete p.ts; return; }
-  const no = Math.floor(+t.no); p.ts = { no, best: Math.max(0, Math.min(999, Math.floor(+t.best) || 0)), sent: Math.max(0, Math.min(999, Math.floor(+t.sent) || 0)), deck: okDeck(t.deck, no) ? t.deck.slice() : null, seen: t.seen === true };
+  const no = Math.floor(+t.no); p.ts = { no, best: Math.max(0, Math.min(999, Math.floor(+t.best) || 0)), sent: Math.max(0, Math.min(999, Math.floor(+t.sent) || 0)), got: TS_FLOORS.some(x => x.f === +t.got) ? +t.got : 0, deck: okDeck(t.deck, no) ? t.deck.slice() : null, seen: t.seen === true };
 }
-export const tsGet = (p, no) => (p.ts?.no === no ? p.ts : { no, best: 0, sent: 0, deck: null, seen: false });
-export function tsOpen(p, no) { if (p.ts?.no !== no) p.ts = { no, best: 0, sent: 0, deck: null, seen: false }; return p.ts; }   // 새 시즌이면 시즌 기록을 새로 시작
+export const tsGet = (p, no) => (p.ts?.no === no ? p.ts : { no, best: 0, sent: 0, got: 0, deck: null, seen: false });
+export function tsOpen(p, no) { if (p.ts?.no !== no) p.ts = { no, best: 0, sent: 0, got: 0, deck: null, seen: false }; return p.ts; }   // 새 시즌이면 시즌 기록을 새로 시작
 export function tsRecord(p, no, floor) { const t = tsOpen(p, no), prev = t.best; t.best = Math.max(prev, Math.min(999, Math.floor(floor) || 0)); return { prev, best: t.best, isNew: t.best > prev }; }

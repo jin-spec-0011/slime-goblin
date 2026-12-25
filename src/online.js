@@ -198,6 +198,9 @@ export async function fetchTsRank(no, force = false, limit = RANK_LIMIT) {
   tsMem = { no, at: now, list: parseRanking(r.body) };
   return { ok: true, list: tsMem.list, at: now };
 }
+export async function fetchTsAll(no) {   // 정산용: 시즌 순위 전체
+  const r = await req(dbUrl(`tseason/${no}`)); return { ok: r.ok, entries: r.ok ? (r.body || {}) : {}, msg: r.ok ? '' : dbErr(r) };
+}
 export const deleteTsEntry = (acc, no, uid) => adminPut(acc, `tseason/${no}/${uid}`, null, 'DELETE');
 // 계정 삭제: 시즌 순위 기록도 삭제. 시즌이 시작되기 전이거나 규칙 게시 전(거절)이면 지울 것이 없으므로 넘어간다
 export async function dropTs(tok, uid, now = Date.now()) {

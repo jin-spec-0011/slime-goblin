@@ -2532,4 +2532,32 @@ META.setGenHold(true);
     t('규칙: config/tseason 운영자만 쓰기 · on은 참/거짓', r.config.tseason['.read'] === true && /admins/.test(r.config.tseason['.write']) && /isBoolean/.test(r.config.tseason['.validate'])); }
   t('탑 시즌: 게임 · 운영자 페이지 · 서비스 워커 연결', /setTsConfig\(CONF\?\.tseason\)/.test(rd('../src/main.js')) && /id="tsToggle"/.test(rd('../admin.html')) && /src\/tseason\.js/.test(rd('../sw.js')));
 }
+{ // v2.174.0 탑 시즌 보상
+  const T = await import('../src/tseason.js'), M = META, p = M.newProfile(), rec = f => { T.tsRecord(p, 3, f); return T.tsClaim(p, 3); };
+  const a = rec(29), b = rec(65), c = rec(70), d = rec(112), e = rec(150);
+  t('시즌 층 보상: 단계마다 한 번만, 건너뛴 단계는 함께', a === null && b.floors.join() === '30,60' && b.dia === 10 && b.box === 1 && b.grow === 0 && c === null && d.floors.join() === '90,110' && d.grow === 8 && d.box === 1 && d.dia === 0 && e === null);
+  { const q = M.loadProfile({ getItem: () => JSON.stringify({ ...p, v: 1 }) }); T.tsRecord(q, 3, 160); t('시즌 층 보상: 저장 후에도 다시 받지 않음 · 새 시즌에는 다시 받음', q.ts.got === 110 && T.tsClaim(q, 3) === null && (T.tsRecord(q, 4, 31), T.tsClaim(q, 4)).floors.join() === '30' && T.tsClaim(q, 3) === null); }
+  t('시즌 층 보상: 잘못 저장된 값은 0으로', M.loadProfile({ getItem: () => JSON.stringify({ ...M.newProfile(), ts: { no: 3, best: 50, got: 45 } }) }).ts.got === 0);
+  t('시즌 순위 보상: 1 · 2 · 3위와 4~10위, 11위부터 없음 · 칭호 없음', [1, 2, 3, 4, 10].map(r => { const x = T.tsRankReward(r); return `${x.dia}/${x.box}`; }).join() === '30/3,20/2,10/1,5/0,5/0' && T.tsRankReward(11) === null && T.tsRankReward(0) === null && T.TS_RANKS.every(x => !('title' in x)));
+  const end = T.tsEnd(3), ent = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`u${i}`, { nick: `P${i}`, floor: 120 - i, score: (120 - i) * 1e10, at: end - 5000 }]));
+  ent.admin = { nick: '운영자', floor: 300, score: 300e10, at: end - 1 }; ent.late = { nick: '늦음', floor: 200, score: 200e10, at: end + 3600000 }; ent.u1.floor = 120; ent.u1.score = 120e10 + 5;   // 같은 층: 먼저 도달(점수 높음)이 위
+  const s = T.tsSettle(ent, 3, new Set(['admin'])); t('시즌 정산: 10명 · 운영자와 시즌이 끝난 뒤 기록 제외 · 같은 층은 먼저 도달한 순', s.top.length === 10 && s.players === 13 && s.top[0].uid === 'u1' && s.top[1].uid === 'u0' && s.top[9].rank === 10 && T.tsSettle({}, 3).top.length === 0);
+  // 정산 스크립트를 가짜 서버로 실행
+  const fsy = await import('node:fs'), os = await import('node:os'), dir = fsy.mkdtempSync(`${os.tmpdir()}/tsea-`), f = `${dir}/db.json`, load = () => JSON.parse(fsy.readFileSync(f, 'utf8'));
+  const pre = `import fs from 'node:fs';const F=${JSON.stringify(f)};const off=+process.env.T_NOW-Date.now(),dn=Date.now.bind(Date);Date.now=()=>dn()+off;
+globalThis.fetch=async(url,o={})=>{const u=new URL(url),J=(b,s=200)=>new Response(JSON.stringify(b),{status:s}),m=o.method||'GET';if(u.host.includes('identitytoolkit'))return J({localId:'admin',idToken:'t',refreshToken:'r',expiresIn:'3600'});if(!u.host.includes('firebasedatabase'))return J({},404);
+const db=JSON.parse(fs.readFileSync(F,'utf8')),k=u.pathname.slice(1).replace('.json','').split('/');let q=db;for(const x of k.slice(0,-1))q=(q[x]??=(m==='GET'?undefined:{}))??{};if(m==='GET')return J(q[k.at(-1)]??null);
+if(process.env.T_FAIL&&u.pathname.includes('/users/'+process.env.T_FAIL+'/grant'))return J({error:'x'},500);const b=o.body?JSON.parse(o.body):null;if(b&&b.at)b.at=1;q[k.at(-1)]=b;fs.writeFileSync(F,JSON.stringify(db));return J(b)}`;
+  fsy.writeFileSync(`${dir}/pre.mjs`, pre); const reset = () => fsy.writeFileSync(f, JSON.stringify({ admins: { admin: true }, users: { admin: { nick: '운영자' }, u0: { grant: { gold: 500, crystals: 7, stones: 0, raid: false, at: 1 } } }, tseason: { 3: ent } }));
+  const run = (now, args = [], env = {}) => { const r = spawnSync(process.execPath, ['--import', `file://${dir}/pre.mjs`, new URL('./tseason.mjs', import.meta.url).pathname, ...args], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '', FB_SERVER_KEY: '', ADMIN_NICK: '운영자계정', ADMIN_PW: 'pw123456', T_NOW: String(now), ...env } }); return { code: r.status, out: r.stdout + r.stderr }; };
+  const after = end + 30 * 60000;
+  reset(); { const x = run(end - 3600000), y = run(end - 3600000, ['--season', '3']), db = load(); t('시즌 정산 실행: 시즌 중에는 지급하지 않음', x.code === 0 && /끝난 탑 시즌이 없습니다/.test(x.out) && y.code === 1 && /진행 중/.test(y.out) && !db.seasonResult && !db.users.u1); }
+  { const x = run(after, ['--dry']), db = load(); t('시즌 정산 실행: 시험 실행은 기록 · 지급 없음', x.code === 0 && /1위 P1 120층 · 💎30 📦3/.test(x.out) && !db.seasonResult && !db.users.u1); }
+  { const x = run(after, [], { T_FAIL: 'u4' }), db = load(); t('시즌 정산 실행: 한 명이 실패하면 완료로 표시하지 않음', x.code === 1 && !db.seasonResult.t3.done && db.users.u1.grant.crystals === 30 && !db.users.u4);
+    db.users.u1 = {}; fsy.writeFileSync(f, JSON.stringify(db)); const y = run(after + 7 * 864e5), d2 = load(); t('시즌 정산 실행: 다시 실행하면 못 받은 사람에게만 지급하고 완료', y.code === 0 && d2.seasonResult.t3.done === true && !d2.users.u1.grant && d2.users.u4.grant.crystals === 5);
+    t('시즌 정산 실행: 받지 않은 레이드 우편과 합산 · 11위 이하와 운영자는 없음', d2.users.u0.grant.crystals === 27 && d2.users.u0.grant.gold === 500 && d2.users.u0.grant.boxes === 2 && !d2.users.u10 && !d2.users.u12 && !d2.users.late && !d2.users.admin.grant);
+    const before = fsy.readFileSync(f, 'utf8'), z = run(after + 14 * 864e5); t('시즌 정산 실행: 완료된 시즌은 건너뜀', z.code === 0 && /이미 지급을 마친/.test(z.out) && fsy.readFileSync(f, 'utf8') === before); }
+  fsy.rmSync(dir, { recursive: true, force: true });
+  const w = readFileSync(new URL('../.github/workflows/tower-season.yml', import.meta.url), 'utf8'); t('시즌 정산 예약: 월요일 05:30 KST · 수동 실행은 시험이 기본 · 레이드 정산과 동시에 돌지 않음', w.includes("'30 20 * * 0'") && /default: true/.test(w) && /group: raid-season/.test(w));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

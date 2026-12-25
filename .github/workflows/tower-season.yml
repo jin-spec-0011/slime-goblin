@@ -1,0 +1,43 @@
+# v2.174.0 무한의 탑 시즌 순위 보상: 시즌(4주)이 끝난 월요일 05:30 (한국 시간)에 지급 + Actions 탭에서 수동 실행
+# 매주 월요일에 확인하고, 끝난 시즌이 없거나 이미 지급했으면 아무 일도 하지 않는다 (실패했을 때 다음 주에 자동으로 다시 시도)
+# 필요한 Secrets: ADMIN_NICK, ADMIN_PW, FB_SERVER_KEY (레이드 정산과 같음)
+name: Tower season settlement
+on:
+  schedule:
+    - cron: '30 20 * * 0'        # UTC 일 20:30 = KST 월 05:30 (GitHub 사정으로 수십 분 늦을 수 있음)
+  workflow_dispatch:
+    inputs:
+      season:
+        description: '정산할 시즌 번호 (비우면 방금 끝난 시즌)'
+        required: false
+        default: ''
+      dry:
+        description: '시험 실행 (계산 결과만 보고 지급하지 않음)'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: raid-season
+  cancel-in-progress: false
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Settle tower season
+        env:
+          ADMIN_NICK: ${{ secrets.ADMIN_NICK }}
+          ADMIN_PW: ${{ secrets.ADMIN_PW }}
+          FB_SERVER_KEY: ${{ secrets.FB_SERVER_KEY }}
+          SEASON: ${{ inputs.season }}
+          DRY: ${{ inputs.dry }}
+        run: |
+          ARGS=()
+          if [ -n "$SEASON" ]; then ARGS+=(--season "$SEASON"); fi
+          if [ "$DRY" = "true" ]; then ARGS+=(--dry); fi
+          node tools/tseason.mjs "${ARGS[@]}"
