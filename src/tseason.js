@@ -1,11 +1,12 @@
 // v2.173.0 무한의 탑 시즌 (순수 함수: 게임 · 운영자 페이지 공용)
 // - 일정은 레이드 시즌과 같음 (season.js): 시즌 3 = 2027-01-18(월) 05:00 KST부터, 4주마다 바뀜
 // - 규칙: 원소 메가는 시즌마다 정해진 5종만 · 화학/속성 조합 슬라임(과 그 메가)은 공격 · 체력 ×1.5
+// - v2.179.0 시즌 추천 조합 4종(추천 덱으로 만드는 화학 조합)은 어떤 덱으로 만들어도 ×2
 // - 최고 기록(towerBest)은 그대로 두고 시즌 기록(p.ts.best)만 시즌마다 새로 시작
 import { ELEMENTS, RECIPES } from './data.js';
 import { seasonNo, seasonId, seasonStart, sidOfNo, weekInSeason, DAY, SEASON1_WEEKS, WEEKS_PER_SEASON } from './season.js';
 
-export const TS_FIRST = 3, TS_BUFF = 1.5, TS_BUFF_KINDS = ['compound', 'fusion'], TS_PREVIEW_MS = 7 * DAY;
+export const TS_FIRST = 3, TS_BUFF = 1.5, TS_STAR_BUFF = 2, TS_BUFF_KINDS = ['compound', 'fusion'], TS_PREVIEW_MS = 7 * DAY;
 // 뽑기 대상을 고정 목록으로 둔다: 새 원소를 추가해도 이미 공개한 시즌의 5종이 바뀌지 않는다 (추가할 때는 목록 대신 시즌별 예외로)
 export const TS_POOL = ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He', 'Na', 'Cl', 'S', 'U', 'Li', 'F', 'Ca', 'I', 'Ti', 'Ra', 'Si', 'Mg', 'Cu', 'Hg', 'P', 'Ag', 'Br', 'Co'];
 const TS_FIXED = { 3: ['Fe', 'ELEC', 'N', 'O', 'U'] };   // 첫 시즌은 밸런스를 확인한 5종
@@ -64,8 +65,15 @@ export function tsDeck(no) {
   }
   return deckMem.get(no).slice();
 }
+// 시즌 추천 조합 4종: 추천 덱으로 만들 수 있는 화학 조합 중 재료 4개 이하를 먼저, 강한 순
+const starMem = new Map();
+export function tsStars(no) {
+  if (!(no >= TS_FIRST)) return [];
+  if (!starMem.has(no)) { const L = chemOf(tsDeck(no)), few = r => Object.values(r.need).reduce((a, n) => a + n, 0) <= 4; starMem.set(no, [...L.filter(few), ...L.filter(r => !few(r))].slice(0, 4).map(r => r.key)); }
+  return starMem.get(no).slice();
+}
 // 판에 넘기는 규칙: createGame(…, { tse: tsRules(no) })
-export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), b: TS_BUFF, kinds: TS_BUFF_KINDS.slice() } : null);
+export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), b: TS_BUFF, kinds: TS_BUFF_KINDS.slice(), star: tsStars(no), sb: TS_STAR_BUFF } : null);
 
 // ---------- 시즌 보상 (v2.174.0) ----------
 // 층 보상: 단계마다 시즌에 1번, 판이 끝나는 즉시 · 순위 보상: 시즌이 끝난 뒤 tools/tseason.mjs 가 우편으로 지급

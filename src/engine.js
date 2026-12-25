@@ -47,7 +47,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
     ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
     intro, ip: { merge: 0, combo: 0, mega: 0 },
-    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), b: +opts.tse.b || 1, kinds: [...(opts.tse.kinds || [])] } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
+    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), b: +opts.tse.b || 1, kinds: [...(opts.tse.kinds || [])], star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1 } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
   };
   if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
   s.rng = makeRng(s);
@@ -257,13 +257,13 @@ function makeElement(s, sym, lv = 1) {
 }
 
 // v2.173.0 탑 시즌: 버프 받는 종류의 배율 · 이 원소가 이번 시즌에 메가가 될 수 있는지
-export const tseBuff = (s, kind) => (s.tse && s.tse.kinds.includes(kind) ? s.tse.b : 1);
+export const tseBuff = (s, kind, key = '') => (s.tse && s.tse.kinds.includes(kind) ? (kind === 'compound' && s.tse.star?.includes(key) ? s.tse.sb : s.tse.b) : 1);   // v2.179.0 시즌 추천 조합은 sb배
 export const tseMegaOk = (s, sym) => !s.tse || s.tse.five.includes(sym);
 function makeCompound(s, rec, lv) {
   const sl = {
     id: s.nextId++, kind: 'compound', key: rec.key, label: rec.label, name: rec.name, els: Object.keys(rec.need),
     attrs: rec.attr ? [rec.attr] : [...new Set(Object.keys(rec.need).map(k => EL[k].attr))], lv,
-    base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: boostStatus(Array.isArray(rec.st) ? rec.st : [rec.st], trN(s, rec.key)), kindMul: CFG.COMPOUND_MUL * tseBuff(s, 'compound'),
+    base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: boostStatus(Array.isArray(rec.st) ? rec.st : [rec.st], trN(s, rec.key)), kindMul: CFG.COMPOUND_MUL * tseBuff(s, 'compound', rec.key),
     color: rec.color, color2: null, cd: 0, sealed: 0, ...(rec.fx ? { fx: boostFx(rec.fx, trN(s, rec.key)) } : {}),
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
@@ -652,8 +652,9 @@ export function craftable(s) {
       power: sl.atk * (combo ? comboMegaAtk(s) : CFG.MEGA_ATK) * 3 * (same ? 1.5 : 1) });
   }
   if (s.tse) out.push(...seasonFusions(s, pool));
-  const top = comboPair(s), rank = v => (top && v.type === 'mega' ? -1 : s.tse && tseBuff(s, v.type) > 1 ? -0.5 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
-  return out.sort((a, b) => rank(a) - rank(b) || b.power - a.power);
+  const top = comboPair(s), rank = v => (top && v.type === 'mega' ? -1 : s.tse && tseBuff(s, v.type, v.recipe.key) > s.tse.b ? -0.6 : s.tse && tseBuff(s, v.type) > 1 ? -0.5 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
+  const pw = v => v.power * tseBuff(s, v.type, v.recipe.key);   // 시즌 버프까지 넣은 힘으로 비교
+  return out.sort((a, b) => rank(a) - rank(b) || pw(b) - pw(a));
 }
 export function combine(s, list) {
   if (s.catalysts < 1) return err('촉매가 없습니다.');
