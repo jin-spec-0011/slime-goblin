@@ -32,6 +32,48 @@ async function writeSummary() {
   const { appendFileSync } = await import('node:fs');
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ⚔ 레이드 주간 정산\n\n\`\`\`\n${summary.join('\n')}\n\`\`\`\n`);
 }
+// 시즌 마지막 주 출석 보상: { uid: { gold, crystals, boxes, nick, why } } 와 출석 기록이 있는 사람 수
+async function attRewards(acc, sid, cfg, entries) {
+  const keys = seasonAttDays(sid), act = await fetchActivity(acc, keys[0]);
+  if (!act.ok) throw new Error(`출석 기록 조회 실패: ${act.msg}`);
+  const cnt = {}, list = {}, lists = Object.values(entries || {});
+  for (const k of keys) for (const [uid, v] of Object.entries(act.days[k] || {})) if (v && uid !== acc.uid) cnt[uid] = (cnt[uid] || 0) + 1;
+  for (const [uid, c] of Object.entries(cnt)) {
+    const r = seasonAttReward(c, Math.max(c, ...lists.map(l => +l?.[uid]?.att || 0)), cfg, sid); if (!r) continue;
+    list[uid] = { nick: lists.map(l => l?.[uid]?.nick).find(Boolean) || '플레이어', gold: r.gold, crystals: r.crystals, boxes: r.boxes, why: `출석 ${c}/${seasonAttCount(sid)}일 (${r.tier}일 단계) 💰${r.gold.toLocaleString()}${r.crystals ? ` 💎${r.crystals}` : ''}${r.boxes ? ` 📦${r.boxes}` : ''}` };
+  }
+  return { list, seen: Object.keys(cnt).length, acc: act.account || acc };
+}
+// 명단(path 아래 { uid: { …, sent } })에서 아직 못 보낸 사람에게 지급하고 보낸 표시를 남긴다
+async function sendAll(acc, path, grants, memo) {
+  let sent = 0, fail = 0;
+  for (const [uid, g] of Object.entries(grants || {})) {
+    if (g.sent) continue;
+    const r = await sendGrant(acc, uid, { gold: g.gold, crystals: g.crystals, boxes: g.boxes || 0, stones: 0, raid: false, memo });
+    if (r.account) acc = r.account;
+    if (r.ok) { sent++; await saveSeasonResult(acc, `${path}/${uid}/sent`, true); }
+    else { fail++; log(`지급 실패: ${g.nick} (${r.msg})`); }
+  }
+  log(`지급 ${sent}명${fail ? ` · 실패 ${fail}명 (다시 실행하면 실패한 사람만 재지급)` : ''}`);
+  return { acc, fail };
+}
+// 출석 보상이 빠진 채 끝난 정산(2026-12-25 이전 코드)에 출석 보상만 한 번 추가 지급. 명단은 seasonResult/{sid}/att 에 먼저 기록
+async function payMissingAtt(acc, sid, result) {
+  if (!isSeasonLastWeek(sid) || result.attPaid) return;
+  let list = result.att;
+  if (!list) {
+    const [all, conf] = await Promise.all([fetchSeasonAll(sid), fetchConfig()]);
+    if (!all.ok) throw new Error(`시즌 기록 조회 실패: ${all.msg}`);
+    const a = await attRewards(acc, sid, validGoldCfg(conf?.raidGold) ? conf.raidGold : GOLD_DEFAULT, all.entries); acc = a.acc;
+    list = Object.fromEntries(Object.entries(a.list).map(([uid, g]) => [uid, { ...g, sent: false }]));
+    log(`빠진 출석 보상 추가 지급 대상 ${Object.keys(list).length}명 (출석 기록 ${a.seen}명)`);
+    for (const g of Object.values(list)) log(`· ${g.nick}: ${g.why}`);
+    if (DRY) { log('시험 실행이라 기록 · 지급하지 않았습니다.'); return; }
+    if (Object.keys(list).length) { const w = await saveSeasonResult(acc, `${sid}/att`, list); if (w.account) acc = w.account; if (!w.ok) throw new Error(`출석 명단 저장 실패: ${w.msg}`); }
+  } else { log(`출석 보상 추가 지급이 중간에 멈췄습니다. 못 보낸 ${Object.values(list).filter(g => !g.sent).length}명에게만 다시 보냅니다.`); if (DRY) return; }
+  const r = await sendAll(acc, `${sid}/att`, list, `⚔ ${seasonLabel(sid)} 시즌 출석 보상`);
+  if (!r.fail) { await saveSeasonResult(r.acc, `${sid}/attPaid`, true); log('출석 보상 지급 완료'); } else process.exitCode = 1;
+}
 async function main() {
   const now = Date.now();
   // --sid 는 주차 번호(1, 2, 3… · 3주 = 1시즌)로 넣는다. 1000 이상이면 내부 번호로 본다 (호환)
@@ -57,29 +99,23 @@ async function main() {
   const prev = await fetchSeasonResult(sid);
   if (!prev.ok) throw new Error(`정산 기록 조회 실패: ${prev.msg}`);
   let result = prev.result;
-  if (result?.done) { log(`이미 정산 완료 (${kst(result.doneAt || 0)}). 건너뜁니다.`); return; }
+  if (result?.done) { log(`이미 정산 완료 (${kst(result.doneAt || 0)}). 건너뜁니다.`); await payMissingAtt(acc, sid, result); return; }
 
   if (!result) {
     const [all, conf] = await Promise.all([fetchSeasonAll(sid), fetchConfig()]);
     if (!all.ok) throw new Error(`시즌 기록 조회 실패: ${all.msg}`);
     const cfg = validGoldCfg(conf?.raidGold) ? conf.raidGold : GOLD_DEFAULT;
     const s = settle(all.entries, cfg, new Set([acc.uid]), raidBossOfSeason(sid));   // 주간 보스 순위에만 💎 순위 보상
-    const grants = Object.fromEntries(Object.entries(s.grants).map(([uid, g]) => [uid, { nick: g.nick, gold: g.gold, crystals: g.crystals, boxes: g.boxes || 0, why: g.why.join(' · ').slice(0, 200), sent: false }]));
-    if (isSeasonLastWeek(sid)) {   // v2.58.0 시즌 마지막 주: 3주 출석 보상 (레이드와 무관)
-      const keys = seasonAttDays(sid), act = await fetchActivity(acc, keys[0]);
-      if (!act.ok) throw new Error(`출석 기록 조회 실패: ${act.msg}`); if (act.account) acc = act.account;
-      const cnt = {};
-      for (const k of keys) for (const [uid, v] of Object.entries(act.days[k] || {})) if (v && uid !== acc.uid) cnt[uid] = (cnt[uid] || 0) + 1;
-      let n = 0;
-      for (const [uid, c] of Object.entries(cnt)) {
-        const att = Math.max(c, ...Object.values(all.entries).map(l => +l?.[uid]?.att || 0));
-        const r = seasonAttReward(c, att, cfg, sid); if (!r) continue;
-        n++; const g = s.grants[uid] ||= { nick: Object.values(all.entries).map(l => l?.[uid]?.nick).find(Boolean) || '플레이어', gold: 0, crystals: 0, why: [] };
-        g.gold += r.gold; g.crystals += r.crystals; g.boxes = (g.boxes || 0) + r.boxes; g.why.push(`출석 ${c}/${seasonAttCount(sid)}일 (${r.tier}일 단계) 💰${r.gold.toLocaleString()}${r.crystals ? ` 💎${r.crystals}` : ''}${r.boxes ? ` 📦${r.boxes}` : ''}`);
+    if (isSeasonLastWeek(sid)) {   // v2.58.0 시즌 마지막 주: 출석 보상 (레이드와 무관) — 지급 명단을 만들기 전에 더해야 한다
+      const a = await attRewards(acc, sid, cfg, all.entries); acc = a.acc;
+      for (const [uid, r] of Object.entries(a.list)) {
+        const g = s.grants[uid] ||= { nick: r.nick, gold: 0, crystals: 0, why: [] };
+        g.gold += r.gold; g.crystals += r.crystals; g.boxes = (g.boxes || 0) + r.boxes; g.why.push(r.why);
       }
-      log(`시즌 출석 보상 ${n}명 (출석 기록 ${Object.keys(cnt).length}명)`);
+      log(`시즌 출석 보상 ${Object.keys(a.list).length}명 (출석 기록 ${a.seen}명)`);
     }
-    result = { sid, at: Date.now(), winners: s.winners, participants: s.participants, grants, done: false };
+    const grants = Object.fromEntries(Object.entries(s.grants).map(([uid, g]) => [uid, { nick: g.nick, gold: g.gold, crystals: g.crystals, boxes: g.boxes || 0, why: g.why.join(' · ').slice(0, 200), sent: false }]));
+    result = { sid, at: Date.now(), winners: s.winners, participants: s.participants, grants, done: false, attPaid: isSeasonLastWeek(sid) };
     for (const [boss, w] of Object.entries(s.winners)) log(`${boss}: ${w.map(v => `${v.rank}위 ${v.nick} ${v.score}점 💎${v.dia}`).join(' / ') || '기록 없음'}`);
     log(`참가상 ${s.participants}명 · 지급 대상 ${Object.keys(grants).length}명`);
     if (DRY) { log('시험 실행이라 기록 · 지급하지 않았습니다.'); return; }
@@ -88,16 +124,8 @@ async function main() {
   } else log('지난 실행이 중간에 멈췄습니다. 못 보낸 사람에게만 다시 보냅니다.');
   if (DRY) return;
 
-  let sent = 0, fail = 0;
-  for (const [uid, g] of Object.entries(result.grants || {})) {
-    if (g.sent) continue;
-    const r = await sendGrant(acc, uid, { gold: g.gold, crystals: g.crystals, boxes: g.boxes || 0, stones: 0, raid: false, memo: `⚔ ${seasonLabel(sid)} ${isSeasonLastWeek(sid) ? '레이드 · 출석 보상' : '레이드 보상'}` });
-    if (r.account) acc = r.account;
-    if (r.ok) { sent++; await saveSeasonResult(acc, `${sid}/grants/${uid}/sent`, true); }
-    else { fail++; log(`지급 실패: ${g.nick} (${r.msg})`); }
-  }
-  log(`지급 ${sent}명${fail ? ` · 실패 ${fail}명 (다시 실행하면 실패한 사람만 재지급)` : ''}`);
-  if (!fail) { await saveSeasonResult(acc, `${sid}/done`, true); await saveSeasonResult(acc, `${sid}/doneAt`, { '.sv': 'timestamp' }); log('정산 완료'); }
+  const r = await sendAll(acc, `${sid}/grants`, result.grants, `⚔ ${seasonLabel(sid)} ${result.attPaid ? '레이드 · 출석 보상' : '레이드 보상'}`), fail = r.fail; acc = r.acc;
+  if (!fail) { await saveSeasonResult(acc, `${sid}/done`, true); await saveSeasonResult(acc, `${sid}/doneAt`, { '.sv': 'timestamp' }); log('정산 완료'); await payMissingAtt(acc, sid, result); }
   else process.exitCode = 1;
 }
 main().catch(e => { log(`❌ ${e.message}`); process.exitCode = 1; }).finally(writeSummary);
