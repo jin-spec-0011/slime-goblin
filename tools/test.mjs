@@ -2311,6 +2311,14 @@ for (const c of CHAPTERS) {
   { const s = mk(26), r = ENG.useDope(s); t('도핑: 거점이 감소량 이하이면 거절 (촉매 · 거점 소모 없음)', !r.ok && s.baseHp === 26 && s.catalysts === 40 && !s.dopeT && /거점/.test(r.msg)); }
   { const s = mk(27); t('도핑: 도핑으로 거점이 무너지지 않음', ENG.useDope(s).ok && s.baseHp === 1 && s.phase === 'run'); }
 }
+{ // v2.182.1 업데이트 노트 취소선 (원문 보존)
+  const { NOTES_ALL: A, NOTES: P, noteHtml: H } = await import('../src/notes.js');
+  const vs = A.map(n => n.v.replace('-admin', '')), later = (n, v) => vs.includes(v) && vs.indexOf(v) < A.indexOf(n);
+  t('노트 취소선: 취소 · 변경 버전은 실제로 있는 이후 버전, 바뀐 원문은 그 항목에 그대로 있음', A.every(n => (!n.off || later(n, n.off)) && (n.fix || []).every(([i, from, to, v]) => (from === true ? !!n.items[i] && !to : n.items[i]?.[1].split(from).length === 2 && !!to) && later(n, v))));
+  const f = v => A.find(n => n.v === v), off = H(f('v2.181.0')), fx = H(f('v2.180.0')), plain = P.filter(n => !n.off && !n.fix);
+  t('노트 취소선: v2.181.0 전체 취소, v2.180.0 숫자만 변경, 나머지는 그대로', off.includes('note off') && off.includes('v2.181.1에서 취소') && f('v2.181.0').items.every(([, x]) => off.includes(x)) && (fx.match(/<s>/g) || []).length === 2 && fx.includes('<b>2배</b>') && !fx.includes('note off') && plain.length > 100 && plain.every(n => !/<s>|nfix|note off/.test(H(n))));
+  t('노트 취소선: 표시한 수만큼 취소선이 나오고 원문 글자는 하나도 빠지지 않음', A.filter(n => n.fix).every(n => { const h = H(n); return (h.match(/<s>/g) || []).length === n.fix.length && n.items.every(([, x], i) => { let o = h.split('<li>')[i + 1].split('</span><span>')[1]; for (const [k, , to] of n.fix) if (k === i && to) o = o.replace(` <b>${to}</b>`, ''); return o.replace(/<\/?s>/g, '').startsWith(x); }); }));
+}
 { // v2.182.0 비밀 슬라임 범위 확장
   const { WIDE_CFG: W, wideOf, AURA_FX } = await import('../src/data.js');
   const cnt = {}; for (const j of JOKES) { const r = wideOf(j.key); cnt[r] = (cnt[r] || 0) + 1; }

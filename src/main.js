@@ -14,7 +14,7 @@ import {
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
 import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, tsClaim, tsGrowRoll } from './tseason.js';   // v2.173.0 탑 시즌
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
-import { NOTES, LATEST_NOTE } from './notes.js';
+import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.182.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.182.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2469,8 +2469,7 @@ function showCoupon() {
 // 업데이트 노트
 function showNotes(after = showHome) {
   lsSet('esd.notesSeen', LATEST_NOTE);
-  const html = NOTES.map((n, i) => `<section class="note${i === 0 ? ' new' : ''}"><h3>${n.v} <small>${n.date}</small></h3><b class="nt">${n.title}</b>
-    <ul>${n.items.map(([ic, tx]) => `<li><span>${ic}</span><span>${tx}</span></li>`).join('')}</ul></section>`).join('');
+  const html = NOTES.map((n, i) => noteHtml(n, i === 0)).join('');
   showModal('📢 업데이트 노트', html, { okText: '확인', onOk: after });
 }
 
