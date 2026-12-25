@@ -2,7 +2,7 @@
 import { MISSIONS, HOW, statValue, missionLv, recordBoxes, isSecretHidden, mergeCombat, recordWin, recordTry, checkTitleMissions, sanitizeSt } from './titlemissions.js';
 import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
-import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
+import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, WIDE_CFG, wideOf, SELF_DEF, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs, clearArtCache } from './sprites.js';
 import {
   gradeString, GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.181.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.182.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -388,6 +388,7 @@ function drawBoard() {
   ctx.beginPath();
   PATH.forEach(([x, y], i) => { const px = x * cw + cw / 2, py = y * ch + ch / 2; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
   ctx.stroke(); ctx.setLineDash([]);
+  drawWide(ctx, g, cw, ch);   // v2.182.0 선택한 비밀 슬라임의 범위
   // 메가 슬라임 (3x3 구역)
   for (const m of g.megas) {
     // 구역 안 슬라임이 잘 보이도록 메가 그림은 연하게(MEGA_ALPHA), 구역은 노란 테두리로 표시
@@ -447,7 +448,7 @@ function drawBoard() {
       attrIcons(ctx, sl, X, Y, cw);
       if (g.tse) {   // v2.173.0 탑 시즌: 🌀 메가 가능 원소 · 재료 원소 · 버프 받는 조합 슬라임
         if (sl.kind === 'element') { const ok = tseMegaOk(g, sl.key); pixelText(ctx, ok ? '🌀' : '재료', X + cw - 6, Y + 33, ok ? 14 : 10, ok ? '#d9a8ff' : '#e6d8ca', 'right'); }
-        else { const bf = tseBuff(g, sl.kind, sl.key); if (bf > CFG.COMBO_BUFF) pixelText(ctx, `▲${bf}배`, X + cw - 5, Y + 33, 11, '#ffd34d', 'right'); }   // v2.179.1 기본 1.5배는 표시하지 않고 추천 조합 2배만
+        else { const bf = tseBuff(g, sl.kind, sl.key); if (bf > CFG.COMBO_BUFF) pixelText(ctx, `▲${bf}배`, X + cw - 5, Y + 33, 11, '#ffd34d', 'right'); }   // v2.179.1 기본 배율은 표시하지 않고 추천 조합 2배만
       }
       if (ultReady(g, sl)) pixelText(ctx, '⚡', X + cw - 10, Y + ch - 14, 13, '#ffd34d', 'center');   // v2.82.0 필살기 사용 가능
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + 14, 10, '#c27bff', 'right');
@@ -1470,7 +1471,7 @@ const seasonDeck = no => (tsGet(PROF, no).deck || PROF.deck).slice();           
 const tsElName = k => ELEMENTS.find(e => e.sym === k)?.name || k;
 const tsWhen = ms => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 05시`; };
 const tsFiveCard = (no, title, sub, cls = '', tail = '') => `<div class="seab ${cls}"><div class="seah"><b>${title}</b><span>${sub}</span></div><div class="se5s">${tsFive(no).map(k => `<div class="se5"><img src="assets/slime_${k}.png" alt=""><small>${escHtml(tsElName(k))}</small></div>`).join('')}</div>${tail}</div>`;
-// v2.179.0 시즌 추천 조합 4종 (2배): deck을 주면 그 덱으로 못 만드는 조합은 흐리게
+// v2.179.0 시즌 추천 조합 4종: deck을 주면 그 덱으로 못 만드는 조합은 흐리게
 const tsStarRow = (no, deck = null) => `<div class="sth"><b>🌟 시즌 추천 조합</b><span>▲ ${TS_STAR_BUFF}배</span></div><div class="chs">${tsStars(no).map(k => RECIPES.find(r => r.key === k)).map(r => { const no2 = deck && !Object.keys(r.need).every(x => deck.includes(x)); return `<div${no2 ? ' class="off"' : ''}><img src="assets/slime_${r.key}.png" alt=""><b>${escHtml(r.label)}</b><small>${no2 ? '재료 없음' : escHtml(needTxt(r))}</small></div>`; }).join('')}</div>`;
 const tsBuffCard = (no, tail = '') => `<div class="seab buf"><div class="seah"><b>⚗ 화학 · 속성 조합</b><span class="up">▲ ${CFG.COMBO_BUFF}배</span></div><p class="seap">화학 · 속성 조합은 어디서나 <b>${CFG.COMBO_BUFF}배</b>, 시즌 탑에서는 추천 조합 4종과 그 메가가 <b>${TS_STAR_BUFF}배</b>입니다. (공격 · 체력) 레시피 없이 누구나 만들 수 있습니다.</p>${tsStarRow(no)}${tail}</div>`;
 const tsHow = '<div class="seahow"><div><i>1</i>5종은 지금처럼 <b>3마리로 메가</b></div><div><i>2</i>다른 원소는 <b>조합 재료</b>로 사용</div><div><i>3</i>조합 슬라임은 <b>2마리로 메가</b></div></div>';
@@ -1770,7 +1771,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
       html: (rk, hi) => `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><button type="button" class="cxfav${fav.has(key) ? ' on' : ''}" data-fav="${key}" aria-label="즐겨찾기">${fav.has(key) ? '⭐' : '☆'}</button><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
         <div class="t">${rk ? `<i class="rk">${rk}</i>` : ''}<b>${escHtml(sl.label)}</b><span>${grade >= 0 ? `${gradeBadge(grade)}★${gradeInfo(grade).star} ` : ''}${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
         <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp, 0, 'hp', hi)}${stat('⚔ 공격', b.atk, sl.atk, 1, 'atk', hi)}${stat('🛡 방어', b.def, sl.def, 1, 'def', hi)}</div>
-        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${ultTxt(cat, key)}${grd}${tr}</article>` };
+        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${wideTxt(cat, key, sl.fx)}${ultTxt(cat, key)}${grd}${tr}</article>` };
   })).filter(Boolean);
   const madeIn = cat => codexList(cat).filter(k => made.has(k)).length;
   const strip = `<div class="cxstrip" id="cxCats">${CX_CATS.map(([k, n]) => `<button data-k="${k}" style="flex:${codexList(k).length} 1 0;background:${CX_COLOR[k]}">${n}<small>${madeIn(k)}/${codexList(k).length}</small></button>`).join('')}</div>`;
@@ -1842,6 +1843,13 @@ function showCodex(after, tab = 'slime', lv = 1) {
 // ---------- 홈 · 챕터 · 무한의 탑 · 계정 ----------
 // v2.45.1 레시피가 없는 히든 슬라임은 원래 그림 대신 대체 그림(assets/hint)으로 표시
 const ultTxt = (cat, key) => { const T = cat === 'joke' ? ULT_TYPES[ULT_ASSIGN[key]] : null; return T ? `<div class="e ult">⚡ 필살기 · ${escHtml(T.name)}: ${escHtml(T.text)} <small>(조건: ${escHtml(T.cond)} · 한 판 1회${ULT_ASSIGN[key] === 'haste' ? '' : ` · 탑 도핑 중에는 메가도 함께 ${ULT_CFG.dopeEvery}초마다`})</small></div>` : ''; };   // v2.82.0
+// v2.182.0 비밀 슬라임 범위 설명
+const wideTxt = (cat, key, fx) => {
+  if (cat === 'compound' || cat === 'fusion') return `<div class="e wide">🛡 조합 강화: 공격 · 체력 <b>${CFG.COMBO_BUFF}배</b> · 받는 피해 <b>−${Math.round(CFG.COMBO_GUARD * 100)}%</b></div>`;
+  const w = cat === 'joke' ? wideOf(key) : null; if (!w) return '';
+  const df = Object.keys(SELF_DEF).filter(k => fx?.[k]).map(k => SELF_DEF[k]).join(' · ');
+  return `<div class="e wide">${w === 'aura' ? '🟢 범위: 주변 슬라임을 돕는 효과가 <b>주변 8칸</b>까지' : `🟠 범위: 공격(${Math.round(WIDE_CFG.mul * 100)}%)과 상태 효과가 <b>상하좌우 칸</b>까지`}${df ? ` · ${df} 효과의 ${Math.round(WIDE_CFG.def * 100)}%를 <b>상하좌우 슬라임</b>에게도` : ''} · 메가는 구역 밖 상하좌우 1칸까지 공격</div>`;
+};
 const hintArt = k => `assets/hint/slime_${k}.png`;
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let ACC = loadAccount(STORE);                       // 로그인 정보 (없으면 게스트)
@@ -2719,11 +2727,12 @@ function showHelp(after = null, backLabel = null) {
     <p>고블린은 전장의 <b>점선 경로</b>를 따라 이동합니다(챕터마다 모양이 다름). 슬라임이 있는 칸에 들어가면 <b>슬라임 안에 갇혀</b> 대결하고, 슬라임이 없으면 통과합니다. 한 슬라임에는 고블린 1마리만 갇히고, 뒤 고블린은 지나갑니다.</p>
     <p>고블린은 <b>1초에 1칸</b> 이동하고 1초마다 1마리씩 출발합니다(초대형은 2초에 1칸). <b>챕터</b>: 5라운드에 중간 보스 고블린 왕 1마리, 10라운드에 보스 오우거 1마리·보스 폭식 고블린 1마리·군단(1초 3마리·칸당 3마리)·물량 2배 중 하나가 랜덤 이벤트로 나옵니다. 보스·군단이 나오는 라운드는 일반 고블린이 절반입니다. <b>무한의 탑</b>은 10층 고블린 왕(강화, 무리와 함께) → 20층 오우거 → 30층 폭식 고블린(보스 혼자) 순으로 10층마다 보스가 나오고(반복), 11층부터 군단, 41층부터 물량 2배입니다. 40층부터는 필드의 메가 수만큼 <b>공성 고블린</b>(메가를 직접 공격)이 섞여 나옵니다. <b>5층마다 필드 디버프</b>가 바뀌고(1·5·10·15…층에 알림), 속성 약화나 보급 지연이 걸릴 수 있습니다. 물 슬라임은 지급되지 않으며 <b>H₂O(H×2+O)</b>가 물 역할을 합니다. 슬라임은 <b>${CFG.DROP_EVERY}초마다 1마리</b>(지급 속도 강화 시 최대 ${dropEvery(UPGRADES.drop.max)}초) 지급되며, 처음에는 <b>필드 빈칸에 랜덤 배치</b>됩니다. 필드 25칸이 모두 차면 덱에 쌓지 않고 <b>같은 원소 슬라임에 자동으로 겹치며</b>(경로 앞쪽 우선), 겹칠 곳이 없으면 지급되지 않습니다. 아래 <b>추천 조합</b> 버튼은 지금 필드에서 만들 수 있는 화학 족보를 보여 줍니다. 필드의 슬라임은 끌어서 옮기거나, 같은 슬라임 위에 놓아 겹칠 수 있습니다(Lv+1, 최대 5).</p>
     <p><b>속성</b>: 모든 슬라임은 8속성 중 하나입니다(🔥불 💧물 ⚡전기 ❄얼음 🌪바람 ⛰대지 ☠독 ☢방사). 고블린마다 <b>약점 속성(피해 ×${CFG.WEAK_MUL}, 주황 숫자)</b>과 <b>내성 속성(×${CFG.RESIST_MUL}, 회색 숫자)</b>이 있습니다.</p>
-    <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 ${Math.round(CFG.COMPOUND_MUL * CFG.COMBO_BUFF * 100)}% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * CFG.COMBO_BUFF * 100)}%</b> ③ 그 외 → 혼합물 70%.</p>
+    <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 ${Math.round(CFG.COMPOUND_MUL * CFG.COMBO_BUFF * 100)}% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * CFG.COMBO_BUFF * 100)}%</b> ③ 그 외 → 혼합물 70%. 화학 · 속성 조합과 그 메가는 <b>받는 피해도 −${Math.round(CFG.COMBO_GUARD * 100)}%</b>입니다.</p>
     <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. <b>조합 버튼</b>에서 Lv5 같은 슬라임 3개를 고르면 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해지고(★마다 +0.6배, 상한 없음) <b>잃은 체력의 ${Math.round(CFG.MEGA_STACK_HEAL * 100)}%를 회복</b>합니다. <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 <b>×2</b>, 레이드는 ×3)도 <b>개수 제한 없이</b> 만들 수 있습니다(혼합물 불가). <b>특수 능력 계승</b>: 메가는 원래 슬라임의 특수 능력을 모두 이어받습니다 — 연타·도박·집중·정예 추가 피해·처형 등 공격 효과는 구역 안 대상마다, 폭발·연쇄는 대상마다 추가 피해(×${CFG.MEGA_BLAST}), 넉백은 선두 1마리, 오라·회복·정화는 <b>구역 + 바깥 1칸</b> 슬라임에게(회복량은 범위만큼 줄어듦), 무적·회피·피해 감소·반사는 메가 자신에게 적용됩니다.</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
     <p><b>비밀 족보</b> (레시피 ${ownedJokes().size}/${JOKES.length} 보유): 말도 안 되지만 위트 있는 '화학식'. <b>챕터 승리 시 챕터별 확률(4~26%)로 무작위 레시피의 조각</b>을 받아 같은 레시피 4개를 모으면 완성하고, 레시피가 있는 족보만 만들 수 있습니다(없으면 혼합물). 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다.</p>
+    <p><b>비밀 슬라임 범위</b>: 주변 슬라임을 돕는 비밀 슬라임은 효과가 <b>주변 8칸</b>까지 닿고(같은 버프는 4개까지 중첩), 나머지는 공격(${Math.round(WIDE_CFG.mul * 100)}%)과 상태 효과가 <b>상하좌우 칸</b>의 고블린에게도 닿습니다. 자신을 지키는 효과(피해 감소 · 반사 · 회복)는 ${Math.round(WIDE_CFG.def * 100)}%를 상하좌우 슬라임에게 나눠 줍니다. 비밀 슬라임 메가는 3×3 구역의 상하좌우로 1칸 더 공격합니다. 판에서 비밀 슬라임을 누르면 닿는 칸이 색으로 보입니다.</p>
     <table><tr><th>비밀 족보</th><th>재료</th><th>힌트·효과</th></tr>${jokeRows()}</table>
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
@@ -2774,6 +2783,16 @@ function mergeFx(f, now) {
     if (f.joke && i !== undefined) ui.floats.push({ idx: i, text: '🎉 족보!', col: '#ffe27a', t0: now, dx: 0 });
   }
   if (fancy && (f.k !== 'merge' || (f.lv || 1) >= 4)) ui.shake = { t0: now, dur: f.k === 'mega' ? 380 : 260, amp: f.k === 'mega' ? 5 : 3 };
+}
+// v2.182.0 비밀 슬라임을 선택하면 닿는 칸을 바닥에 색으로 표시 (주변 8칸 = 초록 · 상하좌우 = 주황)
+function drawWide(ctx, g, cw, ch) {
+  const c = ui.sel?.t === 'c' ? getCell(g, ui.sel.x, ui.sel.y, ui.sel.z || 0) : null, w = c?.kind === 'joke' && !g.wideOff ? wideOf(c.key) : null; if (!w) return;
+  ctx.save(); ctx.fillStyle = ctx.strokeStyle = w === 'aura' ? '#4fd97a' : '#ff9a4a'; ctx.lineWidth = 3;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const x = ui.sel.x + dx, y = ui.sel.y + dy; if ((!dx && !dy) || (w === 'cross' && dx && dy) || x < 0 || y < 0 || x >= CFG.W || y >= CFG.H) continue;
+    ctx.globalAlpha = 0.3; roundRect(ctx, x * cw + 3, y * ch + 3, cw - 6, ch - 6, 7); ctx.fill(); ctx.globalAlpha = 0.95; ctx.stroke();
+  }
+  ctx.restore();
 }
 // v2.82.0 필살기 연출: 상단 배너(1.2초) + 발동 슬라임 칸 번쩍임 + 대상 고블린 작은 표시. 화려는 입자 · 흔들림 · 색 번쩍임이 더해진다
 const ULT_MARK = { retreat: '✨', confuse: '❓', freeze: '❄', blast: '💥' };
@@ -2933,6 +2952,7 @@ function collectFx() {
     if (f.k === 'rest') { bossBanner('rest'); sfx('round'); }
     if (f.k === 'dmg') {
       { const hc = hitFxCfg(); if (hc && f.a && f.who === 'g' && ui.speed <= hc.speed && ui.hits.length < hc.max) ui.hits.push({ idx: f.idx, a: f.a, t0: now }); }
+      if (f.q) continue;   // v2.182.0 비밀 슬라임 범위 공격: 타격 효과만, 숫자는 없음
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
       pushNum(f.idx, +f.v || 0, f.who === 'g' ? '-' : '▼', weak ? '!' : '', f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#b6a89c' : '#ffd34d', true);   // v2.143.0 합산 · 개수 제한
     }
@@ -3301,7 +3321,7 @@ function renderTut() {
 //  · 변경 감지는 '어떤 조합이 가능한지'(종류 · 레벨)만 본다 (재료 칸 좌표는 제외 → 겹치기 리젠으로 좌표만 바뀌어도 버튼이 그대로)
 //  · 누를 때는 그 시점의 최신 재료 좌표를 쓴다
 //  · 새 조합은 기존 순서를 해치지 않고 강한 순서 위치에 끼워 넣는다
-// v2.179.2 시즌 추천 조합(2배)만 표시: 기본 1.5배는 표시하지 않음 (추천 목록 · 즐겨찾기 공용)
+// v2.179.2 시즌 추천 조합만 표시: 기본 배율은 표시하지 않음 (추천 목록 · 즐겨찾기 공용)
 const starTag = (kind, key) => { const g = ui.g, b = g?.tse ? tseBuff(g, kind, key) : 1; return g?.tse && b > CFG.COMBO_BUFF ? `<span class="ra"><em class="sbuf top">▲ 시즌 ${b}배</em></span>` : ''; };
 // v2.139.0 ⭐ 즐겨찾기 조합 바 (도감 ⭐와 같은 목록). 시그니처에 좌표를 넣지 않아 겹치기 리젠에도 흔들리지 않음
 function renderFavs(all, fset, noCat, over) {

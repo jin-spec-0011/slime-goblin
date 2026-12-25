@@ -813,6 +813,7 @@ details.mtraits > summary small { color: var(--sub); font-weight: 400; margin-le
 .ultbanner.show { opacity: 1; transform: translate(-50%, 0); }
 .ultbanner b { color: var(--accent); }
 .cxc .e.ult { color: #ffd34d; margin-top: 4px; }
+.cxc .e.wide { color: #ffc48a; margin-top: 4px; }
 .cxc .e.ult small { color: var(--sub); font-size: 11px; }
 
 /* v2.83.0 입문 코스 */

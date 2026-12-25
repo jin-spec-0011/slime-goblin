@@ -1,5 +1,5 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
-import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS, towerGemAt } from './data.js';
+import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, WIDE_CFG, wideOf, INTRO_STAGES, INTRO_ROUNDS, towerGemAt } from './data.js';
 import { boostStatus, boostFx, boostHeal } from './slimetrait.js';   // v2.73.0 🎰 슬라임 고유 특성 강화
 
 // 경로는 챕터마다 바뀐다. 다른 모듈이 같은 배열을 참조하므로 내용만 교체한다
@@ -53,6 +53,7 @@ export function createGame(seed = Date.now(), opts = {}) {
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
   if (opts.raid && (opts.now ?? Date.now()) < CFG.COMBO_BUFF_RAID_AT) s.comboBuff = 1;
+  if (opts.raid && (opts.now ?? Date.now()) < CFG.COMBO_BUFF_RAID_AT) s.wideOff = true;   // v2.182.0 비밀 슬라임 범위 증가 · 조합 받는 피해 감소도 같은 때부터
   if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME;
     s.raidHp = opts.raidScale?.hp || 1; s.raidSpd = opts.raidScale?.spd || 1; s.raidDps = opts.raidScale?.dps || 0;
     if (opts.raid === 'shield') { s.tank = { dmg: 0 }; setPath('rows'); } }   // v2.89.0 탱커 레이드: 3×3 전장 · 죽지 않는 보스 · 점수 = 준 피해   // v2.31.1: 왕 · 오우거는 플레이어 전투력에 따라 체력 · 공격 속도 증가
@@ -428,6 +429,9 @@ export const nearMega = (m, x, y) => {
 };
 // v2.79.0 메가 버프(공격 · 받는 피해 · 비밀 족보 · 효과 주기) 범위 = 메가 구역 3×3 안 (테두리 제외)
 export const inMegaZone = (m, x, y) => x != null && x >= m.zx && x < m.zx + 3 && y >= m.zy && y < m.zy + 3;
+// v2.182.0 비밀 슬라임 메가: 3×3 구역의 상하좌우로 1칸 더 (모서리 제외 · 동시 공격 수는 그대로)
+export const inMegaRim = (m, x, y) => { const ix = x >= m.zx && x < m.zx + 3, iy = y >= m.zy && y < m.zy + 3; return (ix && (y === m.zy - 1 || y === m.zy + 3)) || (iy && (x === m.zx - 1 || x === m.zx + 3)); };
+export const isWideMega = (s, m) => !!m.combo && !s.wideOff && !!wideOf(m.artKey);
 const megasNear = (s, x, y) => s.megas.filter(m => m.fx && inMegaZone(m, x, y));
 const trapAt = (s, x, y) => columnSlimes(s, x, y).length > 0 || !!megaAt(s, x, y);
 
@@ -448,7 +452,7 @@ function megaDown(s, m) {
 // 비상 격벽(BULK): 자신과 주변(상하좌우) 슬라임이 쓰러질 때 체력 1로 한 번 버팀 (격벽마다 재사용 대기 lastStand초)
 function lastStandSave(s, t) {
   const pos = posOfSlime(s, t); if (!pos) return false;
-  const near = [...columnSlimes(s, pos.x, pos.y), ...neighborSlimes(s, pos.x, pos.y)];
+  const near = [...columnSlimes(s, pos.x, pos.y), ...helpersOf(s, pos.x, pos.y)];
   const b = near.find(o => o.fx?.lastStand && o.hp > 0 && (o.lsAt || 0) <= s.tick) || s.megas.find(m => m.fx?.lastStand && m.hp > 0 && !(m.sealed > 0) && (m.lsAt || 0) <= s.tick && inMegaZone(m, pos.x, pos.y));
   if (!b) return false;
   b.lsAt = s.tick + b.fx.lastStand; t.hp = 1; t.sealed = 0;
@@ -476,17 +480,23 @@ const sameAttr = (a, b) => a.attrs.some(x => b.attrs.includes(x));
 // v2.39.0 상하좌우 칸(모든 층)의 슬라임 목록
 const NB4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function neighborSlimes(s, x, y) { const out = []; if (x == null) return out; for (const [dx, dy] of NB4) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < CFG.W && ny < CFG.H) out.push(...columnSlimes(s, nx, ny)); } return out; }
+// v2.182.0 비밀 슬라임 범위 확장 (data.js WIDE_CFG). 레이드는 진행 중인 주가 끝난 뒤부터 (s.wideOff)
+const isAura = (s, o) => o.kind === 'joke' && !s.wideOff && wideOf(o.key) === 'aura', isCross = (s, o) => o.kind === 'joke' && !s.wideOff && wideOf(o.key) === 'cross';
+const NB_DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+const diagSlimes = (s, x, y) => { const out = []; if (x == null) return out; for (const [dx, dy] of NB_DIAG) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < CFG.W && ny < CFG.H) out.push(...columnSlimes(s, nx, ny)); } return out; };
+const helpersOf = (s, x, y) => [...neighborSlimes(s, x, y), ...diagSlimes(s, x, y).filter(o => isAura(s, o))];   // 이 칸을 도와주는 슬라임
+const helpedBy = (s, src, x, y) => (isAura(s, src) ? [...neighborSlimes(s, x, y), ...diagSlimes(s, x, y)] : neighborSlimes(s, x, y));   // 이 슬라임이 도와주는 슬라임
+const crossGoblins = (s, by, x, y) => s.goblins.filter(o => !o.dead && Math.abs(PATH[o.idx][0] - x) + Math.abs(PATH[o.idx][1] - y) === 1 && !ignores(o, by));
 function distinctKeys(s) { if (s._dkTick !== s.tick) { s._dkTick = s.tick; s._dk = new Set(allSlimes(s).map(c => c.key)).size; } return s._dk; }
 function bonus(s, sl, col, x, y) {
   let atk = 1, take = 1;
   // v2.39.0 비밀 족보 오라: 카페 · 셰프(공격) · 치약(받는 피해) · 오호(비밀 족보끼리) · 유니온(종류 수)
-  const nb = neighborSlimes(s, x, y);
-  for (const o of nb) {
-    const k = o.ampT > 0 ? ULT_CFG.ampMul : 1;   // v2.82.0 증폭 필살기: 발동한 슬라임의 오라 ×2
-    if (o.fx?.auraAtk) atk *= 1 + o.fx.auraAtk * k;
-    if (o.fx?.auraDef) take *= 1 - Math.min(0.9, o.fx.auraDef * k);
-    if (o.fx?.auraJoke && sl.kind === 'joke') atk *= 1 + o.fx.auraJoke * k;
-  }
+  const nb = helpersOf(s, x, y);
+  // v2.82.0 증폭 필살기: 발동한 슬라임의 오라 ×2 · v2.182.0 같은 버프는 센 것부터 WIDE_CFG.stack개까지
+  const top = key => { const v = []; for (const o of nb) if (o.fx?.[key]) v.push(o.fx[key] * (o.ampT > 0 ? ULT_CFG.ampMul : 1)); return v.length > WIDE_CFG.stack ? v.sort((a, b) => b - a).slice(0, WIDE_CFG.stack) : v; };
+  for (const v of top('auraAtk')) atk *= 1 + v;
+  for (const v of top('auraDef')) take *= 1 - Math.min(0.9, v);
+  if (sl.kind === 'joke') for (const v of top('auraJoke')) atk *= 1 + v;
   for (const m of megasNear(s, x, y)) {   // v2.66.0 메가 오라: 구역 안 + 테두리 1칸 슬라임
     const k = m.ampT > 0 ? ULT_CFG.ampMul : 1;
     if (m.fx.auraAtk) atk *= 1 + m.fx.auraAtk * k;
@@ -494,7 +504,7 @@ function bonus(s, sl, col, x, y) {
     if (m.fx.auraJoke && sl.kind === 'joke') atk *= 1 + m.fx.auraJoke * k;
   }
   const sk = sl.ampT > 0 ? ULT_CFG.ampMul : 1;
-  if (sl.fx?.auraJoke && nb.some(o => o.kind === 'joke')) atk *= 1 + sl.fx.auraJoke * sk;
+  if (sl.fx?.auraJoke && helpedBy(s, sl, x, y).some(o => o.kind === 'joke')) atk *= 1 + sl.fx.auraJoke * sk;
   if (sl.fx?.union) atk *= 1 + sl.fx.union * sk * distinctKeys(s);
   const env = s.envBoost || s.ch.boost || {};
   for (const a of sl.attrs) atk *= env[a] || 1; // 챕터 환경 효과 (2~5챕터는 매일 08:00 랜덤)
@@ -1123,7 +1133,7 @@ const stResOf = (g, name) => (g.stRes && g.stRes[name] !== undefined ? g.stRes[n
 function gobHeal(g, v) { const amt = v * (hasSt(g, 'healcut') ? 1 - CFG.HEALCUT : 1); g.hp = Math.min(g.maxhp, g.hp + amt); return amt; }
 const PLATE_DUR_KINDS = new Set(['dot', 'pct', 'slow', 'atkdown', 'defdown', 'healcut']);   // 은도금: 행동 불가(빙결 · 기절)와 부양 · 붕괴는 제외
 // v2.146.0 은도금: 상하좌우 은 계열 중 가장 강한 1개만 적용 (중첩 없음)
-const plateAt = (s, x, y) => (x == null ? 0 : Math.max(0, ...neighborSlimes(s, x, y).map(o => (o.sealed > 0 ? 0 : o.fx?.plate || 0)), ...megasNear(s, x, y).map(o => o.fx?.plate || 0)));
+const plateAt = (s, x, y) => (x == null ? 0 : Math.max(0, ...helpersOf(s, x, y).map(o => (o.sealed > 0 ? 0 : o.fx?.plate || 0)), ...megasNear(s, x, y).map(o => o.fx?.plate || 0)));
 function plated(st, p) {
   const k = STATUS[st.name]?.kind; if (!(p > 0) || !PLATE_DUR_KINDS.has(k)) return st;
   return { ...st, dur: (st.dur || 1) + CFG.PLATE_DUR, ...(k === 'dot' ? { mul: (st.mul || 0.5) * (1 + p) } : k === 'pct' ? { pct: (st.pct || 0.01) * (1 + p) } : {}) };
@@ -1176,7 +1186,7 @@ function hurt(s, g, dmg, aff = 1) {
   if (g.dead) return;
   if (s.ult?.t?.weaken > 0) dmg *= ULT_CFG.weakenMul;   // v2.82.0 약화 필살기
   if (g.exposeT >= s.tick) dmg *= 1 + (g.exposeAmt || 0);   // v2.102.0 노출(방파제): 슬라임 · 메가 모든 피해 증가
-  g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff, ...(s.atkAttr ? { a: s.atkAttr } : {}) });
+  g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff, ...(s.quiet ? { q: 1 } : {}), ...(s.atkAttr ? { a: s.atkAttr } : {}) });
   if (g.hp <= 0) {
     g.dead = true; s.kills++; s.fx.push({ k: 'kill', idx: g.idx, type: g.type });
     if (s.atkBy) { const c = (s.cs ||= { kk: {}, ek: {}, gk: {} }), k = s.atkBy; c.kk[k] = (c.kk[k] || 0) + 1; if (isBossGob(s, g) || ELITE_GOB.has(g.type)) c.ek[k] = (c.ek[k] || 0) + 1; if (g.type === 'glutton') c.gk[k] = (c.gk[k] || 0) + 1; }
@@ -1198,7 +1208,7 @@ function hurt(s, g, dmg, aff = 1) {
 function slimeStatus(s, sl, g, x, y, aff = 1) {
   sl.cd = (sl.cd || 0) + 1;
   const m = lvMult(Math.min(sl.lv, CFG.MAX_LV));
-  const haste = x != null && (neighborSlimes(s, x, y).some(o => o.fx?.auraHaste) || megasNear(s, x, y).some(m => m.fx.auraHaste)) ? 1 : 0;   // v2.64.0 틱틱 시계: 효과 주기 -1 (v2.66.0 메가 포함)
+  const haste = x != null && (helpersOf(s, x, y).some(o => o.fx?.auraHaste) || megasNear(s, x, y).some(m => m.fx.auraHaste)) ? 1 : 0;   // v2.64.0 틱틱 시계: 효과 주기 -1 (v2.66.0 메가 포함)
   const plate = plateAt(s, x, y);
   for (let st of sl.status) {
     if (sl.cd % Math.max(1, (st.every || 1) - haste) !== 0) continue;
@@ -1207,7 +1217,7 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
       const crowd = sl.fx?.crowd, near = crowd ? s.goblins.filter(o => !o.dead && Math.abs(PATH[o.idx][0] - x) + Math.abs(PATH[o.idx][1] - y) <= 1).length : 0;
       const cm = crowd && near >= crowd.min ? crowd.mul : 1;   // v2.39.0 화약통: 주변에 고블린이 몰리면 폭발 피해 ×2
       st = cm > 1 ? { ...st, mul: (st.mul || 1) * cm } : st;
-      if (st.name === 'chain' && x != null) { const cb = Math.min(CFG.CONDUCT_MAX, neighborSlimes(s, x, y).reduce((a, o) => a + (o.fx?.conduct || 0), 0) + megasNear(s, x, y).reduce((a, o) => a + (o.fx?.conduct || 0), 0)); if (cb > 0) st = { ...st, mul: (st.mul || 1) * (1 + cb) }; }   // v2.137.0 구리 전도 증폭: 이웃 구리 계열이 있으면 연쇄 위력 증가
+      if (st.name === 'chain' && x != null) { const cb = Math.min(CFG.CONDUCT_MAX, helpersOf(s, x, y).reduce((a, o) => a + (o.fx?.conduct || 0), 0) + megasNear(s, x, y).reduce((a, o) => a + (o.fx?.conduct || 0), 0)); if (cb > 0) st = { ...st, mul: (st.mul || 1) * (1 + cb) }; }   // v2.137.0 구리 전도 증폭: 이웃 구리 계열이 있으면 연쇄 위력 증가
       if (cm > 1 && sl.key === 'POWDER') ctAdd(s, 'powder3');
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const ni = PATH.findIndex(p => p[0] === x + dx && p[1] === y + dy);
@@ -1217,6 +1227,10 @@ function slimeStatus(s, sl, g, x, y, aff = 1) {
       if (!ignores(g, sl)) hurt(s, g, sl.atk * (st.mul || 1) * aff, aff);
     } else {
       if (!ignores(g, sl)) { applyStatus(g, plated(st, plate), aff === 1 ? sl : { lv: sl.lv, atk: sl.atk * aff, fx: sl.fx }); if (st.name === 'burn' && sl.key === 'TIPAN') ctAdd(s, 'panBurn'); }
+      if (x != null && isCross(s, sl)) for (const o of crossGoblins(s, sl, x, y)) {   // v2.182.0 상태 효과도 상하좌우로 (정지 계열은 보스 제외 · 같은 고블린은 lockGap초에 1번)
+        if (kind === 'lock' || kind === 'float') { if (isBossGob(s, o) || s.tick - (o.wlT ?? -99) < WIDE_CFG.lockGap) continue; o.wlT = s.tick; }
+        applyStatus(o, plated(st, plate), sl);
+      }
       if (st.aoe) {
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const ni = PATH.findIndex(p => p[0] === x + dx && p[1] === y + dy);
@@ -1334,28 +1348,33 @@ function stompBy(s, g, x, y) {
 const hitsOf = (s, fx) => (fx.hits || 1) * Math.max(s.ult?.t?.haste > 0 ? ULT_CFG.hasteMul : 1, s.dopeOn ? CFG.DOPE_HITS : 1);   // v2.147.0 도핑과 가속은 큰 쪽만 적용   // v2.82.0 가속 필살기
 // v2.64.0 티타늄 방어 효과: 슬라임이 받는 피해 (무적 · 회피 · 피해 감소 · 반사). 0 = 막음
 const fieldHasBoth = (s, a, b) => { let ha = false, hb = false; for (const sl of s.cells.flat(2)) { if (!sl) continue; if (sl.key === a) ha = true; else if (sl.key === b) hb = true; } return ha && hb; };
+// v2.182.0 조합(화학 · 속성 합성, 메가 포함)은 받는 피해 감소 · 비밀 슬라임이 자신을 지키는 효과는 상하좌우 슬라임에게 WIDE_CFG.def배로 (가장 센 것 하나, 메가 제외)
+const isComboSl = o => o.kind === 'compound' || o.kind === 'fusion' || (o.kind === 'mega' && !!o.combo && !wideOf(o.artKey));
+const sharedDef = (s, x, y, key) => { let v = 0; for (const o of neighborSlimes(s, x, y)) if (o.kind === 'joke' && !(o.sealed > 0) && o.fx?.[key] > v) v = o.fx[key]; return v * WIDE_CFG.def; };
 function hitSlime(s, g, t, raw, ranged = false) {
+  if (!s.wideOff && isComboSl(t)) raw *= 1 - CFG.COMBO_GUARD;
+  const at = t.kind !== 'mega' && !s.wideOff ? posOfSlime(s, t) : null;
   const f = t.fx || {};
   if (f.invuln && s.tick % f.invuln.every < f.invuln.dur) { s.fx.push({ k: 'block', idx: g.idx }); if (t.key === 'TINCAN' && isBossGob(s, g)) ctAdd(s, 'canBoss'); return 0; }
   if (f.dodge && s.rng() < f.dodge) { s.fx.push({ k: 'block', idx: g.idx }); return 0; }
-  const th = (ranged && f.thornsRanged) || f.thorns;
+  const th = Math.max((ranged && f.thornsRanged) || f.thorns || 0, at ? sharedDef(s, at.x, at.y, 'thorns') : 0);
   if (th && !g.dead) {
     if (t.key === 'TIFOIL' && ranged && f.thornsRanged) ctAdd(s, 'foilRanged');
     if ((t.key === 'TIFOIL' || t.key === 'TIPAN') && fieldHasBoth(s, 'TIFOIL', 'TIPAN')) ctAdd(s, 'reflectBoth');
     const prev = s.atkBy; s.atkBy = typeof t.key === 'string' && /^[\w+-]{1,14}$/.test(t.key) ? 'R_' + t.key : null;   // 반사로 잡은 적은 R_키 로 기록
     hurt(s, g, raw * th); s.atkBy = prev;
   }
-  let dmg = Math.max(1, Math.round(raw * (1 - (f.guard || 0)) - t.def));
+  let dmg = Math.max(1, Math.round(raw * (1 - Math.max(f.guard || 0, at ? sharedDef(s, at.x, at.y, 'guard') : 0)) - t.def));
   if (f.purify && dmg > 1) {   // v2.96.0 세정(오존수): 받는 피해의 일부를 치유로 변환 → 주변(상하좌우) 슬라임에게 분배
     let pos = null; for (let z = 0; z < CFG.D && !pos; z++) for (let y = 0; y < CFG.H && !pos; y++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x] === t) { pos = { x, y }; break; }
     if (pos) {
-      const conv = Math.floor(dmg * f.purify), near = neighborSlimes(s, pos.x, pos.y).filter(o => o !== t && o.hp < o.maxhp);
+      const conv = Math.floor(dmg * f.purify), near = helpedBy(s, t, pos.x, pos.y).filter(o => o !== t && o.hp < o.maxhp);
       if (conv > 0) { dmg -= conv; if (near.length) { const each = conv / near.length; for (const o of near) o.hp = Math.min(o.maxhp, o.hp + each); } }
     }
   }
   if (dmg > 1 && !f.share) {   // v2.101.0 분담(콘크리트): 주변(상하좌우) 콘크리트가 받는 피해의 일부를 대신 받는다
     const pos = posOfSlime(s, t);
-    const sh = pos && t.kind !== 'mega' ? (neighborSlimes(s, pos.x, pos.y).find(o => o !== t && o.fx?.share && o.hp > 0) || megaFxAt(s, pos.x, pos.y, 'share')) : null;
+    const sh = pos && t.kind !== 'mega' ? (helpersOf(s, pos.x, pos.y).find(o => o !== t && o.fx?.share && o.hp > 0) || megaFxAt(s, pos.x, pos.y, 'share')) : null;
     if (sh) {
       const part = Math.min(dmg - 1, Math.floor(dmg * sh.fx.share));
       if (part > 0) { dmg -= part; sh.hp -= part; if (sh.hp <= 0) { if (sh.kind === 'mega') megaDown(s, sh); else if (removeSlime(s, sh)) say(s, `${sh.label} 슬라임이 쓰러졌습니다.`); } }
@@ -1366,6 +1385,12 @@ function hitSlime(s, g, t, raw, ranged = false) {
 }
 const rowSlimes = (s, y) => { const out = []; for (let z = 0; z < CFG.D; z++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x]) out.push(s.cells[z][y][x]); return out; };
 
+// v2.182.0 비밀 슬라임 범위 공격: 기본 공격의 mul배가 상하좌우 칸의 고블린에게도 들어간다 (방어 · 상성은 맞는 고블린 기준, 피해 숫자는 띄우지 않음)
+function crossHit(s, by, atk, x, y) {
+  s.quiet = true; s.atkAttr = by.attrs?.[0] || null;
+  for (const o of crossGoblins(s, by, x, y)) hurt(s, o, Math.max(1, Math.round((atk * affinity(by, o) - (by.pierce ? 0 : effDef(s, o))) * WIDE_CFG.mul)));
+  s.quiet = false; s.atkAttr = null;
+}
 function fight(s, g, x, y) {
   const col = columnSlimes(s, x, y);
   const row = rowSlimes(s, y);
@@ -1379,7 +1404,7 @@ function fight(s, g, x, y) {
     hurt(s, g, g.maxhp * CFG.TRAP_FATIGUE_STEP * (g.trapT - CFG.TRAP_FATIGUE_AFTER) * (g.fatigue ?? GOBLINS[g.type].fatigue ?? 1));
     if (g.dead) { computeCounts(s); return; }
   }
-  { const ex = [...col, ...neighborSlimes(s, x, y)].find(o => o.fx?.expose && !(o.sealed > 0)) || megaFxAt(s, x, y, 'expose'); if (ex) { g.exposeT = s.tick + 1; g.exposeAmt = ex.fx.expose; } }   // v2.102.0 방파제: 자기 칸과 주변 칸에 갇힌 고블린 노출
+  { const ex = [...col, ...helpersOf(s, x, y)].find(o => o.fx?.expose && !(o.sealed > 0)) || megaFxAt(s, x, y, 'expose'); if (ex) { g.exposeT = s.tick + 1; g.exposeAmt = ex.fx.expose; } }   // v2.102.0 방파제: 자기 칸과 주변 칸에 갇힌 고블린 노출
   const mLayer = g.pl === 'm' && !!mega && !CFG.PIT_M_SHARE;   // v2.99.0 메가층 고블린은 칸의 슬라임과 싸우지 않고 메가만 상대
   const top = mLayer ? null : (col[0] || null);
   // v2.99.1 PIT_SPLIT: 한 칸에 고블린 2마리가 함께 있으면 슬라임의 공격과 고블린의 반격을 각각 반반으로 나눔
@@ -1396,6 +1421,7 @@ function fight(s, g, x, y) {
       if (fx.rage) { const rMax = Math.round(fx.rage.max / fx.rage.step), rBefore = top.rageN || 0; top.rageN = Math.min(rMax, rBefore + 1); if (rBefore < rMax && top.rageN >= rMax && top.key === 'RAGE') ctAdd(s, 'rageMax'); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }   // v2.63.0 RAGE
       const dmg = Math.max(1, Math.round((top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))) * (s.dopeOn ? 1 : sp)));   // v2.147.0 도핑 중에는 여러 마리를 나누지 않고 온전히 공격
       hurtA(s, g, dmg, aff, top);
+      if (isCross(s, top)) crossHit(s, top, top.atk * b.atk * mul * (s.dopeOn ? 1 : sp), x, y);
       if (fx.rail) {   // v2.63.0 RAIL: 경로 뒤쪽(입구 방향) 고블린 rail마리에게 관통 피해 + 붕괴 표식
         const behind = s.goblins.filter(o => !o.dead && o !== g && o.idx < g.idx && !ignores(o, top)).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);
         for (const o of behind) { hurt(s, o, Math.max(1, Math.round(top.atk * b.atk * fx.railMul))); if (!o.dead) for (const st of top.status) if (st.name === 'decay') applyStatus(o, st, top); }
@@ -1531,7 +1557,7 @@ function breakOut(s, g) {
 function actMega(s, m) {
   const targets = s.goblins
     .filter(g => !g.dead && g.pit)
-    .filter(g => { const [x, y] = PATH[g.idx]; return x >= m.zx && x < m.zx + 3 && y >= m.zy && y < m.zy + 3; })
+    .filter(g => { const [x, y] = PATH[g.idx]; return inMegaZone(m, x, y) || (isWideMega(s, m) && inMegaRim(m, x, y)); })
     .sort((a, b) => b.idx - a.idx).slice(0, CFG.MEGA_MAX_TARGETS * (s.dopeOn ? CFG.DOPE_PIT : 1));
   if (!targets.length || m.sealed > 0) return;
   m.cd++;
@@ -1770,7 +1796,7 @@ export function step(s) {
   ultDecay(s);
   // v2.39.0 정화(셰프 · 온천 · 치약): 자신과 상하좌우 봉인 해제 · 플래시(찰칵): 주기마다 주변 고블린 기절
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) for (const src of columnSlimes(s, x, y)) {
-    if (src.fx?.cleanse) for (const o of [src, ...neighborSlimes(s, x, y)]) if (o.sealed > 0) { o.sealed = 0; ctAdd(s, 'unseal'); if (src.key === 'ONSEN') ctAdd(s, 'unsealOnsen'); else if (src.key === 'PASTE') ctAdd(s, 'unsealPaste'); }
+    if (src.fx?.cleanse) for (const o of [src, ...helpedBy(s, src, x, y)]) if (o.sealed > 0) { o.sealed = 0; ctAdd(s, 'unseal'); if (src.key === 'ONSEN') ctAdd(s, 'unsealOnsen'); else if (src.key === 'PASTE') ctAdd(s, 'unsealPaste'); }
     const fl = src.fx?.flash;
     if (fl && s.phase === 'run' && (src.flashT = (src.flashT || 0) + 1) % fl.every === 0) {
       let n = 0;
@@ -1782,10 +1808,11 @@ export function step(s) {
   // 회복 오라(전기밥솥): 상하좌우 슬라임과 자신을 최대 체력 비율만큼 회복
   for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) {
     const src = s.cells[0][y][x]; if (!src || !src.healAura) continue;
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of [[0, 0], ...NB4, ...(isAura(s, src) ? NB_DIAG : [])]) {
       const o = s.cells[0][y + dy]?.[x + dx]; if (o && o.hp < o.maxhp) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * src.healAura * (src.ampT > 0 ? ULT_CFG.ampMul : 1));
     }
   }
+  if (!s.wideOff) for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) for (const o of columnSlimes(s, x, y)) if (!o.fx?.regen && o.hp > 0 && o.hp < o.maxhp) { const v = sharedDef(s, x, y, 'regen'); if (v) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * v); }   // v2.182.0 회복 나눔
   for (const sl of s.cells.flat(2)) if (sl?.fx?.regen && sl.hp < sl.maxhp) { const before = sl.hp; sl.hp = Math.min(sl.maxhp, sl.hp + sl.maxhp * sl.fx.regen); if (sl.key === 'TITOOTH') ctAdd(s, 'healTooth', Math.round(sl.hp - before)); }   // v2.64.0 임플란트: 자가 회복
   megaSupport(s);
   for (const m of s.megas) if (m.sealed > 0) m.sealed--;

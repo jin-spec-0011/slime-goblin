@@ -6,7 +6,7 @@
 import { ELEMENTS, RECIPES } from './data.js';
 import { seasonNo, seasonId, seasonStart, sidOfNo, weekInSeason, DAY, SEASON1_WEEKS, WEEKS_PER_SEASON } from './season.js';
 
-export const TS_FIRST = 3, TS_STAR_BUFF = 2, TS_PREVIEW_MS = 7 * DAY;
+export const TS_FIRST = 3, TS_STAR_BUFF = 2.5, TS_PREVIEW_MS = 7 * DAY;
 // 뽑기 대상을 고정 목록으로 둔다: 새 원소를 추가해도 이미 공개한 시즌의 5종이 바뀌지 않는다 (추가할 때는 목록 대신 시즌별 예외로)
 export const TS_POOL = ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He', 'Na', 'Cl', 'S', 'U', 'Li', 'F', 'Ca', 'I', 'Ti', 'Ra', 'Si', 'Mg', 'Cu', 'Hg', 'P', 'Ag', 'Br', 'Co'];
 const TS_FIXED = { 3: ['Fe', 'ELEC', 'N', 'O', 'U'] };   // 첫 시즌은 밸런스를 확인한 5종
