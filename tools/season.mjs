@@ -1,10 +1,11 @@
 // v2.35.0 보스 레이드 주간 정산 (GitHub Actions: 매주 토요일 17:00 KST 자동 · 수동 실행 가능)
 //   node tools/season.mjs [--sid N] [--dry]   (N = 화면의 시즌 번호. 첫 시즌 = 1)
 //   환경 변수: ADMIN_NICK, ADMIN_PW (GitHub 저장소 Secrets) — 운영자 계정으로 로그인해 🎁 개별 지급을 보낸다
+//              FB_SERVER_KEY (Secrets) — 정산 전용 Firebase API 키. 게임의 웹 키는 사이트에서만 쓰도록 제한될 수 있어 따로 둔다
 // 순서: 시즌 기록 읽기 → 보스별 1·2·3위 💎3·2·1 + 3일 이상 참가상 💰 계산 → seasonResult/{sid} 에 먼저 기록(중복 지급 방지)
 //       → 플레이어마다 users/{uid}/grant 지급 → 보낸 사람 표시 → 완료 표시
 // 같은 시즌을 다시 실행하면: 완료면 건너뛰고, 중간에 실패했으면 못 보낸 사람에게만 다시 보낸다
-import { signIn, isAdmin, fetchConfig, sendGrant, fetchSeasonAll, fetchActivity, fetchSeasonResult, saveSeasonResult } from '../src/online.js';
+import { FB, signIn, isAdmin, fetchConfig, sendGrant, fetchSeasonAll, fetchActivity, fetchSeasonResult, saveSeasonResult } from '../src/online.js';
 import { settle, settleTarget, raidOpen, seasonId, seasonStart, seasonClose, seasonLabel, sidOfNo, raidBossOfSeason, isSeasonLastWeek, seasonAttDays, seasonAttReward, seasonAttCount, GOLD_DEFAULT, validGoldCfg } from '../src/season.js';
 
 // 로그인 거부 원문 보존: src/online.js 는 오류 문구의 첫 단어만 남기므로, 실패한 인증 응답을 여기서 따로 기록한다
@@ -42,7 +43,13 @@ async function main() {
 
   const nick = process.env.ADMIN_NICK, pw = process.env.ADMIN_PW;
   if (!nick || !pw) throw new Error('ADMIN_NICK / ADMIN_PW 가 없습니다. GitHub 저장소 Settings → Secrets and variables → Actions 에 등록하세요.');
-  const li = await signIn(nick, pw); if (!li.ok) throw new Error(`운영자 로그인 실패: ${li.msg}${authDetail ? ` | 원문: ${authDetail}` : ''}`);
+  const key = String(process.env.FB_SERVER_KEY || '').trim();
+  if (key) FB.apiKey = key;   // 이 프로세스에서만 바뀜 (게임이 쓰는 웹 키는 그대로)
+  log(`로그인 키: ${key ? '정산 전용 키 (FB_SERVER_KEY)' : '게임 웹 키 (FB_SERVER_KEY 없음)'}`);
+  const li = await signIn(nick, pw);
+  if (!li.ok) throw new Error(`운영자 로그인 실패: ${li.msg}${authDetail ? ` | 원문: ${authDetail}` : ''}${/서버 오류 \((Permission|Requests|API|403)/.test(li.msg) ? (key
+    ? '\n   → FB_SERVER_KEY 를 확인하세요: 값이 맞는지, 애플리케이션 제한이 "없음"인지, API 제한에 Identity Toolkit API · Token Service API 가 있는지'
+    : '\n   → 웹 키가 막혔습니다. 정산 전용 키를 만들어 GitHub Secrets 에 FB_SERVER_KEY 로 등록하세요.') : ''}`);
   let acc = li.account;
   const ad = await isAdmin(acc); if (ad.account) acc = ad.account;
   if (!ad.ok || !ad.admin) throw new Error('이 계정은 운영자(admins)가 아닙니다.');

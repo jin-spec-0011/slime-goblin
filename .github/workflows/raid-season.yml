@@ -1,5 +1,5 @@
 # v2.35.0 보스 레이드 주간 정산: 매주 토요일 17:00 (한국 시간) 자동 + Actions 탭에서 수동 실행
-# 필요한 Secrets: ADMIN_NICK, ADMIN_PW (운영자 계정 닉네임 · 비밀번호)
+# 필요한 Secrets: ADMIN_NICK, ADMIN_PW (운영자 계정 닉네임 · 비밀번호), FB_SERVER_KEY (정산 전용 Firebase API 키)
 name: Raid weekly settlement
 on:
   schedule:
@@ -32,6 +32,7 @@ jobs:
         env:
           ADMIN_NICK: ${{ secrets.ADMIN_NICK }}
           ADMIN_PW: ${{ secrets.ADMIN_PW }}
+          FB_SERVER_KEY: ${{ secrets.FB_SERVER_KEY }}
           SID: ${{ inputs.sid }}
           DRY: ${{ inputs.dry }}
         run: |
