@@ -81,14 +81,16 @@ export const PART_DAYS = 3, PART_MUL = 10;
 
 // v2.51.0 📦 퀘스트 박스: 일일 퀘스트(레이드 3회 도전 + 챕터 3회 클리어)를 5번 완료할 때마다 1개 (앱 안에서 열기).
 //   전투력과 무관한 확률이라 하위 플레이어도 큰 보상을 노릴 수 있고, 기대값은 작게 잡아 밸런스를 지킨다.
-//   골드는 💰 기본(누적 접속일 반영)의 배수 · 탑 조각 10개 = 환생 기회 1회 · 레시피 조각은 아직 없는 레시피 중 무작위
+//   골드는 💰 기본(누적 접속일 반영)의 배수 · 탑 조각 10개 = 환생 기회 1회 · 레시피 조각은 아직 없는 레시피에 (절반은 가장 많이 모은 레시피) · 육성 조각은 비밀 슬라임 등급용
 export const BOX_TABLE = [   // w = 확률(%) — 합계 100
   { id: 'gold1', w: 18, kind: 'gold', mul: 5, label: '💰 골드 소' },   // v2.113.0 에메랄드 0.25% 삭제 → 골드 소로 합침
   { id: 'gold2', w: 12, kind: 'gold', mul: 10, label: '💰 골드 중' },
   { id: 'gold3', w: 5, kind: 'gold', mul: 30, label: '💰 골드 대박' },
-  { id: 'frag3', w: 12, kind: 'frag', n: 3, label: '🧩 탑 조각 +3' },
-  { id: 'frag5', w: 8, kind: 'frag', n: 5, label: '🧩 탑 조각 +5' },
-  { id: 'frag10', w: 5, kind: 'frag', n: 10, label: '🧩 탑 조각 +10 (환생 기회 1회)' },
+  { id: 'frag3', w: 6, kind: 'frag', n: 3, label: '🧩 탑 조각 +3' },
+  { id: 'frag5', w: 5, kind: 'frag', n: 5, label: '🧩 탑 조각 +5' },
+  { id: 'frag10', w: 3, kind: 'frag', n: 10, label: '🧩 탑 조각 +10 (환생 기회 1회)' },
+  { id: 'gp1', w: 8, kind: 'grow', n: 1, label: '⭐ 육성 조각 +1' },
+  { id: 'gp3', w: 3, kind: 'grow', n: 3, label: '⭐ 육성 조각 +3' },
   { id: 'rp1', w: 20, kind: 'rpiece', n: 1, label: '📜 레시피 조각 +1' },
   { id: 'rp2', w: 5, kind: 'rpiece', n: 2, label: '📜 레시피 조각 +2' },
   { id: 'dia5', w: 9, kind: 'crystals', n: 5, label: '💎 다이아 +5' },
@@ -99,7 +101,7 @@ export const BOX_TABLE = [   // w = 확률(%) — 합계 100
 export function rollBox(rnd = Math.random, base = 10000) {
   let x = rnd() * BOX_TABLE.reduce((a, r) => a + r.w, 0), pick = BOX_TABLE[BOX_TABLE.length - 1];
   for (const r of BOX_TABLE) { if (x < r.w) { pick = r; break; } x -= r.w; }
-  const out = { id: pick.id, label: pick.label, gold: 0, crystals: 0, rpiece: 0, frag: 0 };
+  const out = { id: pick.id, label: pick.label, gold: 0, crystals: 0, rpiece: 0, frag: 0, grow: 0 };
   if (pick.kind === 'gold') { out.gold = Math.round(base * pick.mul); out.label = `${pick.label} ${out.gold.toLocaleString()}`; }
   else out[pick.kind] = pick.n;
   return out;

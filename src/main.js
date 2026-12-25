@@ -5,7 +5,7 @@ import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
 import {
-  loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradePieces, gradeOwned, gradeLeft, pieceTarget, setPieceTo, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
+  GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.168.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.169.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1101,14 +1101,13 @@ const gradeBadge = n => { const g = gradeInfo(n); return `<em class="gb g${g.i}"
 const gradeStars = n => { const k = gradeInfo(n).star; return `<span class="gstar">${'★'.repeat(k)}${'☆'.repeat(GRADE.stars - k)}</span>`; };
 const gradeTxt = n => { const g = gradeInfo(n); return `${g.name}★${g.star}`; };
 const isJokeKey = k => JOKES.some(j => j.key === k);
-const gradePieceLine = rd => `⭐ <b>${escHtml(traitName(rd.key))} ${gradeTxt(gradeStep(PROF, rd.key))}</b> 등급 조각 +1 (보유 <b>${rd.n}</b> · 필요 ${rd.need})${rd.done ? ' · 최대 등급까지 다 모아 <b>새 레시피</b>로 바뀌었습니다' : rd.n >= rd.need ? ' · <b>강화 → 연구 → 🎖 육성</b>에서 올릴 수 있습니다' : ''}`;
 const fxName = key => traitName(key).replace(/\(.*\)$/, '');
 // v2.168.0 👆 슬라임 바로 고르기: 화면을 옮기지 않고 가로 목록(한 번 터치)이나 전체 창(두 번 터치)에서 선택
 //   mode: 'mega' 메가 특성 받을 슬라임 · 'fx' 특성 · 'gr' 육성(등급). mega와 fx는 같은 대상(p.slimeTarget)을 쓴다
 const stripX = {};
 const pickCur = mode => (mode === 'gr' ? PROF.gradeTarget : PROF.slimeTarget) || '';
 const pickPool = mode => (mode === 'gr' ? growPoolFor(PROF).filter(t => t.kind === 'joke') : traitPoolFor(PROF));
-const pickRank = (mode, k) => (mode === 'gr' ? gradeStep(PROF, k) * 100 + gradePieces(PROF, k) + (k === pieceTarget(PROF) ? 1e5 : 0) : fxLv(PROF, k));
+const pickRank = (mode, k) => (mode === 'gr' ? gradeStep(PROF, k) : fxLv(PROF, k));
 const pickFull = (mode, k) => (mode === 'gr' ? !gradeInfo(gradeStep(PROF, k)).cost : fxLv(PROF, k) >= fxMaxOf(k));
 const pickVal = (mode, k) => (mode === 'gr' ? `★${gradeInfo(gradeStep(PROF, k)).star}` : `+${Math.round(fxLv(PROF, k) * SLIME_TR_STEP * 100)}%`);
 function pickCell(mode, k, attr) {
@@ -1199,14 +1198,14 @@ function resTabHtml() {
   const fx = `<div class="rcard"><h4><span>🎯 특성 강화</span><small>고유 효과 · 모든 슬라임</small></h4>
       ${fxOpen(PROF) ? `${pickStrip('fx')}${fs ? fxBody() : '<p><b>👆 특성을 올릴 슬라임을 누르세요.</b></p>'}` : `<p>🔒 메가 강화 Lv${TRAIT_FROM}부터 열립니다.</p>`}</div>`;
   // 🎖 육성: 📜 조각으로 비밀 슬라임 등급
-  const to = pieceTarget(PROF), left = JOKES.length - PROF.recipes.length, gs = gradeOwned(PROF, PROF.gradeTarget) ? PROF.gradeTarget : '';
+  const gs = gradeOwned(PROF, PROF.gradeTarget) ? PROF.gradeTarget : '';
   const grBody = () => {
-    const g = gradeInfo(gradeStep(PROF, gs)), nx = g.cost ? gradeInfo(g.n + 1) : null, have = gradePieces(PROF, gs), nm = escHtml(fxName(gs)), can = nx && have >= g.cost;
-    const route = `<div class="upseg"><button class="btn ${to ? '' : 'on'}" data-pt="" ${left || to ? '' : 'disabled'}>${left ? '📜 새 레시피에 모으기' : '📜 레시피 모두 완성'}</button><button class="btn ${to === gs ? 'on' : ''}" data-pt="${escHtml(gs)}" ${gradeLeft(PROF, gs) ? '' : 'disabled'}>⭐ ${nm} 등급에 모으기</button></div>${to && to !== gs ? `<p class="rto">지금은 <b>${escHtml(traitName(to))}</b> 등급에 모으는 중입니다.</p>` : ''}`;
+    const g = gradeInfo(gradeStep(PROF, gs)), nx = g.cost ? gradeInfo(g.n + 1) : null, have = growPieces(PROF), nm = escHtml(fxName(gs)), can = nx && have >= g.cost;
+    const td = growToday(PROF, envDay()), way = `<div class="mast"><div class="mdots">오늘 챕터에서 받은 ⭐ ${Array.from({ length: GROW.perDay }, (_, i) => `<i class="${i < td ? 'on' : ''}">${i < td ? '✓' : ''}</i>`).join('')}<small>${td >= GROW.perDay ? '오늘은 다 받았습니다 · 08:00에 초기화' : `챕터 승리 시 ${Math.round(growRate(1) * 100)}~${Math.round(growRate(10) * 100)}% · 📦 박스에서도 나옵니다`}</small></div></div>`;
     return `<div class="shead"><img src="assets/slime_${escHtml(gs)}.png" alt="" data-hide-on-error><p><b class="sn">${escHtml(traitName(gs))}</b> ${gradeBadge(g.n)} ${gradeStars(g.n)}<br>공격 · 체력 +${g.pct}%${nx ? ` → <b>+${nx.pct}%</b> · 성공률 <b>100%</b>` : ' <b>(최대 등급)</b>'}</p></div>
-      ${nx ? `<div class="sureg"><span>📜 보유 조각 ${have}개 <b>필요 ${g.cost}개</b></span><u><i style="width:${Math.min(100, have / g.cost * 100)}%"></i></u></div><div class="r2">${btn2(`data-gr="${escHtml(gs)}"`, can, nx.i > g.i ? `${nx.name}로 승급` : `★${nx.star}로 올리기`, can ? `📜 조각 ${g.cost}` : `조각 ${g.cost - have}개 더 필요`, true)}</div>` : ''}${route}`;
+      ${nx ? `<div class="sureg"><span>⭐ 육성 조각 <b>${have}/${g.cost}</b></span><u><i style="width:${Math.min(100, have / g.cost * 100)}%"></i></u></div><div class="r2">${btn2(`data-gr="${escHtml(gs)}"`, can, nx.i > g.i ? `${nx.name}로 승급` : `★${nx.star}로 올리기`, can ? `⭐ 육성 조각 ${g.cost}` : `육성 조각 ${g.cost - have}개 더 필요`, true)}</div>` : ''}${way}`;
   };
-  const grow = `<div class="rcard"><h4><span>🎖 슬라임 육성</span><small>📜 레시피 ${PROF.recipes.length}/${JOKES.length}</small></h4>
+  const grow = `<div class="rcard"><h4><span>🎖 슬라임 육성</span><small>⭐ 육성 조각 <b>${growPieces(PROF)}</b>개 보유</small></h4>
       ${PROF.recipes.length ? `${pickStrip('gr')}${gs ? grBody() : '<p><b>👆 등급을 올릴 비밀 슬라임을 누르세요.</b></p>'}` : '<p>🔒 비밀 슬라임 <b>레시피</b>를 하나 완성하면 열립니다. 레시피 조각은 챕터 승리와 박스에서 얻습니다.</p>'}</div>`;
   // ⚔ 속성 연구
   const use = {}; for (const s of PROF.deck || []) { const a = ELEMENTS.find(e => e.sym === s)?.attr; if (a) use[a] = (use[a] || 0) + 1; }
@@ -1232,8 +1231,8 @@ function showResHelp(back) {
       <li>Lv${MEGA_UP.rates.length}부터 실패할 때마다 성공률이 조금씩 오르고, <b>확정 게이지</b>가 가득 차는 도전은 반드시 성공합니다. (Lv${MEGA_UP.pityHiFrom - 1}까지 ${MEGA_UP.sure}번째, 그 뒤는 ${MEGA_UP.sureHi}번째)</li></ul>
     <h4 class="ressec">🎖 비밀 슬라임 등급</h4><ul class="resdesc"><li>레시피를 가진 비밀 슬라임은 <b>A★1</b>에서 시작합니다. ★5 다음은 다음 등급의 ★1입니다. (${GRADES.map(g => g.name).join(' → ')})</li>
       <li>한 단계마다 <b>공격 · 체력 +${Math.round(GRADE.step * 100)}%</b>, UR★5는 +${gradeInfo(GRADE.max).pct}%입니다. 그 슬라임과 그 슬라임의 메가에 적용되고 성공률은 100%입니다.</li>
-      <li>단계당 📜 레시피 조각: ${GRADES.map(g => `${g.name} ${g.cost}개`).join(' · ')}</li>
-      <li><b>등급에 모으기</b>를 고르면 새로 나오는 조각이 종류와 상관없이 모두 그 슬라임에 쌓이고, 그동안 새 레시피는 늘지 않습니다. 언제든 바꿀 수 있고 모아 둔 조각은 그대로 남습니다. (다른 슬라임으로 옮길 수는 없습니다)</li>
+      <li>단계당 ⭐ 육성 조각: ${GRADES.map(g => `${g.name} ${g.cost}개`).join(' · ')}</li>
+      <li>⭐ 육성 조각은 레시피를 가진 <b>어떤 비밀 슬라임에든</b> 쓸 수 있습니다. 챕터 승리 시 ${Math.round(growRate(1) * 100)}~${Math.round(growRate(10) * 100)}% 확률(하루 최대 ${GROW.perDay}개)과 📦 박스에서 얻습니다.</li>
       <li>완성한 레시피는 등급을 올려도 사라지지 않습니다.</li></ul>
     <h4 class="ressec">🎯 특성 강화</h4><ul class="resdesc"><li>고른 슬라임 1종의 고유 효과가 1레벨에 <b>+${Math.round(SLIME_TR_STEP * 100)}%</b> · 성공률 100% · 비용 💎 ${FX_UP.base} + 레벨 × ${FX_UP.step}</li>
       <li>화상 · 독 · 연쇄 · 폭발 → <b>피해</b> · 감속 · 질식 · 빙결 · 기절 → <b>지속 시간</b> · 방깎 → <b>효과량</b> · 회피 · 피해 감소 · 회복 등 → <b>특수 능력</b></li>
@@ -1301,12 +1300,6 @@ function showUpgrades(tab = 'up', after = null) {
       resNote = ''; reopen(r, 'res'); closeModal();
       showModal('✨ 등급 상승!', `<div class="mures gup"><div class="gart g${r.to.i}">${gradeBadge(r.to.n)}<img src="assets/slime_${escHtml(r.key)}.png" alt="" data-hide-on-error><b>${escHtml(traitName(r.key))}</b></div>
         <p class="lv">${gradeBadge(r.from.n)} ★${r.from.star} → ${gradeBadge(r.to.n)} <b>★${r.to.star}</b></p><p>⚔ 공격 · ❤ 체력 <b>+${r.from.pct}% → +${r.to.pct}%</b></p></div>`, { okText: '확인', onOk: () => showUpgrades('res', after) });
-    };
-    for (const b of document.querySelectorAll('[data-pt]')) b.onclick = () => {
-      const k = b.dataset.pt; if (k === pieceTarget(PROF)) return;
-      const go = () => { const r = setPieceTo(PROF, k); if (r.ok) saveProf(true); resNote = r.ok ? `📜 이제 새 조각은 ${k ? `${traitName(k)} 등급` : '새 레시피'}에 모입니다.` : `⚠ ${r.msg}`; sfx(r.ok ? 'click' : 'lose'); redraw('res'); };
-      if (!k || lsGet('esd.ptAsk') || PROF.recipes.length >= JOKES.length) { go(); return; }
-      closeModal(); showModal('⭐ 등급에 조각 모으기', `<p>새로 나오는 📜 레시피 조각이 모두 <b>${escHtml(traitName(k))}</b> 등급에 쌓입니다.</p><p>그동안 <b>새 레시피는 늘지 않습니다.</b> 언제든 다시 바꿀 수 있습니다.</p>`, { okText: '모으기', onOk: () => { lsSet('esd.ptAsk', '1'); go(); }, altText: '취소', onAlt: () => showUpgrades('res', after) });
     };
     if ($('fx5')) $('fx5').onclick = () => fxDone(buyFx(PROF, document.querySelector('[data-fx]').dataset.fx, 5));
     // 🌀 메가 강화: v2.49.0 결과는 먼저 확정 · 저장하고, 연출을 보여 준 뒤 화면을 갱신 (설정 '이펙트 넘기기'로 생략 가능)
@@ -1665,7 +1658,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const rows = [...JOKES].sort((a, b) => pc(b.key) - pc(a.key)).map(j => owned.has(j.key)   // 보유 → 조각 많은 순
       ? `<li class="rc-own"><img src="assets/slime_${j.key}.png" alt="" data-hide-on-error><b>${escHtml(j.label)}</b><span>${escHtml(j.name)}</span><em>${needTxt(j)}${j.effect ? `<br><small class="rc-eff">${escHtml(j.effect)}</small>` : ''}</em><small>${found.has(j.key) ? '✅ 만들어 봄' : '🆕 아직 안 만듦'}</small></li>`
       : `<li class="rc-lock${(PROF.rpieces || {})[j.key] ? ' rc-part' : ''}"><img src="${hintArt(j.key)}" alt="" data-hide-on-error><b>${escHtml(j.label)}</b><span>${escHtml(j.name)} · 레시피 미보유</span><em>🧩 조각 ${(PROF.rpieces || {})[j.key] | 0}/${RECIPE_PIECES}</em><small>완성하면 재료 · 효과 공개</small></li>`).join('');   // v2.41.0 미보유 = 이름 · 그림 공개 (재료 숨김)
-    const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각은 아직 없는 레시피 중 무작위 하나의 조각 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성${pieceTarget(PROF) ? `<br>⭐ 지금은 <b>${escHtml(traitName(pieceTarget(PROF)))}</b> 등급에 모으는 중이라 새 레시피 조각이 나오지 않습니다` : ''}</small></div>`;
+    const pieces = `<div class="rc-piece"><b>📜 레시피 조각 ${piecesTotal(PROF)}개 · ${Object.keys(PROF.rpieces || {}).length}종</b><small>챕터 승리 시 확률로 조각 1개 · 조각의 절반은 <b>가장 많이 모은 레시피</b>로, 나머지는 무작위로 들어갑니다 · <b>같은 레시피 조각 ${RECIPE_PIECES}개</b>면 완성</small></div>`;
     showModal('📚 도감', head + tabs + pieces + `<p class="cx-note">📜 비밀 레시피 <b>${owned.size}/${JOKES.length}</b> 보유</p><ul class="rc-list">${rows}</ul>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
     document.querySelectorAll('[data-cxlv]').forEach(el => { el.onclick = () => showCodex(after, 'slime', +el.dataset.cxlv); });
@@ -2069,31 +2062,30 @@ function applyBoxReward(b) {   // 상자 보상 적용 → 안내 줄 목록
   if (b.gold) { PROF.gold += b.gold; PROF.totalGold = (PROF.totalGold || 0) + b.gold; lines.push(`💰 ${b.gold.toLocaleString()}`); }
   if (b.crystals) { PROF.crystals = (PROF.crystals || 0) + b.crystals; lines.push(`💎 다이아 ${b.crystals}`); }
   if (b.frag) { const ch = addFrags(PROF, b.frag); lines.push(`🧩 탑 조각 +${b.frag}${ch ? ` → <b>환생 기회 +${ch}</b>` : ` (${PROF.frag | 0}/10)`}`); }
+  if (b.grow) lines.push(`⭐ 육성 조각 +${b.grow} (보유 ${addGrow(PROF, b.grow)})`);
   if (b.rpiece) {
-    const done = [], grs = []; let got = 0;
-    for (let i = 0; i < b.rpiece; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length && !pieceTarget(PROF)) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.grade) { const v = grs.find(x => x.key === rd.key); if (v) { v.c++; v.rd = rd; } else grs.push({ key: rd.key, c: 1, rd }); } if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(v => v.key === rd.key); done.push(`${j.label} ${j.name}`); } }
-    lines.got = got;
-    for (const v of grs) lines.push(gradePieceLine(v.rd).replace('조각 +1', `조각 +${v.c}`));
-    const newN = got - grs.reduce((a, v) => a + v.c, 0);
-    if (newN || !got) lines.push(got ? `📜 레시피 조각 +${newN}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}` : '📜 모든 레시피를 보유해 💎 5로 바뀌었습니다 (강화 → 연구에서 등급을 올릴 비밀 슬라임을 고르면 조각이 쌓입니다)');
-    if (!got) { PROF.crystals = (PROF.crystals || 0) + 5; }
+    const done = []; let got = 0;
+    for (let i = 0; i < b.rpiece; i++) { const un = JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)); if (!un.length) break; const rd = recipeDrop(PROF, 0, un, 0, Math.random()); got++; if (rd.complete) { PROF.recipes.push(rd.key); const j = JOKES.find(x => x.key === rd.key); done.push(`${j.label} ${j.name}`); } }
+    lines.got = got; const left = b.rpiece - got;
+    if (got) lines.push(`📜 레시피 조각 +${got}${done.length ? ` → <b>${done.map(escHtml).join(', ')} 레시피 완성!</b>` : ''}`);
+    if (left) { addGrow(PROF, left); lines.push(`📜 모든 레시피를 보유해 ⭐ 육성 조각 +${left}로 바뀌었습니다`); }
   }
   return lines;
 }
 // v2.62.0 박스 열기 통일: 하나 열기 · 모두 열기 모두 같은 카드 연출, 맨 아래 안내는 아이템별 합계(골드 · 다이아 · 탑 조각 · 레시피 조각)
 const BOX_BATCH_MAX = 100;
-const BOX_SYM = { gold: '💰', frag: '🧩', rpiece: '📜', crystals: '💎' };
+const BOX_SYM = { gold: '💰', frag: '🧩', grow: '⭐', rpiece: '📜', crystals: '💎' };
 async function openBoxes(want = 1) {
   const q = questState(PROF, envDay()), n = Math.min(BOX_BATCH_MAX, want, q.boxes | 0); if (n < 1) { showHome(); return; }
   q.boxes -= n;
   const base = goldBase(PROF.att, boxGoldCfg()), rolls = Array.from({ length: n }, () => rollBox(secureRnd, base));
-  const agg = { gold: 0, crystals: 0, frag: 0, rpiece: 0 };
+  const agg = { gold: 0, crystals: 0, frag: 0, grow: 0, rpiece: 0 };
   for (const b of rolls) for (const k of Object.keys(agg)) agg[k] += +b[k] || 0;
   const g0 = PROF.gold, c0 = PROF.crystals || 0, lines = applyBoxReward(agg);
   recordBoxes(PROF, n, { day: envDay(), bulk: want > 1 && n > 1, gold: agg.gold, rp: lines.got | 0, legend: rolls.filter(b => (BOX_TABLE.find(r => r.id === b.id)?.w ?? 20) <= 1).length, kinds: rolls.map(b => { const r = BOX_TABLE.find(x => x.id === b.id); return { kind: r?.kind, w: r?.w ?? 20 }; }), hour: new Date(Date.now() + 9 * 36e5).getUTCHours(), pre: n + (q.boxes | 0) });   // v2.113.0 칭호 미션 기록
   saveProf(true); pushCloud(true); pushStats(true);   // 결과를 먼저 저장 (새로고침으로 다시 뽑을 수 없게)
   const extra = lines.filter(l => l.includes('→') || l.includes('바뀌었습니다'));   // 👑 칭호 줄 포함   // 환생 기회 · 레시피 완성 · 레시피 모두 보유
-  const total = `💰 골드 <b>${(PROF.gold - g0).toLocaleString()}</b> · 💎 다이아 <b>${(PROF.crystals || 0) - c0}</b> · 🧩 탑 조각 <b>${agg.frag}</b>개 · 📜 레시피 조각 <b>${lines.got | 0}</b>개`;
+  const total = `💰 골드 <b>${(PROF.gold - g0).toLocaleString()}</b> · 💎 다이아 <b>${(PROF.crystals || 0) - c0}</b> · 🧩 탑 조각 <b>${agg.frag}</b>개 · ⭐ 육성 조각 <b>${agg.grow}</b>개 · 📜 레시피 조각 <b>${lines.got | 0}</b>개`;
   const summary = `박스 ${n}개 합계<br>${total}${extra.length ? `<br><small>${extra.join('<br>')}</small>` : ''}`;
   const items = rolls.map(b => { const row = BOX_TABLE.find(r => r.id === b.id); return { symbol: BOX_SYM[row?.kind] || '🎁', label: b.label.replace(/^[^\s]+\s/, ''), w: row?.w ?? 20 }; });
   if (skipFx()) {   // ⚙ 설정 '이펙트 넘기기': 연출 없이 합계만
@@ -2113,7 +2105,7 @@ function showBoxOpen() {
       ${n > 1 ? `<button class="btn primary" id="bxAll">모두 열기 (${all}개)</button>` : ''}
     </div>${n > BOX_BATCH_MAX ? `<p style="color:var(--sub);font-size:12px;text-align:center">한 번에 최대 ${BOX_BATCH_MAX}개까지 열 수 있습니다.</p>` : ''}`
     : `<p style="text-align:center;color:var(--sub)">열 수 있는 박스가 없습니다.<br>챕터를 하루 ${QUEST.chap}회 클리어하면 ⭐ 1개 = 박스 1개를 받습니다.</p>`;
-  showModal('📦 박스 열기', `<div class="boxhead"><span class="bi">${CHEST_IMG}</span><b>보유 박스 ${n}개</b><small>⭐ 이번 주 별 ${q.stamps}/${QUEST.stamps} · 📜 조각 모으는 곳: ${pieceTarget(PROF) ? `${escHtml(traitName(pieceTarget(PROF)))} 등급` : '새 레시피'}</small></div>${btns}`, { okText: '◀ 홈', onOk: showHome });
+  showModal('📦 박스 열기', `<div class="boxhead"><span class="bi">${CHEST_IMG}</span><b>보유 박스 ${n}개</b><small>⭐ 이번 주 별 ${q.stamps}/${QUEST.stamps}</small></div>${btns}`, { okText: '◀ 홈', onOk: showHome });
   const go = k => { closeModal(); openBoxes(k); };
   if ($('bxOne')) $('bxOne').onclick = () => go(1);
   if ($('bxTen')) $('bxTen').onclick = () => go(10);
@@ -2121,7 +2113,7 @@ function showBoxOpen() {
 }
 // 박스 확률표: 종류(묶음) · 내용 · 확률 — 열을 맞춘 표
 function boxOddsHtml() {
-  const KIND = { gold: ['💰', '골드'], frag: ['🧩', '탑 조각'], rpiece: ['📜', '레시피 조각'], crystals: ['💎', '다이아'] };
+  const KIND = { gold: ['💰', '골드'], frag: ['🧩', '탑 조각'], grow: ['⭐', '육성 조각'], rpiece: ['📜', '레시피 조각'], crystals: ['💎', '다이아'] };
   const detail = r => (r.kind === 'gold' ? `${r.mul === 5 ? '소' : r.mul === 10 ? '중' : '대박'} · 기본 ×${r.mul}` : `+${r.n}${r.kind === 'frag' && r.n >= 10 ? ' (환생 기회 1회)' : ''}`);
   const groups = [...new Set(BOX_TABLE.map(r => r.kind))];
   const rows = groups.map(k => { const rs = BOX_TABLE.filter(r => r.kind === k), sum = rs.reduce((a, r) => a + r.w, 0);
@@ -2131,7 +2123,7 @@ function boxOddsHtml() {
 // v2.108.0 박스 확률 · 규칙 (⚙ 설정 → 도움말)
 function showBoxInfo(after = showHome) {
   showModal('📊 박스 확률 · 규칙', `${boxOddsHtml()}
-    <p class="boxnote">챕터를 하루 ${QUEST.chap}회 클리어(같은 챕터 반복 가능)하면 하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각은 아직 없는 레시피 중 무작위</p>`, { okText: '◀ 설정', onOk: after });
+    <p class="boxnote">챕터를 하루 ${QUEST.chap}회 클리어(같은 챕터 반복 가능)하면 하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각의 절반은 가장 많이 모은 레시피, 나머지는 무작위 · ⭐ 육성 조각은 어떤 비밀 슬라임이든 등급을 올릴 때 사용</p>`, { okText: '◀ 설정', onOk: after });
 }
 // v2.108.0 📅 이달의 출석 카드 (오늘의 퀘스트 위) → 누르면 출석 페이지
 function attCardHtml() {
@@ -2459,7 +2451,8 @@ function showSweepConfirm(ch) {
     <div class="rw-card">
       <div class="rw-tile"><div class="rw-ic">💰</div><b>${ex ? fmt(ex.gold + bonus) : '-'}</b><small>${ex ? `예상 골드${bonus ? ` (🔥 ${fmt(bonus)} 포함)` : ''}` : '골드'}</small></div>
       <div class="rw-tile ${ex && ex.crys ? '' : 'none'}"><div class="rw-ic">💎</div><b>${ex ? ex.crys : '-'}</b><small>예상 다이아</small></div>
-      <div class="rw-tile"><div class="rw-ic">📜</div><b>${Math.round(recipeDropRate(ch) * 100)}%</b><small>${pieceTarget(PROF) ? `조각 확률 · ⭐ ${escHtml(fxName(pieceTarget(PROF)))} 등급` : '조각 확률 · 📜 새 레시피'}</small></div></div>
+      <div class="rw-tile"><div class="rw-ic">📜</div><b>${Math.round(recipeDropRate(ch) * 100)}%</b><small>레시피 조각</small></div>
+      <div class="rw-tile ${growToday(PROF, envDay()) >= GROW.perDay ? 'none' : ''}"><div class="rw-ic">⭐</div><b>${growToday(PROF, envDay()) >= GROW.perDay ? '-' : `${Math.round(growRate(ch) * 100)}%`}</b><small>육성 조각 (오늘 ${growToday(PROF, envDay())}/${GROW.perDay})</small></div></div>
     <p style="color:var(--sub);font-size:12px">비용 <b>💎${cost}</b> · 오늘 남은 횟수 <b>${left}/${SWEEP.perDay}</b>${ex.est ? ' · 클리어 기록이 없어 <b>추정 보상</b>(보수적)' : ` · 최근 ${ex.n}회 클리어 평균 기준`}<br>퀘스트 · 칭호 미션 · 기록 · 버닝 단계에는 반영되지 않습니다.</p>${why ? `<p class="err">${why}</p>` : ''}`,
     { okText: `⚡ 💎${cost} 사용`, onOk: () => runSweep(ch), altText: '취소', onAlt: showChapterSelect, ...(why ? { noOk: true } : {}) });
 }
@@ -2468,11 +2461,11 @@ function runSweep(ch) {
   if (!r.ok) { showModal('⚡ 빠른 클리어', `<p class="err">${escHtml(r.msg)}</p>`, { okText: '확인', onOk: showChapterSelect }); return; }
   saveProf(true); pushStats(true); sfx('win');
   const rj = r.rd.key ? JOKES.find(j => j.key === r.rd.key) : null;
-  const rc = r.rd.grade ? `<p class="burnbonus">${gradePieceLine(r.rd)}</p>` : r.rd.complete ? `<p class="burnbonus">📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)} 레시피 완성!</b></p>` : r.rd.piece ? `<p class="burnbonus">📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)}</b> 레시피 조각 +1 (${r.rd.n}/${RECIPE_PIECES})</p>` : '';
+  const rc = r.rd.complete ? `<p class="burnbonus">📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)} 레시피 완성!</b></p>` : r.rd.piece ? `<p class="burnbonus">📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)}</b> 레시피 조각 +1 (${r.rd.n}/${RECIPE_PIECES})</p>` : '';
   showModal(`⚡ 챕터 ${ch} 빠른 클리어 완료`, `<div class="rw-card">
       <div class="rw-tile"><div class="rw-ic">💰</div><b>${fmt(r.gold)}</b><small>${r.bonus ? `기본 ${fmt(r.base)} + 🔥 ${fmt(r.bonus)}` : '골드'}</small></div>
       <div class="rw-tile ${r.crys ? '' : 'none'}"><div class="rw-ic">💎</div><b>${r.crys}</b><small>다이아 (사용 💎${r.cost})</small></div>
-      <div class="rw-tile ${r.rd.piece ? 'gold' : 'none'}"><div class="rw-ic">📜</div><b>${r.rd.piece ? '+1' : '-'}</b><small>${r.rd.grade || (!r.rd.piece && pieceTarget(PROF)) ? '등급 조각' : '레시피 조각'}</small></div></div>${rc}
+      <div class="rw-tile ${r.rd.piece ? 'gold' : 'none'}"><div class="rw-ic">📜</div><b>${r.rd.piece ? '+1' : '-'}</b><small>레시피 조각</small></div>${growTile(r.gd)}</div>${rc}
     <p style="color:var(--sub);font-size:12px">오늘 남은 빠른 클리어 ${isAdminNow() ? '∞' : r.left + '/' + SWEEP.perDay}</p>`,
     { okText: r.left > 0 || isAdminNow() ? '⚡ 한 번 더' : '확인', onOk: () => (r.left > 0 || isAdminNow() ? showSweepConfirm(ch) : showChapterSelect()), altText: '챕터 선택', onAlt: showChapterSelect });
 }
@@ -3039,15 +3032,17 @@ function raidEnd(g) {
 }
 
 // v2.41.0 챕터 종료 보상 카드: 💰 골드(버닝 보너스 포함) · 💎 다이아 · 📜 레시피 조각(실루엣 · n/4) · 에메랄드
-function rewardCard(g, bonus, rd, rj, emGot) {
+// ⭐ 육성 조각 칸: 판 결과 · 빠른 클리어 결과 공용
+const growTile = d => `<div class="rw-tile ${d?.got ? 'gold' : 'none'}"><div class="rw-ic">⭐</div><b>${d?.got ? `+${d.got}` : '-'}</b><small>육성 조각<br>오늘 ${d ? d.today : growToday(PROF, envDay())}/${GROW.perDay}</small></div>`;
+function rewardCard(g, bonus, rd, rj, emGot, gd) {
   const tile = (icon, val, sub, cls = '') => `<div class="rw-tile ${cls}"><div class="rw-ic">${icon}</div><b>${val}</b><small>${sub}</small></div>`;
   const tiles = [
     tile('💰', fmt((g.gold | 0) + (bonus | 0)), bonus ? `판 ${fmt(g.gold | 0)} + 🔥 ${fmt(bonus)}` : '골드'),
     tile('💎', g.crystals | 0, '다이아', g.crystals ? '' : 'none'),
-    rd?.grade ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `+1 <small>(보유 ${rd.n})</small>`, `⭐ ${escHtml(rj.name)} 등급`, 'gold')
-      : rd?.complete ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `${escHtml(rj.label)}`, `📜 완성!`, 'gold')
+    rd?.complete ? tile(`<img src="assets/slime_${rj.key}.png" alt="">`, `${escHtml(rj.label)}`, `📜 완성!`, 'gold')
       : rd?.piece ? tile(`<img src="${hintArt(rj.key)}" alt="">`, `+1 <small>(${rd.n}/${RECIPE_PIECES})</small>`, `📜 ${escHtml(rj.label)} 조각`, 'gold')
-      : tile('📜', '-', pieceTarget(PROF) ? '등급 조각' : '레시피 조각', 'none'),
+      : tile('📜', '-', '레시피 조각', 'none'),
+    growTile(gd),
   ];
   if (emGot) tiles.push(tile('👑', escHtml(emGot), '칭호', 'gold'));
   return `<div class="rw-card">${tiles.join('')}</div>`;
@@ -3093,18 +3088,19 @@ function checkEnd() {
     if (next && unlocked() < next) lsSet(LS_UNLOCK, String(next));
     // v2.36.0 에메랄드 → v2.68.0 👑 칭호 '챕터 10 정복자': 챕터 10 클리어 시 환생 회차마다 1단계 (환생해도 유지 · 메가 공격 · 체력 +5%씩, 최대 +30%)
     // v2.39.2 챕터 승리 시 RECIPE_DROP(5%) 확률로 📜 레시피 조각 1개 · 4개 모이면 레시피 1개
-    // v2.40.1 챕터별 확률로 📜 레시피 조각 1개 (아직 없는 레시피 중 무작위) · 같은 레시피 4개면 완성
+    // v2.40.1 챕터별 확률로 📜 레시피 조각 1개 (아직 없는 레시피에만) · 같은 레시피 4개면 완성
+    const gd = won ? growDrop(PROF, n, envDay()) : null;
     const rd = won ? recipeDrop(PROF, Math.random(), JOKES.map(j => j.key).filter(k => !ensureRecipes().includes(k)), n) : { piece: false };
     const rj = rd.key ? JOKES.find(j => j.key === rd.key) : null;
     if (rd.complete) { PROF.recipes.push(rd.key); } if (rd.piece) saveProf(true);
-    const rcpLine = rd.grade ? `<p class="burnbonus">${gradePieceLine(rd)}</p>` : rd.complete ? `<p class="burnbonus">📜 <b>${rj.label} ${rj.name} 레시피 완성!</b> (조각 ${RECIPE_PIECES}/${RECIPE_PIECES}) = <b>${needText(rj.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length})</small></p>`
+    const rcpLine = rd.complete ? `<p class="burnbonus">📜 <b>${rj.label} ${rj.name} 레시피 완성!</b> (조각 ${RECIPE_PIECES}/${RECIPE_PIECES}) = <b>${needText(rj.need)}</b> <small>(보유 ${PROF.recipes.length}/${JOKES.length})</small></p>`
       : rd.piece ? `<p class="burnbonus"><img class="rc-mini" src="${hintArt(rj.key)}" alt=""> 📜 <b>${escHtml(rj.label)} ${escHtml(rj.name)}</b> 레시피 조각 +1 (<b>${rd.n}/${RECIPE_PIECES}</b>) <small>· 같은 레시피 ${RECIPE_PIECES}개면 완성</small></p>` : '';
     let emLine = '', emGot = '';
     if (won && last && !PROF.emeraldCycle) { const tr = grantTitle(PROF, 'ch10'); PROF.emeraldCycle = true; saveProf(true); pushCloud(true); emGot = tr ? tr.name : ''; emLine = `<p class="burnbonus">👑 칭호 <b>${escHtml(emGot)}</b> 획득! (메가 슬라임 +${Math.round(emeraldBonus(PROF) * 100)}% · 홈 아이디를 누르면 칭호 보관함)</p>`; }
     else if (won && last) emLine = `<p style="color:var(--sub)">👑 이번 회차 칭호는 이미 받았습니다. 환생하면 다시 받을 수 있어요.</p>`;
     const body = `<p>챕터 ${n} <b>${g.ch.name}</b> · 도달 라운드 <b>${g.round}</b> · 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>
       <p>최고 기록: ${best > CFG.ROUNDS ? '클리어' : `라운드 ${best}`}</p>
-      ${rewardCard(g, bonus, rd, rj, emGot)}${burnLine}${bonusLine}${rcpLine}${emLine}${questLine}${tw ? '<p>🔓 <b>무한의 탑</b>이 열렸습니다!</p>' : ''}${rw ? '<p>🔓 <b>보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
+      ${rewardCard(g, bonus, rd, rj, emGot, gd)}${burnLine}${bonusLine}${rcpLine}${emLine}${questLine}${tw ? '<p>🔓 <b>무한의 탑</b>이 열렸습니다!</p>' : ''}${rw ? '<p>🔓 <b>보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
     // v2.41.1 클리어 화면: 본문 아래 🔁 다시 시도 · 🏠 홈 버튼 줄 (하단은 다음 진행 버튼)
     const endRow = `<div class="mbtns endbtns"><button class="btn" id="eRetry">🔁 다시 시도</button><button class="btn" id="eHome">🏠 홈</button></div>`;
     if (won) {

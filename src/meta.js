@@ -339,16 +339,31 @@ export const RECIPE_DROP = 0.06, RECIPE_PIECES = 4;
 export const recipeDropRate = ch => RECIPE_DROP_BY_CH[ch] ?? RECIPE_DROP;
 // v2.40.1 레시피별 조각: 조각마다 아직 없는 레시피 중 하나(무작위)의 조각 · 같은 레시피 조각 RECIPE_PIECES개 = 그 레시피 완성
 export function recipeDrop(p, rnd = Math.random(), unowned = [], ch = 0, rnd2 = Math.random()) {
-  const to = pieceTarget(p);   // v2.166.0 등급에 모으기를 고르면 새 조각은 모두 그 슬라임에 쌓인다
-  if ((!to && !unowned.length) || rnd >= (ch ? recipeDropRate(ch) : RECIPE_DROP)) return { piece: false, complete: false };
-  if (to) return addGradePiece(p, to);
-  const key = unowned[Math.min(unowned.length - 1, Math.floor(rnd2 * unowned.length))];
+  if (!unowned.length || rnd >= (ch ? recipeDropRate(ch) : RECIPE_DROP)) return { piece: false, complete: false };
+  // 절반은 가장 많이 모은 레시피로, 나머지는 아직 없는 레시피 중 무작위
+  const half = rnd2 < RECIPE_FOCUS, r2 = half ? rnd2 / RECIPE_FOCUS : (rnd2 - RECIPE_FOCUS) / (1 - RECIPE_FOCUS), top = Math.max(0, ...unowned.map(k => p.rpieces?.[k] | 0));
+  const pool = half && top ? unowned.filter(k => (p.rpieces?.[k] | 0) === top) : unowned, key = pool[Math.min(pool.length - 1, Math.floor(r2 * pool.length))];
   p.rpieces ||= {}; p.rpieces[key] = (p.rpieces[key] | 0) + 1;
   if (p.rpieces[key] >= RECIPE_PIECES) { delete p.rpieces[key]; return { piece: true, complete: true, key, n: RECIPE_PIECES }; }
   return { piece: true, complete: false, key, n: p.rpieces[key] };
 }
-// v2.166.0 🎖 비밀 슬라임 등급: 레시피를 가진 비밀 슬라임을 📜 레시피 조각으로 A★1 → UR★5까지 키운다 (성공률 100%)
-//   p.grade = { 비밀 키: 단계 0~24 } · p.gradePc = { 비밀 키: 모아 둔 조각 } · p.pieceTo = 조각을 모을 비밀 키 ('' = 새 레시피)
+// v2.169.0 ⭐ 육성 조각: 레시피 조각과 따로 얻고, 레시피를 가진 어떤 비밀 슬라임이든 등급을 올릴 때 쓴다
+//   p.growPc = 보유 수 · p.growDay = { d: envDay, n: 오늘 챕터에서 받은 수 } (박스에서 나온 것은 하루 최대에 세지 않음)
+export const RECIPE_FOCUS = 0.5;
+export const GROW = { rate: { 1: 0.05, 2: 0.05, 3: 0.10, 4: 0.10, 5: 0.13, 6: 0.15, 7: 0.15, 8: 0.18, 9: 0.18, 10: 0.20 }, perDay: 3, max: 99999 };
+export const growRate = ch => GROW.rate[Math.max(1, Math.min(10, ch | 0))] || 0;
+export const growPieces = p => Math.max(0, Math.min(GROW.max, p?.growPc | 0));
+export const growToday = (p, day) => (String(p?.growDay?.d) === String(day) ? Math.max(0, p.growDay.n | 0) : 0);
+export const addGrow = (p, n) => { p.growPc = Math.min(GROW.max, growPieces(p) + Math.max(0, n | 0)); return p.growPc; };
+export function growDrop(p, ch, day, rnd = Math.random()) {
+  const today = growToday(p, day);
+  if (today >= GROW.perDay) return { got: 0, today, capped: true, have: growPieces(p) };
+  if (rnd >= growRate(ch)) return { got: 0, today, capped: false, have: growPieces(p) };
+  addGrow(p, 1); p.growDay = { d: String(day), n: today + 1 };
+  return { got: 1, today: today + 1, capped: today + 1 >= GROW.perDay, have: growPieces(p) };
+}
+// v2.166.0 🎖 비밀 슬라임 등급: 레시피를 가진 비밀 슬라임을 ⭐ 육성 조각으로 A★1 → UR★5까지 키운다 (성공률 100%)
+//   p.grade = { 비밀 키: 단계 0~24 } · p.gradeTarget = 육성 화면에서 고른 비밀 키 (v2.169.0 gradePc · pieceTo는 공용 growPc로 전환)
 //   단계 5개(★1~★5)마다 다음 등급 · 단계당 공격 · 체력 +step, 마지막 단계는 +last를 더해 +50%
 export const GRADES = [{ name: 'A', color: '#8d7b69', cost: 1 }, { name: 'S', color: '#4f9e56', cost: 1 }, { name: 'SR', color: '#3f86d8', cost: 2 }, { name: 'SSR', color: '#9a5cf0', cost: 2 }, { name: 'UR', color: '#ffb83d', cost: 3 }];
 export const GRADE = { stars: 5, max: 24, step: 0.02, last: 0.02 };
@@ -356,37 +371,28 @@ const gStep = v => Math.max(0, Math.min(GRADE.max, Math.floor(+v || 0)));
 export const gradeStep = (p, key) => gStep(p?.grade?.[key]);
 export const gradeMul = n => 1 + GRADE.step * gStep(n) + (gStep(n) >= GRADE.max ? GRADE.last : 0);
 export const gradeInfo = n => { n = gStep(n); const i = Math.floor(n / GRADE.stars), g = GRADES[i]; return { n, i, name: g.name, color: g.color, star: n % GRADE.stars + 1, pct: Math.round((gradeMul(n) - 1) * 100), cost: n < GRADE.max ? g.cost : 0 }; };
-export const gradePieces = (p, key) => Math.max(0, p?.gradePc?.[key] | 0);
 export const gradeOwned = (p, key) => JOKES.some(j => j.key === key) && Array.isArray(p?.recipes) && p.recipes.includes(key);
-export const gradeLeft = (p, key) => { let c = 0; for (let n = gradeStep(p, key); n < GRADE.max; n++) c += gradeInfo(n).cost; return Math.max(0, c - gradePieces(p, key)); };   // 최대까지 더 모아야 할 조각
-export const pieceTarget = p => (p?.pieceTo && gradeOwned(p, p.pieceTo) && gradeLeft(p, p.pieceTo) > 0 ? p.pieceTo : '');
-export function setPieceTo(p, key) {
-  if (!key) { p.pieceTo = ''; return { ok: true }; }
-  if (!gradeOwned(p, key)) return { ok: false, msg: '레시피를 가진 비밀 슬라임만 등급을 올릴 수 있습니다.' };
-  if (!gradeLeft(p, key)) return { ok: false, msg: '최대 등급까지 필요한 조각을 모두 모았습니다.' };
-  p.pieceTo = key; return { ok: true };
-}
-export function addGradePiece(p, key) {
-  p.gradePc = p.gradePc && typeof p.gradePc === 'object' ? p.gradePc : {}; p.gradePc[key] = gradePieces(p, key) + 1;
-  const done = !gradeLeft(p, key); if (done) p.pieceTo = '';   // 최대까지 다 모으면 새 레시피로 자동 전환
-  return { piece: true, complete: false, grade: true, key, n: p.gradePc[key], need: gradeInfo(gradeStep(p, key)).cost, done };
-}
+export const gradeLeft = (p, key) => { let c = 0; for (let n = gradeStep(p, key); n < GRADE.max; n++) c += gradeInfo(n).cost; return c; };   // 최대까지 필요한 조각
 export function buyGrade(p, key) {
   if (!gradeOwned(p, key)) return { ok: false, msg: '레시피를 가진 비밀 슬라임만 등급을 올릴 수 있습니다.' };
   const from = gradeInfo(gradeStep(p, key)); if (!from.cost) return { ok: false, msg: '최대 등급입니다.' };
-  const have = gradePieces(p, key); if (have < from.cost) return { ok: false, msg: `조각이 부족합니다 (${have}/${from.cost})` };
-  p.gradePc[key] = have - from.cost; if (!p.gradePc[key]) delete p.gradePc[key];
+  const have = growPieces(p); if (have < from.cost) return { ok: false, msg: `육성 조각이 부족합니다 (${have}/${from.cost})` };
+  p.growPc = have - from.cost;
   p.grade = p.grade && typeof p.grade === 'object' ? p.grade : {}; p.grade[key] = from.n + 1;
   const to = gradeInfo(from.n + 1); return { ok: true, key, from, to, up: to.i > from.i, msg: `${to.name}★${to.star}` };
 }
 export function sanitizeGrade(p) {
-  const g = {}, c = {}, src = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), ok = k => JOKES.some(j => j.key === k);
+  const g = {}, src = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), ok = k => JOKES.some(j => j.key === k);
   for (const [k, v] of Object.entries(src(p.grade))) if (ok(k) && gStep(v)) g[k] = gStep(v);
   p.grade = g;
-  for (const [k, v] of Object.entries(src(p.gradePc))) { const n = Math.min(Math.max(0, Math.floor(+v || 0)), gradeLeft({ grade: g }, k)); if (ok(k) && n) c[k] = n; }
-  p.gradePc = c; p.pieceTo = typeof p.pieceTo === 'string' && ok(p.pieceTo) ? p.pieceTo : '';
+  // 예전에 슬라임별로 모아 둔 등급 조각은 공용 육성 조각으로 1:1 전환 (한 번)
+  let old = 0; for (const [k, v] of Object.entries(src(p.gradePc))) if (ok(k)) old += Math.max(0, Math.floor(+v || 0));
+  p.growPc = growPieces(p); if (old) addGrow(p, old); delete p.gradePc;
+  p.growDay = p.growDay && typeof p.growDay === 'object' ? { d: String(p.growDay.d ?? ''), n: Math.max(0, p.growDay.n | 0) } : { d: '', n: 0 };
+  const to = typeof p.pieceTo === 'string' && ok(p.pieceTo) ? p.pieceTo : '';
+  delete p.pieceTo;
   // v2.167.0 처음 한 번은 조각을 모으던 슬라임이나 고르던 비밀 슬라임을 이어받음
-  const gt = typeof p.gradeTarget === 'string' ? p.gradeTarget : p.pieceTo || p.slimeTarget || '';
+  const gt = typeof p.gradeTarget === 'string' ? p.gradeTarget : to || p.slimeTarget || '';
   p.gradeTarget = gradeOwned(p, gt) ? gt : '';
   return p;
 }
@@ -723,7 +729,7 @@ export function sweepProfileClean(p) {
   p.sweep = p.sweep && typeof p.sweep === 'object' ? { d: String(p.sweep.d || '').slice(0, 12), n: Math.max(0, Math.min(99, Math.floor(+p.sweep.n || 0))) } : { d: '', n: 0 };
 }
 // 빠른 클리어 실행. day = envDay 문자열 · cleared = 그 챕터를 클리어한 적이 있는가 · unowned = 아직 없는 비밀 레시피 키 · admin = 운영자(💎 무료 · 횟수 무제한)
-export function doSweep(p, ch, day, { cleared = false, unowned = [], rnd = Math.random(), rnd2 = Math.random(), admin = false, now = Date.now(), est = null } = {}) {
+export function doSweep(p, ch, day, { cleared = false, unowned = [], rnd = Math.random(), rnd2 = Math.random(), rnd3 = Math.random(), admin = false, now = Date.now(), est = null } = {}) {
   ch = Math.floor(+ch); if (!(ch >= 1 && ch <= 10)) return { ok: false, msg: '알 수 없는 챕터입니다.' };
   if (!cleared) return { ok: false, msg: '클리어한 챕터만 빠른 클리어를 할 수 있습니다.' };
   const ex = sweepExpect(p, ch) || est; if (!ex) return { ok: false, msg: '보상 기록이 없어 빠른 클리어를 쓸 수 없습니다.' };
@@ -733,11 +739,11 @@ export function doSweep(p, ch, day, { cleared = false, unowned = [], rnd = Math.
   p.crystals -= cost;
   if (!admin) p.sweep = { d: String(day), n: sweepUsed(p, day) + 1 };
   const bonus = burnBonus(p.towerBest, burnLevel(p), ch, now);
-  const rd = recipeDrop(p, rnd, unowned, ch, rnd2);
+  const rd = recipeDrop(p, rnd, unowned, ch, rnd2), gd = growDrop(p, ch, day, rnd3);
   if (rd.complete) { p.recipes = Array.isArray(p.recipes) ? p.recipes : []; if (!p.recipes.includes(rd.key)) p.recipes.push(rd.key); }
   const gold = ex.gold + bonus;
   p.gold = (p.gold || 0) + gold; p.totalGold = (p.totalGold || 0) + gold; p.crystals += ex.crys;
-  return { ok: true, ch, cost, gold, base: ex.gold, bonus, crys: ex.crys, rd, left: admin ? SWEEP.perDay : sweepLeft(p, day) };
+  return { ok: true, ch, cost, gold, base: ex.gold, bonus, crys: ex.crys, rd, gd, left: admin ? SWEEP.perDay : sweepLeft(p, day) };
 }
 export const burnBonus = (towerBest, level, chapter, now = Date.now()) => Math.max(0, Math.round((towerBest | 0) * burnBonusPerFloor(now) * Math.max(0, level | 0) * Math.min(5, Math.max(1, chapter | 0)) / 5));
 export function burnAfter(p, won) { const b0 = burnLevel(p); p.burn = Math.max(0, Math.min(BURN_MAX, b0 + (won ? 1 : -1))); return { from: b0, to: p.burn }; }

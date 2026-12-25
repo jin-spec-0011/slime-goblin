@@ -1334,9 +1334,9 @@ for (const c of CHAPTERS) {
 // v2.40.1 레시피별 조각: 아직 없는 레시피 중 무작위 하나의 조각 · 같은 레시피 4개 = 완성
 {
   const p = META.newProfile(), U = ['a', 'b', 'c'];
-  const r1 = META.recipeDrop(p, 0.04, U, 0, 0.5);
+  const r1 = META.recipeDrop(p, 0.04, U, 0, 0.75);
   t('레시피 조각: 6% 미만이면 무작위 레시피 조각 +1', r1.piece && r1.key === 'b' && p.rpieces.b === 1 && !META.recipeDrop(p, 0.06, U, 0, 0.5).piece && META.piecesTotal(p) === 1);
-  META.recipeDrop(p, 0, U, 0, 0.5); META.recipeDrop(p, 0, U, 0, 0.5); const r = META.recipeDrop(p, 0, U, 0, 0.5);
+  META.recipeDrop(p, 0, U, 0, 0.75); META.recipeDrop(p, 0, U, 0, 0.1); const r = META.recipeDrop(p, 0, U, 0, 0.4);
   t('레시피 조각: 같은 레시피 4개면 그 레시피 완성 · 조각 정리', r.complete && r.key === 'b' && !('b' in p.rpieces));
   const r2 = META.recipeDrop(p, 0, U, 0, 0.99);
   t('레시피 조각: 다른 레시피 조각은 따로 쌓임', r2.key === 'c' && p.rpieces.c === 1 && !r2.complete);
@@ -1346,10 +1346,10 @@ for (const c of CHAPTERS) {
   t('챕터별 확률: 1~10 모두 있고 어려울수록 높거나 같음', [1,2,3,4,5,6,7,8,9,10].every(c => rt[c] > 0) && [2,3,4,5,6,7,8,9,10].every(c => rt[c] >= rt[c - 1]));
   t('챕터별 확률: 1~5 평균 6%', Math.abs(([1,2,3,4,5].reduce((s, c) => s + rt[c], 0) / 5) - 0.06) < 1e-9);
   { const q = META.newProfile(); t('챕터 1은 4% 미만에서만 · 챕터 10은 26% 미만이면', !META.recipeDrop(q, 0.04, U, 1).piece && META.recipeDrop(q, 0.25, U, 10).piece); }
-  // 시뮬: 39종 · 첫 레시피 완성까지 필요한 조각 수 평균 (약 38)
+  // 시뮬: 39종 · 첫 레시피 완성까지 필요한 조각 수 평균 (v2.169.0 절반은 가장 많이 모은 레시피로: 약 38 → 7)
   let sum = 0; const N = 4000;
   for (let i = 0; i < N; i++) { const q = {}; const K = Array.from({ length: 39 }, (_, k) => 'k' + k); let n = 0; for (;;) { n++; if (META.recipeDrop(q, 0, K).complete) break; } sum += n; }
-  t(`첫 레시피 완성 평균 조각 ${(sum / N).toFixed(1)}개 (30~45)`, sum / N > 30 && sum / N < 45);
+  t(`첫 레시피 완성 평균 조각 ${(sum / N).toFixed(1)}개 (5~9)`, sum / N > 5 && sum / N < 9);
 }
 // v2.42.0 💎 메가 강화
 {
@@ -1620,6 +1620,7 @@ for (const c of CHAPTERS) {
 // v2.51.0 🎯 일일 퀘스트 · 📦 박스
 {
   const S = await import('../src/season.js'), M = META;
+  t('박스: 탑 조각 14% · 육성 조각 +1 8% · +3 3% (v2.169.0)', S.BOX_TABLE.filter(r => r.kind === 'frag').reduce((a, r) => a + r.w, 0) === 14 && S.BOX_TABLE.filter(r => r.kind === 'grow').map(r => r.n + ':' + r.w).join() === '1:8,3:3' && S.rollBox(() => 0.5).grow !== undefined);
   t('박스: 확률 합계 100%', S.BOX_TABLE.reduce((a, r) => a + r.w, 0) === 100);
   t('박스: 에메랄드 삭제 (v2.113.0)', !S.BOX_TABLE.some(r => r.kind === 'emerald') && S.rollBox(() => 0.9999).emerald === undefined);
   let seed = 7; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -2429,29 +2430,30 @@ META.setGenHold(true);
   t('등급: A1~A5 → S1 … UR5, 25칸', seq.slice(0, 6).join() === 'A1,A2,A3,A4,A5,S1' && seq[10] === 'SR1' && seq[15] === 'SSR1' && seq[20] === 'UR1' && seq[24] === 'UR5');
   t('등급: 능력치 A5 +8 · S1 +10 · SR1 +20 · SSR1 +30 · UR1 +40 · UR5 +50', [4, 5, 10, 15, 20, 24].map(n => M.gradeInfo(n).pct).join() === '8,10,20,30,40,50');
   t('등급: A1에서 UR5까지 조각 42개', M.gradeLeft(P(), 'SUSHI') === 42);
-  { const p = P(); const r = M.recipeDrop(p, 0, un, 10, 0); t('조각: 기본은 새 레시피', r.piece && !r.grade && un.includes(r.key) && !p.gradePc?.SUSHI);
-    t('조각: 등급에 모으기를 고르면 그 슬라임에', M.setPieceTo(p, 'SUSHI').ok && M.recipeDrop(p, 0, un, 10, 0.7).grade && p.gradePc.SUSHI === 1 && Object.keys(p.rpieces).length === 1);
-    t('조각: 확률은 그대로 (꽝이면 없음)', !M.recipeDrop(p, 0.99, un, 10, 0).piece && p.gradePc.SUSHI === 1);
-    t('조각: 레시피를 다 모아도 등급에는 쌓임', M.recipeDrop(p, 0, [], 10, 0).grade && p.gradePc.SUSHI === 2);
-    t('조각: 레시피 없는 비밀 · 원소는 거절', !M.setPieceTo(p, 'OHOH').ok && !M.setPieceTo(p, 'Fe').ok && p.pieceTo === 'SUSHI');
-    t('조각: 새 레시피로 되돌리기 · 모은 조각 유지', M.setPieceTo(p, '').ok && !M.recipeDrop(p, 0, un, 10, 0).grade && p.gradePc.SUSHI === 2); }
-  { const p = P(); M.setPieceTo(p, 'SUSHI'); let n = 0, last; while (M.pieceTarget(p)) { last = M.recipeDrop(p, 0, un, 10, 0); n++; } t('조각: 42개를 모으면 새 레시피로 자동 전환', n === 42 && last.done && p.pieceTo === '' && !M.setPieceTo(p, 'SUSHI').ok);
-    let k = 0, ups = 0, r; while ((r = M.buyGrade(p, 'SUSHI')).ok) { k++; if (r.up) ups++; } t('등급: 24번 올려 UR★5 · 등급 상승 4번 · 조각 0개', k === 24 && ups === 4 && p.grade.SUSHI === 24 && !p.gradePc.SUSHI && r.msg === '최대 등급입니다.'); }
+  { const p = P(); const r = M.recipeDrop(p, 0, un, 10, 0); t('조각: 레시피 조각은 새 레시피에만', r.piece && un.includes(r.key) && M.growPieces(p) === 0 && !M.recipeDrop(p, 0, [], 10, 0).piece); }
+  { const p = P(); t('육성 조각: 확률은 최대 20% · 챕터가 오를수록 같거나 높음', M.growRate(1) === 0.05 && M.growRate(10) === 0.2 && Array.from({ length: 9 }, (_, i) => M.growRate(i + 2) >= M.growRate(i + 1)).every(Boolean) && Math.max(...Object.values(M.GROW.rate)) === 0.2);
+    t('육성 조각: 확률 경계', M.growDrop(p, 10, 1, 0.2).got === 0 && M.growDrop(p, 10, 1, 0.199).got === 1);
+    M.growDrop(p, 10, 1, 0); M.growDrop(p, 10, 1, 0); const x = M.growDrop(p, 10, 1, 0); t('육성 조각: 하루 최대 3개', x.got === 0 && x.capped && M.growPieces(p) === 3);
+    M.addGrow(p, 5); t('육성 조각: 박스 몫은 하루 최대에 세지 않음', M.growPieces(p) === 8 && M.growToday(p, 1) === 3);
+    t('육성 조각: 다음 날 다시 받음 · 빠른 클리어의 문자열 날짜도 같은 날', M.growDrop(p, 10, 2, 0).got === 1 && M.growToday(p, '2') === 1); }
+  { const p = P(); M.addGrow(p, M.gradeLeft(p, 'SUSHI'));
+    let k = 0, ups = 0, r; while ((r = M.buyGrade(p, 'SUSHI')).ok) { k++; if (r.up) ups++; } t('등급: 24번 올려 UR★5 · 등급 상승 4번 · 조각 0개', k === 24 && ups === 4 && p.grade.SUSHI === 24 && M.growPieces(p) === 0 && r.msg === '최대 등급입니다.'); }
   { const p = P(), L = o => M.loadProfile({ getItem: () => JSON.stringify({ ...M.newProfile(), recipes: ['SUSHI', 'SONIC'], ...o }) }); M.setSlimeTarget(p, 'Fe'); M.setGradeTarget(p, 'SUSHI');
     t('v2.167.0 특성 대상과 육성 대상은 따로', p.slimeTarget === 'Fe' && p.gradeTarget === 'SUSHI' && M.setSlimeTarget(p, 'LION').ok && p.gradeTarget === 'SUSHI' && M.setGradeTarget(p, '').ok && p.slimeTarget === 'LION');
     t('v2.167.0 육성: 레시피 없는 비밀 · 원소는 거절', !M.setGradeTarget(p, 'OHOH').ok && !M.setGradeTarget(p, 'Fe').ok);
     const a = L({ slimeTarget: 'SUSHI' }), b = L({ slimeTarget: 'SONIC' }), c = L({ slimeTarget: 'U', pieceTo: 'SUSHI' }), d = L({ slimeTarget: 'U' }), e = L({ slimeTarget: 'SUSHI', gradeTarget: '' });
     t('v2.167.0 예전 저장 이어받기: 육성 대상', a.gradeTarget === 'SUSHI' && a.slimeTarget === 'SUSHI' && b.gradeTarget === 'SONIC' && b.slimeTarget === '' && c.gradeTarget === 'SUSHI' && c.slimeTarget === 'U' && d.gradeTarget === '' && e.gradeTarget === ''); }
-  { const p = P({ gradePc: { SUSHI: 1 }, grade: { SUSHI: 10 } }); t('등급: 조각이 모자라면 그대로', !M.buyGrade(p, 'SUSHI').ok && p.grade.SUSHI === 10 && p.gradePc.SUSHI === 1); }
+  { const p = P({ growPc: 1, grade: { SUSHI: 10 } }); t('등급: 조각이 모자라면 그대로', !M.buyGrade(p, 'SUSHI').ok && p.grade.SUSHI === 10 && p.growPc === 1); }
   { const p = P({ grade: { SUSHI: 24 } }), a = ENG.codexSlime('joke', 'SUSHI', M.modsOf(P()), 5), b = ENG.codexSlime('joke', 'SUSHI', M.modsOf(p), 5), c = ENG.codexSlime('joke', 'LION', M.modsOf(P()), 5), d = ENG.codexSlime('joke', 'LION', M.modsOf(p), 5);
     t('등급: UR★5 공격 · 체력 ×1.5, 다른 슬라임은 그대로', Math.abs(b.atk / a.atk - 1.5) < 1e-9 && Math.abs(b.maxhp / a.maxhp - 1.5) < 0.01 && c.atk === d.atk && c.maxhp === d.maxhp);
     const mk = q => { const s = createGame(3, { chapter: 5, mods: M.modsOf(q) }); s.round = 60; for (let x = 0; x < 3; x++) { const v = ENG.codexSlime('joke', 'SUSHI', M.modsOf(q), 5); v.id = 9e5 + x; s.cells[0][0][x] = v; } const res = makeMega(s, [0, 1, 2].map(x => ({ x, y: 0, z: 0 }))); return { s, m: s.megas[0], res }; };
     const A = mk(P()), B = mk(p); t('등급: 메가에도 ×1.5', A.m && B.m && Math.abs(B.m.atk / A.m.atk - 1.5) < 1e-9 && Math.abs(B.m.maxhp / A.m.maxhp - 1.5) < 0.01);
     setMods(A.s, M.modsOf(p)); t('등급: 전투 중에 올려도 메가에 바로 반영', Math.abs(A.m.atk / B.m.atk - 1) < 1e-9 && Math.abs(A.m.maxhp - B.m.maxhp) <= 2); }
   { const L = o => M.loadProfile({ getItem: () => JSON.stringify({ ...M.newProfile(), recipes: ['SUSHI'], ...o }) });
-    const q = L({ grade: { SUSHI: 7, Fe: 3, LION: 'x' }, gradePc: { SUSHI: 5, U: 3 }, pieceTo: 'SUSHI' }); t('등급: 저장 후 유지 · 잘못된 값 제거', q.grade.SUSHI === 7 && q.gradePc.SUSHI === 5 && q.pieceTo === 'SUSHI' && Object.keys(q.grade).length === 1 && Object.keys(q.gradePc).length === 1);
-    const z = L({ grade: { SUSHI: 999 }, gradePc: { SUSHI: 999 }, pieceTo: 'zz' }); t('등급: 과한 값은 상한으로', z.grade.SUSHI === 24 && !z.gradePc.SUSHI && z.pieceTo === '');
-    const old = L({}); t('등급: 예전 저장도 정상', M.gradeStep(old, 'SUSHI') === 0 && M.pieceTarget(old) === '' && !Object.keys(M.modsOf(old).slimeGr).length); }
+    const q = L({ grade: { SUSHI: 7, Fe: 3, LION: 'x' }, gradePc: { SUSHI: 5, U: 3 }, pieceTo: 'SUSHI' }); t('등급: 저장 후 유지 · 잘못된 값 제거', q.grade.SUSHI === 7 && Object.keys(q.grade).length === 1);
+    t('육성 조각: 예전 등급 조각을 1:1로 한 번만 전환', q.growPc === 5 && !('gradePc' in q) && !('pieceTo' in q) && L(q).growPc === 5 && q.gradeTarget === 'SUSHI');
+    const z = L({ grade: { SUSHI: 999 }, gradePc: { SUSHI: 999 }, pieceTo: 'zz' }); t('등급: 과한 값은 상한으로', z.grade.SUSHI === 24 && z.growPc === 999 && L({ growPc: 1e9 }).growPc === M.GROW.max && L({ growPc: 'x' }).growPc === 0);
+    const old = L({}); t('등급: 예전 저장도 정상', M.gradeStep(old, 'SUSHI') === 0 && M.growPieces(old) === 0 && !Object.keys(M.modsOf(old).slimeGr).length); }
   { const p = P({ crystals: 100, megaUp: 6 }); t('v2.167.0 육성: 효과가 없는 비밀 슬라임도 등급 대상으로 고를 수 있음 · 특성은 거절', M.setGradeTarget(p, 'SONIC').ok && p.gradeTarget === 'SONIC' && !M.setSlimeTarget(p, 'SONIC').ok && !M.buyFx(p, 'SONIC').ok && p.crystals === 100 && M.traitName('SONIC') === '소닉'); }
 }
 META.setGenHold(true);
