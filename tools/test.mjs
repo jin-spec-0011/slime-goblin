@@ -2464,10 +2464,10 @@ META.setGenHold(true);
     t('v2.167.0 육성: 레시피 없는 비밀 · 원소는 거절', !M.setGradeTarget(p, 'OHOH').ok && !M.setGradeTarget(p, 'Fe').ok);
     const a = L({ slimeTarget: 'SUSHI' }), b = L({ slimeTarget: 'SONIC' }), c = L({ slimeTarget: 'U', pieceTo: 'SUSHI' }), d = L({ slimeTarget: 'U' }), e = L({ slimeTarget: 'SUSHI', gradeTarget: '' });
     t('v2.167.0 예전 저장 이어받기: 육성 대상', a.gradeTarget === 'SUSHI' && a.slimeTarget === 'SUSHI' && b.gradeTarget === 'SONIC' && b.slimeTarget === '' && c.gradeTarget === 'SUSHI' && c.slimeTarget === 'U' && d.gradeTarget === '' && e.gradeTarget === ''); }
-  { const p = P({ growPc: 5, grade: { SUSHI: 14 } }), f = M.buyGrade(p, 'SUSHI', 0.5), a = [f.ok, f.success, f.up, p.grade.SUSHI, p.growPc].join(), s = M.buyGrade(p, 'SUSHI', 0.499);
+  { const p = P({ growPc: 5, grade: { SUSHI: 14 } }), f = M.buyGrade(p, 'SUSHI', 0.3), a = [f.ok, f.success, f.up, p.grade.SUSHI, p.growPc].join(), s = M.buyGrade(p, 'SUSHI', 0.299);
     t('등급: 실패하면 조각만 소모하고 등급 유지', a === 'true,false,false,14,3' && s.success && s.up && p.grade.SUSHI === 15 && p.growPc === 1);
     const at = (n, r) => M.buyGrade(P({ growPc: 9, grade: { SUSHI: n } }), 'SUSHI', r).success;
-    t('v2.176.0 등급별 성공률: A 100 · S 70 · SR 50 · SSR 30 · UR 20 (도전할 때의 등급)', M.GRADES.map(g => g.rate).join() === '1,0.7,0.5,0.3,0.2' && [[0, 1], [4, 1], [5, .7], [9, .7], [10, .5], [15, .3], [19, .3], [20, .2], [23, .2]].every(([n, r]) => at(n, r - 1e-6) && (r === 1 || !at(n, r))) && M.gradeInfo(24).rate === 0); }
+    t('v2.177.0 등급별 성공률: A 80 · S 50 · SR 30 · SSR 15 · UR 7 (도전할 때의 등급)', M.GRADES.map(g => g.rate).join() === '0.8,0.5,0.3,0.15,0.07' && [[0, .8], [4, .8], [5, .5], [9, .5], [10, .3], [14, .3], [15, .15], [19, .15], [20, .07], [23, .07]].every(([n, r]) => at(n, r - 1e-6) && !at(n, r)) && M.gradeInfo(24).rate === 0); }
   { const p = P({ growPc: 1, grade: { SUSHI: 10 } }); t('등급: 조각이 모자라면 그대로', !M.buyGrade(p, 'SUSHI').ok && p.grade.SUSHI === 10 && p.growPc === 1); }
   { const p = P({ grade: { SUSHI: 24 } }), a = ENG.codexSlime('joke', 'SUSHI', M.modsOf(P()), 5), b = ENG.codexSlime('joke', 'SUSHI', M.modsOf(p), 5), c = ENG.codexSlime('joke', 'LION', M.modsOf(P()), 5), d = ENG.codexSlime('joke', 'LION', M.modsOf(p), 5);
     t('등급: UR★5 공격 · 체력 ×1.5, 다른 슬라임은 그대로', Math.abs(b.atk / a.atk - 1.5) < 1e-9 && Math.abs(b.maxhp / a.maxhp - 1.5) < 0.01 && c.atk === d.atk && c.maxhp === d.maxhp);

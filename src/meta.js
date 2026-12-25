@@ -364,10 +364,10 @@ export function growDrop(p, ch, day, rnd = Math.random()) {
   addGrow(p, 1); p.growDay = { d: String(day), n: today + 1 };
   return { got: 1, today: today + 1, capped: today + 1 >= GROW.perDay, have: growPieces(p) };
 }
-// v2.166.0 🎖 비밀 슬라임 등급: 레시피를 가진 비밀 슬라임을 ⭐ 육성 조각으로 A★1 → UR★5까지 키운다 (v2.176.0 성공률 = 지금 등급의 rate · 실패하면 조각만 소모, 등급은 유지)
+// v2.166.0 🎖 비밀 슬라임 등급: 레시피를 가진 비밀 슬라임을 ⭐ 육성 조각으로 A★1 → UR★5까지 키운다 (v2.176.0 · v2.177.0 성공률 = 지금 등급의 rate · 실패하면 조각만 소모, 등급은 유지)
 //   p.grade = { 비밀 키: 단계 0~24 } · p.gradeTarget = 육성 화면에서 고른 비밀 키 (v2.169.0 gradePc · pieceTo는 공용 growPc로 전환)
 //   단계 5개(★1~★5)마다 다음 등급 · 단계당 공격 · 체력 +step, 마지막 단계는 +last를 더해 +50%
-export const GRADES = [{ name: 'A', color: '#8d7b69', cost: 1, rate: 1 }, { name: 'S', color: '#4f9e56', cost: 1, rate: 0.7 }, { name: 'SR', color: '#3f86d8', cost: 2, rate: 0.5 }, { name: 'SSR', color: '#9a5cf0', cost: 2, rate: 0.3 }, { name: 'UR', color: '#ffb83d', cost: 3, rate: 0.2 }];
+export const GRADES = [{ name: 'A', color: '#8d7b69', cost: 1, rate: 0.8 }, { name: 'S', color: '#4f9e56', cost: 1, rate: 0.5 }, { name: 'SR', color: '#3f86d8', cost: 2, rate: 0.3 }, { name: 'SSR', color: '#9a5cf0', cost: 2, rate: 0.15 }, { name: 'UR', color: '#ffb83d', cost: 3, rate: 0.07 }];
 export const GRADE = { stars: 5, max: 24, step: 0.02, last: 0.02 };
 const gStep = v => Math.max(0, Math.min(GRADE.max, Math.floor(+v || 0)));
 export const gradeStep = (p, key) => gStep(p?.grade?.[key]);
