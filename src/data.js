@@ -575,15 +575,6 @@ export const ULT_TYPES = {
   amp:     { icon: '📣', name: '증폭', cond: '고블린 4마리 이상', text: '3초간 이 슬라임의 오라 효과 ×2' },
   bonus:   { icon: '💰', name: '보너스', cond: '고블린이 모두 입장한 뒤', text: '3초간 처치 골드 ×2' },
 };
-// v2.181.0 비밀 슬라임 광역기: every번째 공격마다 싸우는 고블린의 앞뒤 range칸에 발동. 역할은 필살기 유형으로 정해진다 (메가는 이미 여러 마리를 공격하므로 제외)
-export const WAVE_CFG = { every: 3, range: 2, stun: 1, stunGap: 5, heal: 0.08 };   // stunGap: 같은 고블린이 다시 기절하기까지 걸리는 시간 (초)
-export const WAVE_ROLES = {
-  atk: { icon: '💥', name: '충격파', mul: 1.5, col: '#ff9a4a', text: '공격력 150% 피해' },
-  ctl: { icon: '❄', name: '냉각파', mul: 0.6, col: '#8fd8ff', text: '공격력 60% 피해 + 1초 기절 (보스 제외 · 같은 고블린은 5초에 1번)' },
-  sup: { icon: '💚', name: '치유파', mul: 0.6, col: '#7dff9a', text: '공격력 60% 피해 + 옆 슬라임 체력 8% 회복' },
-};
-const WAVE_BY_ULT = { blast: 'atk', haste: 'atk', weaken: 'atk', confuse: 'atk', bonus: 'atk', freeze: 'ctl', retreat: 'ctl', rescue: 'sup', barrier: 'sup', amp: 'sup' };
-export const waveRole = key => WAVE_BY_ULT[ULT_ASSIGN[key]] || null;
 // 배정: 히든 슬라임 key → 유형
 export const ULT_ASSIGN = {
   UFO: 'retreat', TIRE: 'retreat', NANA: 'retreat', FISH: 'retreat',

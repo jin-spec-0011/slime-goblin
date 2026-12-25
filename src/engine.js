@@ -1,5 +1,5 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
-import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, WAVE_CFG, WAVE_ROLES, waveRole, INTRO_STAGES, INTRO_ROUNDS, towerGemAt } from './data.js';
+import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, INTRO_STAGES, INTRO_ROUNDS, towerGemAt } from './data.js';
 import { boostStatus, boostFx, boostHeal } from './slimetrait.js';   // v2.73.0 🎰 슬라임 고유 특성 강화
 
 // 경로는 챕터마다 바뀐다. 다른 모듈이 같은 배열을 참조하므로 내용만 교체한다
@@ -1176,7 +1176,7 @@ function hurt(s, g, dmg, aff = 1) {
   if (g.dead) return;
   if (s.ult?.t?.weaken > 0) dmg *= ULT_CFG.weakenMul;   // v2.82.0 약화 필살기
   if (g.exposeT >= s.tick) dmg *= 1 + (g.exposeAmt || 0);   // v2.102.0 노출(방파제): 슬라임 · 메가 모든 피해 증가
-  g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff, ...(s.quiet ? { q: 1 } : s.atkAttr ? { a: s.atkAttr } : {}) });
+  g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff, ...(s.atkAttr ? { a: s.atkAttr } : {}) });
   if (g.hp <= 0) {
     g.dead = true; s.kills++; s.fx.push({ k: 'kill', idx: g.idx, type: g.type });
     if (s.atkBy) { const c = (s.cs ||= { kk: {}, ek: {}, gk: {} }), k = s.atkBy; c.kk[k] = (c.kk[k] || 0) + 1; if (isBossGob(s, g) || ELITE_GOB.has(g.type)) c.ek[k] = (c.ek[k] || 0) + 1; if (g.type === 'glutton') c.gk[k] = (c.gk[k] || 0) + 1; }
@@ -1366,23 +1366,6 @@ function hitSlime(s, g, t, raw, ranged = false) {
 }
 const rowSlimes = (s, y) => { const out = []; for (let z = 0; z < CFG.D; z++) for (let x = 0; x < CFG.W; x++) if (s.cells[z][y][x]) out.push(s.cells[z][y][x]); return out; };
 
-// v2.181.0 비밀 슬라임 광역기 (WAVE_CFG): 앞뒤 고블린에게 피해 + 역할별 효과. 피해 숫자는 띄우지 않는다 (quiet)
-function jokeWave(s, by, g, atk, x, y) {
-  const role = waveRole(by.key); if (!role) return;
-  by.wvN = (by.wvN || 0) + 1; if (by.wvN < WAVE_CFG.every) return;
-  const near = s.goblins.filter(o => !o.dead && o !== g && Math.abs(o.idx - g.idx) <= WAVE_CFG.range && !ignores(o, by));
-  const hurtSl = role === 'sup' ? neighborSlimes(s, x, y).filter(o => o !== by && o.hp > 0 && o.hp < o.maxhp) : [];
-  if (!near.length && !hurtSl.length) return;   // 맞을 고블린도 회복할 슬라임도 없으면 다음 공격까지 아껴 둔다
-  by.wvN = 0;
-  s.fx.push({ k: 'wave', idx: g.idx, role });
-  s.quiet = true;
-  for (const o of near) {
-    hurt(s, o, Math.max(1, Math.round(atk * WAVE_ROLES[role].mul)));
-    if (role === 'ctl' && !o.dead && !isBossGob(s, o) && s.tick - (o.wvT ?? -99) >= WAVE_CFG.stunGap) { o.wvT = s.tick; applyStatus(o, { name: 'stun', dur: WAVE_CFG.stun }, { lv: by.lv, atk: by.atk }); }
-  }
-  s.quiet = false;
-  for (const o of hurtSl) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * WAVE_CFG.heal);
-}
 function fight(s, g, x, y) {
   const col = columnSlimes(s, x, y);
   const row = rowSlimes(s, y);
@@ -1413,7 +1396,6 @@ function fight(s, g, x, y) {
       if (fx.rage) { const rMax = Math.round(fx.rage.max / fx.rage.step), rBefore = top.rageN || 0; top.rageN = Math.min(rMax, rBefore + 1); if (rBefore < rMax && top.rageN >= rMax && top.key === 'RAGE') ctAdd(s, 'rageMax'); top.rageMul = 1 + fx.rage.step * top.rageN; mul *= top.rageMul; }   // v2.63.0 RAGE
       const dmg = Math.max(1, Math.round((top.atk * b.atk * aff * mul - (top.pierce ? 0 : effDef(s, g))) * (s.dopeOn ? 1 : sp)));   // v2.147.0 도핑 중에는 여러 마리를 나누지 않고 온전히 공격
       hurtA(s, g, dmg, aff, top);
-      if (top.kind === 'joke') jokeWave(s, top, g, top.atk * b.atk * (s.dopeOn ? 1 : sp), x, y);
       if (fx.rail) {   // v2.63.0 RAIL: 경로 뒤쪽(입구 방향) 고블린 rail마리에게 관통 피해 + 붕괴 표식
         const behind = s.goblins.filter(o => !o.dead && o !== g && o.idx < g.idx && !ignores(o, top)).sort((p, q) => q.idx - p.idx).slice(0, fx.rail);
         for (const o of behind) { hurt(s, o, Math.max(1, Math.round(top.atk * b.atk * fx.railMul))); if (!o.dead) for (const st of top.status) if (st.name === 'decay') applyStatus(o, st, top); }
