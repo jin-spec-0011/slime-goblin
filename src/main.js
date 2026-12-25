@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.179.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.179.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -3301,6 +3301,8 @@ function renderTut() {
 //  · 변경 감지는 '어떤 조합이 가능한지'(종류 · 레벨)만 본다 (재료 칸 좌표는 제외 → 겹치기 리젠으로 좌표만 바뀌어도 버튼이 그대로)
 //  · 누를 때는 그 시점의 최신 재료 좌표를 쓴다
 //  · 새 조합은 기존 순서를 해치지 않고 강한 순서 위치에 끼워 넣는다
+// v2.179.2 시즌 추천 조합(2배)만 표시: 기본 1.5배는 표시하지 않음 (추천 목록 · 즐겨찾기 공용)
+const starTag = (kind, key) => { const g = ui.g, b = g?.tse ? tseBuff(g, kind, key) : 1; return g?.tse && b > g.tse.b ? `<span class="ra"><em class="sbuf top">▲ 시즌 ${b}배</em></span>` : ''; };
 // v2.139.0 ⭐ 즐겨찾기 조합 바 (도감 ⭐와 같은 목록). 시그니처에 좌표를 넣지 않아 겹치기 리젠에도 흔들리지 않음
 function renderFavs(all, fset, noCat, over) {
   const have = fieldCounts(ui.g), cur = new Map(all.filter(c => c.type !== 'mega').map(c => [c.recipe.key, c]));
@@ -3319,7 +3321,7 @@ function renderFavs(all, fset, noCat, over) {
   $('favHead').hidden = $('favs').hidden = !items.length;
   $('favs').innerHTML = items.map(o => {
     const cls = o.ready ? (noCat ? 'nocat' : 'ready') : 'lack', sub = o.ready ? (noCat ? '🧪 촉매 없음' : `${needTxt(o.rc)} · Lv${cur.get(o.k).lv}`) : `재료 ${o.miss}개 부족`;
-    return `<button class="fav ${cls}" data-fk="${o.k}"${over ? ' disabled' : ''} title="${escHtml(o.rc.name)}"><span class="fstar" data-fs="${o.k}">⭐</span><b>${escHtml(o.rc.label)}</b><small>${escHtml(sub)}</small></button>`;
+    return `<button class="fav ${cls}" data-fk="${o.k}"${over ? ' disabled' : ''} title="${escHtml(o.rc.name)}"><span class="fstar" data-fs="${o.k}">⭐</span><b>${escHtml(o.rc.label)}</b><small>${escHtml(sub)}</small>${starTag(JOKES.some(x => x.key === o.k) ? 'joke' : 'compound', o.k)}</button>`;
   }).join('');
 }
 $('favs').addEventListener('click', e => {
@@ -3342,7 +3344,7 @@ function recoLabel(c) {
   const mega = c.type === 'mega', joke = c.type === 'joke';
   const star = mega || c.type === 'fusion' ? '' : `<span class="rstar" data-rs="${c.recipe.key}" title="즐겨찾기 추가">☆</span>`;
   return star + (mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×${c.list.length}${c.combo ? ' · 조합' : ''}</small>`
-    : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : ui.g && tseBuff(ui.g, c.type, c.recipe.key) > 1 ? `<span class="ra"><em class="sbuf${tseBuff(ui.g, c.type, c.recipe.key) > ui.g.tse.b ? ' top' : ''}">▲ 시즌 ${tseBuff(ui.g, c.type, c.recipe.key)}배</em></span>` : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`);
+    : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : starTag(c.type, c.recipe.key) || `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`);
 }
 function renderRecos(list, noCat, over) {
   const seen = new Set(), items = list.map((c, i) => ({ k: recoKey(c, i, seen), c }));
