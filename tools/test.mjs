@@ -1388,7 +1388,7 @@ for (const c of CHAPTERS) {
 }
 // v2.42.2 추천 조합: 비밀 족보 먼저 · 메가 포함 · 강한 순
 {
-  const s = createGame(31, { tower: 1 }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 3;
+  const s = createGame(31, { chapter: 5, raid: 'king' }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 3;
   const put = (k, sym, lv) => { const [x, y] = PATH[k]; s.queue.unshift({ id: Math.random(), sym }); placeFromQueue(s, 0, x, y, 0); getCell(s, x, y, 0).lv = lv; };
   const j = JOKES.find(v => Object.keys(v.need).every(k => ELEMENTS.some(e => e.sym === k && !e.noDrop)));
   let k = 0; for (const [sym, n] of Object.entries(j.need)) for (let q = 0; q < n; q++) put(k++, sym, 2);
@@ -1404,7 +1404,7 @@ for (const c of CHAPTERS) {
   const m = ENG.craftable(s).find(v => v.type === 'mega'), r = makeMega(s, m.list);
   t('추천 메가 실행 → 메가 생성', r.ok && s.megas.length === 1);
 }
-// v2.171.0 조합 슬라임 2마리 메가 (챕터만 · 탑 · 레이드 · 입문은 3마리)
+// v2.171.0 조합 슬라임 2마리 메가 (챕터 v2.171.0 · 탑 v2.172.0 · 레이드와 입문은 3마리)
 {
   const mk = opts => { const s = createGame(77, opts); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.round = 3; s.catalysts = 9; return s; };
   const put = (s, k, key, lv = 5) => { const [x, y] = PATH[k], j = JOKES.some(v => v.key === key); const sl = j ? ENG.__putJokeForTest(s, key, x, y, lv) : null; if (!j) { s.queue.unshift({ id: Math.random(), sym: key }); placeFromQueue(s, 0, x, y, 0); getCell(s, x, y, 0).lv = lv; } return { x, y, z: 0, sl }; };
@@ -1421,11 +1421,17 @@ for (const c of CHAPTERS) {
   const d = mk({ chapter: 2 }), dp = [put(d, 0, 'SUSHI'), put(d, 1, 'SOS')];
   t('2마리 메가: 서로 다른 조합 슬라임은 안 됨', !makeMega(d, pos(dp)).ok);
   t('2마리 메가: 빈 선택은 오류만 돌려줌', makeMega(mk({ chapter: 2 }), []).ok === false);
-  for (const [n, o] of [['탑', { tower: 1 }], ['레이드', { chapter: 5, raid: 'king' }]]) {
-    const s = mk(o); s.round = Math.max(s.round, CFG.MEGA_ROUND); const ps = [put(s, 0, 'SUSHI'), put(s, 1, 'SUSHI')];
-    const no = !megas(s).length && !makeMega(s, pos(ps)).ok; ps.push(put(s, 2, 'SUSHI')); const yes = makeMega(s, pos(ps)).ok;
-    t(`2마리 메가: ${n}은 그대로 3마리`, no && yes && s.megas.length === 1);
-    if (n === '탑') t('2마리 메가: 챕터 조합 메가는 탑보다 공격 2배 · 체력 3배', Math.abs(c.megas[0].atk / s.megas[0].atk - 2) < 0.01 && Math.abs(c.megas[0].maxhp / s.megas[0].maxhp - 3) < 0.05);
+  const w = mk({ tower: 1 }), wp = [put(w, 0, 'SUSHI'), put(w, 1, 'SUSHI')];
+  t('2마리 메가: 탑도 조합 슬라임 2마리로 추천 · 맨 앞', ENG.craftable(w)[0]?.type === 'mega' && megas(w)[0].list.length === 2);
+  t('2마리 메가: 탑 생성 · 챕터와 같은 능력', makeMega(w, pos(wp)).ok && w.megas.length === 1 && Math.abs(w.megas[0].atk / c.megas[0].atk - 1) < 0.01 && Math.abs(w.megas[0].maxhp / c.megas[0].maxhp - 1) < 0.01);
+  const we = mk({ tower: 1 }), wep = [put(we, 0, 'Fe'), put(we, 1, 'Fe')];
+  t('2마리 메가: 원소는 탑에서도 3마리', !megas(we).length && !makeMega(we, pos(wep)).ok);
+  const wa = mk({ tower: 1 }); put(wa, 0, 'SUSHI'); put(wa, 1, 'SUSHI'); wa.megaFirst = true; autoPlay(wa);
+  t('2마리 메가: 탑 자동도 2마리로 만듦', wa.megas.some(m => m.key === 'SUSHIM'));
+  for (const raid of ['king', 'shield']) {
+    const s = mk({ chapter: 5, raid }), at = PATH.slice(0, 3).map((_, k) => put(s, k, 'SUSHI')), two = pos(at.slice(0, 2));
+    t(`2마리 메가: 레이드(${raid})는 그대로 3마리`, !makeMega(s, two).ok && megas(s).every(v => v.list.length === 3) && makeMega(s, pos(at)).ok && s.megas.length === 1);
+    if (raid === 'king') t('2마리 메가: 챕터 조합 메가는 레이드보다 공격 2배 · 체력 3배', Math.abs(c.megas[0].atk / s.megas[0].atk - 2) < 0.01 && Math.abs(c.megas[0].maxhp / s.megas[0].maxhp - 3) < 0.05);
   }
   const a = mk({ chapter: 2 }); put(a, 0, 'SUSHI'); put(a, 1, 'SUSHI'); a.megaFirst = true; autoPlay(a);
   t('2마리 메가: 자동(메가 우선)도 2마리로 만듦', a.megas.some(m => m.key === 'SUSHIM'));

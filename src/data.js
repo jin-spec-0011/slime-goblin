@@ -92,7 +92,7 @@ export const CFG = {
   COMBO_MEGA_ATK: 1.0,          // 조합 메가(화학·비밀 족보·속성 합성 Lv5 x3) 공격 배율 · 동시에 1마리만
   COMBO_MEGA_HP: 0.15,          // 조합 메가 체력 배율 (원소 메가 공식 대비)
   // v2.171.0 조합 슬라임 2마리 메가: 켠 모드에서는 조합 슬라임(화학 · 비밀 족보 · 속성 합성) Lv5 2마리면 메가, 배율도 아래 값을 쓴다. 원소 메가 · 레이드 · 입문은 항상 3마리
-  COMBO_PAIR: { chapter: true, tower: false },   // 챕터에서 먼저 반응 확인 → 탑으로 옮길 때 tower만 true
+  COMBO_PAIR: { chapter: true, tower: true },   // v2.171.0 챕터 · v2.172.0 탑 (되돌릴 때는 false)
   COMBO_PAIR_ATK: 2, COMBO_PAIR_HP: 0.45,
   COMBO_MEGA_MAX: 99,           // v2.42.1 조합 메가 동시 개수 제한 해제 (기존 1)
   DROP_UNIFORM: true,           // v2.42.1 챕터 1도 처음부터 덱 8종 균등 지급 (원소 해금 라운드 폐지)
