@@ -1194,3 +1194,20 @@ body.side .metabar[hidden], body.side .raidbar[hidden] { display: none; }
 .tabs .btn { position: relative; } .gmdot { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ff5a4d; } .spcell.lk { border: 2px dashed var(--line); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; color: var(--sub); } .spcell.lk small { font-size: 11px; }
 .gmwin { text-align: center; } .gmwin .orb { display: inline-flex; align-items: center; gap: 12px; background: #2e2546; border: 2px solid #ffd34d; border-radius: 16px; padding: 16px 26px; font-size: 22px; font-weight: 800; color: var(--sub); box-shadow: 0 0 22px rgba(180,140,255,.55); margin: 6px 0 4px; } .gmwin .orb i { font-style: normal; } .gmwin .orb b { font-size: 32px; color: #ffd34d; } .gmwin .slot { background: #382d24; border-radius: 10px; padding: 9px; } .gmwin .slot small { display: block; color: var(--sub); }
 .gmrow .tx b { white-space: nowrap; } @media (max-width: 350px) { .gmrow .tx > div:first-child { font-size: 12px; } #modal .gmrow .btn, .gmrow em { width: 54px; } }
+
+/* v2.173.0 무한의 탑 시즌 */
+.seab{background:linear-gradient(160deg,#4a3a5e,#352a48);border:2px solid #c27bff;border-radius:12px;padding:10px;margin-bottom:8px}
+.seab.next{border-color:#6fa8ff;background:linear-gradient(160deg,#34455e,#283448)}
+.seab.buf{background:linear-gradient(160deg,#2f5a45,#23402f);border-color:#6be08a}
+.seah{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.seah b{font-size:16px}.seah span{font-size:12px;color:var(--accent);font-weight:700;text-align:right}.seah .up{color:#7dffb0;font-size:14px}
+.se5s{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.se5{background:#0003;border-radius:10px;text-align:center;padding:4px 2px}.se5 img{width:100%;max-width:52px}.se5 small{display:block;font-size:12px;font-weight:700}
+.seap{font-size:13px;margin:8px 0 0;line-height:1.45}.seap.first{margin:0 0 10px}.seago{width:100%;margin-top:8px}
+.seahow{display:grid;gap:6px}.seahow div{background:#443528;border-radius:9px;padding:8px 10px;font-size:14px}.seahow i{font-style:normal;display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#c27bff;color:#241b16;text-align:center;font-weight:800;margin-right:8px;font-size:13px}
+.searec{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.searec div{background:#443528;border:2px solid var(--line);border-radius:10px;padding:7px;text-align:center}.searec .on{border-color:#c27bff}.searec small,.searec span{display:block;font-size:12px;color:var(--sub)}.searec b{font-size:21px;color:var(--accent)}
+.seatab{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}.seatab button{font:inherit;font-size:13px;font-weight:700;padding:10px 2px;border-radius:9px;border:2px solid var(--line);background:#443528;color:var(--sub);cursor:pointer}.seatab .on{border-color:#c27bff;color:#fff;background:#4a3a5e}
+.searw summary{cursor:pointer;font-size:13px;font-weight:700;padding:8px 0}
+.stag{display:block;font-style:normal;font-size:11px;font-weight:700;border-radius:5px;margin-top:3px;padding:2px 0;background:#6c5949;color:#e6d8ca}.stag.mg{background:#7b3fc4;color:#fff}
+.chs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.chs div{background:#0003;border-radius:9px;text-align:center;padding:4px 1px;min-width:0}.chs img{width:44px;height:44px;object-fit:contain}.chs b,.chs small{display:block;font-size:12px}.chs small{color:var(--sub);font-size:11px;overflow-wrap:anywhere}
+.seab .two{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px}
+.sbuf{font-style:normal;color:#7dffb0;font-weight:700}.seaend{color:#d9a8ff}
+.tsprev{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#443528;border:1px dashed var(--line);border-radius:9px;padding:7px 10px;margin-bottom:8px;font-size:13px}

@@ -2491,4 +2491,45 @@ META.setGenHold(true);
   t('규칙: config/awaken 누구나 읽기 · 운영자만 쓰기 · on은 참/거짓', W['.read'] === true && /admins/.test(W['.write']) && /child\('on'\)\.isBoolean/.test(W['.validate']));
   t('각성 설정: 게임이 서버 설정을 받고 운영자 페이지에 켜기 버튼이 있음', /setAwakenConfig\(CONF\?\.awaken\)/.test(rd('../src/main.js')) && /id="awToggle"/.test(rd('../admin.html')) && /saveAwaken\(acc, next\)/.test(rd('../src/admin.js')));
 }
+{ // v2.173.0 무한의 탑 시즌
+  const T = await import('../src/tseason.js'), SE = await import('../src/season.js'), M = META, HR = 3600000, at = s => Date.parse(s + '+09:00'), rd = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+  t('탑 시즌: 시즌 3 = 2027-01-18 05:00 ~ 02-15 05:00, 레이드 시즌과 같은 번호', T.tsStart(3) === at('2027-01-18T05:00:00') && T.tsEnd(3) === at('2027-02-15T05:00:00') && [3, 4, 9].every(n => T.tsNo(T.tsStart(n)) === n && T.tsNo(T.tsStart(n) - 1) === n - 1 && SE.weekInSeason(SE.seasonId(T.tsStart(n))) === 1));
+  T.setTsConfig(null); const s3 = T.tsStart(3);
+  t('탑 시즌: 시작 1초 전까지 꺼짐, 시작하면 자동으로 켜짐', T.tsLive(s3 - 1000) === 0 && T.tsLive(s3) === 3 && T.tsLive(T.tsStart(4)) === 4);
+  t('탑 시즌: 5종 공개는 시작 7일 전부터', T.tsUpcoming(s3 - 7 * 24 * HR - 1) === 0 && T.tsUpcoming(s3 - 7 * 24 * HR) === 3 && T.tsUpcoming(s3) === 0);
+  t('탑 시즌: 운영자 미리 해보기는 시작 전에도 시즌 3 규칙', T.tsLive(s3 - 30 * 24 * HR, true) === 3);
+  t('탑 시즌: 운영자 설정 on:false면 꺼짐, 잘못된 값 · 없음 · on:true는 켜짐', !T.setTsConfig({ on: false, at: 1 }) && T.tsLive(s3) === 0 && T.tsUpcoming(s3 - HR) === 0 && [undefined, null, {}, { on: 'false' }, { on: true, at: 1 }].every(c => T.setTsConfig(c) && T.tsLive(s3) === 3));
+  const attr = Object.fromEntries(ELEMENTS.map(e => [e.sym, e.attr])), ns = Array.from({ length: 40 }, (_, i) => i + 3);
+  t('탑 시즌: 매 시즌 서로 다른 속성 5종 · 지난 시즌과 겹치지 않음', ns.every(n => { const f = T.tsFive(n); return f.length === 5 && new Set(f.map(k => attr[k])).size === 5 && f.every(k => T.TS_POOL.includes(k) && M.DECK_POOL.includes(k)) && !f.some(k => T.tsFive(n - 1).includes(k)); }));
+  t('탑 시즌: 공개된 시즌 3 · 4의 5종 고정', T.tsFive(3).join() === 'Fe,ELEC,N,O,U' && T.tsFive(4).join() === 'Hg,Mg,F,FIRE,He');
+  t('탑 시즌: 추천 덱 8종은 5종을 포함하고 화학 조합 7종 이상 (레시피 없이)', ns.every(n => { const d = T.tsDeck(n); return d.length === 8 && new Set(d).size === 8 && T.tsFive(n).every(k => d.includes(k)) && T.chemOf(d).length >= 7; }));
+  // 엔진 규칙
+  const mk = (tower, tse) => { const s = createGame(5, { ...(tower ? { tower: 1 } : { chapter: 5 }), autoField: false, tse }); s.round = 12; s.cells[0].forEach(r => r.fill(null)); s.queue = []; s.catalysts = 50; return s; };
+  const lay = (s, syms, lv = 5) => syms.map((k, i) => { const [x, y] = PATH[i * 2]; put(s, k, x, y, 0); getCell(s, x, y, 0).lv = lv; return { x, y, z: 0 }; });
+  const R3 = T.tsRules(3); { const s = mk(true, R3), l = lay(s, ['H', 'H', 'H']), r = makeMega(s, l); t('시즌 탑: 재료 원소는 메가 불가 · 슬라임은 그대로', !r.ok && /조합 재료/.test(r.msg) && s.megas.length === 0 && l.every(p => getCell(s, p.x, p.y, 0)) && !ENG.craftable(s).some(c => c.type === 'mega')); }
+  { const s = mk(true, R3); t('시즌 탑: 시즌 원소는 3마리로 메가', makeMega(s, lay(s, ['Fe', 'Fe', 'Fe'])).ok && s.megas.length === 1); }
+  { const s = mk(true, null); t('시즌이 아닌 탑: 모든 원소 메가 가능', !s.tse && makeMega(s, lay(s, ['H', 'H', 'H'])).ok); }
+  { const s = mk(false, R3); t('챕터에는 시즌 규칙이 들어가지 않음', !s.tse && ENG.tseBuff(s, 'compound') === 1 && makeMega(s, lay(s, ['H', 'H', 'H'])).ok); }
+  const comb = (tse, syms) => { const s = mk(true, tse), l = lay(s, syms), r = combine(s, l); return { s, r, c: getCell(s, l[0].x, l[0].y, 0) }; };
+  { const a = comb(null, ['Fe', 'S']), b = comb(R3, ['Fe', 'S']), c = comb(null, ['H', 'U']), d = comb(R3, ['H', 'U']);
+    t('시즌 탑: 화학 · 속성 조합 공격 · 체력 1.5배', a.c.kind === 'compound' && c.c.kind === 'fusion' && [[a, b], [c, d]].every(([x, y]) => Math.abs(y.c.atk / x.c.atk - 1.5) < 1e-9 && Math.abs(y.c.maxhp / x.c.maxhp - 1.5) < 0.02));
+    const M2 = q => { const s = q.s; s.cells[0].forEach(r => r.fill(null)); const l = [0, 2].map(i => { const [x, y] = PATH[i]; s.cells[0][y][x] = { ...q.c, id: s.nextId++ }; return { x, y, z: 0 }; }); makeMega(s, l); return s.megas[0]; };
+    const x = M2(a), y = M2(b); t('시즌 탑: 조합 메가에도 1.5배', x && y && Math.abs(y.atk / x.atk - 1.5) < 1e-9 && Math.abs(y.maxhp / x.maxhp - 1.5) < 0.01); }
+  { const a = comb(null, ['S', 'U', 'N']), b = comb(R3, ['S', 'U', 'N']); t('시즌 탑: 비밀 족보는 버프 없음', b.c.kind === 'joke' && Math.abs(a.c.atk - b.c.atk) < 1e-9); }
+  { const s = mk(true, R3); lay(s, ['Fe', 'S', 'U', 'N', 'O', 'H']); const L = ENG.craftable(s), i = f => L.findIndex(f), fu = L.filter(c => c.type === 'fusion');
+    t('시즌 탑: 추천에 속성 합성 최대 3개, 버프 조합이 비밀 족보보다 앞', fu.length >= 1 && fu.length <= 3 && i(c => c.type === 'joke') > i(c => c.type === 'compound') && fu.every(c => ENG.recipeHint(s, c.list).state === 'fusion' && ENG.recipeHint(s, c.list).fusion.key === c.recipe.key));
+    const n = mk(true, null); lay(n, ['Fe', 'S', 'U', 'N', 'O', 'H']); t('시즌이 아닌 탑: 추천은 예전 그대로', !ENG.craftable(n).some(c => c.type === 'fusion')); }
+  { const s = mk(true, R3); lay(s, ['Fe', 'S']); const q = ENG.restoreGame(ENG.serializeGame(s)); t('시즌 탑: 일시정지 저장 후에도 규칙 유지', q.tse?.no === 3 && q.tse.five.length === 5 && !ENG.megaAllowed(q, 'H', false) && ENG.megaAllowed(q, 'Fe', false)); }
+  { const run = tse => { const s = mk(true, tse); s.knownJokes = ['SUN']; s.autoFav = ['SUN']; s.catalysts = 60; lay(s, ['Fe', 'Br']); for (let i = 0; i < 3; i++) autoPlay(s); return Object.keys(s.made || {}).length; };
+    t('시즌 탑 자동: 즐겨찾기가 있어도 다른 조합을 만듦 (시즌이 아니면 즐겨찾기만)', run(R3) > 0 && run(null) === 0); }
+  // 저장
+  { const p = M.newProfile(); p.towerBest = 126; const a = T.tsRecord(p, 3, 40), b = T.tsRecord(p, 3, 30); t('시즌 기록: 더 높은 층만 · 최고 기록과 별개', a.isNew && !b.isNew && p.ts.best === 40 && p.towerBest === 126);
+    p.ts.deck = T.tsDeck(3); const q = M.loadProfile({ getItem: () => JSON.stringify({ ...p, v: 1 }) }); t('시즌 기록: 저장 · 불러오기 유지', q.ts.no === 3 && q.ts.best === 40 && q.ts.deck.join() === T.tsDeck(3).join());
+    t('시즌 기록: 새 시즌이면 0부터 · 예전 덱과 최고 기록은 그대로', T.tsGet(q, 4).best === 0 && T.tsOpen(q, 4).best === 0 && q.ts.no === 4 && q.towerBest === 126 && q.deck.join() === p.deck.join());
+    const bad = o => M.loadProfile({ getItem: () => JSON.stringify({ ...M.newProfile(), ts: o }) }).ts; t('시즌 기록: 잘못된 값 정리', bad('x') === undefined && bad({ no: 1 }) === undefined && bad({ no: 3, best: 5000, deck: ['H', 'H'] }).best === 999 && bad({ no: 3, best: -4, deck: ['H'] }).deck === null && bad({ no: 3, best: -4 }).best === 0); }
+  // 서버 규칙 · 앱 연결
+  { const r = JSON.parse(rd('../database.rules.json')).rules, u = r.tseason.$no.$uid; t('규칙: 탑 시즌 순위 누구나 읽기 · 본인만 등록 · 운영자는 삭제만 · 층은 올라가기만', r.tseason['.read'] === true && r.tseason.$no['.indexOn'].includes('score') && u['.write'] === r.ranking.$uid['.write'] && u['.validate'] === r.ranking.$uid['.validate'] && />= data\.child\('floor'\)/.test(u['.validate']));
+    t('규칙: config/tseason 운영자만 쓰기 · on은 참/거짓', r.config.tseason['.read'] === true && /admins/.test(r.config.tseason['.write']) && /isBoolean/.test(r.config.tseason['.validate'])); }
+  t('탑 시즌: 게임 · 운영자 페이지 · 서비스 워커 연결', /setTsConfig\(CONF\?\.tseason\)/.test(rd('../src/main.js')) && /id="tsToggle"/.test(rd('../admin.html')) && /src\/tseason\.js/.test(rd('../sw.js')));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

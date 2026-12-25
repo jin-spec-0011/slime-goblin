@@ -1,5 +1,6 @@
 // 성장(메타) 시스템: 재화·강화·연구·덱·무한의 탑·환생·오프라인 보상
 // DOM 의존 없음 (Node 시뮬레이터·테스트에서도 사용). 저장은 호출측이 storage 객체로 넘긴다.
+import { sanitizeTs } from './tseason.js';
 import { CFG, ELEMENTS, ATTRS, CHAPTERS, RECIPES, JOKES } from './data.js';
 import { RANDOM_TITLES } from './titles.js';
 import { HOW, MISSIONS, sanitizeSt } from './titlemissions.js';
@@ -196,6 +197,7 @@ export function loadProfile(storage) {
     sanitizeGen(out);   // v2.154.0 지급 레벨
     sanitizeGrade(out);   // v2.166.0 비밀 슬라임 등급
     sanitizeTitles(out);   // v2.68.0 칭호
+    sanitizeTs(out);   // v2.173.0 탑 시즌 기록
     sanitizeDeckSlots(out); sanitizeCxFav(out);   // v2.77.0 덱 슬롯 · 도감 즐겨찾기
     return out;
   } catch { return newProfile(); }

@@ -230,7 +230,7 @@
   <div class="view" id="v-rank">
     <section class="card">
       <div class="ch"><h2>랭킹 기록 관리</h2><button class="sm" id="kReload" type="button">↻ 새로고침</button></div>
-      <div class="seg" id="kSeg"><button data-k="tower" class="on">🗼 무한의 탑</button><button data-k="king">👑 고블린 왕</button><button data-k="giant">🪓 오우거</button><button data-k="glutton">😋 폭식</button></div>
+      <div class="seg" id="kSeg"><button data-k="tower" class="on">🗼 무한의 탑</button><button data-k="tseason">🌀 탑 시즌</button><button data-k="king">👑 고블린 왕</button><button data-k="giant">🪓 오우거</button><button data-k="glutton">😋 폭식</button></div>
       <p class="hint" style="margin-top:10px">조작이 의심되는 기록은 <b>삭제</b>로 그 플레이어 기록만 지웁니다 (3초 안에 두 번 누르기). 정상 플레이로 다시 기록하면 다시 올라옵니다.</p>
       <div class="scroll"><table><thead id="kHead"></thead><tbody id="kList"><tr><td class="empty">불러오는 중…</td></tr></tbody></table></div>
       <div class="row hidden" id="kAllRow" style="margin-top:10px"><button class="sm warn" id="kAll" type="button">🗑 이 보스 기록 전체 삭제</button></div>
@@ -361,6 +361,14 @@
       <p class="hint" id="mpPrev"></p>
       <div class="row" style="margin-top:12px"><button class="go" id="mpSave" type="button">이용권 설정 저장</button><button class="sm" id="mpReset" type="button">기본값으로 (💎9,000 · 60분)</button></div>
       <p class="msg" id="mpMsg"></p>
+    </section>
+    <section class="card">
+      <div class="ch"><h2>🌀 탑 시즌</h2><span id="tsState" class="pill off">확인 중</span></div>
+      <p class="hint" id="tsInfo"></p>
+      <div class="scroll" style="margin-top:10px"><table><thead><tr><th>시즌</th><th>시작 (05:00)</th><th>메가 원소 5종</th><th>추천 재료</th></tr></thead><tbody id="tsRows"></tbody></table></div>
+      <p class="hint" style="margin-top:10px">시작일이 되면 자동으로 켜집니다. <b>끄면</b> 예전 탑으로 돌아가고 시즌 기록은 남습니다. 시작 전에는 게임의 무한의 탑 화면에서 운영자 계정만 <b>미리 해보기</b>를 켤 수 있습니다.</p>
+      <div class="row" style="margin-top:12px"><button class="go" id="tsToggle" type="button" disabled>불러오는 중…</button></div>
+      <p class="msg" id="tsMsg"></p>
     </section>
     <section class="card">
       <div class="ch"><h2>🫧 각성</h2><span id="awState" class="pill off">꺼짐</span></div>

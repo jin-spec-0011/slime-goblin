@@ -42,6 +42,19 @@
         }
       }
     },
+    "tseason": {
+      ".read": true,
+      "$no": {
+        ".validate": "$no.matches(/^[1-9][0-9]{0,2}$/)",
+        ".indexOn": [
+          "score"
+        ],
+        "$uid": {
+          ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('admins').child(auth.uid).val() !== true)) || (root.child('admins').child(auth.uid).val() === true && !newData.exists()))",
+          ".validate": "newData.hasChildren(['nick', 'floor', 'at', 'score']) && newData.child('floor').isNumber() && newData.child('floor').val() >= 1 && newData.child('floor').val() <= 999 && (!data.exists() || newData.child('floor').val() >= data.child('floor').val()) && newData.child('at').isNumber() && newData.child('at').val() <= now && newData.child('score').isNumber() && newData.child('score').val() >= newData.child('floor').val() * 10000000000 && newData.child('score').val() < (newData.child('floor').val() + 1) * 10000000000 && newData.child('nick').val() === root.child('users').child($uid).child('nick').val()"
+        }
+      }
+    },
     "raid": {
       "$boss": {
         ".read": true,
@@ -122,6 +135,11 @@
         ".read": true,
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
         ".validate": "newData.hasChildren(['unit', 'div', 'max']) && newData.child('unit').isNumber() && newData.child('unit').val() >= 0 && newData.child('unit').val() <= 1000000 && newData.child('div').isNumber() && newData.child('div').val() >= 1 && newData.child('div').val() <= 1000 && newData.child('max').isNumber() && newData.child('max').val() >= 1 && newData.child('max').val() <= 100"
+      },
+      "tseason": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['on', 'at']) && newData.child('on').isBoolean() && newData.child('at').isNumber() && newData.child('at').val() <= now"
       }
     },
     "saves": {

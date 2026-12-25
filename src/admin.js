@@ -1,13 +1,14 @@
 // 운영자 페이지 스크립트 (CSP: 인라인 스크립트 금지 → 별도 파일, v2.60.0)
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, COUPON_BOX_MAX, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
-  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, saveStoneHp, clearStoneHp, saveAwaken, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, saveStoneHp, clearStoneHp, saveAwaken, saveTseason, fetchTsRank, deleteTsEntry, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
 import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
 import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
 import { JOKES, RECIPES, FUSIONS, ELEMENTS, CFG } from './data.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
+import { TS_FIRST, TS_BUFF, tsNo, tsStart, tsEnd, tsFive, tsDeck, validTsConf } from './tseason.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, GEN_MISSION, genSlots, validAwaken, FIXED_TITLES, titleName, parseUse } from './meta.js';
 import { fetchTitles, fetchNames, parseTitleCode, fetchSaveAdmin } from './online.js';
 
@@ -42,7 +43,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), usage: () => loadUsage(), ops: () => { loadOps(); loadMergePass(); loadStoneHp(); loadAwaken(); }, coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), usage: () => loadUsage(), ops: () => { loadOps(); loadTseason(); loadMergePass(); loadStoneHp(); loadAwaken(); }, coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -332,10 +333,10 @@ const RAID_NAME = { king: '👑 고블린 왕', giant: '🪓 오우거', glutton
 let rankKind = 'tower';
 async function loadRank(keepMsg = false) {
   if (!keepMsg) msg('kMsg', ''); $('kList').innerHTML = '<tr><td class="empty">불러오는 중…</td></tr>';
-  const tower = rankKind === 'tower';
+  const sea = rankKind === 'tseason', tower = rankKind === 'tower' || sea, sno = Math.max(TS_FIRST, tsNo());
   $('kHead').innerHTML = tower ? '<tr><th>순위</th><th>닉네임</th><th class="num">최고 층</th><th class="num">🔮 돌</th><th>기록 시각</th><th></th></tr>' : '<tr><th>순위</th><th>닉네임</th><th class="num">처치 시간</th><th></th></tr>';
   show('kAllRow', !tower);
-  const [r, tt] = await Promise.all([tower ? fetchTowerAll() : fetchRaidRanking(rankKind, 1000), fetchTitles().catch(() => TT)]); TT = tt || TT;
+  const [r, tt] = await Promise.all([sea ? fetchTsRank(sno, true, 500) : tower ? fetchTowerAll() : fetchRaidRanking(rankKind, 1000), fetchTitles().catch(() => TT)]); TT = tt || TT;
   if (!r.ok) { $('kList').innerHTML = `<tr><td colspan="6" class="empty">불러오지 못했습니다. ${esc(r.msg)}</td></tr>`; return; }
   if (!r.list.length) { $('kList').innerHTML = '<tr><td colspan="6" class="empty">기록이 없습니다.</td></tr>'; $('kAll').disabled = true; return; }
   $('kAll').disabled = false;
@@ -345,11 +346,11 @@ $('kSeg').addEventListener('click', e => { const b = e.target.closest('button[da
 $('kList').addEventListener('click', async e => {
   const b = e.target.closest('button[data-del]'); if (!b) return;
   if (!confirmTwice(b, '정말?')) return;
-  b.disabled = true; const r = await deleteRankEntry(acc, rankKind, b.dataset.del); if (r.account) keep(r.account);
+  b.disabled = true; const r = rankKind === 'tseason' ? await deleteTsEntry(acc, Math.max(TS_FIRST, tsNo()), b.dataset.del) : await deleteRankEntry(acc, rankKind, b.dataset.del); if (r.account) keep(r.account);
   msg('kMsg', r.ok ? `${b.dataset.nick} 기록을 삭제했습니다.` : `삭제 실패: ${r.msg}`, r.ok); loadRank(true);
 });
 $('kAll').onclick = async () => {
-  const b = $('kAll'); if (rankKind === 'tower' || !confirmTwice(b, `정말 ${RAID_NAME[rankKind]} 기록을 모두 삭제?`)) return;
+  const b = $('kAll'); if (rankKind === 'tower' || rankKind === 'tseason' || !confirmTwice(b, `정말 ${RAID_NAME[rankKind]} 기록을 모두 삭제?`)) return;
   b.disabled = true; const r = await resetRaid(acc, rankKind); if (r.account) keep(r.account); restore(b);
   msg('kMsg', r.ok ? `${RAID_NAME[rankKind]} 기록을 모두 삭제했습니다.` : `삭제 실패: ${r.msg}`, r.ok); loadRank(true);
 };
@@ -558,6 +559,26 @@ $('awToggle').onclick = async () => {
   b.disabled = true; const r = await saveAwaken(acc, next); restore(b); if (r.account) keep(r.account);
   if (r.ok) { msg('awMsg', `각성을 ${next ? '켰습니다' : '껐습니다'}. 플레이어가 앱을 새로 열면 적용됩니다.`, true); await loadAwaken(); }
   else msg('awMsg', `저장하지 못했습니다: ${r.msg} · 처음 사용할 때는 Firebase 콘솔에 최신 보안 규칙(config/awaken)을 게시해야 합니다.`, false);
+};
+
+// ---------- 🌀 탑 시즌 켜기/끄기 (v2.173.0, config/tseason · 값이 없으면 시즌 3부터 자동) ----------
+let tsOn = true;
+const tsDay = ms => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
+async function loadTseason() {
+  const cur = tsNo(), from = Math.max(TS_FIRST, cur), nm = k => ELEMENTS.find(e => e.sym === k)?.name || k;
+  $('tsRows').innerHTML = [0, 1, 2].map(i => from + i).map(n => `<tr><td><b>시즌 ${n}</b>${n === cur ? ' <small>진행 중</small>' : ''}</td><td>${tsDay(tsStart(n))}</td><td>${tsFive(n).map(nm).join(' · ')}</td><td>${tsDeck(n).slice(5).map(nm).join(' · ')}</td></tr>`).join('');
+  $('tsInfo').textContent = `원소 메가는 5종만, 화학 · 속성 조합은 공격 · 체력 ${TS_BUFF}배. 시즌 ${from}: ${tsDay(tsStart(from))} 05:00 ~ ${tsDay(tsEnd(from))} 05:00`;
+  const b = $('tsToggle'), c = await fetchConfig();
+  if (!c) { b.disabled = true; b.textContent = '상태를 불러오지 못함'; $('tsState').textContent = '확인 실패'; $('tsState').className = 'pill exp'; msg('tsMsg', '설정을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.', false); return; }
+  tsOn = !(validTsConf(c.tseason) && !c.tseason.on);
+  $('tsState').textContent = !tsOn ? '꺼짐' : cur >= TS_FIRST ? '진행 중' : '시작 예약됨'; $('tsState').className = `pill ${tsOn ? 'on' : 'off'}`;
+  b.dataset.label = ''; b.dataset.confirm = ''; b.disabled = false; b.textContent = tsOn ? '탑 시즌 끄기' : '탑 시즌 켜기';
+}
+$('tsToggle').onclick = async () => {
+  const b = $('tsToggle'), next = !tsOn; if (!confirmTwice(b, next ? '모든 플레이어에게 켤까요?' : '모든 플레이어에게 끌까요?')) return;
+  b.disabled = true; const r = await saveTseason(acc, next); restore(b); if (r.account) keep(r.account);
+  if (r.ok) { msg('tsMsg', next ? '탑 시즌을 켰습니다. 시작일이 지났으면 앱을 새로 열 때 적용됩니다.' : '탑 시즌을 껐습니다. 앱을 새로 열면 예전 탑으로 돌아가고, 시즌 기록은 지워지지 않습니다.', true); await loadTseason(); }
+  else msg('tsMsg', `저장하지 못했습니다: ${r.msg} · 처음 사용할 때는 Firebase 콘솔에 최신 보안 규칙(config/tseason)을 게시해야 합니다.`, false);
 };
 
 // ---------- 📢 운영 (공지 · 버닝) ----------

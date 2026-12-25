@@ -4,6 +4,7 @@
 // - 네트워크 실패는 예외 대신 { ok:false, msg } 로 돌려준다 (게임은 오프라인으로 계속)
 // DOM 의존 없음: Node 테스트에서 순수 함수 검증 가능
 
+import { TS_FIRST, tsNo } from './tseason.js';
 import { JOKES } from './data.js';   // v2.97.0 비밀 슬라임 지급 검증   // v2.68.0 👑 칭호 지급 검증
 export const FB = {
   apiKey: 'AIzaSyCPAiwt_cj8lEqmv-CTDSUIDkcMD8JvsLs',          // 웹용 공개 키 (보안은 DB 규칙이 담당)
@@ -175,6 +176,33 @@ export async function submitStones(acc, stones) {
   if (!w.ok) return { ok: false, msg: dbErr(w), account: a };
   rankMem = null;
   return { ok: true, account: { ...a, stonesSent: n } };
+}
+
+// v2.173.0 탑 시즌 순위: tseason/{시즌 번호}/{uid} = { nick, floor, at, score, ttl? } (최고 기록 랭킹과 같은 규칙, 시즌마다 새 경로)
+let tsMem = null;
+export async function submitTs(acc, no, floor, ttl = '') {
+  if (!acc || !(no >= TS_FIRST) || !(floor >= 1)) return { ok: false, msg: '등록할 기록이 없습니다.' };
+  const t = await freshToken(acc); if (!t.ok) return t;
+  const a = t.account, path = `tseason/${no}/${a.uid}`, f = Math.min(999, Math.floor(floor)), cur = await req(dbUrl(path));
+  if (cur.ok && typeof cur.body?.floor === 'number' && cur.body.floor >= f) return { ok: true, account: a, floor: cur.body.floor, skipped: true };
+  const body = { nick: a.nick, floor: f, at: { '.sv': 'timestamp' }, score: rankScore(f, Date.now()) };
+  if (TITLE_CODE_RE.test(ttl)) body.ttl = ttl;
+  const w = await req(dbUrl(path, a.idToken), json('PUT', body));
+  if (w.ok) tsMem = null;
+  return { ok: w.ok, account: a, floor: w.ok ? f : 0, msg: w.ok ? `🏆 시즌 순위 등록: ${f}층` : dbErr(w) };
+}
+export async function fetchTsRank(no, force = false, limit = RANK_LIMIT) {
+  const now = Date.now(); if (!force && tsMem && tsMem.no === no && now - tsMem.at < RANK_CACHE_MS) return { ok: true, list: tsMem.list, at: tsMem.at };
+  const r = await req(dbUrl(`tseason/${no}`, null, `orderBy=${encodeURIComponent('"score"')}&limitToLast=${limit}`));
+  if (!r.ok) return { ok: false, msg: dbErr(r) };
+  tsMem = { no, at: now, list: parseRanking(r.body) };
+  return { ok: true, list: tsMem.list, at: now };
+}
+export const deleteTsEntry = (acc, no, uid) => adminPut(acc, `tseason/${no}/${uid}`, null, 'DELETE');
+// 계정 삭제: 시즌 순위 기록도 삭제. 시즌이 시작되기 전이거나 규칙 게시 전(거절)이면 지울 것이 없으므로 넘어간다
+export async function dropTs(tok, uid, now = Date.now()) {
+  for (let no = TS_FIRST; no <= tsNo(now); no++) { const w = await req(dbUrl(`tseason/${no}/${uid}`, tok), { method: 'DELETE' }); if (!w.ok && !denied(w)) return { ok: false, msg: dbErr(w) }; }
+  tsMem = null; return { ok: true };
 }
 
 // 랭킹 TOP 100 (60초 캐시: 메모리 + storage)
@@ -405,6 +433,8 @@ export const clearMergePass = acc => adminPut(acc, 'config/mergePass', null, 'DE
 export const saveStoneHp = (acc, v) => adminPut(acc, 'config/stoneHp', Math.round(+v * 10000) / 10000);
 export const clearStoneHp = acc => adminPut(acc, 'config/stoneHp', null, 'DELETE');
 // v2.170.0 🫧 각성 켜기/끄기 (기본 꺼짐)
+// v2.173.0 탑 시즌 켜기/끄기 (값이 없으면 시즌 3부터 자동으로 켜짐)
+export const saveTseason = (acc, on) => adminPut(acc, 'config/tseason', { on: !!on, at: { '.sv': 'timestamp' } });
 export const saveAwaken = (acc, on) => adminPut(acc, 'config/awaken', { on: !!on, at: { '.sv': 'timestamp' } });
 
 // v2.33.2 운영자: 보스별 레이드 랭킹 초기화 (raid/{boss} 통째로 삭제 · 규칙상 운영자만 · 삭제만 가능)
@@ -594,6 +624,7 @@ export async function adminDeletePlayer(acc, uid, nick, sids = []) {
   const t = await freshToken(acc); if (!t.ok) return t;
   const days = Object.entries((await fetchActivity(t.account, 0)).days || {}).filter(([, v]) => v && v[uid]).map(([d]) => d);   // 접속 기록이 있는 날만
   const pub = await dropPublic(t.account.idToken, uid); if (!pub.ok) return { ok: false, account: t.account, msg: pub.msg };   // v2.163.0 표시 이름 · 카드
+  { const d = await dropTs(t.account.idToken, uid); if (!d.ok) return { ok: false, account: t.account, msg: d.msg }; }   // v2.173.0 탑 시즌 순위
   const w = await req(dbUrl('', t.account.idToken), json('PATCH', deletePathsOf(uid, nick, sids, days)));
   rankMem = null;
   return { ok: w.ok, account: t.account, msg: w.ok ? '' : (w.status === 401 || w.status === 403 ? '권한 오류: Firebase 규칙(삭제 허용)을 먼저 게시하세요.' : dbErr(w)) };
@@ -630,6 +661,7 @@ export async function deleteMyAccount(acc, pw, dayOf, sidOf, now = Date.now()) {
   const nick = u.body?.nick || acc.nick;
   const { days, sids } = selfDeleteRanges(u.body?.joined, now, dayOf, sidOf);
   const pub = await dropPublic(tok, uid); if (!pub.ok) return { ok: false, msg: pub.msg };   // v2.163.0 표시 이름 · 카드
+  { const d = await dropTs(tok, uid, now); if (!d.ok) return { ok: false, msg: d.msg }; }   // v2.173.0 탑 시즌 순위
   const w = await req(dbUrl('', tok), json('PATCH', selfDeletePaths(uid, nick, sids, days)));
   if (!w.ok) return { ok: false, msg: dbErr(w) };
   rankMem = null;

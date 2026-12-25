@@ -1,0 +1,78 @@
+// v2.173.0 무한의 탑 시즌 (순수 함수: 게임 · 운영자 페이지 공용)
+// - 일정은 레이드 시즌과 같음 (season.js): 시즌 3 = 2027-01-18(월) 05:00 KST부터, 4주마다 바뀜
+// - 규칙: 원소 메가는 시즌마다 정해진 5종만 · 화학/속성 조합 슬라임(과 그 메가)은 공격 · 체력 ×1.5
+// - 최고 기록(towerBest)은 그대로 두고 시즌 기록(p.ts.best)만 시즌마다 새로 시작
+import { ELEMENTS, RECIPES } from './data.js';
+import { seasonNo, seasonId, seasonStart, sidOfNo, weekInSeason, DAY, SEASON1_WEEKS, WEEKS_PER_SEASON } from './season.js';
+
+export const TS_FIRST = 3, TS_BUFF = 1.5, TS_BUFF_KINDS = ['compound', 'fusion'], TS_PREVIEW_MS = 7 * DAY;
+// 뽑기 대상을 고정 목록으로 둔다: 새 원소를 추가해도 이미 공개한 시즌의 5종이 바뀌지 않는다 (추가할 때는 목록 대신 시즌별 예외로)
+export const TS_POOL = ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He', 'Na', 'Cl', 'S', 'U', 'Li', 'F', 'Ca', 'I', 'Ti', 'Ra', 'Si', 'Mg', 'Cu', 'Hg', 'P', 'Ag', 'Br', 'Co'];
+const TS_FIXED = { 3: ['Fe', 'ELEC', 'N', 'O', 'U'] };   // 첫 시즌은 밸런스를 확인한 5종
+const TS_FIXED_MATS = { 3: ['H', 'S', 'P'] };
+const ATTR = Object.fromEntries(ELEMENTS.map(e => [e.sym, e.attr]));
+
+export const tsStart = no => seasonStart(sidOfNo(no <= 1 ? 1 : SEASON1_WEEKS + (no - 2) * WEEKS_PER_SEASON + 1));
+export const tsEnd = no => tsStart(no + 1);
+export const tsNo = (now = Date.now()) => seasonNo(seasonId(now));
+export const tsWeek = (now = Date.now()) => weekInSeason(seasonId(now));
+export const tsDaysLeft = (no, now = Date.now()) => Math.max(0, Math.ceil((tsEnd(no) - now) / DAY));
+
+// 켜기/끄기: 운영자 페이지 config/tseason = { on, at }. 값이 없으면 시즌 3부터 자동으로 켜짐 · on:false 면 예전 탑으로
+let OFF = false;
+export const validTsConf = c => !!c && typeof c === 'object' && typeof c.on === 'boolean';
+export const setTsConfig = c => { OFF = validTsConf(c) && !c.on; return !OFF; };
+// 지금 적용할 시즌 번호 (0 = 시즌 규칙 없음). preview: 운영자 미리 해보기 (시작 전 · 꺼짐 상태에서도 다음 시즌 규칙으로)
+export function tsLive(now = Date.now(), preview = false) {
+  const no = tsNo(now), on = !OFF && no >= TS_FIRST;
+  return on ? no : preview ? Math.max(TS_FIRST, no) : 0;
+}
+// 시작 7일 전부터 다음 시즌 5종 공개 (0 = 공개할 시즌 없음)
+export function tsUpcoming(now = Date.now()) {
+  const no = tsNo(now) + 1;
+  return !OFF && no >= TS_FIRST && now >= tsStart(no) - TS_PREVIEW_MS ? no : 0;
+}
+
+const hash = (no, sym) => { let h = Math.imul(no ^ 0x5bd1e995, 2654435761) >>> 0; for (const c of sym) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; };
+// 시즌 메가 원소 5종: 서로 다른 속성, 지난 시즌과 겹치지 않음. 시즌 번호만으로 정해져 모든 기기가 같다
+const fiveMem = new Map();
+export function tsFive(no) {
+  if (TS_FIXED[no]) return TS_FIXED[no].slice();
+  if (!(no > TS_FIRST)) return [];
+  if (!fiveMem.has(no)) {
+    const prev = tsFive(no - 1), out = [];
+    for (const k of TS_POOL.filter(x => !prev.includes(x)).sort((a, b) => hash(no, a) - hash(no, b) || (a < b ? -1 : 1))) if (out.length < 5 && !out.some(x => ATTR[x] === ATTR[k])) out.push(k);
+    fiveMem.set(no, out);
+  }
+  return fiveMem.get(no).slice();
+}
+// 이 덱으로 만들 수 있는 화학 조합 (강한 순)
+export const chemOf = deck => RECIPES.filter(r => Object.keys(r.need).every(k => deck.includes(k))).sort((a, b) => b.atk - a.atk);
+// 시즌 추천 덱: 5종 + 화학 조합이 가장 많이 나오는 재료 3종 (레시피가 없어도 누구나 같은 덱)
+const deckMem = new Map();
+export function tsDeck(no) {
+  if (!deckMem.has(no)) {
+    const five = tsFive(no); if (TS_FIXED_MATS[no]) { deckMem.set(no, [...five, ...TS_FIXED_MATS[no]]); return deckMem.get(no).slice(); }
+    const rest = TS_POOL.filter(k => !five.includes(k)); let best = null;
+    const can = RECIPES.map(r => ({ need: Object.keys(r.need).filter(k => !five.includes(k)), atk: r.atk })).filter(r => r.need.length <= 3 && r.need.every(k => rest.includes(k)));
+    for (let a = 0; a < rest.length; a++) for (let b = a + 1; b < rest.length; b++) for (let c = b + 1; c < rest.length; c++) {
+      const m = [rest[a], rest[b], rest[c]], L = can.filter(r => r.need.every(k => m.includes(k)));
+      const score = L.length * 1000 + L.reduce((x, r) => x + r.atk, 0) / Math.max(1, L.length);
+      if (!best || score > best.score) best = { score, m };
+    }
+    deckMem.set(no, five.length ? [...five, ...best.m] : []);
+  }
+  return deckMem.get(no).slice();
+}
+// 판에 넘기는 규칙: createGame(…, { tse: tsRules(no) })
+export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), b: TS_BUFF, kinds: TS_BUFF_KINDS.slice() } : null);
+
+// ---------- 저장: p.ts = { no, best, sent(서버에 올린 층), deck(시즌 덱 또는 null), seen(시작 안내를 봤는지) } ----------
+const okDeck = (d, no) => Array.isArray(d) && d.length >= 8 && d.length <= 10 && new Set(d).size === d.length && d.every(k => TS_POOL.includes(k)) && no > 0;
+export function sanitizeTs(p) {
+  const t = p.ts; if (!t || typeof t !== 'object' || !(Math.floor(+t.no) >= TS_FIRST)) { delete p.ts; return; }
+  const no = Math.floor(+t.no); p.ts = { no, best: Math.max(0, Math.min(999, Math.floor(+t.best) || 0)), sent: Math.max(0, Math.min(999, Math.floor(+t.sent) || 0)), deck: okDeck(t.deck, no) ? t.deck.slice() : null, seen: t.seen === true };
+}
+export const tsGet = (p, no) => (p.ts?.no === no ? p.ts : { no, best: 0, sent: 0, deck: null, seen: false });
+export function tsOpen(p, no) { if (p.ts?.no !== no) p.ts = { no, best: 0, sent: 0, deck: null, seen: false }; return p.ts; }   // 새 시즌이면 시즌 기록을 새로 시작
+export function tsRecord(p, no, floor) { const t = tsOpen(p, no), prev = t.best; t.best = Math.max(prev, Math.min(999, Math.floor(floor) || 0)); return { prev, best: t.best, isNew: t.best > prev }; }

@@ -47,6 +47,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
     ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
     intro, ip: { merge: 0, combo: 0, mega: 0 },
+    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), b: +opts.tse.b || 1, kinds: [...(opts.tse.kinds || [])] } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
   };
   if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
   s.rng = makeRng(s);
@@ -255,11 +256,14 @@ function makeElement(s, sym, lv = 1) {
   applySlimeMods(s, sl); recalc(sl); return sl;
 }
 
+// v2.173.0 탑 시즌: 버프 받는 종류의 배율 · 이 원소가 이번 시즌에 메가가 될 수 있는지
+export const tseBuff = (s, kind) => (s.tse && s.tse.kinds.includes(kind) ? s.tse.b : 1);
+export const tseMegaOk = (s, sym) => !s.tse || s.tse.five.includes(sym);
 function makeCompound(s, rec, lv) {
   const sl = {
     id: s.nextId++, kind: 'compound', key: rec.key, label: rec.label, name: rec.name, els: Object.keys(rec.need),
     attrs: rec.attr ? [rec.attr] : [...new Set(Object.keys(rec.need).map(k => EL[k].attr))], lv,
-    base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: boostStatus(Array.isArray(rec.st) ? rec.st : [rec.st], trN(s, rec.key)), kindMul: CFG.COMPOUND_MUL,
+    base: { hp: rec.hp, atk: rec.atk, def: rec.def }, status: boostStatus(Array.isArray(rec.st) ? rec.st : [rec.st], trN(s, rec.key)), kindMul: CFG.COMPOUND_MUL * tseBuff(s, 'compound'),
     color: rec.color, color2: null, cd: 0, sealed: 0, ...(rec.fx ? { fx: boostFx(rec.fx, trN(s, rec.key)) } : {}),
   };
   applySlimeMods(s, sl); recalc(sl); return sl;
@@ -286,7 +290,7 @@ function makeMixture(s, counts, lv) {
 function makeFusion(s, fu, lv) {
   const sl = {
     id: s.nextId++, kind: 'fusion', key: fu.key, label: fu.label, name: fu.label, els: [], attrs: [...fu.pair], lv,
-    base: { hp: fu.hp, atk: fu.atk, def: fu.def }, status: boostStatus(fu.st, trN(s, fu.key)), kindMul: CFG.FUSION_MUL,
+    base: { hp: fu.hp, atk: fu.atk, def: fu.def }, status: boostStatus(fu.st, trN(s, fu.key)), kindMul: CFG.FUSION_MUL * tseBuff(s, 'fusion'),
     pierce: !!fu.pierce, decay: !!fu.decay, color: fu.color, color2: ATTRS[fu.pair[1]].color, cd: 0, sealed: 0,
     ...(fu.fx ? { fx: boostFx(fu.fx, trN(s, fu.key)) } : {}),   // v2.78.0 속성 합성 특수 효과 (기포 넉백 · 서리 반사)
   };
@@ -600,6 +604,19 @@ export function fieldCounts(s) {
   for (const [x, y] of PATH) { const k = ingKey(getCell(s, x, y, 0)); if (k) cnt[k] = (cnt[k] || 0) + 1; }
   return cnt;
 }
+// v2.173.0 탑 시즌: 버프를 받는 속성 합성도 추천에 넣는다 (강한 순 3개, 같은 재료의 족보가 있으면 제외)
+const TSE_FUSION_TIPS = 3;
+function seasonFusions(s, pool) {
+  const ks = Object.keys(pool), best = {};
+  for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+    const a = pool[ks[i]][0], b = pool[ks[j]][0], A = ingAttr(getCell(s, a.x, a.y, 0)), B = ingAttr(getCell(s, b.x, b.y, 0)); if (A === B) continue;
+    const need = { [ks[i]]: 1, [ks[j]]: 1 }; if (RECIPES.some(r => sameCounts(r.need, need)) || JOKES.some(r => sameCounts(r.need, need) && jokeKnown(s, r.key))) continue;
+    const fu = fusionOf(A, B, [ks[i], ks[j]]); if (!fu) continue;
+    const lv = Math.min(CFG.MAX_LV, Math.ceil((a.lv + b.lv) / 2)), power = fu.atk * CFG.FUSION_MUL * lvMult(lv);
+    if (!best[fu.key] || power > best[fu.key].power) best[fu.key] = { type: 'fusion', recipe: { key: fu.key, label: fu.label, name: fu.label, need, pair: fu.pair }, lv, power, list: [a, b].sort((p, q) => p.idx - q.idx).map(({ x, y, z }) => ({ x, y, z })) };
+  }
+  return Object.values(best).sort((a, b) => b.power - a.power).slice(0, TSE_FUSION_TIPS);
+}
 export function craftable(s) {
   const pool = {}, lv5 = {};
   for (const [i, [x, y]] of PATH.entries()) {
@@ -634,7 +651,8 @@ export function craftable(s) {
     out.push({ type: 'mega', recipe: { key: k + 'M', label: sl.label, name: sl.name }, star: same ? (same.star || 1) + 1 : 1, combo, list,
       power: sl.atk * (combo ? comboMegaAtk(s) : CFG.MEGA_ATK) * 3 * (same ? 1.5 : 1) });
   }
-  const top = comboPair(s), rank = v => (top && v.type === 'mega' ? -1 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
+  if (s.tse) out.push(...seasonFusions(s, pool));
+  const top = comboPair(s), rank = v => (top && v.type === 'mega' ? -1 : s.tse && tseBuff(s, v.type) > 1 ? -0.5 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
   return out.sort((a, b) => rank(a) - rank(b) || b.power - a.power);
 }
 export function combine(s, list) {
@@ -673,6 +691,7 @@ export const megaNeed = (s, kind) => (kind !== 'element' && comboPair(s) ? 2 : 3
 const comboMegaAtk = s => (comboPair(s) ? CFG.COMBO_PAIR_ATK : CFG.COMBO_MEGA_ATK), comboMegaHp = s => (comboPair(s) ? CFG.COMBO_PAIR_HP : CFG.COMBO_MEGA_HP);
 // 이 슬라임으로 메가를 만들(또는 ★ 올릴) 수 있는지 (자동 모드 후보 판정)
 export function megaAllowed(s, key, combo) {
+  if (!combo && !tseMegaOk(s, key)) return false;           // v2.173.0 탑 시즌: 원소 메가는 정해진 5종만
   const same = s.megas.find(m => m.key === key + 'M');
   if (same) return true;                                     // v2.31.2: ★ 상한 없음
   return !combo || comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
@@ -689,6 +708,7 @@ export function makeMega(s, list) {
   if (sl.some(c => !c || (c.kind !== 'element' && !isComboMegaable(c)))) return err('원소 또는 조합 슬라임만 메가가 됩니다 (혼합물 불가).');
   if (sl.some(c => c.lv < CFG.MAX_LV)) return err('Lv5 슬라임만 가능합니다.');
   if (!sl.every(c => c.key === sl[0].key)) return err(`같은 슬라임 ${need}개여야 합니다.`);
+  if (sl[0].kind === 'element' && !tseMegaOk(s, sl[0].key)) return err(`${sl[0].name}: 이번 시즌에는 조합 재료입니다. 메가는 🌀 시즌 원소와 조합 슬라임만 됩니다.`);
   if (list.length > need) list = list.slice(0, need);   // 3마리를 골라도 2마리만 쓰고 1마리는 남긴다
   const combo = sl[0].kind !== 'element';
   // v2.31.0: 같은 메가가 이미 있으면 새 구역 대신 ★ 단계 상승 (★3까지)
@@ -793,7 +813,7 @@ function bestAutoAction(s) {
   const cells = [];
   for (const [i, [x, y]] of PATH.entries()) { const sl = s.cells[0][y][x]; cells.push({ x, y, z: 0, idx: i, sl }); }
   const filled = cells.filter(c => c.sl), empty = cells.filter(c => !c.sl);
-  const mats = favMats(s), noCombo = s.autoNoCombo || favOnly(s);
+  const mats = favMats(s), noCombo = s.autoNoCombo || (favOnly(s) && !s.tse);   // v2.173.0 탑 시즌: 즐겨찾기를 먼저 만들고 나머지 조합도 만든다
   { const f = favAction(s, filled, mats); if (f) return f; }
   let best = null;
   const offer = (gain, run, msg) => { if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, run, msg }; };
