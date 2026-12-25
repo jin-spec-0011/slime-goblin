@@ -626,15 +626,15 @@ export function craftable(s) {
     out.push({ type: 'compound', recipe: r, list: p.list, lv: p.lv, power: r.atk * CFG.COMPOUND_MUL * lvMult(p.lv) });
   }
   for (const [k, arr] of Object.entries(lv5)) {
-    if (arr.length < 3) continue;
-    const sl = arr[0].sl, combo = sl.kind !== 'element';
+    const sl = arr[0].sl, combo = sl.kind !== 'element', mn = megaNeed(s, sl.kind);
+    if (arr.length < mn) continue;
     if (!megaAllowed(s, k, combo)) continue;
     const same = s.megas.find(m => m.key === k + 'M');
-    const list = arr.slice(0, 3).sort((a, b) => a.idx - b.idx).map(({ x, y, z }) => ({ x, y, z }));
+    const list = arr.slice(0, mn).sort((a, b) => a.idx - b.idx).map(({ x, y, z }) => ({ x, y, z }));
     out.push({ type: 'mega', recipe: { key: k + 'M', label: sl.label, name: sl.name }, star: same ? (same.star || 1) + 1 : 1, combo, list,
-      power: sl.atk * (combo ? CFG.COMBO_MEGA_ATK : CFG.MEGA_ATK) * 3 * (same ? 1.5 : 1) });
+      power: sl.atk * (combo ? comboMegaAtk(s) : CFG.MEGA_ATK) * 3 * (same ? 1.5 : 1) });
   }
-  const rank = v => (v.type === 'joke' ? 0 : 1);
+  const top = comboPair(s), rank = v => (top && v.type === 'mega' ? -1 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
   return out.sort((a, b) => rank(a) - rank(b) || b.power - a.power);
 }
 export function combine(s, list) {
@@ -667,6 +667,10 @@ const COMBO_KINDS = ['compound', 'fusion', 'joke'];
 export const isComboMegaable = sl => !!sl && COMBO_KINDS.includes(sl.kind);
 export const starMul = n => 1 + CFG.MEGA_STAR_STEP * (Math.max(1, n) - 1);   // ★n 배율
 export const comboMegaCount = s => s.megas.filter(m => m.combo).length;
+// v2.171.0 조합 슬라임 2마리 메가 (CFG.COMBO_PAIR에서 켠 모드만 · 레이드와 입문은 제외)
+export const comboPair = s => !s.raid && !s.intro && !!(s.tower ? CFG.COMBO_PAIR.tower : CFG.COMBO_PAIR.chapter);
+export const megaNeed = (s, kind) => (kind !== 'element' && comboPair(s) ? 2 : 3);
+const comboMegaAtk = s => (comboPair(s) ? CFG.COMBO_PAIR_ATK : CFG.COMBO_MEGA_ATK), comboMegaHp = s => (comboPair(s) ? CFG.COMBO_PAIR_HP : CFG.COMBO_MEGA_HP);
 // 이 슬라임으로 메가를 만들(또는 ★ 올릴) 수 있는지 (자동 모드 후보 판정)
 export function megaAllowed(s, key, combo) {
   const same = s.megas.find(m => m.key === key + 'M');
@@ -674,16 +678,18 @@ export function megaAllowed(s, key, combo) {
   return !combo || comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
 }
 
-// 메가 슬라임: Lv5 같은 슬라임 3개 -> 3x3 구역
+// 메가 슬라임: Lv5 같은 슬라임 3개(조합 슬라임은 megaNeed 마리) -> 3x3 구역
 //  - 원소(순수 속성 포함): 제한 없음
 //  - 조합(화학 족보·비밀 족보·속성 합성): 동시에 COMBO_MEGA_MAX마리까지, 파괴되면 다시 만들 수 있음
 export function makeMega(s, list) {
   if (s.round < CFG.MEGA_ROUND && !s.tower && !s.intro) return err(`메가 슬라임은 ${CFG.MEGA_ROUND}라운드부터 사용 가능합니다.`);
-  if (list.length !== 3) return err('Lv5 같은 슬라임 3개를 선택하세요.');
+  const need = megaNeed(s, getCell(s, list[0]?.x, list[0]?.y, list[0]?.z)?.kind || 'element');
+  if (list.length !== 3 && list.length !== need) return err(`Lv5 같은 슬라임 ${need}개를 선택하세요.`);
   const sl = list.map(p => getCell(s, p.x, p.y, p.z));
   if (sl.some(c => !c || (c.kind !== 'element' && !isComboMegaable(c)))) return err('원소 또는 조합 슬라임만 메가가 됩니다 (혼합물 불가).');
   if (sl.some(c => c.lv < CFG.MAX_LV)) return err('Lv5 슬라임만 가능합니다.');
-  if (!(sl[0].key === sl[1].key && sl[1].key === sl[2].key)) return err('같은 슬라임 3개여야 합니다.');
+  if (!sl.every(c => c.key === sl[0].key)) return err(`같은 슬라임 ${need}개여야 합니다.`);
+  if (list.length > need) list = list.slice(0, need);   // 3마리를 골라도 2마리만 쓰고 1마리는 남긴다
   const combo = sl[0].kind !== 'element';
   // v2.31.0: 같은 메가가 이미 있으면 새 구역 대신 ★ 단계 상승 (★3까지)
   // v2.87.0 같은 메가: 새 구역(3×3)이 기존 구역과 6칸 이상 겹치면 ★ 합체, 적게 겹치면 새 구역 (같은 종류 최대 2구역 · 꽉 차면 가장 많이 겹치는 쪽에 합체)
@@ -721,7 +727,7 @@ export function makeMega(s, list) {
     const research = src.attrs.reduce((a, at) => a + (s.mods.attrAtk[at] || 1), 0) / src.attrs.length;
     mega = {
       id: s.nextId++, kind: 'mega', combo: true, artKey: src.key, key: src.key + 'M', label: src.label, name: `메가 ${src.name}`, els: src.els, attrs: src.attrs, lv: 6,
-      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * CFG.COMBO_MEGA_HP * s.mods.hp * (s.mods.megaMul || 1) * grMul(s.mods, src.key)), atk: b.atk * km * m * CFG.COMBO_MEGA_ATK * s.mods.atk * research * (s.mods.megaMul || 1) * grMul(s.mods, src.key),
+      maxhp: Math.round(3 * b.hp * km * m * CFG.MEGA_MUL * 2 * comboMegaHp(s) * s.mods.hp * (s.mods.megaMul || 1) * grMul(s.mods, src.key)), atk: b.atk * km * m * comboMegaAtk(s) * s.mods.atk * research * (s.mods.megaMul || 1) * grMul(s.mods, src.key),
       def: b.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: src.status, pierce: !!src.pierce, color: src.color, zx, zy, cd: 0, sealed: 0,
       fx: src.fx ? { ...src.fx } : null, healAura: src.healAura || 0,   // v2.66.0 특수 능력 전부 계승 (자해 패널티는 제외)
     };
@@ -845,9 +851,9 @@ function bestAutoAction(s) {
     if (s.megaFirst) { const m = megaCandidate(s, filled); if (m) return { gain: 1e9, run: () => makeMega(s, m.list), msg: `메가 우선: ${m.key}` }; }
     const by = {};
     for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || isComboMegaable(c.sl)) && megaAllowed(s, c.sl.key, c.sl.kind !== 'element')) (by[c.sl.key] ||= []).push(c);
-    for (const k in by) if (by[k].length >= 3) {
-      const three = by[k].slice(0, 3);
-      offer(three.reduce((a, c) => a + V(c.sl, c.idx), 0) * 0.8 + refillValue(s) * 3, () => makeMega(s, three.map(({ x, y, z }) => ({ x, y, z }))), `메가 ${k}`);
+    for (const k in by) if (by[k].length >= megaNeed(s, by[k][0].sl.kind)) {
+      const three = by[k].slice(0, megaNeed(s, by[k][0].sl.kind));
+      offer(three.reduce((a, c) => a + V(c.sl, c.idx), 0) * 0.8 + refillValue(s) * three.length, () => makeMega(s, three.map(({ x, y, z }) => ({ x, y, z }))), `메가 ${k}`);
     }
   }
   return best;
@@ -857,7 +863,7 @@ function bestAutoAction(s) {
 function megaCandidate(s, filled) {
   const by = {};
   for (const c of filled) if (c.sl.lv === CFG.MAX_LV && (c.sl.kind === 'element' || isComboMegaable(c.sl)) && megaAllowed(s, c.sl.key, c.sl.kind !== 'element')) (by[c.sl.key] ||= []).push(c);
-  for (const k in by) if (by[k].length >= 3) return { key: k, list: by[k].slice(0, 3).map(({ x, y, z }) => ({ x, y, z })) };
+  for (const k in by) if (by[k].length >= megaNeed(s, by[k][0].sl.kind)) return { key: k, list: by[k].slice(0, megaNeed(s, by[k][0].sl.kind)).map(({ x, y, z }) => ({ x, y, z })) };
   return null;
 }
 // 한 번 호출에 최대 maxActions번, 이득이 있는 행동이 없을 때까지 실행. 실행한 행동 결과 목록 반환

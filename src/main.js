@@ -20,7 +20,7 @@ import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
   introDoneSteps, tankDps, autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
-  jokeKnown, getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, fieldCounts, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes, useDope, dopeCheck } from './engine.js';
+  jokeKnown, getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, comboPair, megaNeed, fieldCounts, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes, useDope, dopeCheck } from './engine.js';
 
 const $ = id => document.getElementById(id);
 // 다층 전장 기능 플래그 (v2.26.10: 운영 기본 꺼짐). 주소에 ?floors=1 → 이 기기에서 켜짐 유지, ?floors=0 → 끔
@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.170.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.171.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -700,8 +700,8 @@ function refreshInfo() {
   const g = ui.g;
   if (ui.combo) {
     const h = recipeHint(g, ui.comboList), mk = megaOfList(g, ui.comboList);
-    if (mk) setInfo(`<b>조합 모드</b> · 🌀 <b>메가 ${escHtml(mk.name)}</b> 가능 (Lv5 ×3)${h.state === 'joke' ? ` · <b>${escHtml(h.joke.label)}</b> 조합도 가능 → 실행하면 선택` : ' · 실행하면 메가 생성 (촉매 불필요)'} · 조합 메가 ${comboMegaCount(g)}마리`);
-    else setInfo(`<b>조합 모드</b> (촉매 ${g.catalysts}) · 선택 ${ui.comboList.length}개 · ${h.text}${ui.comboList.length === 3 ? ' · Lv5 같은 슬라임 3개면 메가' : ''}`);
+    if (mk) setInfo(`<b>조합 모드</b> · 🌀 <b>메가 ${escHtml(mk.name)}</b> 가능 (Lv5 ×${mk.n})${h.state === 'joke' ? ` · <b>${escHtml(h.joke.label)}</b> 조합도 가능 → 실행하면 선택` : ' · 실행하면 메가 생성 (촉매 불필요)'} · 조합 메가 ${comboMegaCount(g)}마리`);
+    else setInfo(`<b>조합 모드</b> (촉매 ${g.catalysts}) · 선택 ${ui.comboList.length}개 · ${h.text}${ui.comboList.length === 3 ? ' · Lv5 같은 슬라임 3개면 메가' : ui.comboList.length === 2 && comboPair(g) ? ' · Lv5 같은 조합 슬라임 2개면 메가' : ''}`);
     return;
   }
   // v2.27.0: 슬라임·메가 정보는 판 아래에 표시하지 않음 → 📚 도감에서 확인
@@ -958,13 +958,13 @@ function resumeSaved() {
   resetUi(); ui.msg = `▶ ${saveLabel(g)}부터 이어서 진행합니다. (💰${PAUSE_COST.toLocaleString()} 차감)`; applyPlayDefaults(); render();
 }
 $('bPause').onclick = () => { if (!ui.paused) pauseGame(); else { clearSave(); ui.paused = false; render(); } };
-// 선택한 슬라임이 'Lv5 같은 슬라임 3개'(메가 가능)인지: { key, name } 또는 null
+// 선택한 슬라임으로 메가를 만들 수 있는지 (Lv5 같은 슬라임 3개 · 챕터의 조합 슬라임은 2개): { key, name, label, n } 또는 null
 function megaOfList(g, list) {
-  if (list.length !== 3) return null;
-  const sl = list.map(p => getCell(g, p.x, p.y, p.z));
+  const sl = list.map(p => getCell(g, p.x, p.y, p.z)), n = megaNeed(g, sl[0]?.kind || 'element');   // v2.171.0 챕터에서는 조합 슬라임 2개 (3개를 골라도 2개만 사용)
+  if (list.length !== 3 && list.length !== n) return null;
   if (sl.some(c => !c || c.lv < CFG.MAX_LV || (c.kind !== 'element' && !isComboMegaable(c)))) return null;
-  if (!(sl[0].key === sl[1].key && sl[1].key === sl[2].key)) return null;
-  return { key: sl[0].key, name: sl[0].name, label: sl[0].label };
+  if (!sl.every(c => c.key === sl[0].key)) return null;
+  return { key: sl[0].key, name: sl[0].name, label: sl[0].label, n };
 }
 $('bCombo').onclick = () => {
   // v2.77.0 조합 버튼은 자동 중에도 원래 조합 기능 (메가 우선은 🤖 자동 설정으로 옮김)
@@ -1037,7 +1037,7 @@ function showAutoSettings(after = null) {
   const body = () => `<p class="asec">항상 켜짐</p>
     <div class="aopt fix"><span class="ck">✓</span><span class="ic">🫧</span><span><b>배치 · 겹치기</b><small>최우선 · 같은 슬라임은 먼저 겹쳐 레벨업</small></span></div>
     <p class="asec">선택 (자동이 직접 할 일)</p>
-    ${row('mega', '🌀', '메가', 'Lv5 같은 슬라임 3개 → 메가 · 같은 메가 겹치기(★)')}
+    ${row('mega', '🌀', '메가', 'Lv5 같은 슬라임 3개 → 메가 (챕터의 조합 슬라임은 2개) · 같은 메가 겹치기(★)')}
     ${row('combo', '⚗', '조합', '⭐즐겨찾기가 있으면 그것만 Lv5로 · 없으면 모든 조합 (탑은 Lv5 조합만, 도핑용 촉매 15개 남김)')}
     <div class="ares">현재 설정: <b>${autoName(c) === '전부' ? '🫧 겹치기 · 🌀 메가 · ⚗ 조합 (전부)' : `🫧 겹치기${c.mega ? ' → 🌀 메가' : ''}${c.combo ? ' → ⚗ 조합' : ''}`}</b><br>${autoDesc(c)}${c.mega && !c.combo ? '<br>Lv5 슬라임은 메가 재료로 남겨 둡니다.' : ''}</div>
     <p class="anote">💡 게임 화면의 <b>[자동]</b> 버튼을 <b>길게 누르면</b> 이 창이 열립니다. 비밀 족보를 자동으로 처음 만들면 💎 1개 (직접 만들면 2개).</p>`;
@@ -1650,7 +1650,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
     const back = () => showCodex(after, 'help', lv);
     showModal('📚 도감', head + tabs + `<p style="margin:10px 0 6px"><b>기본 규칙</b></p>
       <ul class="helpul"><li>같은 슬라임을 겹치면 레벨이 오릅니다 (최대 Lv5). 슬라임을 두 번 탭하면 가장 가까운 같은 슬라임에 겹칩니다.</li>
-      <li><b>조합</b> 버튼: 서로 다른 슬라임을 골라 조합하고(촉매 1개), <b>Lv5 같은 슬라임 3개</b>를 고르면 <b>메가</b>를 만듭니다. 추천 조합 버튼으로 바로 만들 수도 있습니다.</li>
+      <li><b>조합</b> 버튼: 서로 다른 슬라임을 골라 조합하고(촉매 1개), <b>Lv5 같은 슬라임 3개</b>(챕터에서 조합 슬라임은 <b>2개</b>)를 고르면 <b>메가</b>를 만듭니다. 추천 조합 버튼으로 바로 만들 수도 있습니다.</li>
       <li><b>자동</b> 버튼: 누르면 켜기/끄기, <b>길게 누르면 자동 설정</b>(메가 · 조합 각각 켜고 끄기 · 둘 다 끄면 겹치기만). 어떤 설정이든 겹치기가 먼저입니다. 자동 중에도 슬라임을 두 번 탭하면 같은 슬라임에 겹칩니다.</li></ul>
       <div class="hrow" style="margin-top:10px"><button class="btn" id="hpComic">📖 6컷 만화로 보기</button><button class="btn" id="hpGuide">📋 자세한 설명 · 표</button></div>`, { okText: '닫기', onOk: after || null });
     document.querySelectorAll('[data-cx]').forEach(el => { el.onclick = () => showCodex(after, el.dataset.cx, lv); });
@@ -2624,7 +2624,7 @@ function showHelp(after = null, backLabel = null) {
     <p>고블린은 <b>1초에 1칸</b> 이동하고 1초마다 1마리씩 출발합니다(초대형은 2초에 1칸). <b>챕터</b>: 5라운드에 중간 보스 고블린 왕 1마리, 10라운드에 보스 오우거 1마리·보스 폭식 고블린 1마리·군단(1초 3마리·칸당 3마리)·물량 2배 중 하나가 랜덤 이벤트로 나옵니다. 보스·군단이 나오는 라운드는 일반 고블린이 절반입니다. <b>무한의 탑</b>은 10층 고블린 왕(강화, 무리와 함께) → 20층 오우거 → 30층 폭식 고블린(보스 혼자) 순으로 10층마다 보스가 나오고(반복), 11층부터 군단, 41층부터 물량 2배입니다. 40층부터는 필드의 메가 수만큼 <b>공성 고블린</b>(메가를 직접 공격)이 섞여 나옵니다. <b>5층마다 필드 디버프</b>가 바뀌고(1·5·10·15…층에 알림), 속성 약화나 보급 지연이 걸릴 수 있습니다. 물 슬라임은 지급되지 않으며 <b>H₂O(H×2+O)</b>가 물 역할을 합니다. 슬라임은 <b>${CFG.DROP_EVERY}초마다 1마리</b>(지급 속도 강화 시 최대 ${dropEvery(UPGRADES.drop.max)}초) 지급되며, 처음에는 <b>필드 빈칸에 랜덤 배치</b>됩니다. 필드 25칸이 모두 차면 덱에 쌓지 않고 <b>같은 원소 슬라임에 자동으로 겹치며</b>(경로 앞쪽 우선), 겹칠 곳이 없으면 지급되지 않습니다. 아래 <b>추천 조합</b> 버튼은 지금 필드에서 만들 수 있는 화학 족보를 보여 줍니다. 필드의 슬라임은 끌어서 옮기거나, 같은 슬라임 위에 놓아 겹칠 수 있습니다(Lv+1, 최대 5).</p>
     <p><b>속성</b>: 모든 슬라임은 8속성 중 하나입니다(🔥불 💧물 ⚡전기 ❄얼음 🌪바람 ⛰대지 ☠독 ☢방사). 고블린마다 <b>약점 속성(피해 ×${CFG.WEAK_MUL}, 주황 숫자)</b>과 <b>내성 속성(×${CFG.RESIST_MUL}, 회색 숫자)</b>이 있습니다.</p>
     <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 150% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%</b> ③ 그 외 → 혼합물 70%.</p>
-    <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. <b>조합 버튼</b>에서 Lv5 같은 슬라임 3개를 고르면 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해지고(★마다 +0.6배, 상한 없음) <b>잃은 체력의 ${Math.round(CFG.MEGA_STACK_HEAL * 100)}%를 회복</b>합니다. <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3)도 <b>개수 제한 없이</b> 만들 수 있습니다(혼합물 불가). <b>특수 능력 계승</b>: 메가는 원래 슬라임의 특수 능력을 모두 이어받습니다 — 연타·도박·집중·정예 추가 피해·처형 등 공격 효과는 구역 안 대상마다, 폭발·연쇄는 대상마다 추가 피해(×${CFG.MEGA_BLAST}), 넉백은 선두 1마리, 오라·회복·정화는 <b>구역 + 바깥 1칸</b> 슬라임에게(회복량은 범위만큼 줄어듦), 무적·회피·피해 감소·반사는 메가 자신에게 적용됩니다.</p>
+    <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. <b>조합 버튼</b>에서 Lv5 같은 슬라임 3개를 고르면 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해지고(★마다 +0.6배, 상한 없음) <b>잃은 체력의 ${Math.round(CFG.MEGA_STACK_HEAL * 100)}%를 회복</b>합니다. <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 ×3, <b>챕터에서는 ×2</b>이고 공격·체력도 더 높음)도 <b>개수 제한 없이</b> 만들 수 있습니다(혼합물 불가). <b>특수 능력 계승</b>: 메가는 원래 슬라임의 특수 능력을 모두 이어받습니다 — 연타·도박·집중·정예 추가 피해·처형 등 공격 효과는 구역 안 대상마다, 폭발·연쇄는 대상마다 추가 피해(×${CFG.MEGA_BLAST}), 넉백은 선두 1마리, 오라·회복·정화는 <b>구역 + 바깥 1칸</b> 슬라임에게(회복량은 범위만큼 줄어듦), 무적·회피·피해 감소·반사는 메가 자신에게 적용됩니다.</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
     <p><b>비밀 족보</b> (레시피 ${ownedJokes().size}/${JOKES.length} 보유): 말도 안 되지만 위트 있는 '화학식'. <b>챕터 승리 시 챕터별 확률(4~26%)로 무작위 레시피의 조각</b>을 받아 같은 레시피 4개를 모으면 완성하고, 레시피가 있는 족보만 만들 수 있습니다(없으면 혼합물). 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다.</p>
@@ -2632,7 +2632,7 @@ function showHelp(after = null, backLabel = null) {
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
     <p><b>👆 더블탭 겹치기</b>: 자동이 꺼져 있을 때 슬라임을 두 번 빠르게 누르면 가장 가까운 같은 슬라임에게 찾아가 겹쳐집니다(합쳐서 Lv5 이하).</p>
-    <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개가 모이면 조합보다 메가를 먼저 만듭니다.</p>
+    <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개(챕터의 조합 슬라임은 2개)가 모이면 조합보다 메가를 먼저 만듭니다.</p>
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(최고 기록 −10층까지).</p>
     <p><b>🔥 골드 버닝</b>: 챕터를 이기면 1단계 오르고 지면 1단계 내려갑니다(최대 5단계). 단계에 따라 챕터에서 얻는 골드가 최대 ×3까지 늘어나고, 챕터를 이길 때마다 <b>버닝 보너스</b>(탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 × 챕터/5${burnEventOn() ? `, ${fmtWhen(burnConfig().end)}까지 ${burnEventTimes()}배 이벤트` : ''})를 추가로 받습니다.</p>
@@ -3239,7 +3239,7 @@ const recoKey = (c, i, seen) => { let k = `${c.type}:${c.recipe.key}${c.star > 1
 function recoLabel(c) {
   const mega = c.type === 'mega', joke = c.type === 'joke';
   const star = mega ? '' : `<span class="rstar" data-rs="${c.recipe.key}" title="즐겨찾기 추가">☆</span>`;
-  return star + (mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×3${c.combo ? ' · 조합' : ''}</small>`
+  return star + (mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×${c.list.length}${c.combo ? ' · 조합' : ''}</small>`
     : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`);
 }
 function renderRecos(list, noCat, over) {
@@ -3275,7 +3275,7 @@ function renderRecos(list, noCat, over) {
     const b = ui.recoBtns.get(o.k), mega = o.c.type === 'mega', html = recoLabel(o.c);
     if (b.dataset.h !== html) { b.innerHTML = html; b.dataset.h = html; }
     b.disabled = over || (!mega && noCat);
-    b.title = mega ? `${o.c.recipe.name} 메가 만들기 (Lv5 ×3)` : `${o.c.recipe.name} 만들기 (촉매 1개)`;
+    b.title = mega ? `${o.c.recipe.name} 메가 만들기 (Lv5 ×${o.c.list.length})` : `${o.c.recipe.name} 만들기 (촉매 1개)`;
   }
   let prev = null;   // DOM 순서가 다를 때만 최소한으로 옮김
   for (const k of order) { const b = ui.recoBtns.get(k); if (!b) continue; const want = prev ? prev.nextElementSibling : box.firstElementChild; if (b !== want) box.insertBefore(b, want); prev = b; }
