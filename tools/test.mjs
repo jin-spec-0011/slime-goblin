@@ -2311,6 +2311,24 @@ for (const c of CHAPTERS) {
   { const s = mk(26), r = ENG.useDope(s); t('도핑: 거점이 감소량 이하이면 거절 (촉매 · 거점 소모 없음)', !r.ok && s.baseHp === 26 && s.catalysts === 40 && !s.dopeT && /거점/.test(r.msg)); }
   { const s = mk(27); t('도핑: 도핑으로 거점이 무너지지 않음', ENG.useDope(s).ok && s.baseHp === 1 && s.phase === 'run'); }
 }
+{ // v2.181.0 비밀 슬라임 광역기
+  const { WAVE_CFG: W, WAVE_ROLES, waveRole, ULT_ASSIGN } = await import('../src/data.js');
+  const cnt = {}; for (const j of JOKES) { const r = waveRole(j.key); cnt[r] = (cnt[r] || 0) + 1; }
+  t('광역기: 비밀 슬라임 전부 역할 배정 (충격파 32 · 냉각파 13 · 치유파 34)', JOKES.every(j => WAVE_ROLES[waveRole(j.key)]) && cnt.atk === 32 && cnt.ctl === 13 && cnt.sup === 34 && waveRole('NH3') === null && waveRole('FIRE') === null);
+  const mk = () => { const s = createGame(11, { chapter: 5, autoField: false }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.phase = 'run'; s.spawnList = []; s.goblins = []; s.rng = () => 0.99; s.ult.cnt = 99; return s; };
+  const put1 = (s, kind, k, i) => { const [x, y] = PATH[i], sl = ENG.codexSlime(kind, k, s.mods, 5); sl.id = s.nextId++; s.cells[0][y][x] = sl; return sl; };
+  const gob = (s, idx, o = {}) => { const g = ENG.__makeGoblinForTest(s, o.type || 'normal'); g.maxhp = g.hp = 1e7; g.idx = idx; g.spd = 0; g.atk = 0; if (o.pit) g.pit = true; s.goblins.push(g); return g; };
+  const go = (kind, key, n, extra) => { const s = mk(), sl = put1(s, kind, key, 10), g = gob(s, 10, { pit: true }), a = [8, 9, 11, 12].map(i => gob(s, i)), far = [7, 13].map(i => gob(s, i)); if (extra) extra(s, sl); const ev = []; for (let i = 0; i < n; i++) { step(s); g.idx = 10; g.trapT = 0; a.forEach((q, j) => { q.idx = [8, 9, 11, 12][j]; q.pit = false; }); far.forEach((q, j) => { q.idx = [7, 13][j]; q.pit = false; }); ev.push(s.fx.filter(f => f.k === 'wave').map(f => f.role).join()); } return { s, sl, g, a, far, ev }; };
+  const r = go('joke', 'FOCUS', 3), lost = r.a.map(q => q.maxhp - q.hp);
+  t('광역기: 3번째 공격에 처음 발동', r.ev.join('|') === '||atk');
+  t('광역기: 앞뒤 2칸만 같은 피해, 3칸 밖은 무사', lost.every(v => v > 0 && v === lost[0]) && r.far.every(q => q.hp === q.maxhp));
+  t('광역기: 피해 이벤트에는 숫자를 숨기는 표시(q)', r.s.fx.filter(f => f.k === 'dmg' && f.q).length === 4 && !r.s.quiet);
+  t('광역기: 화학 슬라임은 쓰지 않음', go('compound', 'NH3', 6).ev.every(v => !v));
+  { const q = go('joke', 'HIHI', 3); t('냉각파: 옆 고블린 1초 기절 표시', q.ev[2] === 'ctl' && q.a.every(o => o.wvT === q.s.tick)); const at0 = q.a[0].wvT; let last = at0, gap = 99; for (let i = 0; i < 20; i++) { step(q.s); q.g.idx = 10; q.a.forEach((o, j) => { o.idx = [8, 9, 11, 12][j]; o.pit = false; }); if (q.a[0].wvT !== last) { gap = Math.min(gap, q.a[0].wvT - last); last = q.a[0].wvT; } } t('냉각파: 같은 고블린은 5초에 1번만 기절', last > at0 && gap >= W.stunGap); }
+  { const s = mk(); put1(s, 'joke', 'HIHI', 10); const g = gob(s, 10, { pit: true }), k = gob(s, 11, { type: 'king' }); for (let i = 0; i < 3; i++) { step(s); g.idx = 10; k.idx = 11; k.pit = false; } t('냉각파: 보스는 피해만 받고 기절하지 않음', k.hp < k.maxhp && k.wvT === undefined); }
+  { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => PATH.findIndex(([x, y]) => x === PATH[10][0] + dx && y === PATH[10][1] + dy)).find(i => i >= 0 && Math.abs(i - 10) > 2) ?? 9; let o; const q = go('joke', 'CAN', 3, s => { o = put1(s, 'compound', 'NH3', nb); o.hp = 1; }); t('치유파: 옆 슬라임 체력 8% 회복', q.ev[2] === 'sup' && o.hp >= 1 + o.maxhp * W.heal - 0.01); }
+  { const s = mk(), sl = put1(s, 'joke', 'CON', 10), g = gob(s, 10, { pit: true }); let n = 0; for (let i = 0; i < 6; i++) { step(s); g.idx = 10; n += s.fx.filter(f => f.k === 'wave').length; } t('광역기: 맞을 고블린이 없으면 아껴 둔다', n === 0 && sl.wvN >= W.every); }
+}
 { // v2.150.0 도핑 중 필살기 일제 발동
   const mk = (o = { tower: 1 }) => { const s = createGame(43, { chapter: 5, autoField: false, ...o }); s.cells.forEach(f => f.forEach(r => r.fill(null))); s.queue = []; s.goblins = []; s.spawnList = ['normal']; s.phase = 'run'; s.catalysts = 40; s.debuff = null; s.ult = { cnt: 2, used: {}, t: {} }; return s; };
   const base = key => ({ key, label: 'X', name: key, hp: 1e6, maxhp: 1e6, atk: 0, def: 0, attrs: [], els: [], cd: 0, sealed: 0, status: [], fx: {}, lv: 5 });

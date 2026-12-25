@@ -2,7 +2,7 @@
 import { MISSIONS, HOW, statValue, missionLv, recordBoxes, isSecretHidden, mergeCombat, recordWin, recordTry, checkTitleMissions, sanitizeSt } from './titlemissions.js';
 import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
-import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
+import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, WAVE_CFG, WAVE_ROLES, waveRole, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs, clearArtCache } from './sprites.js';
 import {
   gradeString, GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.180.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.181.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -109,7 +109,7 @@ const ui = {
   combo: false, comboList: [],
   floats: [],           // 데미지 숫자 표시
   hits: [],             // v2.127.0 속성 이펙트 (맞은 칸 · 속성 · 시작 시각)
-  mfx: [], pops: new Map(), shake: null, chain: { n: 0, t: 0 },   // v2.81.0 합체·조합 이펙트: 효과 목록 · 칸 팝(찌그러짐) · 흔들림 · 연속 조합
+  waves: [], mfx: [], pops: new Map(), shake: null, chain: { n: 0, t: 0 },   // v2.81.0 합체·조합 이펙트: 효과 목록 · 칸 팝(찌그러짐) · 흔들림 · 연속 조합
   anim: new Map(),      // 고블린 id -> {from, to, t0, flip} 칸 이동 보간
   hpPrev: new Map(),    // 고블린 id -> 직전 HP (피격 번쩍임 판정)
   hitUntil: new Map(),  // 고블린 id -> 번쩍임 끝 시각
@@ -388,6 +388,7 @@ function drawBoard() {
   ctx.beginPath();
   PATH.forEach(([x, y], i) => { const px = x * cw + cw / 2, py = y * ch + ch / 2; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
   ctx.stroke(); ctx.setLineDash([]);
+  drawWaves(ctx, cw, ch, now);   // v2.181.0 비밀 슬라임 광역기
   // 메가 슬라임 (3x3 구역)
   for (const m of g.megas) {
     // 구역 안 슬라임이 잘 보이도록 메가 그림은 연하게(MEGA_ALPHA), 구역은 노란 테두리로 표시
@@ -1770,7 +1771,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
       html: (rk, hi) => `<article class="cxc${isMade ? '' : ' cx-new'}" style="--c:${CX_COLOR[cat]}"><button type="button" class="cxfav${fav.has(key) ? ' on' : ''}" data-fav="${key}" aria-label="즐겨찾기">${fav.has(key) ? '⭐' : '☆'}</button><img src="assets/slime_${key}.png" alt="" loading="lazy" data-hide-on-error>
         <div class="t">${rk ? `<i class="rk">${rk}</i>` : ''}<b>${escHtml(sl.label)}</b><span>${grade >= 0 ? `${gradeBadge(grade)}★${gradeInfo(grade).star} ` : ''}${escHtml(sl.name)}</span><i class="bd${isMade ? ' ok' : ''}">${isMade ? '✅ 획득' : '미획득'}</i></div><div class="a">${escHtml(at)}</div><div class="r">${escHtml(recipe)}</div>
         <div class="s">${stat('❤ HP', b.maxhp, sl.maxhp, 0, 'hp', hi)}${stat('⚔ 공격', b.atk, sl.atk, 1, 'atk', hi)}${stat('🛡 방어', b.def, sl.def, 1, 'def', hi)}</div>
-        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${ultTxt(cat, key)}${grd}${tr}</article>` };
+        <div class="e">효과: ${escHtml(eff)}${sl.fx?.guard ? ` · 받는 피해 −${Math.round(sl.fx.guard * 100)}%` : ''}</div>${waveTxt(cat, key)}${ultTxt(cat, key)}${grd}${tr}</article>` };
   })).filter(Boolean);
   const madeIn = cat => codexList(cat).filter(k => made.has(k)).length;
   const strip = `<div class="cxstrip" id="cxCats">${CX_CATS.map(([k, n]) => `<button data-k="${k}" style="flex:${codexList(k).length} 1 0;background:${CX_COLOR[k]}">${n}<small>${madeIn(k)}/${codexList(k).length}</small></button>`).join('')}</div>`;
@@ -1842,6 +1843,7 @@ function showCodex(after, tab = 'slime', lv = 1) {
 // ---------- 홈 · 챕터 · 무한의 탑 · 계정 ----------
 // v2.45.1 레시피가 없는 히든 슬라임은 원래 그림 대신 대체 그림(assets/hint)으로 표시
 const ultTxt = (cat, key) => { const T = cat === 'joke' ? ULT_TYPES[ULT_ASSIGN[key]] : null; return T ? `<div class="e ult">⚡ 필살기 · ${escHtml(T.name)}: ${escHtml(T.text)} <small>(조건: ${escHtml(T.cond)} · 한 판 1회${ULT_ASSIGN[key] === 'haste' ? '' : ` · 탑 도핑 중에는 메가도 함께 ${ULT_CFG.dopeEvery}초마다`})</small></div>` : ''; };   // v2.82.0
+const waveTxt = (cat, key) => { const w = cat === 'joke' ? WAVE_ROLES[waveRole(key)] : null; return w ? `<div class="e wave">${w.icon} 광역 · ${w.name}: ${WAVE_CFG.every}번째 공격마다 앞뒤 ${WAVE_CFG.range}칸에 ${escHtml(w.text)}</div>` : ''; };   // v2.181.0
 const hintArt = k => `assets/hint/slime_${k}.png`;
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let ACC = loadAccount(STORE);                       // 로그인 정보 (없으면 게스트)
@@ -2724,6 +2726,7 @@ function showHelp(after = null, backLabel = null) {
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
     <p><b>비밀 족보</b> (레시피 ${ownedJokes().size}/${JOKES.length} 보유): 말도 안 되지만 위트 있는 '화학식'. <b>챕터 승리 시 챕터별 확률(4~26%)로 무작위 레시피의 조각</b>을 받아 같은 레시피 4개를 모으면 완성하고, 레시피가 있는 족보만 만들 수 있습니다(없으면 혼합물). 조합 모드에서 정확히 맞추면 다른 규칙보다 우선합니다.</p>
+    <p><b>비밀 슬라임 광역기</b>: ${WAVE_CFG.every}번째 공격마다 앞뒤 ${WAVE_CFG.range}칸의 고블린을 함께 공격합니다. ${Object.values(WAVE_ROLES).map(w => `${w.icon}<b>${w.name}</b> ${w.text}`).join(' · ')}. 어떤 광역기인지는 도감에서 볼 수 있습니다. 메가는 원래 여러 마리를 공격하므로 쓰지 않습니다.</p>
     <table><tr><th>비밀 족보</th><th>재료</th><th>힌트·효과</th></tr>${jokeRows()}</table>
     <table><tr><th>슬라임</th><th>속성</th><th>효과</th><th>해금</th></tr>${els}</table>
     <table><tr><th>화합물</th><th>족보</th><th>효과</th></tr>${rec}</table>
@@ -2774,6 +2777,29 @@ function mergeFx(f, now) {
     if (f.joke && i !== undefined) ui.floats.push({ idx: i, text: '🎉 족보!', col: '#ffe27a', t0: now, dx: 0 });
   }
   if (fancy && (f.k !== 'merge' || (f.lv || 1) >= 4)) ui.shake = { t0: now, dur: f.k === 'mega' ? 380 : 260, amp: f.k === 'mega' ? 5 : 3 };
+}
+// v2.181.0 비밀 슬라임 광역기 연출: 바닥에 짧은 파동만 (숫자 · 글자 없음). 같은 칸은 하나로, 한 번에 WAVE_MAX개까지
+const WAVE_MAX = 3, WAVE_MS = 380;
+function waveFx(f, now) {
+  if (skipFx() || ui.speed > 10) return;
+  ui.waves = ui.waves.filter(e => now - e.t0 < WAVE_MS);
+  if (ui.waves.length >= WAVE_MAX || ui.waves.some(e => e.idx === f.idx)) return;
+  ui.waves.push({ idx: f.idx, role: f.role, t0: now });
+}
+function drawWaves(ctx, cw, ch, now) {   // 슬라임 아래(바닥)에 그린다: 가운데 칸에서 앞뒤 칸으로 번지는 색
+  if (!ui.waves.length) return;
+  ui.waves = ui.waves.filter(e => now - e.t0 < WAVE_MS);
+  ctx.save();
+  for (const e of ui.waves) {
+    const a = (now - e.t0) / WAVE_MS; ctx.fillStyle = ctx.strokeStyle = WAVE_ROLES[e.role].col; ctx.lineWidth = 3;
+    for (let d = -WAVE_CFG.range; d <= WAVE_CFG.range; d++) {
+      const p = PATH[e.idx + d]; if (!p) continue;
+      const k = Math.max(0, 1 - Math.abs(a * (WAVE_CFG.range + 1) - Math.abs(d)) * 0.7); if (k <= 0) continue;
+      ctx.globalAlpha = 0.45 * k; roundRect(ctx, p[0] * cw + 3, p[1] * ch + 3, cw - 6, ch - 6, 7); ctx.fill();
+      ctx.globalAlpha = 0.9 * k; ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 // v2.82.0 필살기 연출: 상단 배너(1.2초) + 발동 슬라임 칸 번쩍임 + 대상 고블린 작은 표시. 화려는 입자 · 흔들림 · 색 번쩍임이 더해진다
 const ULT_MARK = { retreat: '✨', confuse: '❓', freeze: '❄', blast: '💥' };
@@ -2931,7 +2957,8 @@ function collectFx() {
     if (f.k === 'event') { bossBanner('event', f.e); sfx('boss'); }
     if (f.k === 'debuff') bossBanner('debuff');
     if (f.k === 'rest') { bossBanner('rest'); sfx('round'); }
-    if (f.k === 'dmg') {
+    if (f.k === 'wave') waveFx(f, now);
+    if (f.k === 'dmg' && !f.q) {
       { const hc = hitFxCfg(); if (hc && f.a && f.who === 'g' && ui.speed <= hc.speed && ui.hits.length < hc.max) ui.hits.push({ idx: f.idx, a: f.a, t0: now }); }
       const weak = f.who === 'g' && f.aff > 1, resist = f.who === 'g' && f.aff < 1;
       pushNum(f.idx, +f.v || 0, f.who === 'g' ? '-' : '▼', weak ? '!' : '', f.who !== 'g' ? '#ff7b7b' : weak ? '#ff8a1e' : resist ? '#b6a89c' : '#ffd34d', true);   // v2.143.0 합산 · 개수 제한
@@ -3510,7 +3537,7 @@ function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null) {
 }
 function resetUi() {
   ui.inGame = true; document.body.classList.add('ingame'); ui.fitOver = null; armBack();   // v2.87.0 안드로이드 뒤로 가기: 1번 = 일시정지 · 2번 = 홈
-  rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.vfx = null; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
+  rebuildPathIdx(); ui.anim.clear(); ui.hpPrev.clear(); ui.hitUntil.clear(); ui.puffs = []; ui.mfx = []; ui.waves = []; ui.vfx = null; ui.pops.clear(); ui.shake = null; ui.chain = { n: 0, t: 0 };
   $('queue').dataset.ids = '';
   ui.sel = null; ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.tutSig = ''; ui.recoSig = ''; ui.recoBtns = new Map(); ui.recoData = null; ui.favSig = ''; ui.recoSig = ''; if ($('recos')) $('recos').innerHTML = ''; ui.acc = 0; ui.endShown = false; ui.floats = []; ui.paused = false; ui.raidPre = false;
 }
