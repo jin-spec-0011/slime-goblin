@@ -2317,7 +2317,7 @@ for (const c of CHAPTERS) {
   t('노트 취소선: 취소 · 변경 버전은 실제로 있는 이후 버전, 바뀐 원문은 그 항목에 그대로 있음', A.every(n => (!n.off || later(n, n.off)) && (n.fix || []).every(([i, from, to, v]) => (from === true ? !!n.items[i] && !to : n.items[i]?.[1].split(from).length === 2 && !!to) && later(n, v))));
   const f = v => A.find(n => n.v === v), off = H(f('v2.181.0')), fx = H(f('v2.180.0')), plain = P.filter(n => !n.off && !n.fix);
   t('노트 취소선: v2.181.0 전체 취소, v2.180.0 숫자만 변경, 나머지는 그대로', off.includes('note off') && off.includes('v2.181.1에서 취소') && f('v2.181.0').items.every(([, x]) => off.includes(x)) && (fx.match(/<s>/g) || []).length === 2 && fx.includes('<b>2배</b>') && !fx.includes('note off') && plain.length > 100 && plain.every(n => !/<s>|nfix|note off/.test(H(n))));
-  t('노트 취소선: 표시한 수만큼 취소선이 나오고 원문 글자는 하나도 빠지지 않음', A.filter(n => n.fix).every(n => { const h = H(n); return (h.match(/<s>/g) || []).length === n.fix.length && n.items.every(([, x], i) => { let o = h.split('<li>')[i + 1].split('</span><span>')[1]; for (const [k, , to] of n.fix) if (k === i && to) o = o.replace(` <b>${to}</b>`, ''); return o.replace(/<\/?s>/g, '').startsWith(x); }); }));
+  t('노트 취소선: 표시한 수만큼 취소선이 나오고 원문 글자는 하나도 빠지지 않음', A.filter(n => n.fix).every(n => { const h = H(n); return (h.match(/<s>/g) || []).length === n.fix.length && n.items.every(([, x], i) => { let o = h.split('<li>')[i + 1].split('</span><span>')[1]; for (const [k, , to] of n.fix) if (k === i && to) o = o.replace(`</s> <b>${to}</b>`, '</s>'); return o.replace(/<\/?s>/g, '').startsWith(x); }); }));
 }
 { // v2.182.0 비밀 슬라임 범위 확장
   const { WIDE_CFG: W, wideOf, AURA_FX } = await import('../src/data.js');
