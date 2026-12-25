@@ -69,7 +69,13 @@ export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), b: TS_BUF
 
 // ---------- 시즌 보상 (v2.174.0) ----------
 // 층 보상: 단계마다 시즌에 1번, 판이 끝나는 즉시 · 순위 보상: 시즌이 끝난 뒤 tools/tseason.mjs 가 우편으로 지급
-export const TS_FLOORS = [{ f: 30, dia: 5, box: 0, grow: 0 }, { f: 60, dia: 5, box: 1, grow: 0 }, { f: 90, dia: 0, box: 0, grow: 3 }, { f: 110, dia: 0, box: 1, grow: 5 }];
+export const TS_FLOORS = [{ f: 30, dia: 5, box: 0 }, { f: 60, dia: 5, box: 1 }, { f: 110, dia: 0, box: 1 }];
+// v2.174.1 육성 조각: 시즌 중 탑에서 층을 넘길 때마다 p 확률로 1개, 시즌에 모두 합쳐 max개까지
+export const TS_GROW = { p: 0.02, max: 10 };
+export function tsGrowRoll(p, no, rnd = Math.random()) {
+  const t = tsOpen(p, no); if (t.gp >= TS_GROW.max || !(rnd < TS_GROW.p)) return false;
+  t.gp++; return true;
+}
 export const TS_RANKS = [{ to: 1, dia: 30, box: 3 }, { to: 2, dia: 20, box: 2 }, { to: 3, dia: 10, box: 1 }, { to: 10, dia: 5, box: 0 }];
 export const tsRankReward = rank => (rank >= 1 && TS_RANKS.find(r => rank <= r.to)) || null;
 // 아직 안 받은 층 보상을 모두 받음 표시하고 합계를 돌려준다 (없으면 null)
@@ -77,7 +83,7 @@ export function tsClaim(p, no) {
   const t = p.ts; if (!t || t.no !== no) return null;
   const L = TS_FLOORS.filter(x => x.f > (t.got | 0) && x.f <= t.best); if (!L.length) return null;
   t.got = L[L.length - 1].f;
-  return { floors: L.map(x => x.f), dia: L.reduce((a, x) => a + x.dia, 0), box: L.reduce((a, x) => a + x.box, 0), grow: L.reduce((a, x) => a + x.grow, 0) };
+  return { floors: L.map(x => x.f), dia: L.reduce((a, x) => a + x.dia, 0), box: L.reduce((a, x) => a + x.box, 0) };
 }
 // 시즌 순위 정산 (순수 함수): entries = { uid: { nick, floor, score, at } }, 시즌이 끝난 뒤 늦게 도착한 기록은 10분까지만 인정
 export const TS_LATE_MS = 10 * 60000;
@@ -87,12 +93,12 @@ export function tsSettle(entries, no, exclude = new Set()) {
   return { players: list.length, top };
 }
 
-// ---------- 저장: p.ts = { no, best, sent(서버에 올린 층), got(받은 층 보상 중 가장 높은 층), deck(시즌 덱 또는 null), seen(시작 안내를 봤는지) } ----------
+// ---------- 저장: p.ts = { no, best, sent(서버에 올린 층), got(받은 층 보상 중 가장 높은 층), gp(이번 시즌에 탑에서 나온 육성 조각 수), deck(시즌 덱 또는 null), seen(시작 안내를 봤는지) } ----------
 const okDeck = (d, no) => Array.isArray(d) && d.length >= 8 && d.length <= 10 && new Set(d).size === d.length && d.every(k => TS_POOL.includes(k)) && no > 0;
 export function sanitizeTs(p) {
   const t = p.ts; if (!t || typeof t !== 'object' || !(Math.floor(+t.no) >= TS_FIRST)) { delete p.ts; return; }
-  const no = Math.floor(+t.no); p.ts = { no, best: Math.max(0, Math.min(999, Math.floor(+t.best) || 0)), sent: Math.max(0, Math.min(999, Math.floor(+t.sent) || 0)), got: TS_FLOORS.some(x => x.f === +t.got) ? +t.got : 0, deck: okDeck(t.deck, no) ? t.deck.slice() : null, seen: t.seen === true };
+  const no = Math.floor(+t.no); p.ts = { no, best: Math.max(0, Math.min(999, Math.floor(+t.best) || 0)), sent: Math.max(0, Math.min(999, Math.floor(+t.sent) || 0)), got: TS_FLOORS.some(x => x.f === +t.got) ? +t.got : 0, gp: Math.max(0, Math.min(TS_GROW.max, Math.floor(+t.gp) || 0)), deck: okDeck(t.deck, no) ? t.deck.slice() : null, seen: t.seen === true };
 }
-export const tsGet = (p, no) => (p.ts?.no === no ? p.ts : { no, best: 0, sent: 0, got: 0, deck: null, seen: false });
-export function tsOpen(p, no) { if (p.ts?.no !== no) p.ts = { no, best: 0, sent: 0, got: 0, deck: null, seen: false }; return p.ts; }   // 새 시즌이면 시즌 기록을 새로 시작
+export const tsGet = (p, no) => (p.ts?.no === no ? p.ts : { no, best: 0, sent: 0, got: 0, gp: 0, deck: null, seen: false });
+export function tsOpen(p, no) { if (p.ts?.no !== no) p.ts = { no, best: 0, sent: 0, got: 0, gp: 0, deck: null, seen: false }; return p.ts; }   // 새 시즌이면 시즌 기록을 새로 시작
 export function tsRecord(p, no, floor) { const t = tsOpen(p, no), prev = t.best; t.best = Math.max(prev, Math.min(999, Math.floor(floor) || 0)); return { prev, best: t.best, isNew: t.best > prev }; }

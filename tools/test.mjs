@@ -2535,8 +2535,11 @@ META.setGenHold(true);
 { // v2.174.0 탑 시즌 보상
   const T = await import('../src/tseason.js'), M = META, p = M.newProfile(), rec = f => { T.tsRecord(p, 3, f); return T.tsClaim(p, 3); };
   const a = rec(29), b = rec(65), c = rec(70), d = rec(112), e = rec(150);
-  t('시즌 층 보상: 단계마다 한 번만, 건너뛴 단계는 함께', a === null && b.floors.join() === '30,60' && b.dia === 10 && b.box === 1 && b.grow === 0 && c === null && d.floors.join() === '90,110' && d.grow === 8 && d.box === 1 && d.dia === 0 && e === null);
+  t('시즌 층 보상: 단계마다 한 번만, 건너뛴 단계는 함께', a === null && b.floors.join() === '30,60' && b.dia === 10 && b.box === 1 && c === null && d.floors.join() === '110' && d.box === 1 && d.dia === 0 && e === null);
   { const q = M.loadProfile({ getItem: () => JSON.stringify({ ...p, v: 1 }) }); T.tsRecord(q, 3, 160); t('시즌 층 보상: 저장 후에도 다시 받지 않음 · 새 시즌에는 다시 받음', q.ts.got === 110 && T.tsClaim(q, 3) === null && (T.tsRecord(q, 4, 31), T.tsClaim(q, 4)).floors.join() === '30' && T.tsClaim(q, 3) === null); }
+  { const q = M.newProfile(); let n = 0; for (let i = 0; i < 30; i++) if (T.tsGrowRoll(q, 3, 0.001)) n++;
+    const s = M.loadProfile({ getItem: () => JSON.stringify(q) }), bad = M.loadProfile({ getItem: () => JSON.stringify({ ...M.newProfile(), ts: { no: 3, best: 1, gp: 99 } }) });
+    t('시즌 육성 조각: 시즌에 10개까지 · 저장 후에도 유지 · 새 시즌에 다시', n === 10 && s.ts.gp === 10 && !T.tsGrowRoll(s, 3, 0) && T.tsGrowRoll(s, 4, 0) && s.ts.gp === 1 && bad.ts.gp === 10 && !T.tsGrowRoll(M.newProfile(), 3, 0.02)); }
   t('시즌 층 보상: 잘못 저장된 값은 0으로', M.loadProfile({ getItem: () => JSON.stringify({ ...M.newProfile(), ts: { no: 3, best: 50, got: 45 } }) }).ts.got === 0);
   t('시즌 순위 보상: 1 · 2 · 3위와 4~10위, 11위부터 없음 · 칭호 없음', [1, 2, 3, 4, 10].map(r => { const x = T.tsRankReward(r); return `${x.dia}/${x.box}`; }).join() === '30/3,20/2,10/1,5/0,5/0' && T.tsRankReward(11) === null && T.tsRankReward(0) === null && T.TS_RANKS.every(x => !('title' in x)));
   const end = T.tsEnd(3), ent = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`u${i}`, { nick: `P${i}`, floor: 120 - i, score: (120 - i) * 1e10, at: end - 5000 }]));

@@ -12,7 +12,7 @@ import {
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
-import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, TS_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, tsClaim } from './tseason.js';   // v2.173.0 탑 시즌
+import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, TS_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, tsClaim, tsGrowRoll } from './tseason.js';   // v2.173.0 탑 시즌
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.174.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.174.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1472,16 +1472,17 @@ const tsBuffCard = (tail = '') => `<div class="seab buf"><div class="seah"><b>�
 const tsHow = '<div class="seahow"><div><i>1</i>5종은 지금처럼 <b>3마리로 메가</b></div><div><i>2</i>다른 원소는 <b>조합 재료</b>로 사용</div><div><i>3</i>조합 슬라임은 <b>2마리로 메가</b></div></div>';
 const tsNextCard = () => { const n = tsUpcoming(); return n ? tsFiveCard(n, `🔜 시즌 ${n} 메가 원소`, `${tsWhen(tsStart(n))} 시작`, 'next', `<p class="seap">다음 시즌에는 이 5종과 <b>조합 슬라임만 메가</b>가 되고, 화학 · 속성 조합은 <b>${TS_BUFF}배</b> 강해집니다.</p>`) : ''; };
 // v2.174.0 시즌 보상: 층 보상(단계마다 시즌에 1번) · 순위 보상(시즌이 끝나면 우편)
-const tsRewTxt = r => [r.dia ? `💎 ${r.dia}` : '', r.box ? `${CHEST_IMG} ${r.box}` : '', r.grow ? `⭐ ${r.grow}` : ''].filter(Boolean).join(' ');
+const tsRewTxt = r => [r.dia ? `💎 ${r.dia}` : '', r.box ? `${CHEST_IMG} ${r.box}` : ''].filter(Boolean).join(' ');
 const tsRewCard = st => { const next = TS_FLOORS.find(x => x.f > (st.got | 0)); return `<div class="searew"><div class="seah"><b>🎁 시즌 층 보상</b><span>시즌마다 1회씩</span></div>
     <div class="sfl">${TS_FLOORS.map(x => { const got = x.f <= (st.got | 0); return `<div class="${got ? 'got' : x === next ? 'next' : ''}"><b>${x.f}층</b><span>${tsRewTxt(x)}</span><small>${got ? '✅ 받음' : x === next ? '다음 목표' : '&nbsp;'}</small></div>`; }).join('')}</div>
-    <p class="tnote">그 층에 도달한 판이 끝나면 바로 받습니다 · ⭐ 육성 조각</p></div>`; };
+    <p class="tnote">그 층에 도달한 판이 끝나면 바로 받습니다</p>
+    <div class="sgp"><span>⭐ 육성 조각<small>층을 넘길 때마다 ${Math.round(TS_GROW.p * 100)}% 확률</small></span><b>${st.gp | 0} / ${TS_GROW.max}${(st.gp | 0) >= TS_GROW.max ? ' ✅' : ''}</b></div></div>`; };
 const tsRankRew = () => `<div class="srk">${TS_RANKS.map((r, i) => `<div><b>${i ? (TS_RANKS[i - 1].to + 1 === r.to ? '' : `${TS_RANKS[i - 1].to + 1}~`) : ''}${r.to}위</b><span>${tsRewTxt(r)}</span></div>`).join('')}</div>`;
 // 판이 끝났을 때: 새로 도달한 층 보상을 바로 지급 (운영자 미리 해보기는 지급하지 않음)
 function grantTsFloors(no) {
   if (tsLive() !== no) return null;
   const c = tsClaim(PROF, no); if (!c) return null;
-  PROF.crystals += c.dia; if (c.box) questState(PROF, envDay()).boxes += c.box; if (c.grow) addGrow(PROF, c.grow);
+  PROF.crystals += c.dia; if (c.box) questState(PROF, envDay()).boxes += c.box;
   return c;
 }
 async function showTsLast(no) {   // 지난 시즌 결과 (정산 명단)
@@ -1493,7 +1494,7 @@ async function showTsLast(no) {   // 지난 시즌 결과 (정산 명단)
 }
 function showTsIntro(no) {   // 시즌에 처음 들어올 때 한 번
   tsOpen(PROF, no).seen = true; saveProf(true);
-  showModal(`🎉 무한의 탑 시즌 ${no}`, `<p class="seap first">4주 동안 새 규칙으로 겨룹니다. <b>최고 기록과 강화는 그대로</b>이고, 시즌 기록만 새로 시작합니다.</p>${tsFiveCard(no, '🌀 메가 원소 5종', `${tsWhen(tsEnd(no))}까지`)}${tsBuffCard()}${tsHow}<p class="seap">🎁 <b>${TS_FLOORS.map(x => x.f).join(' · ')}층</b>에 도달할 때마다 보상을 받고, 시즌이 끝나면 <b>${TS_RANKS[TS_RANKS.length - 1].to}위까지</b> 순위 보상을 우체통으로 보냅니다.</p>`,
+  showModal(`🎉 무한의 탑 시즌 ${no}`, `<p class="seap first">4주 동안 새 규칙으로 겨룹니다. <b>최고 기록과 강화는 그대로</b>이고, 시즌 기록만 새로 시작합니다.</p>${tsFiveCard(no, '🌀 메가 원소 5종', `${tsWhen(tsEnd(no))}까지`)}${tsBuffCard()}${tsHow}<p class="seap">🎁 <b>${TS_FLOORS.map(x => x.f).join(' · ')}층</b>에 도달할 때마다 보상을 받고, 탑을 오르는 동안 ⭐ <b>육성 조각이 시즌에 최대 ${TS_GROW.max}개</b> 나옵니다. 시즌이 끝나면 <b>${TS_RANKS[TS_RANKS.length - 1].to}위까지</b> 순위 보상을 우체통으로 보냅니다.</p>`,
     { okText: '추천 덱으로 시작', onOk: () => applyTsDeck(no), altText: '둘러보기', onAlt: () => showTower() });
 }
 function applyTsDeck(no) { tsOpen(PROF, no).deck = tsDeck(no); saveProf(true); startGame(TOWER_ID, showTower); }
@@ -3162,7 +3163,7 @@ function checkEnd() {
       if (g.round > prev) syncFloor();                 // 신기록이면 랭킹 등록 (로그인 시)
       const rankLine = ACC ? `<p>🏆 ${g.round > prev ? '랭킹에 새 기록을 등록합니다.' : '랭킹 기록은 최고 층 기준입니다.'} <button class="lnk" id="eRank">랭킹 보기</button></p>`
         : `<p style="color:var(--sub)">🏆 로그인하면 이 기록이 전체 랭킹에 올라갑니다. <button class="lnk" id="eRank">로그인 · 랭킹</button></p>`;
-      showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${tr ? `<p class="seaend">🌀 시즌 ${g.tse.no} 기록 <b>${tr.best}층</b>${tr.isNew ? ' (신기록!)' : ''}</p>${tc ? `<p class="burnbonus">🎁 시즌 ${tc.floors.join(' · ')}층 보상 <b>${tsRewTxt(tc)}</b>${tc.box ? ' <small>(박스는 홈 퀘스트에서 열기)</small>' : ''}</p>` : ''}` : g.tse ? '<p class="tnote">이 판을 시작한 시즌이 끝나 시즌 기록에는 반영되지 않습니다.</p>' : ''}${earned}${fragLine}${rankLine}
+      showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${tr ? `<p class="seaend">🌀 시즌 ${g.tse.no} 기록 <b>${tr.best}층</b>${tr.isNew ? ' (신기록!)' : ''}</p>${tc ? `<p class="burnbonus">🎁 시즌 ${tc.floors.join(' · ')}층 보상 <b>${tsRewTxt(tc)}</b>${tc.box ? ' <small>(박스는 홈 퀘스트에서 열기)</small>' : ''}</p>` : ''}${ui.tbGame === g && ui.tsGp ? `<p class="burnbonus">⭐ 이번 판 육성 조각 <b>+${ui.tsGp}</b> <small>(시즌 ${PROF.ts?.gp | 0}/${TS_GROW.max})</small></p>` : ''}` : g.tse ? '<p class="tnote">이 판을 시작한 시즌이 끝나 시즌 기록에는 반영되지 않습니다.</p>' : ''}${earned}${fragLine}${rankLine}
         ${prestigeTip(g.round > prev)}`,
         { okText: '다시 도전', onOk: () => startGame(TOWER_ID, showHome), altText: '🏠 홈', onAlt: showHome });
       $('eRank').onclick = () => { closeModal(); if (ACC) showTower(true); else showAccount('signup', () => showTower(true)); };
@@ -3461,10 +3462,11 @@ function codexGain(seen) {
 }
 function towerBoxCheck(g) {
   if (!g.tower || g.round == null) return;
-  if (ui.tbFloor == null || ui.tbGame !== g) { ui.tbFloor = g.round; ui.tbGame = g; return; }
-  let got = 0;
-  while (g.round > ui.tbFloor) { ui.tbFloor++; if (towerBoxRoll(PROF, envDay(), secureRnd())) got++; }
-  if (got) { saveProf(true); sfx('win'); ui.msg = `🎁 ${ui.tbFloor - 1}층 클리어 보너스: 박스 +${got}! (홈 오늘의 퀘스트에서 열기)`; ui.msgAt = performance.now(); }
+  if (ui.tbFloor == null || ui.tbGame !== g) { ui.tbFloor = g.round; ui.tbGame = g; ui.tsGp = 0; return; }
+  let got = 0, gp = 0; const sea = g.tse && tsLive() === g.tse.no ? g.tse.no : 0;   // v2.174.1 시즌 중에만 육성 조각 (운영자 미리 해보기 제외)
+  while (g.round > ui.tbFloor) { ui.tbFloor++; if (towerBoxRoll(PROF, envDay(), secureRnd())) got++; if (sea && tsGrowRoll(PROF, sea, secureRnd())) gp++; }
+  if (gp) { addGrow(PROF, gp); ui.tsGp = (ui.tsGp | 0) + gp; }
+  if (got || gp) { saveProf(true); sfx('win'); ui.msg = gp ? `⭐ ${ui.tbFloor - 1}층 클리어: 육성 조각 +${gp} (시즌 ${PROF.ts.gp}/${TS_GROW.max})${got ? ` · 박스 +${got}` : ''}` : `🎁 ${ui.tbFloor - 1}층 클리어 보너스: 박스 +${got}! (홈 오늘의 퀘스트에서 열기)`; ui.msgAt = performance.now(); }
   towerTitleCheck(g);
 }
 // v2.68.0 👑 탑 50층 · 100층 첫 도달: 환생 회차마다 1단계씩
