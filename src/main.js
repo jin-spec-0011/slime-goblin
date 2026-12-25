@@ -12,7 +12,7 @@ import {
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
-import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_BUFF, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, tsClaim, tsGrowRoll } from './tseason.js';   // v2.173.0 탑 시즌
+import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, tsClaim, tsGrowRoll } from './tseason.js';   // v2.173.0 탑 시즌
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE } from './notes.js';
 import { showStory } from './story.js';
@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.179.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.180.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -447,7 +447,7 @@ function drawBoard() {
       attrIcons(ctx, sl, X, Y, cw);
       if (g.tse) {   // v2.173.0 탑 시즌: 🌀 메가 가능 원소 · 재료 원소 · 버프 받는 조합 슬라임
         if (sl.kind === 'element') { const ok = tseMegaOk(g, sl.key); pixelText(ctx, ok ? '🌀' : '재료', X + cw - 6, Y + 33, ok ? 14 : 10, ok ? '#d9a8ff' : '#e6d8ca', 'right'); }
-        else { const bf = tseBuff(g, sl.kind, sl.key); if (bf > g.tse.b) pixelText(ctx, `▲${bf}배`, X + cw - 5, Y + 33, 11, '#ffd34d', 'right'); }   // v2.179.1 기본 1.5배는 표시하지 않고 추천 조합 2배만
+        else { const bf = tseBuff(g, sl.kind, sl.key); if (bf > CFG.COMBO_BUFF) pixelText(ctx, `▲${bf}배`, X + cw - 5, Y + 33, 11, '#ffd34d', 'right'); }   // v2.179.1 기본 1.5배는 표시하지 않고 추천 조합 2배만
       }
       if (ultReady(g, sl)) pixelText(ctx, '⚡', X + cw - 10, Y + ch - 14, 13, '#ffd34d', 'center');   // v2.82.0 필살기 사용 가능
       if (sl.sealed > 0) pixelText(ctx, '봉인', X + cw - 6, Y + 14, 10, '#c27bff', 'right');
@@ -1472,9 +1472,9 @@ const tsWhen = ms => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCM
 const tsFiveCard = (no, title, sub, cls = '', tail = '') => `<div class="seab ${cls}"><div class="seah"><b>${title}</b><span>${sub}</span></div><div class="se5s">${tsFive(no).map(k => `<div class="se5"><img src="assets/slime_${k}.png" alt=""><small>${escHtml(tsElName(k))}</small></div>`).join('')}</div>${tail}</div>`;
 // v2.179.0 시즌 추천 조합 4종 (2배): deck을 주면 그 덱으로 못 만드는 조합은 흐리게
 const tsStarRow = (no, deck = null) => `<div class="sth"><b>🌟 시즌 추천 조합</b><span>▲ ${TS_STAR_BUFF}배</span></div><div class="chs">${tsStars(no).map(k => RECIPES.find(r => r.key === k)).map(r => { const no2 = deck && !Object.keys(r.need).every(x => deck.includes(x)); return `<div${no2 ? ' class="off"' : ''}><img src="assets/slime_${r.key}.png" alt=""><b>${escHtml(r.label)}</b><small>${no2 ? '재료 없음' : escHtml(needTxt(r))}</small></div>`; }).join('')}</div>`;
-const tsBuffCard = (no, tail = '') => `<div class="seab buf"><div class="seah"><b>⚗ 화학 · 속성 조합 버프</b><span class="up">▲ ${TS_BUFF}배</span></div><p class="seap">화학 · 속성 조합 슬라임과 그 메가의 <b>공격 · 체력 ${TS_BUFF}배</b>, 추천 조합 4종은 <b>${TS_STAR_BUFF}배</b>입니다. 레시피 없이 누구나 만들 수 있습니다.</p>${tsStarRow(no)}${tail}</div>`;
+const tsBuffCard = (no, tail = '') => `<div class="seab buf"><div class="seah"><b>⚗ 화학 · 속성 조합</b><span class="up">▲ ${CFG.COMBO_BUFF}배</span></div><p class="seap">화학 · 속성 조합은 어디서나 <b>${CFG.COMBO_BUFF}배</b>, 시즌 탑에서는 추천 조합 4종과 그 메가가 <b>${TS_STAR_BUFF}배</b>입니다. (공격 · 체력) 레시피 없이 누구나 만들 수 있습니다.</p>${tsStarRow(no)}${tail}</div>`;
 const tsHow = '<div class="seahow"><div><i>1</i>5종은 지금처럼 <b>3마리로 메가</b></div><div><i>2</i>다른 원소는 <b>조합 재료</b>로 사용</div><div><i>3</i>조합 슬라임은 <b>2마리로 메가</b></div></div>';
-const tsNextCard = () => { const n = tsUpcoming(); return n ? tsFiveCard(n, `🔜 시즌 ${n} 메가 원소`, `${tsWhen(tsStart(n))} 시작`, 'next', `<p class="seap">다음 시즌에는 이 5종과 <b>조합 슬라임만 메가</b>가 되고, 화학 · 속성 조합은 <b>${TS_BUFF}배</b>, 추천 조합 4종은 <b>${TS_STAR_BUFF}배</b> 강해집니다.</p>${tsStarRow(n)}`) : ''; };
+const tsNextCard = () => { const n = tsUpcoming(); return n ? tsFiveCard(n, `🔜 시즌 ${n} 메가 원소`, `${tsWhen(tsStart(n))} 시작`, 'next', `<p class="seap">다음 시즌에는 이 5종과 <b>조합 슬라임만 메가</b>가 되고, 추천 조합 4종은 <b>${TS_STAR_BUFF}배</b> 강해집니다.</p>${tsStarRow(n)}`) : ''; };
 // v2.174.0 시즌 보상: 층 보상(단계마다 시즌에 1번) · 순위 보상(시즌이 끝나면 우편)
 const tsRewTxt = r => [r.dia ? `💎 ${r.dia}` : '', r.box ? `${CHEST_IMG} ${r.box}` : ''].filter(Boolean).join(' ');
 const tsRewCard = st => { const next = TS_FLOORS.find(x => x.f > (st.got | 0)); return `<div class="searew"><div class="seah"><b>🎁 시즌 층 보상</b><span>시즌마다 1회씩</span></div>
@@ -1530,7 +1530,7 @@ function showDeck(opts = {}) {
   const tsBox = () => {   // 시즌 추천 덱 카드
     if (!sno) return '';
     const rec = tsDeck(sno), on = sameDeck(rec, draft), L = chemOf(draft);
-    return `<div class="seab buf"><div class="seah"><b>🧪 시즌 추천 덱</b>${on ? '<span class="up">적용됨</span>' : ''}</div><p class="seap first"><b>모든 화학 · 속성 조합 ${TS_BUFF}배</b>, 아래 4종은 <b>${TS_STAR_BUFF}배</b>입니다. 지금 덱으로 화학 조합 <b>${L.length}종</b>을 만들 수 있습니다.</p>
+    return `<div class="seab buf"><div class="seah"><b>🧪 시즌 추천 덱</b>${on ? '<span class="up">적용됨</span>' : ''}</div><p class="seap first">아래 4종은 시즌 탑에서 <b>${TS_STAR_BUFF}배</b>입니다. (다른 화학 · 속성 조합은 ${CFG.COMBO_BUFF}배) 지금 덱으로 화학 조합 <b>${L.length}종</b>을 만들 수 있습니다.</p>
       ${tsStarRow(sno, draft)}
       <div class="two"><button type="button" class="btn sm" data-ts="auto">🤖 자동 조합 ${ui.autoCfg.combo ? '켜짐' : '꺼짐 · 켜기'}</button>${on ? (sameDeck(rec, PROF.deck) ? '' : '<button type="button" class="btn sm" data-ts="mine">↩ 원래 덱</button>') : '<button type="button" class="btn sm go" data-ts="rec">추천 덱 적용</button>'}</div></div>`;
   };
@@ -2719,7 +2719,7 @@ function showHelp(after = null, backLabel = null) {
     <p>고블린은 전장의 <b>점선 경로</b>를 따라 이동합니다(챕터마다 모양이 다름). 슬라임이 있는 칸에 들어가면 <b>슬라임 안에 갇혀</b> 대결하고, 슬라임이 없으면 통과합니다. 한 슬라임에는 고블린 1마리만 갇히고, 뒤 고블린은 지나갑니다.</p>
     <p>고블린은 <b>1초에 1칸</b> 이동하고 1초마다 1마리씩 출발합니다(초대형은 2초에 1칸). <b>챕터</b>: 5라운드에 중간 보스 고블린 왕 1마리, 10라운드에 보스 오우거 1마리·보스 폭식 고블린 1마리·군단(1초 3마리·칸당 3마리)·물량 2배 중 하나가 랜덤 이벤트로 나옵니다. 보스·군단이 나오는 라운드는 일반 고블린이 절반입니다. <b>무한의 탑</b>은 10층 고블린 왕(강화, 무리와 함께) → 20층 오우거 → 30층 폭식 고블린(보스 혼자) 순으로 10층마다 보스가 나오고(반복), 11층부터 군단, 41층부터 물량 2배입니다. 40층부터는 필드의 메가 수만큼 <b>공성 고블린</b>(메가를 직접 공격)이 섞여 나옵니다. <b>5층마다 필드 디버프</b>가 바뀌고(1·5·10·15…층에 알림), 속성 약화나 보급 지연이 걸릴 수 있습니다. 물 슬라임은 지급되지 않으며 <b>H₂O(H×2+O)</b>가 물 역할을 합니다. 슬라임은 <b>${CFG.DROP_EVERY}초마다 1마리</b>(지급 속도 강화 시 최대 ${dropEvery(UPGRADES.drop.max)}초) 지급되며, 처음에는 <b>필드 빈칸에 랜덤 배치</b>됩니다. 필드 25칸이 모두 차면 덱에 쌓지 않고 <b>같은 원소 슬라임에 자동으로 겹치며</b>(경로 앞쪽 우선), 겹칠 곳이 없으면 지급되지 않습니다. 아래 <b>추천 조합</b> 버튼은 지금 필드에서 만들 수 있는 화학 족보를 보여 줍니다. 필드의 슬라임은 끌어서 옮기거나, 같은 슬라임 위에 놓아 겹칠 수 있습니다(Lv+1, 최대 5).</p>
     <p><b>속성</b>: 모든 슬라임은 8속성 중 하나입니다(🔥불 💧물 ⚡전기 ❄얼음 🌪바람 ⛰대지 ☠독 ☢방사). 고블린마다 <b>약점 속성(피해 ×${CFG.WEAK_MUL}, 주황 숫자)</b>과 <b>내성 속성(×${CFG.RESIST_MUL}, 회색 숫자)</b>이 있습니다.</p>
-    <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 150% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%</b> ③ 그 외 → 혼합물 70%.</p>
+    <p><b>조합</b>(촉매 1개): ① 화학 족보 정확히 일치 → 화합물 ${Math.round(CFG.COMPOUND_MUL * CFG.COMBO_BUFF * 100)}% ② <b>서로 다른 속성 2마리 → 속성 합성 ${Math.round(CFG.FUSION_MUL * CFG.COMBO_BUFF * 100)}%</b> ③ 그 외 → 혼합물 70%.</p>
     <p><b>메가</b>: ${CFG.MEGA_ROUND}라운드부터 사용 가능. <b>조합 버튼</b>에서 Lv5 같은 슬라임 3개를 고르면 → 3×3 구역, 최대 ${CFG.MEGA_MAX_TARGETS}마리 동시 공격. 구역은 겹쳐도 되고, 같은 메가를 또 만들면 <b>★ 단계</b>가 올라 강해지고(★마다 +0.6배, 상한 없음) <b>잃은 체력의 ${Math.round(CFG.MEGA_STACK_HEAL * 100)}%를 회복</b>합니다. <b>조합 메가</b>(화학 족보·비밀 족보·속성 합성 Lv5 <b>×2</b>, 레이드는 ×3)도 <b>개수 제한 없이</b> 만들 수 있습니다(혼합물 불가). <b>특수 능력 계승</b>: 메가는 원래 슬라임의 특수 능력을 모두 이어받습니다 — 연타·도박·집중·정예 추가 피해·처형 등 공격 효과는 구역 안 대상마다, 폭발·연쇄는 대상마다 추가 피해(×${CFG.MEGA_BLAST}), 넉백은 선두 1마리, 오라·회복·정화는 <b>구역 + 바깥 1칸</b> 슬라임에게(회복량은 범위만큼 줄어듦), 무적·회피·피해 감소·반사는 메가 자신에게 적용됩니다.</p>
     <p>보너스: 같은 <b>속성</b> 2개↑ 받는 피해 -10%, 3개↑ 공격 +20%, 같은 가로줄에 같은 속성 3개 공격 +20%.</p>
     <table><tr><th>속성 합성</th><th>결과</th><th>효과</th></tr>${fus}</table>
@@ -2731,7 +2731,7 @@ function showHelp(after = null, backLabel = null) {
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개(조합 슬라임은 2개)가 모이면 조합보다 메가를 먼저 만듭니다.</p>
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(${liveTs() ? '시즌' : '최고'} 기록 −10층까지).</p>${liveTs() ? `
-    <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>만 만들 수 있고, 다른 원소는 조합 재료로 씁니다. 화학 · 속성 조합 슬라임과 그 메가는 공격 · 체력이 ${TS_BUFF}배, 추천 조합 <b>${tsStars(liveTs()).map(k => RECIPES.find(r => r.key === k).label).join(' · ')}</b>는 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 4주마다 새로 시작합니다.</p>` : ''}
+    <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>만 만들 수 있고, 다른 원소는 조합 재료로 씁니다. 추천 조합 <b>${tsStars(liveTs()).map(k => RECIPES.find(r => r.key === k).label).join(' · ')}</b>는 공격 · 체력이 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 4주마다 새로 시작합니다.</p>` : ''}
     <p><b>🔥 골드 버닝</b>: 챕터를 이기면 1단계 오르고 지면 1단계 내려갑니다(최대 5단계). 단계에 따라 챕터에서 얻는 골드가 최대 ×3까지 늘어나고, 챕터를 이길 때마다 <b>버닝 보너스</b>(탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 × 챕터/5${burnEventOn() ? `, ${fmtWhen(burnConfig().end)}까지 ${burnEventTimes()}배 이벤트` : ''})를 추가로 받습니다.</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(탑 💰1,500 Lv1 · 챕터 💰5,000 Lv5)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8~10종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간, 상한은 탑 최고 층 × 💰1만 · 최소 5만 · 최대 ${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
@@ -3302,7 +3302,7 @@ function renderTut() {
 //  · 누를 때는 그 시점의 최신 재료 좌표를 쓴다
 //  · 새 조합은 기존 순서를 해치지 않고 강한 순서 위치에 끼워 넣는다
 // v2.179.2 시즌 추천 조합(2배)만 표시: 기본 1.5배는 표시하지 않음 (추천 목록 · 즐겨찾기 공용)
-const starTag = (kind, key) => { const g = ui.g, b = g?.tse ? tseBuff(g, kind, key) : 1; return g?.tse && b > g.tse.b ? `<span class="ra"><em class="sbuf top">▲ 시즌 ${b}배</em></span>` : ''; };
+const starTag = (kind, key) => { const g = ui.g, b = g?.tse ? tseBuff(g, kind, key) : 1; return g?.tse && b > CFG.COMBO_BUFF ? `<span class="ra"><em class="sbuf top">▲ 시즌 ${b}배</em></span>` : ''; };
 // v2.139.0 ⭐ 즐겨찾기 조합 바 (도감 ⭐와 같은 목록). 시그니처에 좌표를 넣지 않아 겹치기 리젠에도 흔들리지 않음
 function renderFavs(all, fset, noCat, over) {
   const have = fieldCounts(ui.g), cur = new Map(all.filter(c => c.type !== 'mega').map(c => [c.recipe.key, c]));

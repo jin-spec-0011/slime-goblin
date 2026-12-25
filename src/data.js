@@ -21,6 +21,8 @@ export const CFG = {
   HP_GROWTH: 1.03,              // 라운드별 고블린 HP 성장
   ATK_GROWTH: 0.08,
   COMPOUND_MUL: 1.5,
+  COMBO_BUFF: 1.5,              // v2.180.0 화학 · 속성 조합(과 그 메가) 공격 · 체력 추가 배율: 챕터 · 레이드 · 탑 공통
+  COMBO_BUFF_RAID_AT: Date.parse('2026-12-28T05:00:00+09:00'),   // 레이드는 다음 주차부터 (진행 중인 주의 순위 공정성)
   MIXTURE_MUL: 0.7,
   FUSION_MUL: 1.3,
   DECAY_STACK: 0.25,            // v2.63.0 라듐 붕괴: 표식 1개당 폭발 피해 +25%

@@ -6,7 +6,7 @@
 import { ELEMENTS, RECIPES } from './data.js';
 import { seasonNo, seasonId, seasonStart, sidOfNo, weekInSeason, DAY, SEASON1_WEEKS, WEEKS_PER_SEASON } from './season.js';
 
-export const TS_FIRST = 3, TS_BUFF = 1.5, TS_STAR_BUFF = 2, TS_BUFF_KINDS = ['compound', 'fusion'], TS_PREVIEW_MS = 7 * DAY;
+export const TS_FIRST = 3, TS_STAR_BUFF = 2, TS_PREVIEW_MS = 7 * DAY;
 // 뽑기 대상을 고정 목록으로 둔다: 새 원소를 추가해도 이미 공개한 시즌의 5종이 바뀌지 않는다 (추가할 때는 목록 대신 시즌별 예외로)
 export const TS_POOL = ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He', 'Na', 'Cl', 'S', 'U', 'Li', 'F', 'Ca', 'I', 'Ti', 'Ra', 'Si', 'Mg', 'Cu', 'Hg', 'P', 'Ag', 'Br', 'Co'];
 const TS_FIXED = { 3: ['Fe', 'ELEC', 'N', 'O', 'U'] };   // 첫 시즌은 밸런스를 확인한 5종
@@ -73,7 +73,7 @@ export function tsStars(no) {
   return starMem.get(no).slice();
 }
 // 판에 넘기는 규칙: createGame(…, { tse: tsRules(no) })
-export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), b: TS_BUFF, kinds: TS_BUFF_KINDS.slice(), star: tsStars(no), sb: TS_STAR_BUFF } : null);
+export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), star: tsStars(no), sb: TS_STAR_BUFF } : null);
 
 // ---------- 시즌 보상 (v2.174.0) ----------
 // 층 보상: 단계마다 시즌에 1번, 판이 끝나는 즉시 · 순위 보상: 시즌이 끝난 뒤 tools/tseason.mjs 가 우편으로 지급

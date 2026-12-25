@@ -8,7 +8,7 @@ import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
 import { JOKES, RECIPES, FUSIONS, ELEMENTS, CFG } from './data.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
-import { TS_FIRST, TS_BUFF, tsNo, tsStart, tsEnd, tsFive, tsDeck, tsStars, TS_STAR_BUFF, validTsConf } from './tseason.js';
+import { TS_FIRST, tsNo, tsStart, tsEnd, tsFive, tsDeck, tsStars, TS_STAR_BUFF, validTsConf } from './tseason.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, GEN_MISSION, genSlots, validAwaken, FIXED_TITLES, titleName, parseUse, GRADES, gradeInfo, parseGrades } from './meta.js';
 import { fetchTitles, fetchNames, parseTitleCode, fetchSaveAdmin } from './online.js';
 
@@ -587,7 +587,7 @@ const tsDay = ms => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCFu
 async function loadTseason() {
   const cur = tsNo(), from = Math.max(TS_FIRST, cur), nm = k => ELEMENTS.find(e => e.sym === k)?.name || k;
   $('tsRows').innerHTML = [0, 1, 2].map(i => from + i).map(n => `<tr><td><b>시즌 ${n}</b>${n === cur ? ' <small>진행 중</small>' : ''}</td><td>${tsDay(tsStart(n))}</td><td>${tsFive(n).map(nm).join(' · ')}</td><td>${tsDeck(n).slice(5).map(nm).join(' · ')}</td><td>${tsStars(n).map(k => esc(RECIPES.find(r => r.key === k)?.label || k)).join(' · ')}</td></tr>`).join('');
-  $('tsInfo').textContent = `원소 메가는 5종만, 화학 · 속성 조합은 공격 · 체력 ${TS_BUFF}배, 추천 조합 4종은 ${TS_STAR_BUFF}배. 시즌 ${from}: ${tsDay(tsStart(from))} 05:00 ~ ${tsDay(tsEnd(from))} 05:00`;
+  $('tsInfo').textContent = `원소 메가는 5종만, 추천 조합 4종은 공격 · 체력 ${TS_STAR_BUFF}배 (다른 화학 · 속성 조합은 어디서나 ${CFG.COMBO_BUFF}배). 시즌 ${from}: ${tsDay(tsStart(from))} 05:00 ~ ${tsDay(tsEnd(from))} 05:00`;
   const b = $('tsToggle'), c = await fetchConfig();
   if (!c) { b.disabled = true; b.textContent = '상태를 불러오지 못함'; $('tsState').textContent = '확인 실패'; $('tsState').className = 'pill exp'; msg('tsMsg', '설정을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.', false); return; }
   tsOn = !(validTsConf(c.tseason) && !c.tseason.on);

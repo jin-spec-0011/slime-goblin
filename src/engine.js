@@ -47,11 +47,12 @@ export function createGame(seed = Date.now(), opts = {}) {
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
     ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
     intro, ip: { merge: 0, combo: 0, mega: 0 },
-    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), b: +opts.tse.b || 1, kinds: [...(opts.tse.kinds || [])], star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1 } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
+    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1 } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
   };
   if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
   s.rng = makeRng(s);
   // v2.31.0 보스 레이드: 챕터 5 전장에서 보스 1마리(체력 ×3)를 제한 시간 안에 처치. 고블린 왕은 5라운드, 오우거·폭식은 10라운드 세기
+  if (opts.raid && (opts.now ?? Date.now()) < CFG.COMBO_BUFF_RAID_AT) s.comboBuff = 1;
   if (opts.raid && BOSS_INFO[opts.raid]) { s.raid = opts.raid; s.round = opts.raid === 'king' ? MID_BOSS_ROUND : CFG.ROUNDS; s.raidLeft = CFG.RAID_TIME;
     s.raidHp = opts.raidScale?.hp || 1; s.raidSpd = opts.raidScale?.spd || 1; s.raidDps = opts.raidScale?.dps || 0;
     if (opts.raid === 'shield') { s.tank = { dmg: 0 }; setPath('rows'); } }   // v2.89.0 탱커 레이드: 3×3 전장 · 죽지 않는 보스 · 점수 = 준 피해   // v2.31.1: 왕 · 오우거는 플레이어 전투력에 따라 체력 · 공격 속도 증가
@@ -257,7 +258,8 @@ function makeElement(s, sym, lv = 1) {
 }
 
 // v2.173.0 탑 시즌: 버프 받는 종류의 배율 · 이 원소가 이번 시즌에 메가가 될 수 있는지
-export const tseBuff = (s, kind, key = '') => (s.tse && s.tse.kinds.includes(kind) ? (kind === 'compound' && s.tse.star?.includes(key) ? s.tse.sb : s.tse.b) : 1);   // v2.179.0 시즌 추천 조합은 sb배
+// v2.180.0 화학 · 속성 조합 배율: 어디서나 COMBO_BUFF배, 시즌 탑의 추천 조합 4종은 sb배 (곱하지 않고 바꿈)
+export const tseBuff = (s, kind, key = '') => (kind !== 'compound' && kind !== 'fusion' ? 1 : kind === 'compound' && s.tse?.star?.includes(key) ? s.tse.sb : s.comboBuff ?? CFG.COMBO_BUFF);
 export const tseMegaOk = (s, sym) => !s.tse || s.tse.five.includes(sym);
 function makeCompound(s, rec, lv) {
   const sl = {
@@ -582,11 +584,11 @@ export function recipeHint(s, list) {
     let diff = 0; for (const k of keys) diff += Math.abs((cnt[k] || 0) - (r.need[k] || 0));
     if (!best || diff < best.diff) best = { r, diff };
   }
-  if (best.diff === 0) return { state: 'match', recipe: best.r, text: `${best.r.label} ${best.r.name} (화학 족보 150%)` };
+  if (best.diff === 0) return { state: 'match', recipe: best.r, text: `${best.r.label} ${best.r.name} (화학 족보 ${Math.round(CFG.COMPOUND_MUL * tseBuff(s, 'compound', best.r.key) * 100)}%)` };
   // 2) 서로 다른 속성 슬라임 2마리 -> 속성 합성
   if (sl.length === 2 && ingAttr(sl[0]) !== ingAttr(sl[1])) {
     const fu = fusionOf(ingAttr(sl[0]), ingAttr(sl[1]), sl.map(ingKey));
-    if (fu) return { state: 'fusion', fusion: fu, text: `${ATTRS[fu.pair[0]].label} + ${ATTRS[fu.pair[1]].label} = ${fu.label} (속성 합성 ${Math.round(CFG.FUSION_MUL * 100)}%)` };
+    if (fu) return { state: 'fusion', fusion: fu, text: `${ATTRS[fu.pair[0]].label} + ${ATTRS[fu.pair[1]].label} = ${fu.label} (속성 합성 ${Math.round(CFG.FUSION_MUL * tseBuff(s, 'fusion') * 100)}%)` };
   }
   // 3) 그 외 -> 혼합물 70%
   const fmt = r => Object.entries(r.need).map(([k, v]) => v > 1 ? `${k}×${v}` : k).join(' + ');
@@ -652,8 +654,8 @@ export function craftable(s) {
       power: sl.atk * (combo ? comboMegaAtk(s) : CFG.MEGA_ATK) * 3 * (same ? 1.5 : 1) });
   }
   if (s.tse) out.push(...seasonFusions(s, pool));
-  const top = comboPair(s), rank = v => (top && v.type === 'mega' ? -1 : s.tse && tseBuff(s, v.type, v.recipe.key) > s.tse.b ? -0.6 : s.tse && tseBuff(s, v.type) > 1 ? -0.5 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
-  const pw = v => v.power * tseBuff(s, v.type, v.recipe.key);   // 시즌 버프까지 넣은 힘으로 비교
+  const top = comboPair(s), rank = v => (top && v.type === 'mega' ? -1 : s.tse && tseBuff(s, v.type, v.recipe.key) > CFG.COMBO_BUFF ? -0.6 : s.tse && tseBuff(s, v.type) > 1 ? -0.5 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
+  const pw = v => v.power * tseBuff(s, v.type, v.recipe.key);   // 배율까지 넣은 힘으로 비교
   return out.sort((a, b) => rank(a) - rank(b) || pw(b) - pw(a));
 }
 export function combine(s, list) {
