@@ -1088,11 +1088,7 @@ button.stat.dope.on .gauge i { background: #ff8a2e; }
 .gensteps span { flex: 1; text-align: center; padding: 8px 0; border: 2px solid var(--line); border-radius: 10px; font-weight: 700; color: var(--sub); }
 .gensteps span.done { color: var(--ok); border-color: var(--ok); } .gensteps span.on { color: #fff; background: #4a3a78; border-color: #b48cff; }
 .gensteps i { font-style: normal; color: var(--sub); padding: 0 3px; }
-.genbox { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #2e2546; border: 2px solid #b48cff; border-radius: 10px; padding: 10px 6px; text-align: center; }
-.genbox small { display: block; color: var(--sub); font-size: 11px; } .genbox b { color: #d7c2ff; font-size: 17px; }
-.genbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; } .genbtns .btn { min-height: 56px; font-weight: 700; } .genbtns small { display: block; font-weight: 400; font-size: 12px; }
 .gennote { color: var(--sub); font-size: 12.5px; line-height: 1.5; margin: 6px 0; } .gennote b { color: var(--text); } .genok { color: var(--ok); font-weight: 700; text-align: center; }
-.genloss { font-size: 13px; color: var(--sub); margin: 6px 0; } .genloss b { color: var(--danger); }
 
 .spbox { background: #2e2546; border: 2px solid #b48cff; border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
 .spbox > b { color: #d7c2ff; font-size: 14px; } .spbox > small { display: block; color: var(--sub); font-size: 11.5px; margin: 2px 0 6px; }
@@ -1187,3 +1183,14 @@ body.side .metabar[hidden], body.side .raidbar[hidden] { display: none; }
 
 .rw-card:has(> .rw-tile:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 @media (max-width: 359px) { .rw-card:has(> .rw-tile:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* v2.170.0 🫧 각성 미션 */
+.gensteps span small { display: block; font-size: 10px; font-weight: 600; line-height: 1.1; color: #d7c2ff; } .gmnow { background: #382d24; border-radius: 10px; padding: 8px 10px; text-align: center; } .gmnow small { display: block; color: var(--sub); font-size: 11.5px; } .gmnow b { font-size: 14px; }
+.gmcard { background: #2e2546; border: 2px solid #6d56a3; border-radius: 12px; padding: 10px; margin: 9px 0; } .gmcard.ready { border-color: #ffd34d; box-shadow: 0 0 14px rgba(255, 211, 77, .35); } .gmcard h4 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; color: #e6d9ff; } .gmcard h4 em { font-style: normal; color: var(--accent); }
+.gmrow { display: flex; align-items: center; gap: 8px; min-height: 48px; } .gmrow + .gmrow { border-top: 1px solid rgba(255,255,255,.1); } .gmrow .ic { font-size: 20px; flex: none; } .gmrow .tx { flex: 1; min-width: 0; } .gmrow .tx > div:first-child { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; } .gmrow .tx span { color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gmbar { height: 8px; background: #1c1630; border-radius: 5px; overflow: hidden; margin-top: 4px; } .gmbar i { display: block; height: 100%; background: #b48cff; border-radius: 5px; } .gmrow.ok .gmbar i { background: var(--ok); } .gmrow.ok .tx span { color: var(--ok); } .gmrow em { width: 64px; text-align: center; font-style: normal; font-weight: 800; font-size: 18px; color: var(--ok); flex: none; } #modal .gmrow .btn { width: 64px; min-height: 40px; padding: 2px; font-size: 12.5px; flex: none; margin: 0; }
+.gmrw { margin: 8px 0; font-size: 13px; text-align: center; } .gmrw b { color: var(--accent); } #modal .gmgo { width: 100%; min-height: 50px; font-size: 16px; } #modal .gmgo:not(:disabled) { background: var(--accent); color: #1b1300; } .gmgo:disabled { opacity: .55; }
+.gmall summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--sub); } .gmall summary::after { content: ' ▾'; } .gmall table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; } .gmall th { color: var(--sub); font-weight: 600; font-size: 11.5px; } .gmall td, .gmall th { padding: 6px 2px; border-bottom: 1px solid rgba(255,255,255,.1); } .gmall .dn td { color: var(--ok); } .gmall .nx td { color: var(--accent); font-weight: 700; }
+.tabs .btn { position: relative; } .gmdot { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ff5a4d; } .spcell.lk { border: 2px dashed var(--line); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; color: var(--sub); } .spcell.lk small { font-size: 11px; }
+.gmwin { text-align: center; } .gmwin .orb { display: inline-flex; align-items: center; gap: 12px; background: #2e2546; border: 2px solid #ffd34d; border-radius: 16px; padding: 16px 26px; font-size: 22px; font-weight: 800; color: var(--sub); box-shadow: 0 0 22px rgba(180,140,255,.55); margin: 6px 0 4px; } .gmwin .orb i { font-style: normal; } .gmwin .orb b { font-size: 32px; color: #ffd34d; } .gmwin .slot { background: #382d24; border-radius: 10px; padding: 9px; } .gmwin .slot small { display: block; color: var(--sub); }
+.gmrow .tx b { white-space: nowrap; } @media (max-width: 350px) { .gmrow .tx > div:first-child { font-size: 12px; } #modal .gmrow .btn, .gmrow em { width: 54px; } }

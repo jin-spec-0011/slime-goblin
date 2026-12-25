@@ -773,60 +773,57 @@ export function modsOf(p) {
   };
 }
 
-// v2.154.0 🔮 지급 레벨 각성: 1회 🔮cost, 성공률 genRate(확정 보장 없음), 성공하면 탑에서 새로 나오는 슬라임의 시작 레벨 +1 (Lv1 → Lv5)
-//   p.stones = 지금까지 모은 돌(누적, 랭킹의 기준) · p.stoneSpent = 쓴 돌 · p.genLv = 지급 레벨 · p.genTry = 이번 레벨 시도 횟수
-//   v2.159.0 보유 돌 = p.stones - p.stoneSpent. 성공 · 실패 모두 1회에 cost(20)개가 줄고, 보너스(공격 · 체력 · 골드)는 보유 돌 기준 하나로 계산한다. p.stones(누적)는 랭킹용으로 유지
-//   p.genMiss = 실패 횟수 기록 · p.genV = 2: 새 규칙으로 옮긴 저장 (예전 1회 100개 → 실패 1회 20개로 환산해 차액 환급, 보너스는 그대로)
-//   (v2.156.0의 0.5% 누적 감소 p.genFail은 폐지: 불러올 때 지워서 그동안 줄어든 보너스를 모두 되돌린다)
-export const GEN_UP = { cost: 20, rate: 0.01, max: 5, bulk: 10, step: 0.001, rateMax: 0.025 };
-// v2.157.0 확률 보상: 이번 레벨에서 실패한 횟수(genTry)마다 +step(0.1%p), v2.160.0 시작 1% → 최대 rateMax(2.5%, 15회 실패부터). 성공하면 genTry가 0이 되어 처음 확률로 돌아간다
-export const genRate = (p, more = 0) => Math.min(GEN_UP.rateMax, GEN_UP.rate + GEN_UP.step * (Math.max(0, p.genTry | 0) + more));
-export const genChance = (p, n) => { let miss = 1; for (let i = 0; i < n; i++) miss *= 1 - genRate(p, i); return 1 - miss; };   // n회 안에 성공할 확률
-export const stonesLeft = p => Math.max(0, (p.stones || 0) - (p.stoneSpent | 0));   // 보유 돌: 화면 표시 · 각성 비용 · 보너스 계산에 모두 쓴다
-// v2.162.0 각성 보류: 운영자 외에는 각성을 닫고 기존 각성을 되돌린다 (Lv1 · 쓴 돌 전부 반환 · 각성 칸 비움). 다시 열 때는 GEN_HOLD 기본값을 false로
-//   되돌리기 전 값은 p.genBak에 남긴다: 운영자는 로그인 확인 후 restoreGen으로 복원 (불러오는 시점에는 운영자인지 알 수 없음)
+// v2.154.0 🫧 각성 (탑 지급 레벨): 무한의 탑에서 새로 나오는 슬라임의 시작 레벨 (Lv1 → Lv5)
+// v2.170.0 각성 미션: 단계마다 조건 3개(탑 최고 층 · 메가 강화 · 보유 비밀 레시피)를 모두 채우면 100% 각성. 골드 · 다이아 · 돌을 쓰지 않고 환생해도 유지
+//   p.genLv = 각성 레벨 · p.spDeck = 각성 칸 · p.genV = 4: 미션 규칙으로 옮긴 저장 (예전 확률 규칙의 각성 레벨은 Lv1로, 쓴 돌은 전부 반환)
+export const GEN_MAX = 5;
+export const GEN_MISSION = { 2: { tower: 50, mega: 5, rcp: 10 }, 3: { tower: 90, mega: 20, rcp: 20 }, 4: { tower: 130, mega: 45, rcp: 45 }, 5: { tower: 160, mega: 75, rcp: 65 } };
+export const stonesLeft = p => Math.max(0, (p.stones || 0) - (p.stoneSpent | 0));   // 보유 돌 (예전 각성 규칙이 돌을 썼음 · 지금은 쓰는 곳이 없어 누적과 같음)
+// 각성 켜기/끄기: 운영자 페이지 config/awaken.on (기본 꺼짐). 꺼져 있으면 운영자 외에는 Lv1로 취급하되 저장된 각성 레벨은 지우지 않는다 → 다시 켜면 그대로 이어짐
 let GEN_HOLD = true;
 export const setGenHold = on => { GEN_HOLD = !!on; };
+export const validAwaken = c => !!c && typeof c === 'object' && typeof c.on === 'boolean';
+export const setAwakenConfig = c => { GEN_HOLD = !(validAwaken(c) && c.on); return !GEN_HOLD; };
 export const genOpen = () => !GEN_HOLD || ADMIN_MODE;
-const rawGenLv = p => Math.max(1, Math.min(GEN_UP.max, p.genLv | 0 || 1));
+const rawGenLv = p => Math.max(1, Math.min(GEN_MAX, p.genLv | 0 || 1));
 export const genLv = p => (genOpen() ? rawGenLv(p) : 1);
-function rollbackGen(p) {
-  if (p.genLv > 1 || p.stoneSpent > 0 || p.genTry > 0 || p.spDeck.length) p.genBak = { lv: p.genLv, spent: p.stoneSpent, tries: p.genTry, miss: p.genMiss, sp: p.spDeck };
-  p.genLv = 1; p.stoneSpent = 0; p.genTry = 0; p.genMiss = 0; p.spDeck = [];
+export function genGoals(p, lv = rawGenLv(p) + 1) {
+  const m = GEN_MISSION[lv]; if (!m) return [];
+  const has = new Set(Array.isArray(p.recipes) ? p.recipes : []);
+  return [{ id: 'tower', icon: '🗼', name: '탑 최고', unit: '층', cur: p.towerBest | 0, need: m.tower }, { id: 'mega', icon: '🌀', name: '메가 강화', unit: '', cur: megaUpLv(p), need: m.mega },
+    { id: 'rcp', icon: '📜', name: '레시피', unit: '종', cur: JOKES.filter(j => has.has(j.key)).length, need: m.rcp }].map(g => ({ ...g, ok: g.cur >= g.need }));
 }
+export const genReady = p => { const g = genGoals(p); return g.length > 0 && g.every(v => v.ok); };
+export function awaken(p) {
+  if (!genOpen()) return { ok: false, msg: '각성은 지금 준비 중입니다.' };
+  const from = rawGenLv(p);
+  if (from >= GEN_MAX) return { ok: false, msg: `이미 최고 각성 단계(Lv${GEN_MAX})입니다.` };
+  if (!genReady(p)) return { ok: false, msg: '아직 채우지 못한 미션이 있습니다.' };
+  p.genLv = from + 1; p.genV = 4;
+  return { ok: true, from, to: p.genLv, msg: `✨ 각성 성공! 탑 시작 레벨 Lv${from} → Lv${p.genLv}` };
+}
+// 불러올 때 운영자인지 알 수 없으므로 되돌리기 전 값은 p.genBak에 남긴다: 운영자는 로그인 확인 후 restoreGen으로 각성 레벨 · 각성 칸을 복원
 export function restoreGen(p) {
   const b = p.genBak; if (!b || typeof b !== 'object') return false;
-  delete p.genBak; Object.assign(p, { genLv: b.lv, stoneSpent: b.spent, genTry: b.tries, genMiss: b.miss, spDeck: b.sp, genV: 3 }); sanitizeGen(p); return true;
+  delete p.genBak; p.genLv = Math.max(rawGenLv(p), b.lv | 0); if (Array.isArray(b.sp) && !p.spDeck?.length) p.spDeck = b.sp; sanitizeGen(p); return true;
 }
 export function sanitizeGen(p) {
-  p.genLv = rawGenLv(p); p.genTry = Math.max(0, p.genTry | 0); delete p.genFail;
-  p.stoneSpent = Math.max(0, Math.min(p.stones | 0, p.stoneSpent | 0));
-  if (!(p.genV >= 2)) { p.genMiss = Math.max(0, Math.min(Math.floor(p.stoneSpent / 100), p.genMiss | 0)); p.stoneSpent = p.genMiss * GEN_UP.cost; p.genV = 2; }   // v2.159.0 한 번만 환산
+  p.genLv = rawGenLv(p);
   p.spDeck = Array.isArray(p.spDeck) ? [...new Set(p.spDeck.filter(k => typeof k === 'string'))].slice(0, SP_SLOTS) : [];   // v2.161.0 각성 칸 (보유 여부는 spDeckOf에서 확인)
-  p.genMiss = Math.max(0, Math.min(Math.floor(p.stoneSpent / GEN_UP.cost), p.genMiss | 0));
-  if (GEN_HOLD && p.genV !== 3) { rollbackGen(p); p.genV = 3; }   // v2.162.0 한 번만
+  if (p.genV !== 4) {   // 한 번만
+    const old = p.genBak && typeof p.genBak === 'object' ? p.genBak : p.genLv > 1 || p.spDeck.length ? { lv: p.genLv, sp: p.spDeck } : null;
+    if (old) p.genBak = { lv: old.lv | 0, sp: Array.isArray(old.sp) ? old.sp : [] }; else delete p.genBak;
+    p.genLv = 1; p.spDeck = []; p.genV = 4;
+  }
+  p.stoneSpent = 0; delete p.genFail; delete p.genTry; delete p.genMiss;
   return p;
 }
-// v2.161.0 각성 칸: 각성 Lv5가 되면 덱과 별도로 비밀(레시피 보유) · 화학 슬라임을 SP_SLOTS종까지 넣는다. 무한의 탑에서만 지급 (엔진 spPick)
+// v2.161.0 각성 칸: 덱과 별도로 비밀(레시피 보유) · 화학 슬라임을 넣는다 (v2.170.0 각성 Lv4 1칸 · Lv5 2칸). 무한의 탑에서만 각성 레벨로 지급 (엔진 spPick)
 export const SP_SLOTS = 2;
-export const spOpen = p => genLv(p) >= GEN_UP.max;
+export const genSlots = lv => (lv >= 5 ? 2 : lv >= 4 ? 1 : 0);
+export const spOpen = p => genSlots(genLv(p)) > 0;
 export const spOwned = (p, key) => RECIPES.some(r => r.key === key) || (JOKES.some(j => j.key === key) && Array.isArray(p.recipes) && p.recipes.includes(key));
-export const spDeckOf = (p, owned = k => spOwned(p, k)) => (spOpen(p) && Array.isArray(p.spDeck) ? [...new Set(p.spDeck)].filter(owned).slice(0, SP_SLOTS) : []);
-// n회까지 이어서 시도하고 성공하면 바로 멈춘다 (남은 횟수의 돌은 쓰지 않음)
-export function buyGen(p, n = 1, rnd = Math.random) {
-  if (!genOpen()) return { ok: false, msg: '각성은 지금 잠시 닫혀 있습니다.' };
-  const from = genLv(p);
-  if (from >= GEN_UP.max) return { ok: false, msg: `이미 최고 지급 레벨(Lv${GEN_UP.max})입니다.` };
-  const can = Math.min(Math.max(1, n | 0), Math.floor(stonesLeft(p) / GEN_UP.cost));
-  if (can < 1) return { ok: false, msg: `현자의 돌이 부족합니다. (🔮${GEN_UP.cost} 필요 · 사용 가능 ${stonesLeft(p)})` };
-  p.genV = 3;   // 새 프로필이 저장 후 다시 불러올 때 환산되지 않게 표시
-  let tries = 0, success = false;
-  while (tries < can && !success) { success = rnd() < genRate(p, tries); tries++; }
-  const fails = tries - (success ? 1 : 0); p.genMiss = (p.genMiss | 0) + fails;
-  const cost = tries * GEN_UP.cost; p.stoneSpent = (p.stoneSpent | 0) + cost;
-  if (success) { p.genLv = from + 1; p.genTry = 0; } else p.genTry = (p.genTry | 0) + tries;
-  return { ok: true, success, tries, fails, cost, rate: genRate(p), from, to: genLv(p), msg: success ? `✨ 각성 성공! 탑 지급 슬라임 Lv${from} → Lv${from + 1}` : `각성 실패 (${tries}회 · 🔮${cost} 사용)` };
-}
+export const spDeckOf = (p, owned = k => spOwned(p, k)) => (spOpen(p) && Array.isArray(p.spDeck) ? [...new Set(p.spDeck)].filter(owned).slice(0, genSlots(genLv(p))) : []);
 
 // 오프라인 보상: 마지막 접속 이후 시간 x 최근 분당 골드 x OFFLINE_RATE (최대 OFFLINE_MAX_SEC)
 export function offlineReward(p, now = Date.now()) {

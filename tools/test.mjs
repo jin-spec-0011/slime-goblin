@@ -2301,31 +2301,15 @@ for (const c of CHAPTERS) {
   t('탱커 점수: 상한 100,000 · 음수/NaN은 0', SE.tankScore(1e15) === 100000 && SE.tankScore(-5) === 0 && SE.tankScore(NaN) === 0);
 }
 META.setGenHold(false);   // 각성 규칙 테스트는 보류를 풀고 확인
-{ // v2.154.0 🫧 각성 (탑 지급 레벨)
-  const M = META, mk = n => { const p = M.newProfile(); p.stones = n; return p; };
-  const near = (x, y) => Math.abs(x - y) < 1e-9;
-  t('각성: 1회 20개 · 1% · 최대 2.5% · 최고 Lv5', M.GEN_UP.cost === 20 && M.GEN_UP.rate === 0.01 && M.GEN_UP.rateMax === 0.025 && M.GEN_UP.max === 5);
-  t('각성: 첫 시도 경계값 (0.01 실패 · 0.0099 성공)', !M.buyGen(mk(20), 1, () => 0.01).success && M.buyGen(mk(20), 1, () => 0.0099).success);
-  { const p = mk(1000), r = M.buyGen(p, 10, () => 0.9), b = M.modsOf(p);   // v2.159.0 보유 돌 = 보너스 기준
-    t('각성 실패: 10회에 보유 돌 200개 감소 · 누적은 유지 · 레벨 유지', r.ok && !r.success && r.cost === 200 && M.stonesLeft(p) === 800 && p.stones === 1000 && M.genLv(p) === 1 && p.genTry === 10 && p.genMiss === 10);
-    t('각성 실패: 보너스는 보유 돌 800개분', near(b.stoneAtk, 41) && near(b.hp, 1 + META.STONE_HP.v * 800) && near(b.goldMul, 81)); }
-  { const p = mk(1000); M.buyGen(p, 1, () => 0); t('각성 성공: 보유 돌과 보너스도 20개분 감소', M.genLv(p) === 2 && M.stonesLeft(p) === 980 && near(M.modsOf(p).stoneAtk, 50) && p.genMiss === 0); }
-  { const p = mk(39); M.buyGen(p, 10, () => 0.9); t('각성: 돌이 부족하면 거절하고 쓰지 않음', p.stoneSpent === 20 && !M.buyGen(p, 1, () => 0).ok && p.stoneSpent === 20 && M.genLv(p) === 1); }
-  { const p = mk(1000); let k = 0; const r = M.buyGen(p, 10, () => (++k === 3 ? 0.0119 : 0.9)); t('각성 연속: 성공하면 멈추고 남은 돌은 쓰지 않음', r.success && r.tries === 3 && M.genLv(p) === 2 && M.stonesLeft(p) === 940 && p.genTry === 0 && M.modsOf(p).genLv === 2); }
-  { const p = mk(99999);
-    t('각성 확률: 1%에서 시작 · 실패마다 +0.1%p', near(M.genRate(p), 0.01) && (M.buyGen(p, 14, () => 0.9), near(M.genRate(p), 0.024)));
-    M.buyGen(p, 1, () => 0.9); const r15 = M.genRate(p); M.buyGen(p, 200, () => 0.9); t('각성 확률: 15회 실패부터 최대 2.5%', near(r15, 0.025) && M.genRate(p) === 0.025);
-    M.buyGen(p, 1, () => 0.0249); t('각성 확률: 오른 확률로 성공하고 1%로 돌아감', M.genLv(p) === 2 && near(M.genRate(p), 0.01)); }
-  { const p = mk(1000), r = M.buyGen(p, 10, () => 0.0145); t('각성 연속: 회차마다 오른 확률 적용 (0.0145는 6번째 1.5%에서 성공)', r.success && r.tries === 6); }
-  { const p = mk(1000); let m = 1; for (let i = 0; i < 10; i++) m *= 1 - Math.min(0.025, 0.01 + 0.001 * i); t('각성 연속: 표시 확률은 회차별 확률로 계산', Math.abs(M.genChance(p, 10) - (1 - m)) < 1e-12); }
-  { const old = { stones: 5000, stoneSpent: 3000, genMiss: 10, genTry: 9, genLv: 2 }, p = M.sanitizeGen({ ...old }), once = JSON.stringify(p); M.sanitizeGen(p);   // 예전 보너스 = 5000 - 10 × 20
-    t('각성 이전: 차액 환급 · 예전 보너스(4,800개분)와 레벨 유지 · 여러 번 불러와도 같음', M.stonesLeft(p) === 4800 && p.stoneSpent === 200 && p.genLv === 2 && p.genTry === 9 && JSON.stringify(p) === once); }
-  { const p = M.sanitizeGen({ stones: 1000, stoneSpent: 1000, genTry: 10, genFail: 10 }); t('각성 이전: v2.158.0 전의 실패는 전부 환급', M.stonesLeft(p) === 1000 && !('genFail' in p)); }
-  { const box = {}, st = { getItem: () => box.v ?? null, setItem: (k, v) => { box.v = v; } }, p = mk(500); M.buyGen(p, 1, () => 0); M.buyGen(p, 3, () => 0.9); st.setItem('', JSON.stringify(p));
-    const q = M.loadProfile(st); t('각성: 새 프로필을 저장하고 다시 불러와도 쓴 돌 유지', M.stonesLeft(q) === 420 && q.genLv === 2 && q.genMiss === 3); }
-  { const p = mk(9999); for (let i = 0; i < 6; i++) M.buyGen(p, 1, () => 0); t('각성: Lv5에서 더 쓰지 않음', M.genLv(p) === 5 && p.stoneSpent === 80); }
-  { const p = mk(500); M.buyGen(p, 1, () => 0); p.preChance = 1; M.prestige(p); t('환생해도 각성 레벨과 쓴 돌 기록 유지', M.genLv(p) === 2 && M.stonesLeft(p) === p.stones - 20); }
-  { const p = M.sanitizeGen({ genV: 2, stones: 50, stoneSpent: 900, genLv: 99, genTry: -3 }), q = M.sanitizeGen({ stones: 300 }); t('각성: 저장값 정리 · 각성 전 저장은 돌 그대로', p.stoneSpent === 50 && p.genLv === 5 && p.genTry === 0 && q.genLv === 1 && M.stonesLeft(q) === 300); }
+{ // v2.154.0 🫧 각성 (탑 지급 레벨) · v2.170.0 미션 방식
+  const M = META, rc = n => JOKES.slice(0, n).map(j => j.key), mk = (tower, mega, n, o = {}) => Object.assign(M.newProfile(), { towerBest: tower, megaUp: mega, recipes: rc(n), stones: 500, gold: 777, crystals: 888, ...o });
+  t('각성 미션: 조건은 단계마다 올라가고 레시피는 전체 종 수를 넘지 않음', [3, 4, 5].every(l => ['tower', 'mega', 'rcp'].every(k => M.GEN_MISSION[l][k] > M.GEN_MISSION[l - 1][k])) && M.GEN_MISSION[5].rcp <= JOKES.length && M.GEN_MAX === 5);
+  { const p = mk(50, 5, 10), r = M.awaken(p); t('각성 미션: 3개를 채우면 100% 성공 · 재화는 그대로', r.ok && r.from === 1 && r.to === 2 && M.genLv(p) === 2 && p.stones === 500 && M.stonesLeft(p) === 500 && p.gold === 777 && p.crystals === 888 && M.modsOf(p).genLv === 2); }
+  t('각성 미션: 하나라도 모자라면 각성하지 않음', [[49, 5, 10], [50, 4, 10], [50, 5, 9]].every(a => { const p = mk(...a); return !M.genReady(p) && !M.awaken(p).ok && M.genLv(p) === 1; }));
+  t('각성 미션: 없는 레시피 · 중복은 세지 않음', !M.genReady(mk(50, 5, 9, { recipes: [...rc(9), rc(1)[0], 'NOPE'] })));
+  { const p = mk(999, 999, JOKES.length); let n = 0; while (M.awaken(p).ok && n < 9) n++; t('각성 미션: 한 번에 한 단계씩 Lv5까지', n === 4 && M.genLv(p) === 5 && M.genGoals(p).length === 0 && !M.genReady(p)); }
+  { const p = mk(50, 5, 10); M.awaken(p); p.preChance = 1; M.prestige(p); const q = M.loadProfile({ getItem: () => JSON.stringify({ ...p, v: 1 }), setItem() {} }); t('각성: 환생하고 다시 불러와도 유지', M.genLv(p) === 2 && M.genLv(q) === 2); }
+  { const p = M.sanitizeGen({ genV: 4, genLv: 99, spDeck: 'x' }), q = M.sanitizeGen({ genV: 4, genLv: -3 }); t('각성: 저장값 정리', p.genLv === 5 && p.spDeck.length === 0 && q.genLv === 1); }
   const game = (o, g) => { const s = createGame(5, { ...o, mods: { ...M.modsOf(M.newProfile()), genLv: g } }); for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) s.cells[0][y][x] = null; return s; };
   const lay = (s, i, sym, lv) => { const [x, y] = PATH[i]; s.queue.push({ id: 9000 + i, sym }); ENG.placeFromQueue(s, s.queue.length - 1, x, y, 0); const c = s.cells[0][y][x]; c.lv = lv; return { x, y, z: 0 }; };
   const lvAt = (s, p) => s.cells[0][p.y][p.x]?.lv ?? 0;
@@ -2336,19 +2320,20 @@ META.setGenHold(false);   // 각성 규칙 테스트는 보류를 풀고 확인
   const dropLvs = (o, g) => { const s = createGame(5, { ...o, mods: { ...M.modsOf(M.newProfile()), genLv: g } }); s.cells = s.cells.map(f => f.map(r => r.map(() => null))); s.fx = []; const out = new Set(); for (let k = 0; k < 40 && !out.size; k++) { step(s); for (const c of s.cells[0].flat()) if (c) out.add(c.lv); } return [...out].join(); };
   t('각성 지급: 탑은 시작 레벨대로, 챕터는 Lv1', dropLvs({ tower: 1 }, 3) === '3' && dropLvs({}, 3) === '1' && dropLvs({ tower: 1 }, 1) === '1');
 }
-{ // v2.161.0 각성 칸 (각성 Lv5 · 비밀/화학 덱)
-  const M = META, mk = (lv, sp, rec = ['LION', 'SUN']) => Object.assign(M.newProfile(), { genLv: lv, spDeck: sp, recipes: rec });
-  t('각성 칸: Lv5에서만 열림', M.spDeckOf(mk(4, ['LION'])).length === 0 && M.spDeckOf(mk(5, ['LION'])).join() === 'LION');
+{ // v2.161.0 각성 칸 (Lv4 1칸 · Lv5 2칸 · 비밀/화학 덱)
+  const M = META, mk = (lv, sp, rec = ['LION', 'SUN']) => Object.assign(M.newProfile(), { genLv: lv, spDeck: sp, recipes: rec, genV: 4 });
+  t('각성 칸: Lv3까지 0 · Lv4 1개 · Lv5 2개', M.spDeckOf(mk(3, ['LION', 'SUN'])).length === 0 && M.spDeckOf(mk(4, ['LION', 'SUN'])).join() === 'LION' && M.spDeckOf(mk(5, ['LION', 'SUN'])).join() === 'LION,SUN');
   t('각성 칸: 레시피 없는 비밀 · 없는 슬라임 · 원소는 제외, 화학은 허용', M.spDeckOf(mk(5, ['RAD', 'NOPE'])).length === 0 && M.spDeckOf(mk(5, ['H', 'PH3'])).join() === 'PH3');
   t('각성 칸: 최대 2종 · 중복 제거', M.spDeckOf(mk(5, ['LION', 'LION', 'SUN', 'PH3'])).join() === 'LION,SUN');
   t('각성 칸: 저장값 정리', M.sanitizeGen(mk(5, 'x')).spDeck.length === 0 && M.sanitizeGen(mk(5, ['LION', 3, 'SUN', 'PH3'])).spDeck.join() === 'LION,SUN');
   const DK = ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'];
   const gob0 = Object.keys((await import('../src/data.js')).GOBLINS)[0];
   const run = (o, lv, sp, mid) => { let s = createGame(11, { ...o, deck: DK, spDeck: sp, mods: { ...M.modsOf(M.newProfile()), genLv: lv } }); const cnt = {}; let n = 0, bad = 0;
-    for (let k = 0; k < 6000 && n < 1500; k++) { s.phase = 'run'; s.goblins = []; s.spawnList = [gob0, gob0]; s.baseHp = 99; s.cells = s.cells.map(f => f.map(r => r.map(() => null))); if (mid && k === 50) s = ENG.restoreGame(ENG.serializeGame(s)); step(s); for (const c of s.cells[0].flat()) if (c) { n++; cnt[c.key] = (cnt[c.key] || 0) + 1; if (sp.includes(c.key) && c.lv !== 5) bad++; } }
+    for (let k = 0; k < 6000 && n < 1500; k++) { s.phase = 'run'; s.goblins = []; s.spawnList = [gob0, gob0]; s.baseHp = 99; s.cells = s.cells.map(f => f.map(r => r.map(() => null))); if (mid && k === 50) s = ENG.restoreGame(ENG.serializeGame(s)); step(s); for (const c of s.cells[0].flat()) if (c) { n++; cnt[c.key] = (cnt[c.key] || 0) + 1; if (sp.includes(c.key) && c.lv !== lv) bad++; } }
     return { cnt, n, bad, sp: sp.reduce((a, k) => a + (cnt[k] || 0), 0) }; };
   { const r = run({ tower: 1 }, 5, ['LION', 'PH3'], true); t('각성 칸: 탑에서 두 종 모두 Lv5로, 원소와 비슷한 확률(합 약 20%)로 지급 · 이어하기 후에도 유지', r.n > 300 && r.cnt.LION > 0 && r.cnt.PH3 > 0 && r.bad === 0 && Math.abs(r.sp / r.n - 0.2) < 0.06, JSON.stringify(r)); }
-  t('각성 칸: 각성 Lv5 전이거나 챕터면 나오지 않음', run({ tower: 1 }, 4, ['LION']).sp === 0 && run({}, 5, ['LION']).sp === 0);
+  { const r = run({ tower: 1 }, 4, ['LION']); t('각성 칸: 각성 Lv4면 Lv4로 지급', r.sp > 0 && r.bad === 0); }
+  t('각성 칸: 각성 전이거나 챕터면 나오지 않음', run({ tower: 1 }, 1, ['LION']).sp === 0 && run({}, 5, ['LION']).sp === 0);
   t('자동 모드: 자동 행동 알림을 띄우지 않음', !(await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('ui.msg = `🤖 ${d.msg}`'));
 }
 { // v2.163.0 표시용 닉네임 · 플레이어 카드
@@ -2457,19 +2442,21 @@ META.setGenHold(true);
   { const p = P({ crystals: 100, megaUp: 6 }); t('v2.167.0 육성: 효과가 없는 비밀 슬라임도 등급 대상으로 고를 수 있음 · 특성은 거절', M.setGradeTarget(p, 'SONIC').ok && p.gradeTarget === 'SONIC' && !M.setSlimeTarget(p, 'SONIC').ok && !M.buyFx(p, 'SONIC').ok && p.crystals === 100 && M.traitName('SONIC') === '소닉'); }
 }
 META.setGenHold(true);
-{ // v2.162.0 각성 보류 · 롤백
-  const M = META, raw = o => ({ getItem: () => JSON.stringify({ ...M.newProfile(), v: 1, stones: 1000, recipes: ['LION'], ...o }), setItem() {} });
-  const up = { genLv: 5, stoneSpent: 700, genTry: 4, genMiss: 30, spDeck: ['LION'], genV: 2 };
-  const p = M.loadProfile(raw(up)), m = M.modsOf(p);
-  t('각성 보류: 플레이어는 Lv1 · 쓴 돌 전부 반환 · 각성 칸 비움', p.genLv === 1 && p.stoneSpent === 0 && p.genTry === 0 && p.spDeck.length === 0 && M.stonesLeft(p) === 1000 && p.stones === 1000 && m.genLv === 1 && Math.abs(m.stoneAtk - 51) < 1e-9);
-  t('각성 보류: 플레이어는 각성할 수 없고 돌도 줄지 않음', !M.buyGen(p, 1, () => 0).ok && M.stonesLeft(p) === 1000 && M.spDeckOf(p).length === 0);
-  const again = M.loadProfile({ getItem: () => JSON.stringify(p), setItem() {} });
-  t('각성 보류: 다시 불러와도 그대로 · 백업 유지', again.genLv === 1 && again.stoneSpent === 0 && again.genBak.lv === 5 && again.genBak.spent === 700);
-  M.setAdminMode(true); const ok = M.restoreGen(again);
-  t('각성 보류: 운영자는 복원되고 계속 사용 가능', ok && M.genLv(again) === 5 && again.stoneSpent === 700 && again.genTry === 4 && M.spDeckOf(again).join() === 'LION' && !again.genBak && M.modsOf(again).genLv === 5 && !M.restoreGen(again));
-  const adm2 = M.loadProfile({ getItem: () => JSON.stringify(again), setItem() {} }); t('각성 보류: 운영자가 다시 불러와도 유지', M.genLv(adm2) === 5 && adm2.stoneSpent === 700);
-  M.setAdminMode(false); t('각성 보류: 운영자 확인 전에는 Lv1로 취급하되 저장값은 유지', M.genLv(adm2) === 1 && adm2.genLv === 5);
-  const old = M.loadProfile(raw({ genLv: 2, stoneSpent: 1000, genMiss: 9 })); t('각성 보류: v2.158 이전 저장(1회 100개)도 돌 전부 반환', old.genLv === 1 && M.stonesLeft(old) === 1000);
-  const none = M.loadProfile(raw({})); t('각성 보류: 각성하지 않은 플레이어는 변화 없음', !none.genBak && none.stones === 1000 && M.stonesLeft(none) === 1000);
+{ // v2.162.0 각성 보류 → v2.170.0 운영자 페이지에서 켜기/끄기 · 예전 저장 이전
+  const M = META, raw = o => ({ getItem: () => JSON.stringify({ ...M.newProfile(), v: 1, stones: 1000, recipes: ['LION', 'SUN'], genV: undefined, ...o }), setItem() {} }), again = p => M.loadProfile({ getItem: () => JSON.stringify(p), setItem() {} });
+  t('각성 설정: 기본 · 없음 · 잘못된 값은 꺼짐', [undefined, null, {}, { on: 'true' }, { on: 1 }, { on: false }].every(c => !M.setAwakenConfig(c) && !M.genOpen()) && M.setAwakenConfig({ on: true }) && M.genOpen());
+  const full = Object.assign(M.newProfile(), { v: 1, towerBest: 200, megaUp: 99, recipes: JOKES.map(j => j.key), genV: 4, genLv: 5, spDeck: ['LION', 'SUN'] });
+  M.setAwakenConfig(null);
+  t('각성 꺼짐: 조건을 채워도 각성 불가 · Lv1 취급 · 각성 칸 닫힘', !M.awaken(full).ok && M.genLv(full) === 1 && M.modsOf(full).genLv === 1 && M.spDeckOf(full).length === 0);
+  const kept = again(full); M.setAwakenConfig({ on: true }); t('각성: 껐다가 다시 켜면 각성 단계와 칸이 그대로 이어짐', M.genLv(kept) === 5 && M.spDeckOf(kept).join() === 'LION,SUN'); M.setAwakenConfig(null);
+  for (const [nm, o] of [['v2.161', { genV: 2, genLv: 5, stoneSpent: 700, genTry: 4, genMiss: 30, spDeck: ['LION'] }], ['v2.162 롤백됨', { genV: 3, genLv: 1, stoneSpent: 0, genBak: { lv: 5, spent: 700, tries: 4, miss: 30, sp: ['LION'] } }], ['v2.169 운영자', { genV: 3, genLv: 5, stoneSpent: 700, genTry: 4, spDeck: ['LION'] }]]) {
+    const p = M.loadProfile(raw(o)); M.setAwakenConfig({ on: true }); const player = M.genLv(p) === 1 && M.stonesLeft(p) === 1000 && p.stoneSpent === 0 && p.spDeck.length === 0 && !('genTry' in p) && again(p).genBak.lv === 5; M.setAwakenConfig(null);
+    const q = again(p); M.setAdminMode(true); const ok = M.restoreGen(q) && M.genLv(q) === 5 && M.spDeckOf(q).join() === 'LION' && M.stonesLeft(q) === 1000 && !M.restoreGen(q) && M.genLv(again(q)) === 5; M.setAdminMode(false);
+    t(`각성 이전(${nm}): 플레이어는 Lv1 · 돌 전부 보유, 운영자는 단계 유지 · 쓴 돌 반환`, player && ok);
+  }
+  t('각성 이전: 각성하지 않은 저장은 변화 없음', (() => { const p = M.loadProfile(raw({})); return !p.genBak && p.stones === 1000 && M.stonesLeft(p) === 1000 && p.genLv === 1; })());
+  const fsx = await import('node:fs'), rd = f => fsx.readFileSync(new URL(f, import.meta.url), 'utf8'), W = JSON.parse(rd('../database.rules.json')).rules.config.awaken;
+  t('규칙: config/awaken 누구나 읽기 · 운영자만 쓰기 · on은 참/거짓', W['.read'] === true && /admins/.test(W['.write']) && /child\('on'\)\.isBoolean/.test(W['.validate']));
+  t('각성 설정: 게임이 서버 설정을 받고 운영자 페이지에 켜기 버튼이 있음', /setAwakenConfig\(CONF\?\.awaken\)/.test(rd('../src/main.js')) && /id="awToggle"/.test(rd('../admin.html')) && /saveAwaken\(acc, next\)/.test(rd('../src/admin.js')));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -8,7 +8,7 @@ import {
   GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
-  GEN_UP, buyGen, genRate, genChance, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
+  GEN_MAX, GEN_MISSION, genGoals, genReady, genSlots, awaken, setAwakenConfig, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult } from './online.js';
@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.169.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.170.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -936,9 +936,6 @@ function pauseGame() {
 }
 // v2.26.6 이전에 저장한 판은 mods에 출처별 배율(atkUp·stoneAtk)이 없어 슬라임 정보에 골드 공격 +0%로 보이던 문제 (v2.26.11)
 // 저장된 공격 배율(atk = 골드 × 환생)과 현재 현자의 돌 수로 나눠 채운다. 슬라임 능력치 자체는 바꾸지 않음
-const genPct = v => +(v * 100).toFixed(2);
-const stoneDown = n => { const f = v => Math.round(v * 100 * n).toLocaleString(); return `공격 -${f(STONE_ATK)}%p · 체력 -${f(STONE_HP.v)}%p · 골드 -${f(STONE_GOLD)}%p`; };   // v2.158.0 돌 n개분 보너스 감소 문구
-const stoneAtkMul = n => `×${+(1 + STONE_ATK * Math.max(0, n)).toFixed(2)}`;   // v2.159.0 돌 n개일 때 공격 배율
 function fillModsBreakdown(g) {
   const m = g.mods || (g.mods = {});
   if (m.atkUp !== undefined && m.stoneAtk !== undefined) return;
@@ -955,7 +952,7 @@ function resumeSaved() {
     return;
   }
   PROF.gold -= PAUSE_COST; saveProf(true);
-  if (!genOpen()) { if (g.mods) g.mods.genLv = 1; g.spDeck = []; }   // v2.162.0 각성 보류: 저장된 판도 새 슬라임은 Lv1부터
+  if (!genOpen()) { if (g.mods) g.mods.genLv = 1; g.spDeck = []; }   // 각성 꺼짐: 저장된 판도 새 슬라임은 Lv1부터
   clearSave();
   ui.g = g; ui.commitGold = g.gold; ui.commitCrys = g.crystals;
   resetUi(); ui.msg = `▶ ${saveLabel(g)}부터 이어서 진행합니다. (💰${PAUSE_COST.toLocaleString()} 차감)`; applyPlayDefaults(); render();
@@ -1256,30 +1253,31 @@ function showResHelp(back) {
       <li>챕터 6~10을 차례로 클리어하면 Lv1~5가 열립니다.</li></ul>`, { okText: '돌아가기', onOk: back });
 }
 function showUpgrades(tab = 'up', after = null) {
-  const tabs = `<div class="tabs">${[['up', '⬆ 강화'], ['res', '💎 연구'], ['pre', '🔮 환생'], ['gen', '🫧 각성']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['up', '⬆ 강화'], ['res', '💎 연구'], ['pre', '🔮 환생'], ['gen', '🫧 각성']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-tab="${k}">${l}${k === 'gen' && genOpen() && genReady(PROF) ? '<i class="gmdot"></i>' : ''}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'up') {
     body = upTabHtml();
   } else if (tab === 'res') {
     body = resTabHtml();
-  } else if (tab === 'gen') {   // v2.154.0 🔮 지급 레벨 각성
-    const lv = genLv(PROF), left = stonesLeft(PROF), max = lv >= GEN_UP.max, n = Math.min(GEN_UP.bulk, Math.floor(left / GEN_UP.cost)), pct = genPct(genRate(PROF)), next = genPct(genRate(PROF, 1)), topRate = genRate(PROF) >= GEN_UP.rateMax, off = genOpen() ? '' : 'disabled';   // v2.162.1 보류 중: 화면은 그대로, 버튼만 비활성화
-    const steps = Array.from({ length: GEN_UP.max }, (_, i) => `<span class="${i + 1 < lv ? 'done' : i + 1 === lv ? 'on' : ''}">Lv${i + 1}</span>`).join('<i>›</i>');
-    body = `${off ? '<p class="genhold">🔒 <b>각성 준비 중</b><small>규칙을 다듬는 동안 사용할 수 없습니다. 쓴 돌은 모두 돌려 드렸습니다.</small></p>' : ''}<p>무한의 탑에서 <b>새로 나오는 슬라임의 시작 레벨</b>을 올립니다.</p>
-      <div class="gensteps">${steps}</div>
-      <div class="genbox"><div><small>보유 돌</small><b>🔮 ${left.toLocaleString()}</b></div><div><small>성공 확률</small><b>${max ? '-' : `${pct}%`}</b></div><div><small>이번 레벨 시도</small><b>${(PROF.genTry | 0).toLocaleString()}회</b></div></div>
-      ${max ? '<p class="genok">✨ 최고 지급 레벨입니다.</p>' : `<div class="genbtns"><button class="btn ${left >= GEN_UP.cost ? '' : 'cant'}" data-gen="1" ${off}>1회 각성<small>🔮 ${GEN_UP.cost}</small></button><button class="btn ${n >= 2 ? '' : 'cant'}" data-gen="${GEN_UP.bulk}" ${off}>${n >= 2 ? n : GEN_UP.bulk}회 연속<small>🔮 최대 ${((n >= 2 ? n : GEN_UP.bulk) * GEN_UP.cost).toLocaleString()}</small></button></div>
-      <p class="gennote">⚠ 성공해도 실패해도 1회마다 보유 돌 <b>${GEN_UP.cost}개</b>가 사라지고, 그만큼 현자의 돌 보너스도 줄어듭니다.<br><b>${stoneDown(GEN_UP.cost)}</b></p>
-      <p class="gennote">📈 실패할 때마다 성공 확률이 <b>+${genPct(GEN_UP.step)}%p</b> 오릅니다. ${topRate ? `(지금 최대 ${genPct(GEN_UP.rateMax)}%)` : `(다음 실패 시 ${next}% · 최대 ${genPct(GEN_UP.rateMax)}%)`} 성공하면 ${genPct(GEN_UP.rate)}%로 돌아가며, 확정 보장은 없습니다.</p>`}
-      ${(PROF.stoneSpent | 0) ? `<p class="genloss">지금까지 각성에 쓴 돌 <b>${PROF.stoneSpent.toLocaleString()}개</b> · 실패 ${(PROF.genMiss | 0).toLocaleString()}회</p>` : ''}
-      <p class="gennote">지급 레벨이 2 이상이면 탑에서 합이 Lv5를 넘어도 겹칠 수 있고, 남는 레벨은 칸에 남습니다. (Lv3+Lv3 → Lv5 · Lv1)</p>`;
+  } else if (tab === 'gen') {   // v2.170.0 🫧 각성 미션 (켜기/끄기: 운영자 페이지)
+    const lv = genLv(PROF), max = lv >= GEN_MAX, goals = genGoals(PROF), done = goals.filter(g => g.ok).length, open = genOpen(), ready = open && genReady(PROF);
+    const steps = Array.from({ length: GEN_MAX }, (_, i) => `<span class="${i + 1 < lv ? 'done' : i + 1 === lv ? 'on' : ''}">Lv${i + 1}${genSlots(i + 1) > genSlots(i) ? '<small>칸 +1</small>' : ''}</span>`).join('<i>›</i>');
+    const go = { tower: '탑 가기', mega: '연구', rcp: '도감' };
+    const rows = goals.map(g => `<div class="gmrow ${g.ok ? 'ok' : ''}"><span class="ic">${g.icon}</span><div class="tx"><div><b>${g.name}</b><span>${g.cur.toLocaleString()} / ${g.need.toLocaleString()}${g.unit}</span></div><div class="gmbar"><i style="width:${Math.min(100, g.cur / g.need * 100)}%"></i></div></div>${g.ok ? '<em>✓</em>' : `<button class="btn" data-ggo="${g.id}">${go[g.id]}</button>`}</div>`).join('');
+    const rw = to => `탑 시작 레벨 <b>Lv${to}</b>${genSlots(to) > genSlots(to - 1) ? ` · 각성 칸 <b>${genSlots(to)}개</b>` : ''}`;
+    body = `${open ? '' : '<p class="genhold">🔒 <b>각성 준비 중</b><small>미션과 내 진행도를 미리 볼 수 있습니다. 조건은 열리기 전에 바뀔 수 있습니다.</small></p>'}<div class="gensteps">${steps}</div>
+      <div class="gmnow"><small>지금 효과</small><b>탑에서 새 슬라임이 Lv${lv}로 나옵니다${genSlots(lv) ? ` · 각성 칸 ${genSlots(lv)}개` : ''}</b></div>
+      ${max ? '<p class="genok">✨ 최고 각성 단계입니다.</p>' : `<div class="gmcard ${ready ? 'ready' : ''}"><h4>🫧 Lv${lv + 1} 각성 미션 <em>${done}/${goals.length}</em></h4>${rows}
+      <p class="gmrw">🎁 ${rw(lv + 1)}</p><button class="btn gmgo" id="gmGo" ${ready ? '' : 'disabled'}>${ready ? `✨ Lv${lv + 1}로 각성하기` : open ? `미션 ${goals.length - done}개 남음` : '🔒 준비 중'}</button></div>`}
+      <details class="gmall"><summary>전체 단계 보기</summary><table><tr><th>각성</th><th>🗼 탑</th><th>🌀 메가</th><th>📜 레시피</th><th>추가</th></tr>${Object.entries(GEN_MISSION).map(([k, m]) => `<tr class="${+k <= lv ? 'dn' : +k === lv + 1 ? 'nx' : ''}"><td>Lv${k}</td><td>${m.tower}층</td><td>Lv${m.mega}</td><td>${m.rcp}종</td><td>${genSlots(+k) > genSlots(k - 1) ? '칸 +1' : '-'}</td></tr>`).join('')}</table></details>
+      <p class="gennote">골드 · 다이아 · 돌을 쓰지 않으며, 환생해도 각성은 그대로입니다. 무한의 탑에서만 적용됩니다.</p>`;
   } else {
     const gain = stoneGain(PROF);
     body = `<p>환생하면 <b>골드와 골드 강화가 초기화</b>되고, 영구적으로 강해지는 <b>🔮 현자의 돌</b>을 받습니다.</p>
       ${gain ? `<p style="color:var(--danger)">⚠ 보유 골드가 사라집니다. 먼저 쓰세요.</p>` : ''}
       <div class="chancebox"><b>🧩 탑 조각 환생 기회 ${chanceGain(PROF)}회</b><span>환생하면 기회 1회당 🔮 +1 · 탑 기록을 못 넘겨도 환생 가능</span><small>🧩 조각 <b>${PROF.frag | 0}/10</b> · 탑 10층마다 조각 1개 → 조각 10개 = 기회 1회 (남은 조각은 다음 판으로 이어짐)</small></div>
       ${stoneGain(PROF) ? `<p style="font-size:13px;color:var(--sub)">받을 🔮: 탑 기록 <b>+${recordGain(PROF)}</b> · 환생 기회 <b>+${chanceGain(PROF)}</b></p>` : ''}
-      <p style="font-size:16px">🔮 보유 돌 ${stonesLeft(PROF).toLocaleString()}개${(PROF.stoneSpent | 0) ? ` <small style="color:var(--sub)">(누적 ${PROF.stones.toLocaleString()}개 · 각성에 ${PROF.stoneSpent.toLocaleString()}개 사용)</small>` : ''} · 지금 환생하면 <b>+${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 기록을 더 올려야 함'})</span>`}</p>
+      <p style="font-size:16px">🔮 보유 돌 ${stonesLeft(PROF).toLocaleString()}개 · 지금 환생하면 <b>+${gain}</b> ${gain ? '' : `<span style="color:var(--sub)">(${PROF.towerBest < PRESTIGE_MIN_FLOOR ? `탑 ${PRESTIGE_MIN_FLOOR}층 필요` : '탑 기록을 더 올려야 함'})</span>`}</p>
       <div class="stonebonus"><span>현재 보너스</span><b>⚔ 공격 +${Math.round(STONE_ATK * 100 * stonesLeft(PROF))}%</b><b>❤ 체력 +${Math.round(STONE_HP.v * 100 * stonesLeft(PROF))}%</b><b>💰 골드 +${Math.round(STONE_GOLD * 100 * stonesLeft(PROF))}%</b>${gain ? `<span>환생 후</span><b class="up">⚔ 공격 +${Math.round(STONE_ATK * 100 * (stonesLeft(PROF) + gain))}%</b><b class="up">❤ 체력 +${Math.round(STONE_HP.v * 100 * (stonesLeft(PROF) + gain))}%</b><b class="up">💰 골드 +${Math.round(STONE_GOLD * 100 * (stonesLeft(PROF) + gain))}%</b>` : ''}</div>
       <button class="btn ${gain ? '' : 'cant'}" id="doPrestige" style="width:100%;min-height:48px">🔮 환생하기</button>`;
   }
@@ -1338,15 +1336,12 @@ function showUpgrades(tab = 'up', after = null) {
       reopen(r, 'res');
     };
   }
-  for (const b of document.querySelectorAll('[data-gen]')) b.onclick = () => {   // v2.154.0 결과를 먼저 저장하고 보여 준다
-    const go = () => {
-      const r = buyGen(PROF, +b.dataset.gen); ui.msg = r.msg; closeModal();
-      if (!r.ok) { sfx('lose'); showModal('🫧 각성', `<p>${escHtml(r.msg)}</p>`, { okText: '확인', onOk: () => showUpgrades('gen', after) }); return; }
-      saveProf(true); setMods(ui.g, modsOf(PROF)); sfx(r.success ? 'win' : 'lose');
-      showModal(r.success ? '✨ 각성 성공!' : '💥 각성 실패', `<div class="mures"><p class="lv">${r.success ? `탑 지급 Lv${r.from} → <b>Lv${r.to}</b>` : `탑 지급 <b>Lv${r.from}</b> 유지`}</p><p>${r.tries}회 시도 · 보유 돌 🔮 ${(stonesLeft(PROF) + r.cost).toLocaleString()} → <b>${stonesLeft(PROF).toLocaleString()}</b> (-${r.cost.toLocaleString()})</p><p class="sub">돌 공격 배율 ${stoneAtkMul(stonesLeft(PROF) + r.cost)} → <b>${stoneAtkMul(stonesLeft(PROF))}</b></p>${r.success ? '' : `<p class="sub">📈 다음 성공 확률 <b>${genPct(r.rate)}%</b></p>`}</div>`, { okText: '확인', onOk: () => showUpgrades('gen', after) });
-    };
-    const n = Math.min(+b.dataset.gen, Math.floor(stonesLeft(PROF) / GEN_UP.cost)); if (n < 1) { go(); return; }   // 돌 부족 안내
-    closeModal(); showModal(n < 2 ? '1회 각성' : `${n}회 연속 각성`, `<p>🔮 ${n < 2 ? '' : '최대 '}<b>${(n * GEN_UP.cost).toLocaleString()}</b>개를 사용합니다.${n < 2 ? '' : ' 성공하면 바로 멈춥니다.'}</p><p>${n < 2 ? '성공 확률' : `${n}회 안에 성공할 확률`} <b>${+(genChance(PROF, n) * 100).toFixed(1)}%</b></p><p class="genloss">${n < 2 ? '성공해도 실패해도' : `${n}회를 모두 쓰면`}<br>보유 돌 🔮 ${stonesLeft(PROF).toLocaleString()} → <b>${(stonesLeft(PROF) - n * GEN_UP.cost).toLocaleString()}</b><br>돌 공격 배율 ${stoneAtkMul(stonesLeft(PROF))} → <b>${stoneAtkMul(stonesLeft(PROF) - n * GEN_UP.cost)}</b><br><b>${stoneDown(n * GEN_UP.cost)}</b></p>`, { okText: '각성하기', onOk: go, altText: '취소', onAlt: () => showUpgrades('gen', after) });
+  for (const b of document.querySelectorAll('[data-ggo]')) b.onclick = () => { closeModal(); const k = b.dataset.ggo; if (k === 'mega') showUpgrades('res', after); else if (k === 'rcp') showCodex(() => showUpgrades('gen', after)); else showHome(); };
+  const gg = document.getElementById('gmGo');
+  if (gg) gg.onclick = () => {
+    const r = awaken(PROF); if (!r.ok) return; saveProf(true); setMods(ui.g, modsOf(PROF)); sfx('win'); closeModal();
+    const slot = genSlots(r.to) > genSlots(r.from);
+    showModal('✨ 각성 성공!', `<div class="gmwin"><div class="orb">Lv${r.from}<i>→</i><b>Lv${r.to}</b></div><p>무한의 탑에서 새 슬라임이 <b>Lv${r.to}</b>로 나옵니다.</p>${slot ? `<p class="slot">🫧 덱에 <b>각성 칸 ${genSlots(r.to)}개</b>가 열렸습니다.<small>비밀 · 화학 슬라임을 넣어 보세요.</small></p>` : ''}</div>`, { okText: slot ? '덱에서 칸 채우기' : '확인', onOk: () => (slot ? showDeck({}) : showUpgrades('gen', after)), ...(slot ? { altText: '나중에', onAlt: () => showUpgrades('gen', after) } : {}) });
   };
   const pb = document.getElementById('doPrestige');
   if (pb) pb.onclick = () => {
@@ -1475,15 +1470,15 @@ function showDeck(opts = {}) {
   const sameDeck = (a, b) => !!a && !!b && a.length === b.length && a.every(x => b.includes(x));
   const slotsHtml = () => PROF.deckSlots.map((v, i) => `<button type="button" class="dslot${i === slot ? ' on' : ''}${v ? '' : ' empty'}${v && sameDeck(v.d, draft) ? ' same' : ''}" data-slot="${i}"><b>${i + 1}</b><span>${v ? escHtml(v.n) : '비어 있음'}</span></button>`).join('');
   const slotInfo = () => { const v = PROF.deckSlots[slot]; return `<span class="dsn">⭐${slot + 1}</span><input id="dName" maxlength="${DECK_SLOT_NAME_MAX}" placeholder="덱 ${slot + 1}" value="${escHtml(v ? v.n : '')}" aria-label="슬롯 이름"><button type="button" class="btn sm" id="dSave">💾 저장</button>`; };
-  // v2.161.0 각성 칸 2개 (각성 Lv5): 비밀 · 화학 슬라임, 탑에서만 지급
+  // v2.161.0 각성 칸 (Lv4 1개 · Lv5 2개): 비밀 · 화학 슬라임, 탑에서만 지급
   const canSp = k => RECIPES.some(r => r.key === k) || playRecipes().includes(k);
   const sp = (opts.sp || spDeckOf(PROF, canSp)).filter(canSp);
   const spHtml = () => {
     if (!genOpen()) return `<div class="spbox lock"><b>🔒 각성 칸 ${SP_SLOTS}개</b><small>각성 준비 중에는 사용할 수 없습니다.</small></div>`;   // v2.162.1 각성 보류
-    if (!spOpen(PROF)) return `<div class="spbox lock"><b>🔒 각성 칸 ${SP_SLOTS}개</b><small>각성 Lv5가 되면 비밀 · 화학 슬라임을 덱에 넣을 수 있습니다. (지금 Lv${genLv(PROF)})</small></div>`;
-    const cell = i => { const v = sp[i] && spInfo(sp[i]); return v ? `<div class="spcell on"><button type="button" class="spmain" data-sp="${i}"><img src="assets/slime_${escHtml(v.key)}.png" alt="" data-hide-on-error><span><b>${escHtml(v.name)}</b><small>${v.kindName} · ⚔${v.atk} ❤${v.hp}</small></span></button><button type="button" class="spx" data-spx="${i}" aria-label="빼기">✕</button></div>`
+    if (!spOpen(PROF)) return `<div class="spbox lock"><b>🔒 각성 칸 ${SP_SLOTS}개</b><small>각성 Lv4에 1개, Lv5에 2개가 열립니다. (지금 Lv${genLv(PROF)})</small></div>`;
+    const open = genSlots(genLv(PROF)), cell = i => { if (i >= open) return '<div class="spcell lk"><span class="plus">🔒</span><small>각성 Lv5에 열림</small></div>'; const v = sp[i] && spInfo(sp[i]); return v ? `<div class="spcell on"><button type="button" class="spmain" data-sp="${i}"><img src="assets/slime_${escHtml(v.key)}.png" alt="" data-hide-on-error><span><b>${escHtml(v.name)}</b><small>${v.kindName} · ⚔${v.atk} ❤${v.hp}</small></span></button><button type="button" class="spx" data-spx="${i}" aria-label="빼기">✕</button></div>`
       : `<button type="button" class="spcell" data-sp="${i}"><span class="plus">＋</span><small>비밀 · 화학 선택</small></button>`; };
-    return `<div class="spbox"><b>🫧 각성 칸 ${sp.length}/${SP_SLOTS}</b><small>무한의 탑에서만 Lv5로 나옵니다 (촉매 불필요)</small><div class="sprow">${Array.from({ length: SP_SLOTS }, (_, i) => cell(i)).join('')}</div></div>`;
+    return `<div class="spbox"><b>🫧 각성 칸 ${sp.length}/${open}</b><small>무한의 탑에서만 Lv${genLv(PROF)}로 나옵니다 (촉매 불필요)</small><div class="sprow">${Array.from({ length: SP_SLOTS }, (_, i) => cell(i)).join('')}</div></div>`;
   };
   const bindSp = () => {
     const again = next => showDeck({ ...opts, draft, sp: next });
@@ -2890,6 +2885,7 @@ function applyConfig(c) {
   setBurnConfig(CONF?.burn || null);
   setMergePassConfig(CONF?.mergePass || null);   // v2.43.0 🫧 겹치기 이용권 가격 · 시간
   setStoneHpConfig(CONF?.stoneHp);   // v2.67.0 현자의 돌 체력 보너스 (다음 판부터 적용)
+  setAwakenConfig(CONF?.awaken);   // v2.170.0 🫧 각성 켜기/끄기 (기본 꺼짐)
   const rr = +CONF?.raidReset || 0; if (rr > RAID_RESET) { RAID_RESET = rr; if (PROF.raid) raidState(); }
 }
 try { applyConfig(JSON.parse(lsGet(LS_CONF) || 'null')); } catch { /* 손상 무시 */ }

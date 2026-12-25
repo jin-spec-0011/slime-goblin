@@ -1,14 +1,14 @@
 // 운영자 페이지 스크립트 (CSP: 인라인 스크립트 금지 → 별도 파일, v2.60.0)
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, COUPON_BOX_MAX, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
-  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, saveStoneHp, clearStoneHp, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, saveStoneHp, clearStoneHp, saveAwaken, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
 import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
 import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
 import { JOKES, RECIPES, FUSIONS, ELEMENTS, CFG } from './data.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
-import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, FIXED_TITLES, titleName, parseUse } from './meta.js';
+import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, GEN_MISSION, genSlots, validAwaken, FIXED_TITLES, titleName, parseUse } from './meta.js';
 import { fetchTitles, fetchNames, parseTitleCode, fetchSaveAdmin } from './online.js';
 
 const $ = id => document.getElementById(id);
@@ -42,7 +42,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), usage: () => loadUsage(), ops: () => { loadOps(); loadMergePass(); loadStoneHp(); }, coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), usage: () => loadUsage(), ops: () => { loadOps(); loadMergePass(); loadStoneHp(); loadAwaken(); }, coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -541,6 +541,23 @@ $('shReset').onclick = async () => {
   const b = $('shReset'); if (!confirmTwice(b, '기본값으로 되돌릴까요?')) return;
   b.disabled = true; const r = await clearStoneHp(acc); restore(b); if (r.account) keep(r.account);
   msg('shMsg', r.ok ? `기본값(1개당 ${STONE_HP_DEFAULT * 100}%)으로 되돌렸습니다.` : r.msg, r.ok); if (r.ok) loadStoneHp();
+};
+
+// ---------- 🫧 각성 켜기/끄기 (v2.170.0, config/awaken) ----------
+let awOn = false;
+async function loadAwaken() {
+  $('awRows').innerHTML = Object.entries(GEN_MISSION).map(([lv, m]) => `<tr><td><b>Lv${lv}</b></td><td class="num">${m.tower}층</td><td class="num">Lv${m.mega}</td><td class="num">${m.rcp}종</td><td>${genSlots(+lv) ? `${genSlots(+lv)}개` : '-'}</td></tr>`).join('');
+  const b = $('awToggle'), c = await fetchConfig();
+  if (!c) { b.disabled = true; b.textContent = '상태를 불러오지 못함'; $('awState').textContent = '확인 실패'; $('awState').className = 'pill exp'; msg('awMsg', '설정을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.', false); return; }
+  awOn = validAwaken(c.awaken) && c.awaken.on;
+  $('awState').textContent = awOn ? '켜짐' : '꺼짐'; $('awState').className = `pill ${awOn ? 'on' : 'off'}`;
+  b.dataset.label = ''; b.dataset.confirm = ''; b.disabled = false; b.textContent = awOn ? '각성 끄기' : '각성 켜기';
+}
+$('awToggle').onclick = async () => {
+  const b = $('awToggle'), next = !awOn; if (!confirmTwice(b, next ? '모든 플레이어에게 켤까요?' : '모든 플레이어에게 끌까요?')) return;
+  b.disabled = true; const r = await saveAwaken(acc, next); restore(b); if (r.account) keep(r.account);
+  if (r.ok) { msg('awMsg', `각성을 ${next ? '켰습니다' : '껐습니다'}. 플레이어가 앱을 새로 열면 적용됩니다.`, true); await loadAwaken(); }
+  else msg('awMsg', `저장하지 못했습니다: ${r.msg} · 처음 사용할 때는 Firebase 콘솔에 최신 보안 규칙(config/awaken)을 게시해야 합니다.`, false);
 };
 
 // ---------- 📢 운영 (공지 · 버닝) ----------

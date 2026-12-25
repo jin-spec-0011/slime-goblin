@@ -370,10 +370,10 @@ export const __dropForTest = s => dropElement(s);   // 테스트용
 const dropLv = s => (s.tower && !s.raid ? Math.max(1, Math.min(CFG.MAX_LV, s.mods.genLv | 0 || 1)) : 1);
 // 지급 레벨이 2 이상이면 합이 Lv5를 넘는 겹치기를 허용하고 넘친 레벨은 원래 칸에 남긴다 (Lv3 + Lv3 → Lv5 · Lv1)
 const cantStack = (s, a, b) => a + b > CFG.MAX_LV && !(dropLv(s) > 1 && a < CFG.MAX_LV && b < CFG.MAX_LV);
-// v2.161.0 각성 칸: 탑에서 지급 레벨이 최고일 때만 원소와 같은 확률로 비밀 · 화학 슬라임을 지급
-const spMake = (s, key) => { const j = JOKES.find(v => v.key === key), r = j ? null : RECIPES.find(v => v.key === key); return j ? makeJoke(s, j, CFG.MAX_LV) : r ? makeCompound(s, r, CFG.MAX_LV) : null; };
+// v2.161.0 각성 칸: 탑에서 각성했을 때만 원소와 같은 확률로 비밀 · 화학 슬라임을 각성 레벨로 지급 (칸 수는 meta spDeckOf에서 제한)
+const spMake = (s, key) => { const j = JOKES.find(v => v.key === key), r = j ? null : RECIPES.find(v => v.key === key); return j ? makeJoke(s, j, dropLv(s)) : r ? makeCompound(s, r, dropLv(s)) : null; };
 function spPick(s) {
-  const sp = dropLv(s) >= CFG.MAX_LV && s.autoField && Array.isArray(s.spDeck) ? s.spDeck : []; if (!sp.length) return null;
+  const sp = dropLv(s) > 1 && s.autoField && Array.isArray(s.spDeck) ? s.spDeck : []; if (!sp.length) return null;
   const n = (s.deck?.length || 8) + sp.length, i = Math.floor(s.rng() * n);
   return i < sp.length ? sp[i] : null;
 }
