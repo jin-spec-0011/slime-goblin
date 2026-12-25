@@ -3,7 +3,7 @@ import { MISSIONS, HOW, statValue, missionLv, recordBoxes, isSecretHidden, merge
 import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
 import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
-import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs } from './sprites.js';
+import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs, clearArtCache } from './sprites.js';
 import {
   GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
@@ -100,7 +100,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.169.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.169.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -168,6 +168,14 @@ function resize() {
   if (fitHeight(BOARD_MIN) > 0) { cl.add('tight'); tightAt = size; fitHeight(TIGHT_MIN); }
 }
 window.addEventListener('resize', resize);
+// v2.169.1 최소화 · 배경화면에서 돌아오면 안드로이드가 그림판의 배율과 미리 그린 그림을 지울 수 있다 → 다시 만들고 크기를 맞춘다
+function restoreArt() {
+  clearArtCache(); for (const e of bgImgs.values()) e.cache = null;
+  $('queue').dataset.ids = ''; resize(); ui.fitOver = pageOver();
+}
+boardCv.addEventListener('contextrestored', restoreArt);
+window.addEventListener('pageshow', e => { if (e.persisted) restoreArt(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) restoreArt(); });
 
 const dims = cv => {
   const w = cv.clientWidth, h = cv.clientHeight, ch = h / (CFG.H + BOARD_PAD);
@@ -274,6 +282,7 @@ function bgOf(key) {
 }
 function drawBoard() {
   const g = ui.g, ctx = bctx, { w, h, cw, ch, pad } = dims(boardCv);
+  if (w && h) ctx.setTransform(boardCv.width / w, 0, 0, boardCv.height / h, 0, 0);   // v2.169.1 배율을 매번 지정 (앱 복귀 때 초기화되면 판이 축소되던 문제)
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = g.ch.color; ctx.fillRect(0, 0, w, h); // 챕터별 바탕색 (그림이 없을 때)
   const bg = bgOf(bgKeyOf(g)), boardH = ch * CFG.H;
@@ -643,7 +652,8 @@ function renderWave(g) {
 function refit(now) {
   if (now - (ui.fitAt || 0) < 500) return; ui.fitAt = now;
   const over = pageOver();
-  if (over === ui.fitOver) return;
+  const cw = boardCv.clientWidth, sharp = !cw || Math.abs(boardCv.width - Math.round(cw * Math.min(window.devicePixelRatio || 1, 3))) <= 1;   // v2.169.1 그림판 해상도가 화면과 어긋나도 다시 맞춤
+  if (over === ui.fitOver && sharp) return;
   resize(); ui.fitOver = pageOver();
 }
 function renderHud() {

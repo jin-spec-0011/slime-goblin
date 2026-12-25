@@ -224,6 +224,9 @@ function walkFrame(type, i) {
 export const walkFrames = type => (WALK[type] ? WALK[type].n : 0);
 export const walkFrameMs = type => (WALK[type] ? WALK[type].ms : 100);
 
+// v2.169.1 앱이 뒤로 갔다 오면 그래픽 메모리가 비워질 수 있어, 미리 그려 둔 사본(빙결 · 피격 · 걷기 · 도트)을 버리고 다시 만든다
+export function clearArtCache() { cache.clear(); frozenCache.clear(); frameCache.clear(); hitCache.clear(); }
+
 // opts: { frame: 걷기 프레임 번호(null이면 정지), flip: 좌우 반전 }
 // 맞았을 때 붉은 번쩍임용 사본
 const hitCache = new Map();
