@@ -2647,4 +2647,8 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   fsy.rmSync(dir, { recursive: true, force: true });
   const w = readFileSync(new URL('../.github/workflows/raid-season.yml', import.meta.url), 'utf8'); t('레이드 정산 예약: 정각을 피해 토 13:07부터 일 07:07까지 6번 · 예약 실행만 대기 · 대기 시간보다 긴 제한', w.includes("'7 4,6,8,10,13,22 * * 6'") && /"\$EVENT" = "schedule" \]; then ARGS="\$ARGS --wait"/.test(w) && +/timeout-minutes: (\d+)/.exec(w)[1] >= 255);
 }
+{ // v2.186.0 즐겨찾기 편집: 전투 화면에 고정 버튼, 움직이는 추천 · 즐겨찾기 버튼에는 별을 두지 않음
+  const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), h = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), bat = m.slice(m.indexOf('function renderFavs'), m.indexOf('// ---------- 다층 전장 (v2.26.0)'));
+  t('즐겨찾기 편집: 전투 · 덱 화면에서 열리고 추천 버튼에는 별이 없음', h.includes('id="bFav"') && m.includes("$('dFav').onclick") && bat.length > 1000 && !/rstar|fstar|data-rs|data-fs/.test(bat));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

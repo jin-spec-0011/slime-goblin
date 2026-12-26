@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.185.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.186.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1562,7 +1562,7 @@ function showDeck(opts = {}) {
     for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { closeModal(); showSpPicker(sp, +b.dataset.sp, again); };
     for (const b of document.querySelectorAll('[data-spx]')) b.onclick = () => { sp.splice(+b.dataset.spx, 1); sfx('click'); $('dSp').innerHTML = spHtml(); bindSp(); };
   };
-  showModal(`🃏 덱 편성 (${draft.length}/${DECK_MAX})`, `${opts.note && !sno ? `<p class="dnote">${opts.note}</p>` : ''}${sno ? `<div id="dTs">${tsBox()}</div>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 덱을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div>${sno ? '<p style="color:var(--sub);margin:6px 0;font-size:13px">이 덱은 <b>시즌 탑에서만</b> 씁니다. 챕터와 레이드 덱은 바뀌지 않습니다.</p>' : `<p style="color:var(--sub);margin:6px 0">지급받을 슬라임을 <b>${DECK_MIN}~${DECK_MAX}종</b> 고르세요. 많으면 조합이 다양하고, 적으면 같은 슬라임이 자주 나옵니다. 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p>`}<div id="dSp">${spHtml()}</div><div id="dState">${stateHtml()}</div><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
+  showModal(`🃏 덱 편성 (${draft.length}/${DECK_MAX})`, `${opts.note && !sno ? `<p class="dnote">${opts.note}</p>` : ''}${sno ? `<div id="dTs">${tsBox()}</div>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 덱을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div>${sno ? '<p style="color:var(--sub);margin:6px 0;font-size:13px">이 덱은 <b>시즌 탑에서만</b> 씁니다. 챕터와 레이드 덱은 바뀌지 않습니다.</p>' : `<p style="color:var(--sub);margin:6px 0">지급받을 슬라임을 <b>${DECK_MIN}~${DECK_MAX}종</b> 고르세요. 많으면 조합이 다양하고, 적으면 같은 슬라임이 자주 나옵니다. 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p>`}<div id="dSp">${spHtml()}</div><div id="dState">${stateHtml()}</div><button type="button" class="btn defav" id="dFav"></button><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
     { okText: okTxt(), okDisabled: !deckReady(draft),
       onOk: () => {
         if (!sno) PROF.deck = draft.slice(); else if (liveTs() === sno) tsOpen(PROF, sno).deck = sameDeck(draft, PROF.deck) ? null : draft.slice();
@@ -1574,9 +1574,11 @@ function showDeck(opts = {}) {
     if (sno) { $('dTs').innerHTML = tsBox(); bindTs(); }
     $('dState').innerHTML = stateHtml(); $('dSp').innerHTML = spHtml(); bindSp();
     for (const b of document.querySelectorAll('#dGrid [data-sym]')) b.classList.toggle('on', draft.includes(b.dataset.sym));
-    $('mOk').textContent = okTxt(); $('mOk').disabled = !deckReady(draft);
+    $('mOk').textContent = okTxt(); $('mOk').disabled = !deckReady(draft); favBtn();
     $('dSlots').innerHTML = slotsHtml(); bindSlots();
   };
+  const favBtn = () => { const L = favEditList(draft, sno, []).flatMap(g => g[1]), n = L.filter(r => PROF.cxFav.includes(r.key)).length; $('dFav').innerHTML = `⭐ 자동 조합 고르기 <small>${n ? `${n}종 선택` : '선택 없음 = 모든 조합'} · 가능 ${L.length}종</small>`; };
+  $('dFav').onclick = () => { closeModal(); showFavEdit({ deck: draft, season: sno, back: () => showDeck({ ...opts, draft, sp }) }); }; favBtn();
   const bindSlots = () => document.querySelectorAll('#dSlots [data-slot]').forEach(b => { b.onclick = () => {
     slot = +b.dataset.slot; lsSet('esd.deckSlot', String(slot)); sfx('click');
     const v = PROF.deckSlots[slot]; if (v) draft = v.d.filter(x => DECK_POOL.includes(x));
@@ -3315,7 +3317,7 @@ function renderTut() {
   const g = ui.g, html = g.intro ? introGuide(g) : `<div class="aff">${fieldLine(g)}</div>`;
   if (!g.intro && ui.coach) { ui.coach = null; for (const id of ['bShop', 'bCombo', 'recos']) $(id)?.classList.remove('coachbtn'); }
   if (ui.tutSig !== html) { $('tut').innerHTML = html; ui.tutSig = html; }   // (v2.26.12: 화면에서는 숨김, 판 위에 약화만 표시)
-  sanitizeCxFav(PROF);
+  sanitizeCxFav(PROF); $('bFav').hidden = !!g.intro;
   const fset = new Set(PROF.cxFav);
   const all = craftable(g), noCat = g.catalysts < 1, over = g.phase === 'over' || g.phase === 'won';
   renderFavs(all, fset, noCat, over);
@@ -3345,12 +3347,10 @@ function renderFavs(all, fset, noCat, over) {
   $('favHead').hidden = $('favs').hidden = !items.length;
   $('favs').innerHTML = items.map(o => {
     const cls = o.ready ? (noCat ? 'nocat' : 'ready') : 'lack', sub = o.ready ? (noCat ? '🧪 촉매 없음' : `${needTxt(o.rc)} · Lv${cur.get(o.k).lv}`) : `재료 ${o.miss}개 부족`;
-    return `<button class="fav ${cls}" data-fk="${o.k}"${over ? ' disabled' : ''} title="${escHtml(o.rc.name)}"><span class="fstar" data-fs="${o.k}">⭐</span><b>${escHtml(o.rc.label)}</b><small>${escHtml(sub)}</small>${starTag(JOKES.some(x => x.key === o.k) ? 'joke' : 'compound', o.k)}</button>`;
+    return `<button class="fav ${cls}" data-fk="${o.k}"${over ? ' disabled' : ''} title="${escHtml(o.rc.name)}"><b>${escHtml(o.rc.label)}</b><small>${escHtml(sub)}</small>${starTag(JOKES.some(x => x.key === o.k) ? 'joke' : 'compound', o.k)}</button>`;
   }).join('');
 }
 $('favs').addEventListener('click', e => {
-  const st = e.target.closest('[data-fs]');
-  if (st) { toggleCxFav(PROF, st.dataset.fs); saveProf(true); sfx('click'); ui.favSig = ''; ui.recoSig = ''; render(); return; }
   const b = e.target.closest('[data-fk]'); if (!b || !ui.g) return;
   const c = craftable(ui.g).find(x => x.type !== 'mega' && x.recipe.key === b.dataset.fk);   // 누르는 시점의 최신 재료 좌표
   if (!c) { flash({ ok: false, msg: '재료가 부족합니다.' }); return; }
@@ -3359,15 +3359,33 @@ $('favs').addEventListener('click', e => {
   if (r.ok && r.joke) discoverJoke(r.joke);
   ui.favSig = ''; ui.recoSig = ''; render();
 });
-$('recos').addEventListener('click', e => {   // 추천 버튼의 ☆ = 즐겨찾기 추가
-  const st = e.target.closest('[data-rs]'); if (!st) return;
-  e.stopPropagation(); toggleCxFav(PROF, st.dataset.rs); saveProf(true); sfx('click'); ui.favSig = ''; ui.recoSig = ''; render();
-}, true);
+// v2.186.0 ⭐ 즐겨찾기 편집: 움직이는 추천 버튼의 작은 별 대신, 전투가 멈춘 창에서 이 덱으로 만들 수 있는 조합을 크게 보고 고른다 (전투 중 · 덱 편성 공용)
+function favEditList(deck, season, fav) {
+  const has = k => deck.includes(k) || (k === 'WATER' && deck.includes('H') && deck.includes('O')), can = r => Object.keys(r.need).every(has), star = season ? tsStars(season) : [];
+  const known = new Set(playRecipes()), own = k => RECIPES.some(r => r.key === k) || known.has(k), by = (a, b) => b.atk - a.atk;
+  const chem = RECIPES.filter(can).sort(by), joke = JOKES.filter(j => known.has(j.key) && can(j)).sort(by), all = [...RECIPES, ...JOKES];
+  return [['🌟 시즌 추천 조합', star.map(k => chem.find(r => r.key === k)).filter(Boolean), `▲ ${TS_STAR_BUFF}배`], ['⚗ 화학 조합', chem.filter(r => !star.includes(r.key)), ''], ['✨ 비밀 조합', joke, ''],
+    ['⚠ 이 덱에 재료가 없는 즐겨찾기', fav.map(k => all.find(r => r.key === k)).filter(r => r && own(r.key) && !can(r)), '']].filter(g => g[1].length);
+}
+function showFavEdit({ deck, season = 0, back = null, where = '이 덱' }) {
+  sanitizeCxFav(PROF); const groups = favEditList(deck, season, PROF.cxFav), usable = groups.filter(g => !g[0].startsWith('⚠')).flatMap(g => g[1].map(r => r.key)), star = season ? tsStars(season).filter(k => usable.includes(k)) : [];
+  const tile = r => `<button type="button" class="fe" data-fe="${r.key}" aria-pressed="false"><img src="assets/slime_${r.key}.png" alt="" loading="lazy" data-hide-on-error><span><b>${escHtml(r.label)}</b><small>${needTxt(r)}</small></span><i></i></button>`;
+  const paint = () => { const f = new Set(PROF.cxFav), n = usable.filter(k => f.has(k)).length;
+    for (const b of document.querySelectorAll('#mBody [data-fe]')) { const on = f.has(b.dataset.fe); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('i').textContent = on ? '⭐' : '☆'; }
+    $('feN').innerHTML = n ? `자동 조합은 <b>고른 ${n}종만</b> Lv5로 만듭니다.` : PROF.cxFav.length ? '고른 조합이 모두 이 덱에 재료가 없어 <b>자동 조합이 나오지 않습니다.</b>' : '고른 조합이 없으면 자동 조합은 <b>모든 조합</b>을 만듭니다.'; };
+  const set = list => { PROF.cxFav = list; saveProf(true); sfx('click'); paint(); };
+  showModal('⭐ 즐겨찾기 편집', `<p class="fetop" id="feN"></p><div class="febtns">${star.length ? '<button type="button" class="btn sm" data-feb="star">🌟 추천 조합 넣기</button>' : ''}<button type="button" class="btn sm" data-feb="none">모두 해제</button></div>
+    ${groups.map(([t, L, tag]) => `<div class="sth"><b>${t} ${L.length}</b><span>${tag}</span></div><div class="fegrid">${L.map(tile).join('')}</div>`).join('') || `<p class="empty">${where}으로 만들 수 있는 조합이 없습니다.</p>`}`,
+    { okText: ui.g && ui.inGame && !back ? '▶ 전투로 돌아가기' : '◀ 덱으로 돌아가기', onOk: () => { ui.favSig = ''; ui.recoSig = ''; if (back) back(); else render(); } });
+  for (const b of document.querySelectorAll('#mBody [data-fe]')) b.onclick = () => { toggleCxFav(PROF, b.dataset.fe); set(PROF.cxFav); };
+  for (const b of document.querySelectorAll('#mBody [data-feb]')) b.onclick = () => set(b.dataset.feb === 'none' ? [] : [...new Set([...star, ...PROF.cxFav])]);
+  paint();
+}
+$('bFav').onclick = () => { const g = ui.g; if (!g || g.intro) return; showFavEdit({ deck: g.deck || PROF.deck, season: g.tse?.no | 0 }); };
 const recoKey = (c, i, seen) => { let k = `${c.type}:${c.recipe.key}${c.star > 1 ? '*' + c.star : ''}${c.combo ? 'c' : ''}`; if (seen.has(k)) k += '#' + i; seen.add(k); return k; };
 function recoLabel(c) {
   const mega = c.type === 'mega', joke = c.type === 'joke';
-  const star = mega || c.type === 'fusion' ? '' : `<span class="rstar" data-rs="${c.recipe.key}" title="즐겨찾기 추가">☆</span>`;
-  return star + (mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×${c.list.length}${c.combo ? ' · 조합' : ''}${c.weak ? ` · ${offTxt}` : ''}</small>`
+  return (mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×${c.list.length}${c.combo ? ' · 조합' : ''}${c.weak ? ` · ${offTxt}` : ''}</small>`
     : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : starTag(c.type, c.recipe.key) || `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`);
 }
 function renderRecos(list, noCat, over) {

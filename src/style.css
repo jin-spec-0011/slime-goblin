@@ -1057,9 +1057,7 @@ html:has(body.ingame), body.ingame { overflow: hidden; overscroll-behavior: none
 .fav.lack { opacity: .6; border-color: var(--line); border-style: dashed; }
 .fav.lack small { color: var(--danger); }
 .fav.nocat { opacity: .5; border-color: var(--line); }
-.fav .fstar, .reco .rstar { position: absolute; top: -7px; left: -5px; font-size: 12px; line-height: 1; padding: 4px; }
 .reco { position: relative; }
-.reco .rstar { opacity: .55; }
 
 /* v2.140.0 도감 확대 + 정렬 · 필터 */
 .modal:has(.cxgrid) .mcard { max-width: 760px; max-height: 92vh; }
@@ -1221,3 +1219,17 @@ body.side .metabar[hidden], body.side .raidbar[hidden] { display: none; }
 .sfl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.sfl div,.srk div{background:#0003;border:2px solid transparent;border-radius:9px;text-align:center;padding:5px 1px;min-width:0}.sfl b,.sfl span,.sfl small,.srk b,.srk span{display:block}.sfl b{font-size:14px}.sfl span,.srk span{font-size:12px;font-weight:700;margin:2px 0}.sfl small{font-size:11px;color:var(--sub)}.sfl .next{border-color:var(--accent)}.sfl .next small{color:var(--accent)}.sfl .got{opacity:.65}.sfl .chesticon,.srk .chesticon{width:16px;height:16px;vertical-align:-3px}
 .srk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:4px}.srk b{font-size:13px;color:var(--accent)}
 .sth{display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;font-size:14px}.sth span{color:#ffd34d;font-weight:800;white-space:nowrap}.chs .off{opacity:.45}.sbuf.top{color:#ffd34d}
+
+/* v2.186.0 ⭐ 즐겨찾기 편집: 추천 줄 왼쪽에 고정된 버튼 + 전투가 멈춘 선택 창 */
+.recorow { display: flex; gap: 6px; align-items: center; min-width: 0; } .recorow .recos { flex: 1 1 auto; min-width: 0; }
+.favedit { flex: none; width: 50px; height: 46px; border-radius: 8px; border: 2px solid #ffd34d; background: #43351a; color: #ffe9a6; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding: 0; font: inherit; cursor: pointer; touch-action: manipulation; }
+.favedit[hidden] { display: none; } .favedit b { font-size: 16px; } .favedit small { font-size: 11px; font-weight: 700; }
+body.tight .deck .recorow { display: contents; } body.tight .deck .favedit { position: sticky; left: 0; z-index: 2; order: -1; }
+body.side .recorow { align-items: flex-start; }
+.fetop { margin: 0 0 8px; font-size: 14px; } .fetop b { color: #ffd34d; } .febtns { display: flex; gap: 6px; margin-bottom: 4px; } .febtns .btn { flex: 1; min-height: 42px; }
+.fegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; } @media (max-width: 350px) { .fegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 350px) { .modal .fe { gap: 4px; padding: 4px; } .modal .fe img { width: 32px; height: 32px; } .modal .fe b { font-size: 13px; } .modal .fe small { font-size: 10px; } .modal .fe i { font-size: 15px; } }
+.fe { display: flex; align-items: center; gap: 6px; min-height: 58px; min-width: 0; padding: 4px 8px 4px 4px; text-align: left; font: inherit; color: var(--text); background: var(--panel2); border: 2px solid var(--line); border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+.fe img { width: 42px; height: 42px; object-fit: contain; flex: none; } .fe span { flex: 1; min-width: 0; } .fe b, .fe small { display: block; overflow-wrap: anywhere; } .fe b { font-size: 15px; } .fe small { font-size: 11px; color: var(--sub); }
+.fe i { font-style: normal; font-size: 20px; flex: none; opacity: .5; } .fe.on { border-color: #ffd34d; background: #43351a; } .fe.on i { opacity: 1; }
+.defav { width: 100%; min-height: 46px; margin: 4px 0 8px; border-color: #ffd34d; } .defav small { display: block; font-weight: 400; color: var(--sub); font-size: 12px; }
