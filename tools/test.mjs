@@ -2680,4 +2680,8 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   { const s4 = T.tsStart(4), d = 864e5; t('운영자 미리 해보기: 시즌 번호를 골라 켬 (시즌 진행 중에도 다음 시즌)', T.tsLive(T.tsStart(3) - 20 * d, 4) === 4 && T.tsLive(s4 - d, 4) === 4 && T.tsLive(s4 - d, 1) === 3 && T.tsLive(s4 - d, 0) === 3 && T.tsLive(T.tsStart(3) - 20 * d, 99) <= 4); }
   { const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), h = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), w = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'); t('이변 카드: 화면 연결 · 오프라인 파일 목록', h.includes('id="evBadge"') && m.includes('if (g?.offer && !anyModal') && w.includes("'./src/tcards.js'")); }
 }
+{ // v2.187.1 레이드 화면의 시즌 출석 안내는 지급 기준(seasonAttTiers)에서 만든다
+  const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), head = m.slice(m.indexOf('🎁 시즌 보상:'), m.indexOf('정산 때 지급)</small>'));
+  t('레이드 안내: 시즌 출석 보상 일수를 직접 적지 않음', head.length > 50 && head.includes('seasonAttTiers(ss.sid)') && !/\d+일|\d주/.test(head));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
