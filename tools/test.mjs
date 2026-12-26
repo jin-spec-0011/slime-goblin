@@ -2547,7 +2547,7 @@ META.setGenHold(true);
   t('탑 시즌: 시즌 3 = 2027-01-18 05:00 ~ 02-15 05:00, 레이드 시즌과 같은 번호', T.tsStart(3) === at('2027-01-18T05:00:00') && T.tsEnd(3) === at('2027-02-15T05:00:00') && [3, 4, 9].every(n => T.tsNo(T.tsStart(n)) === n && T.tsNo(T.tsStart(n) - 1) === n - 1 && SE.weekInSeason(SE.seasonId(T.tsStart(n))) === 1));
   T.setTsConfig(null); const s3 = T.tsStart(3);
   t('탑 시즌: 시작 1초 전까지 꺼짐, 시작하면 자동으로 켜짐', T.tsLive(s3 - 1000) === 0 && T.tsLive(s3) === 3 && T.tsLive(T.tsStart(4)) === 4);
-  t('탑 시즌: 5종 공개는 시작 7일 전부터', T.tsUpcoming(s3 - 7 * 24 * HR - 1) === 0 && T.tsUpcoming(s3 - 7 * 24 * HR) === 3 && T.tsUpcoming(s3) === 0);
+  { const s4 = T.tsStart(4), a3 = at('2026-12-26T05:00:00'); t('탑 시즌: 5종 공개는 시작 7일 전부터, 첫 시즌은 2026-12-26부터', T.tsUpcoming(a3 - 1) === 0 && T.tsUpcoming(a3) === 3 && T.tsUpcoming(s3 - 1) === 3 && T.tsUpcoming(s3) === 0 && T.tsUpcoming(s4 - 7 * 24 * HR - 1) === 0 && T.tsUpcoming(s4 - 7 * 24 * HR) === 4); }
   t('탑 시즌: 운영자 미리 해보기는 시작 전에도 시즌 3 규칙', T.tsLive(s3 - 30 * 24 * HR, true) === 3);
   t('탑 시즌: 운영자 설정 on:false면 꺼짐, 잘못된 값 · 없음 · on:true는 켜짐', !T.setTsConfig({ on: false, at: 1 }) && T.tsLive(s3) === 0 && T.tsUpcoming(s3 - HR) === 0 && [undefined, null, {}, { on: 'false' }, { on: true, at: 1 }].every(c => T.setTsConfig(c) && T.tsLive(s3) === 3));
   const attr = Object.fromEntries(ELEMENTS.map(e => [e.sym, e.attr])), ns = Array.from({ length: 40 }, (_, i) => i + 3);
@@ -2557,7 +2557,11 @@ META.setGenHold(true);
   // 엔진 규칙
   const mk = (tower, tse) => { const s = createGame(5, { ...(tower ? { tower: 1 } : { chapter: 5 }), autoField: false, tse }); s.round = 12; s.cells[0].forEach(r => r.fill(null)); s.queue = []; s.catalysts = 50; return s; };
   const lay = (s, syms, lv = 5) => syms.map((k, i) => { const [x, y] = PATH[i * 2]; put(s, k, x, y, 0); getCell(s, x, y, 0).lv = lv; return { x, y, z: 0 }; });
-  const R3 = T.tsRules(3); { const s = mk(true, R3), l = lay(s, ['H', 'H', 'H']), r = makeMega(s, l); t('시즌 탑: 재료 원소는 메가 불가 · 슬라임은 그대로', !r.ok && /조합 재료/.test(r.msg) && s.megas.length === 0 && l.every(p => getCell(s, p.x, p.y, 0)) && !ENG.craftable(s).some(c => c.type === 'mega')); }
+  const R3 = T.tsRules(3); { const M3 = (tse, k, chapter) => { const s = mk(!chapter, tse), r = makeMega(s, lay(s, [k, k, k])); return { s, r, m: s.megas[0] }; }, a = M3(null, 'H'), b = M3(R3, 'H'), c = M3(R3, 'Fe'), d = M3(null, 'Fe'), e = M3(R3, 'H', true);
+    t('v2.183.0 시즌 탑: 5종이 아닌 원소도 메가 가능 · 공격 · 체력 50%, 5종은 그대로', b.r.ok && /−50%/.test(b.r.msg) && Math.abs(b.m.atk / a.m.atk - 0.5) < 1e-9 && Math.abs(b.m.maxhp / a.m.maxhp - 0.5) < 0.01 && b.m.hp === b.m.maxhp && b.m.def === a.m.def && c.m.atk === d.m.atk && c.m.maxhp === d.m.maxhp && !/50%/.test(c.r.msg));
+    t('v2.183.0 챕터 메가에는 −50% 없음', e.m.atk > b.m.atk * 1.9 && ENG.tseMegaMul(e.s, 'H') === 1);
+    const st = (tse, k) => { const s = mk(true, tse); makeMega(s, lay(s, [k, k, k])); const l = lay(s, [k, k, k]); makeMega(s, l); return s.megas[0]; }; t('v2.183.0 ★ 합체해도 50% 그대로 (두 번 깎이지 않음)', st(R3, 'H').star === 2 && Math.abs(st(R3, 'H').atk / st(null, 'H').atk - 0.5) < 1e-9);
+    const s = mk(true, R3); lay(s, ['Fe', 'Fe', 'Fe', 'H', 'H', 'H', 'N']); const L = ENG.craftable(s), i = f => L.findIndex(f); t('v2.183.0 추천 목록: 시즌 메가 → 추천 조합 → 약한 메가 순서', i(c => c.recipe.key === 'FeM') === 0 && i(c => c.recipe.key === 'NH3') > 0 && i(c => c.weak) === L.length - 1 && L.at(-1).recipe.key === 'HM'); }
   { const s = mk(true, R3); t('시즌 탑: 시즌 원소는 3마리로 메가', makeMega(s, lay(s, ['Fe', 'Fe', 'Fe'])).ok && s.megas.length === 1); }
   { const s = mk(true, null); t('시즌이 아닌 탑: 모든 원소 메가 가능', !s.tse && makeMega(s, lay(s, ['H', 'H', 'H'])).ok); }
   { const s = mk(false, R3); t('챕터에는 시즌 규칙이 들어가지 않음', !s.tse && ENG.tseBuff(s, 'compound', 'NH3') === CFG.COMBO_BUFF && makeMega(s, lay(s, ['H', 'H', 'H'])).ok); }
@@ -2577,7 +2581,7 @@ META.setGenHold(true);
   { const s = mk(true, R3); lay(s, ['Fe', 'S', 'U', 'N', 'O', 'H']); const L = ENG.craftable(s), i = f => L.findIndex(f), fu = L.filter(c => c.type === 'fusion');
     t('시즌 탑: 추천에 속성 합성 최대 3개, 버프 조합이 비밀 족보보다 앞', fu.length >= 1 && fu.length <= 3 && i(c => c.type === 'joke') > i(c => c.type === 'compound') && fu.every(c => ENG.recipeHint(s, c.list).state === 'fusion' && ENG.recipeHint(s, c.list).fusion.key === c.recipe.key));
     const n = mk(true, null); lay(n, ['Fe', 'S', 'U', 'N', 'O', 'H']); t('시즌이 아닌 탑: 추천은 예전 그대로', !ENG.craftable(n).some(c => c.type === 'fusion')); }
-  { const s = mk(true, R3); lay(s, ['Fe', 'S']); const q = ENG.restoreGame(ENG.serializeGame(s)); t('시즌 탑: 일시정지 저장 후에도 규칙 유지', q.tse?.no === 3 && q.tse.five.length === 5 && !ENG.megaAllowed(q, 'H', false) && ENG.megaAllowed(q, 'Fe', false)); }
+  { const s = mk(true, R3); lay(s, ['Fe', 'S']); const q = ENG.restoreGame(ENG.serializeGame(s)); t('시즌 탑: 일시정지 저장 후에도 규칙 유지', q.tse?.no === 3 && q.tse.five.length === 5 && ENG.tseMegaMul(q, 'H') === 0.5 && ENG.tseMegaMul(q, 'Fe') === 1 && ENG.megaAllowed(q, 'H', false)); }
   { const run = tse => { const s = mk(true, tse); s.knownJokes = ['SUN']; s.autoFav = ['SUN']; s.catalysts = 60; lay(s, ['Fe', 'Br']); for (let i = 0; i < 3; i++) autoPlay(s); return Object.keys(s.made || {}).length; };
     t('시즌 탑 자동: 즐겨찾기가 있어도 다른 조합을 만듦 (시즌이 아니면 즐겨찾기만)', run(R3) > 0 && run(null) === 0); }
   // 저장

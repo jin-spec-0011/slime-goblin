@@ -12,7 +12,7 @@ import {
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
-import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, tsClaim, tsGrowRoll } from './tseason.js';   // v2.173.0 탑 시즌
+import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, tsClaim, tsGrowRoll } from './tseason.js';   // v2.173.0 탑 시즌
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
 import { showStory } from './story.js';
@@ -101,7 +101,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.182.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.183.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -446,8 +446,8 @@ function drawBoard() {
       if (art.label) pixelText(ctx, art.label, X + cw / 2, art.rect.y + art.rect.h * 0.86, Math.round(Math.min(cw, ch) * (art.label.length > 3 ? 0.15 : art.label.length > 2 ? 0.17 : 0.21)), '#ffffff');
       lvTag(ctx, sl, X, Y);
       attrIcons(ctx, sl, X, Y, cw);
-      if (g.tse) {   // v2.173.0 탑 시즌: 🌀 메가 가능 원소 · 재료 원소 · 버프 받는 조합 슬라임
-        if (sl.kind === 'element') { const ok = tseMegaOk(g, sl.key); pixelText(ctx, ok ? '🌀' : '재료', X + cw - 6, Y + 33, ok ? 14 : 10, ok ? '#d9a8ff' : '#e6d8ca', 'right'); }
+      if (g.tse) {   // v2.173.0 탑 시즌: 🌀 시즌 메가 원소 · 버프 받는 조합 슬라임
+        if (sl.kind === 'element') { if (tseMegaOk(g, sl.key)) pixelText(ctx, '🌀', X + cw - 6, Y + 33, 14, '#d9a8ff', 'right'); }
         else { const bf = tseBuff(g, sl.kind, sl.key); if (bf > CFG.COMBO_BUFF) pixelText(ctx, `▲${bf}배`, X + cw - 5, Y + 33, 11, '#ffd34d', 'right'); }   // v2.179.1 기본 배율은 표시하지 않고 추천 조합 2배만
       }
       if (ultReady(g, sl)) pixelText(ctx, '⚡', X + cw - 10, Y + ch - 14, 13, '#ffd34d', 'center');   // v2.82.0 필살기 사용 가능
@@ -706,8 +706,7 @@ function refreshInfo() {
   const g = ui.g;
   if (ui.combo) {
     const h = recipeHint(g, ui.comboList), mk = megaOfList(g, ui.comboList);
-    if (mk?.ban && h.state === 'bad') setInfo(`<b>${escHtml(mk.name)}</b>: 이번 시즌 <b>조합 재료</b>입니다 · 메가는 🌀 원소와 조합 슬라임만 됩니다`);
-    else if (mk && !mk.ban) setInfo(`<b>조합 모드</b> · 🌀 <b>메가 ${escHtml(mk.name)}</b> 가능 (Lv5 ×${mk.n})${h.state === 'joke' ? ` · <b>${escHtml(h.joke.label)}</b> 조합도 가능 → 실행하면 선택` : ' · 실행하면 메가 생성 (촉매 불필요)'} · 조합 메가 ${comboMegaCount(g)}마리`);
+    if (mk) setInfo(`<b>조합 모드</b> · 🌀 <b>메가 ${escHtml(mk.name)}</b> 가능 (Lv5 ×${mk.n})${mk.weak ? ` · 시즌 원소가 아니라 <b>공격 · 체력 ${offTxt}</b>` : ''}${h.state === 'joke' ? ` · <b>${escHtml(h.joke.label)}</b> 조합도 가능 → 실행하면 선택` : ' · 실행하면 메가 생성 (촉매 불필요)'} · 조합 메가 ${comboMegaCount(g)}마리`);
     else setInfo(`<b>조합 모드</b> (촉매 ${g.catalysts}) · 선택 ${ui.comboList.length}개 · ${h.text}${ui.comboList.length === 3 ? ' · Lv5 같은 슬라임 3개면 메가' : ui.comboList.length === 2 && comboPair(g) ? ' · Lv5 같은 조합 슬라임 2개면 메가' : ''}`);
     return;
   }
@@ -971,20 +970,19 @@ function megaOfList(g, list) {
   if (list.length !== 3 && list.length !== n) return null;
   if (sl.some(c => !c || c.lv < CFG.MAX_LV || (c.kind !== 'element' && !isComboMegaable(c)))) return null;
   if (!sl.every(c => c.key === sl[0].key)) return null;
-  if (sl[0].kind === 'element' && !tseMegaOk(g, sl[0].key)) return { ban: true, name: sl[0].name };   // v2.173.0 탑 시즌: 메가가 될 수 없는 원소
-  return { key: sl[0].key, name: sl[0].name, label: sl[0].label, n };
+  return { key: sl[0].key, name: sl[0].name, label: sl[0].label, n, weak: sl[0].kind === 'element' && !tseMegaOk(g, sl[0].key) };   // v2.183.0 weak: 탑 시즌 5종이 아닌 원소 (공격 · 체력 −50%)
 }
 $('bCombo').onclick = () => {
   // v2.77.0 조합 버튼은 자동 중에도 원래 조합 기능 (메가 우선은 🤖 자동 설정으로 옮김)
   if (!ui.combo) { ui.combo = true; ui.comboList = []; ui.sel = null; ui.msg = ''; render(); return; }
   const list = ui.comboList.slice(), finish = () => { ui.combo = false; ui.comboList = []; ui.megaMode = false; render(); };
   if (!list.length) { finish(); return; }
-  const mk0 = megaOfList(ui.g, list), h = recipeHint(ui.g, list), mk = mk0?.ban ? (h.state === 'bad' ? mk0 : null) : mk0;   // 메가가 막힌 원소: 다른 조합이 되면 조합, 안 되면 안내
+  const mk = megaOfList(ui.g, list), h = recipeHint(ui.g, list);
   const doMega = () => { flash(makeMega(ui.g, list)); finish(); };
   const doCombine = () => { const r = combine(ui.g, list); flash(r); if (r.joke) discoverJoke(r.joke); finish(); };
   if (mk && h.state === 'joke') {   // 예: Lv5 Fe ×3 = 메가 Fe 또는 FEFEFE (레시피 보유 시) → 선택
     showModal('무엇을 만들까요?', `<p>선택한 슬라임으로 두 가지를 만들 수 있습니다.</p>
-      <div class="rw-card" style="grid-template-columns:1fr 1fr"><div class="rw-tile gold"><div class="rw-ic">🌀</div><b>메가 ${escHtml(mk.label)}</b><small>3×3 구역을 공격 · 촉매 불필요</small></div>
+      <div class="rw-card" style="grid-template-columns:1fr 1fr"><div class="rw-tile gold"><div class="rw-ic">🌀</div><b>메가 ${escHtml(mk.label)}</b><small>${mk.weak ? `시즌 원소 아님 · 공격 · 체력 ${offTxt}` : '3×3 구역을 공격 · 촉매 불필요'}</small></div>
       <div class="rw-tile"><div class="rw-ic"><img src="assets/slime_${h.joke.key}.png" alt=""></div><b>${escHtml(h.joke.label)}</b><small>${escHtml(h.joke.name)} · 촉매 1개</small></div></div>`,
       { okText: `🌀 메가 ${mk.label}`, onOk: doMega, altText: `${h.joke.label} 조합`, onAlt: doCombine });
     return;
@@ -1474,8 +1472,9 @@ const tsFiveCard = (no, title, sub, cls = '', tail = '') => `<div class="seab ${
 // v2.179.0 시즌 추천 조합 4종: deck을 주면 그 덱으로 못 만드는 조합은 흐리게
 const tsStarRow = (no, deck = null) => `<div class="sth"><b>🌟 시즌 추천 조합</b><span>▲ ${TS_STAR_BUFF}배</span></div><div class="chs">${tsStars(no).map(k => RECIPES.find(r => r.key === k)).map(r => { const no2 = deck && !Object.keys(r.need).every(x => deck.includes(x)); return `<div${no2 ? ' class="off"' : ''}><img src="assets/slime_${r.key}.png" alt=""><b>${escHtml(r.label)}</b><small>${no2 ? '재료 없음' : escHtml(needTxt(r))}</small></div>`; }).join('')}</div>`;
 const tsBuffCard = (no, tail = '') => `<div class="seab buf"><div class="seah"><b>⚗ 화학 · 속성 조합</b><span class="up">▲ ${CFG.COMBO_BUFF}배</span></div><p class="seap">화학 · 속성 조합은 어디서나 <b>${CFG.COMBO_BUFF}배</b>, 시즌 탑에서는 추천 조합 4종과 그 메가가 <b>${TS_STAR_BUFF}배</b>입니다. (공격 · 체력) 레시피 없이 누구나 만들 수 있습니다.</p>${tsStarRow(no)}${tail}</div>`;
-const tsHow = '<div class="seahow"><div><i>1</i>5종은 지금처럼 <b>3마리로 메가</b></div><div><i>2</i>다른 원소는 <b>조합 재료</b>로 사용</div><div><i>3</i>조합 슬라임은 <b>2마리로 메가</b></div></div>';
-const tsNextCard = () => { const n = tsUpcoming(); return n ? tsFiveCard(n, `🔜 시즌 ${n} 메가 원소`, `${tsWhen(tsStart(n))} 시작`, 'next', `<p class="seap">다음 시즌에는 이 5종과 <b>조합 슬라임만 메가</b>가 되고, 추천 조합 4종은 <b>${TS_STAR_BUFF}배</b> 강해집니다.</p>${tsStarRow(n)}`) : ''; };
+const offTxt = `−${Math.round((1 - TS_OFF_MEGA) * 100)}%`;   // v2.183.0 시즌 5종이 아닌 원소 메가의 공격 · 체력
+const tsHow = '<div class="seahow"><div><i>1</i>5종은 지금처럼 <b>3마리로 메가</b></div><div><i>2</i>다른 원소 메가는 <b>공격 · 체력 ' + offTxt + '</b></div><div><i>3</i>조합 슬라임은 <b>2마리로 메가</b></div></div>';
+const tsNextCard = () => { const n = tsUpcoming(); return n ? tsFiveCard(n, `🔜 시즌 ${n} 메가 원소`, `${tsWhen(tsStart(n))} 시작`, 'next', `<p class="seap">이 5종은 메가 능력이 <b>그대로</b>이고, 다른 원소 메가는 <b>공격 · 체력 ${offTxt}</b>입니다. 추천 조합 4종은 <b>${TS_STAR_BUFF}배</b> 강해집니다.</p>${tsStarRow(n)}<button class="btn seago" id="tsNextInfo">📜 시즌 규칙 · 보상 보기</button>`) : ''; };
 // v2.174.0 시즌 보상: 층 보상(단계마다 시즌에 1번) · 순위 보상(시즌이 끝나면 우편)
 const tsRewTxt = r => [r.dia ? `💎 ${r.dia}` : '', r.box ? `${CHEST_IMG} ${r.box}` : ''].filter(Boolean).join(' ');
 const tsRewCard = st => { const next = TS_FLOORS.find(x => x.f > (st.got | 0)); return `<div class="searew"><div class="seah"><b>🎁 시즌 층 보상</b><span>시즌마다 1회씩</span></div>
@@ -1497,9 +1496,13 @@ async function showTsLast(no) {   // 지난 시즌 결과 (정산 명단)
   el.outerHTML = !r.ok ? `<p>결과를 불러오지 못했습니다. ${escHtml(r.msg)}</p>` : !L.length ? '<p>아직 정산 전입니다. 시즌이 끝난 월요일 아침에 결과가 나옵니다.</p>'
     : `<p class="tnote">참가 ${r.result.players | 0}명 · 순위 보상은 우체통으로 보냈습니다</p><ol class="rank">${L.map((v, i) => `<li class="${ACC && v.uid === ACC.uid ? 'me' : ''}${i ? '' : ' r1'}"${pcAttr(v)}><span class="n">${i ? v.rank : '👑'}</span><span class="nm">${escHtml(nameOf(v))}</span><span class="f">${v.floor | 0}F · ${tsRewTxt({ dia: v.dia | 0, box: v.box | 0 })}</span></li>`).join('')}</ol>`;
 }
+const tsIntroBody = no => `<p class="seap first">4주 동안 새 규칙으로 겨룹니다. <b>최고 기록과 강화는 그대로</b>이고, 시즌 기록만 새로 시작합니다.</p>${tsFiveCard(no, '🌀 메가 원소 5종', `${tsWhen(tsEnd(no))}까지`)}${tsBuffCard(no)}${tsHow}<p class="seap">🎁 <b>${TS_FLOORS.map(x => x.f).join(' · ')}층</b>에 도달할 때마다 보상을 받고, 탑을 오르는 동안 ⭐ <b>육성 조각이 시즌에 최대 ${TS_GROW.max}개</b> 나옵니다. 시즌이 끝나면 <b>${TS_RANKS[TS_RANKS.length - 1].to}위까지</b> 순위 보상을 우체통으로 보냅니다.</p>`;
+function showTsNext(no) {   // v2.183.0 시작 전 미리 보기
+  showModal(`🔜 무한의 탑 시즌 ${no}`, `<p class="seap first"><b>${tsWhen(tsStart(no))}</b>에 시작합니다. 그 전까지 탑은 지금 규칙 그대로입니다.</p>${tsIntroBody(no)}<div class="seah" style="margin-top:12px"><b>🏆 순위 보상</b></div>${tsRankRew()}`, { okText: '◀ 무한의 탑', onOk: () => showTower() });
+}
 function showTsIntro(no) {   // 시즌에 처음 들어올 때 한 번
   tsOpen(PROF, no).seen = true; saveProf(true);
-  showModal(`🎉 무한의 탑 시즌 ${no}`, `<p class="seap first">4주 동안 새 규칙으로 겨룹니다. <b>최고 기록과 강화는 그대로</b>이고, 시즌 기록만 새로 시작합니다.</p>${tsFiveCard(no, '🌀 메가 원소 5종', `${tsWhen(tsEnd(no))}까지`)}${tsBuffCard(no)}${tsHow}<p class="seap">🎁 <b>${TS_FLOORS.map(x => x.f).join(' · ')}층</b>에 도달할 때마다 보상을 받고, 탑을 오르는 동안 ⭐ <b>육성 조각이 시즌에 최대 ${TS_GROW.max}개</b> 나옵니다. 시즌이 끝나면 <b>${TS_RANKS[TS_RANKS.length - 1].to}위까지</b> 순위 보상을 우체통으로 보냅니다.</p>`,
+  showModal(`🎉 무한의 탑 시즌 ${no}`, tsIntroBody(no),
     { okText: '추천 덱으로 시작', onOk: () => applyTsDeck(no), altText: '둘러보기', onAlt: () => showTower() });
 }
 function applyTsDeck(no) { tsOpen(PROF, no).deck = tsDeck(no); saveProf(true); startGame(TOWER_ID, showTower); }
@@ -2596,6 +2599,7 @@ function showTower(force = false) {
   if ($('tLogin')) $('tLogin').onclick = () => { closeModal(); showAccount('signup', () => showTower(true)); };
   $('tRefresh').onclick = () => showTower(true);
   if ($('tsApply')) $('tsApply').onclick = () => { closeModal(); applyTsDeck(sn); };
+  if ($('tsNextInfo')) $('tsNextInfo').onclick = () => showTsNext(tsUpcoming() || TS_FIRST);
   if ($('tsLastBtn')) $('tsLastBtn').onclick = () => showTsLast(sn - 1);
   if ($('tPrev')) $('tPrev').onclick = () => { lsSet('esd.tsPreview', tsPreview() ? '' : '1'); showTower(); };
   for (const b of document.querySelectorAll('[data-tt]')) b.onclick = () => { towerTab = b.dataset.tt; showTower(); };
@@ -2739,7 +2743,7 @@ function showHelp(after = null, backLabel = null) {
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개(조합 슬라임은 2개)가 모이면 조합보다 메가를 먼저 만듭니다.</p>
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(${liveTs() ? '시즌' : '최고'} 기록 −10층까지).</p>${liveTs() ? `
-    <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>만 만들 수 있고, 다른 원소는 조합 재료로 씁니다. 추천 조합 <b>${tsStars(liveTs()).map(k => RECIPES.find(r => r.key === k).label).join(' · ')}</b>는 공격 · 체력이 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 4주마다 새로 시작합니다.</p>` : ''}
+    <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>이 제 능력 그대로이고, 다른 원소 메가는 공격 · 체력 ${offTxt}입니다. 추천 조합 <b>${tsStars(liveTs()).map(k => RECIPES.find(r => r.key === k).label).join(' · ')}</b>는 공격 · 체력이 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 4주마다 새로 시작합니다.</p>` : ''}
     <p><b>🔥 골드 버닝</b>: 챕터를 이기면 1단계 오르고 지면 1단계 내려갑니다(최대 5단계). 단계에 따라 챕터에서 얻는 골드가 최대 ×3까지 늘어나고, 챕터를 이길 때마다 <b>버닝 보너스</b>(탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 × 챕터/5${burnEventOn() ? `, ${fmtWhen(burnConfig().end)}까지 ${burnEventTimes()}배 이벤트` : ''})를 추가로 받습니다.</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(탑 💰1,500 Lv1 · 챕터 💰5,000 Lv5)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8~10종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간, 상한은 탑 최고 층 × 💰1만 · 최소 5만 · 최대 ${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
@@ -3362,7 +3366,7 @@ const recoKey = (c, i, seen) => { let k = `${c.type}:${c.recipe.key}${c.star > 1
 function recoLabel(c) {
   const mega = c.type === 'mega', joke = c.type === 'joke';
   const star = mega || c.type === 'fusion' ? '' : `<span class="rstar" data-rs="${c.recipe.key}" title="즐겨찾기 추가">☆</span>`;
-  return star + (mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×${c.list.length}${c.combo ? ' · 조합' : ''}</small>`
+  return star + (mega ? `<b>🌀 메가 ${escHtml(c.recipe.label)}${c.star > 1 ? ` ★${c.star}` : ''}</b><small>Lv5 ×${c.list.length}${c.combo ? ' · 조합' : ''}${c.weak ? ` · ${offTxt}` : ''}</small>`
     : `<b>${joke ? '✨ ' : ''}${escHtml(c.recipe.label)}</b><small>${needTxt(c.recipe)} · Lv${c.lv}</small>${joke ? '<span class="ra">비밀 족보</span>' : starTag(c.type, c.recipe.key) || `<span class="ra">${recAttrs(c.recipe).map(attrTxt).join(' ')}</span>`}`);
 }
 function renderRecos(list, noCat, over) {

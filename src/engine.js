@@ -47,7 +47,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
     ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
     intro, ip: { merge: 0, combo: 0, mega: 0 },
-    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1 } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
+    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1, om: +opts.tse.om || 0.5 } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
   };
   if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
   s.rng = makeRng(s);
@@ -262,6 +262,8 @@ function makeElement(s, sym, lv = 1) {
 // v2.180.0 화학 · 속성 조합 배율: 어디서나 COMBO_BUFF배, 시즌 탑의 추천 조합 4종은 sb배 (곱하지 않고 바꿈)
 export const tseBuff = (s, kind, key = '') => (kind !== 'compound' && kind !== 'fusion' ? 1 : kind === 'compound' && s.tse?.star?.includes(key) ? s.tse.sb : s.comboBuff ?? CFG.COMBO_BUFF);
 export const tseMegaOk = (s, sym) => !s.tse || s.tse.five.includes(sym);
+// v2.183.0 시즌 5종이 아닌 원소의 메가: 만들 수 있지만 공격 · 체력 om배(0.5)
+export const tseMegaMul = (s, sym) => (tseMegaOk(s, sym) ? 1 : s.tse.om || 0.5);
 function makeCompound(s, rec, lv) {
   const sl = {
     id: s.nextId++, kind: 'compound', key: rec.key, label: rec.label, name: rec.name, els: Object.keys(rec.need),
@@ -661,10 +663,10 @@ export function craftable(s) {
     const same = s.megas.find(m => m.key === k + 'M');
     const list = arr.slice(0, mn).sort((a, b) => a.idx - b.idx).map(({ x, y, z }) => ({ x, y, z }));
     out.push({ type: 'mega', recipe: { key: k + 'M', label: sl.label, name: sl.name }, star: same ? (same.star || 1) + 1 : 1, combo, list,
-      power: sl.atk * (combo ? comboMegaAtk(s) : CFG.MEGA_ATK) * 3 * (same ? 1.5 : 1) });
+      power: sl.atk * (combo ? comboMegaAtk(s) : CFG.MEGA_ATK) * 3 * (same ? 1.5 : 1) * (combo ? 1 : tseMegaMul(s, k)), ...(combo || tseMegaOk(s, k) ? {} : { weak: true }) });
   }
   if (s.tse) out.push(...seasonFusions(s, pool));
-  const top = comboPair(s), rank = v => (top && v.type === 'mega' ? -1 : s.tse && tseBuff(s, v.type, v.recipe.key) > CFG.COMBO_BUFF ? -0.6 : s.tse && tseBuff(s, v.type) > 1 ? -0.5 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
+  const top = comboPair(s), rank = v => (v.weak ? 2 : top && v.type === 'mega' ? -1 : s.tse && tseBuff(s, v.type, v.recipe.key) > CFG.COMBO_BUFF ? -0.6 : s.tse && tseBuff(s, v.type) > 1 ? -0.5 : v.type === 'joke' ? 0 : 1);   // v2.171.0 2마리 메가 모드: 메가를 맨 앞에
   const pw = v => v.power * tseBuff(s, v.type, v.recipe.key);   // 배율까지 넣은 힘으로 비교
   return out.sort((a, b) => rank(a) - rank(b) || pw(b) - pw(a));
 }
@@ -704,7 +706,6 @@ export const megaNeed = (s, kind) => (kind !== 'element' && comboPair(s) ? 2 : 3
 const comboMegaAtk = s => (comboPair(s) ? CFG.COMBO_PAIR_ATK : CFG.COMBO_MEGA_ATK), comboMegaHp = s => (comboPair(s) ? CFG.COMBO_PAIR_HP : CFG.COMBO_MEGA_HP);
 // 이 슬라임으로 메가를 만들(또는 ★ 올릴) 수 있는지 (자동 모드 후보 판정)
 export function megaAllowed(s, key, combo) {
-  if (!combo && !tseMegaOk(s, key)) return false;           // v2.173.0 탑 시즌: 원소 메가는 정해진 5종만
   const same = s.megas.find(m => m.key === key + 'M');
   if (same) return true;                                     // v2.31.2: ★ 상한 없음
   return !combo || comboMegaCount(s) < CFG.COMBO_MEGA_MAX;
@@ -721,7 +722,6 @@ export function makeMega(s, list) {
   if (sl.some(c => !c || (c.kind !== 'element' && !isComboMegaable(c)))) return err('원소 또는 조합 슬라임만 메가가 됩니다 (혼합물 불가).');
   if (sl.some(c => c.lv < CFG.MAX_LV)) return err('Lv5 슬라임만 가능합니다.');
   if (!sl.every(c => c.key === sl[0].key)) return err(`같은 슬라임 ${need}개여야 합니다.`);
-  if (sl[0].kind === 'element' && !tseMegaOk(s, sl[0].key)) return err(`${sl[0].name}: 이번 시즌에는 조합 재료입니다. 메가는 🌀 시즌 원소와 조합 슬라임만 됩니다.`);
   if (list.length > need) list = list.slice(0, need);   // 3마리를 골라도 2마리만 쓰고 1마리는 남긴다
   const combo = sl[0].kind !== 'element';
   // v2.31.0: 같은 메가가 이미 있으면 새 구역 대신 ★ 단계 상승 (★3까지)
@@ -748,10 +748,10 @@ export function makeMega(s, list) {
   const zx = s.tank ? CFG.RAID_TANK_ZX : Math.min(Math.max(list[0].x - 1, 0), CFG.W - 3), zy = s.tank ? CFG.RAID_TANK_ZY : Math.min(Math.max(list[0].y - 1, 0), CFG.H - 3);   // 탱커 레이드: 메가는 항상 3×3 전장
   let mega;
   if (!combo) {
-    const e = EL[src.key];
+    const e = EL[src.key], om = tseMegaMul(s, src.key);
     mega = {
       id: s.nextId++, kind: 'mega', key: src.key + 'M', label: e.label || src.key, name: `메가 ${e.name}`, els: [src.key], attrs: [e.attr], lv: 6,
-      maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp * (s.mods.megaMul || 1)), atk: e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1) * (s.mods.megaMul || 1),
+      maxhp: Math.round(3 * e.hp * m * CFG.MEGA_MUL * 2 * s.mods.hp * (s.mods.megaMul || 1) * om), atk: om * e.atk * m * CFG.MEGA_ATK * s.mods.atk * (s.mods.attrAtk[e.attr] || 1) * (s.mods.megaMul || 1),
       def: e.def * (1 + 0.25 * (CFG.MAX_LV - 1)) * 1.5, status: boostStatus([e.st], trN(s, src.key)), color: e.color, zx, zy, cd: 0, sealed: 0,
       fx: e.fx ? { ...boostFx(e.fx, trN(s, src.key)) } : null,   // v2.66.0 원소 고유 효과 (티타늄 피해 감소 등) 계승
     };
@@ -769,7 +769,7 @@ export function makeMega(s, list) {
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
   s.megas.push(mega); tallyMade(s, mega.key); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy }); ipBump(s, 'mega');
   say(s, `${mega.name} 슬라임 가동! (구역 ${zx + 1},${zy + 1} 기준 3×3)`);
-  return ok(combo ? `조합 메가 생성: ${mega.name}` : '메가 슬라임 생성');
+  return ok(combo ? `조합 메가 생성: ${mega.name}` : tseMegaOk(s, src.key) ? '메가 슬라임 생성' : `${mega.name} 생성 (시즌 원소가 아니라 공격 · 체력 −50%)`);
 }
 
 // =====================================================================
