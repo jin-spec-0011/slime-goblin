@@ -1,12 +1,12 @@
 // v2.173.0 무한의 탑 시즌 (순수 함수: 게임 · 운영자 페이지 공용)
 // - 일정은 레이드 시즌과 같음 (season.js): 시즌 3 = 2027-01-18(월) 05:00 KST부터, 4주마다 바뀜
-// - 규칙: 시즌마다 정해진 원소 5종은 메가가 제 능력 그대로, 다른 원소 메가는 공격 · 체력 ×0.5 (v2.183.0, 그 전에는 메가 불가)
+// - 규칙: 시즌마다 정해진 원소 5종은 메가 공격 · 체력 ×TS_ON_MEGA (v2.184.0), 다른 원소 메가는 ×TS_OFF_MEGA (v2.183.0, 그 전에는 메가 불가)
 // - v2.179.0 시즌 추천 조합 4종(추천 덱으로 만드는 화학 조합)은 어떤 덱으로 만들어도 ×2
 // - 최고 기록(towerBest)은 그대로 두고 시즌 기록(p.ts.best)만 시즌마다 새로 시작
 import { ELEMENTS, RECIPES } from './data.js';
 import { seasonNo, seasonId, seasonStart, sidOfNo, weekInSeason, DAY, SEASON1_WEEKS, WEEKS_PER_SEASON } from './season.js';
 
-export const TS_FIRST = 3, TS_STAR_BUFF = 2.5, TS_PREVIEW_MS = 7 * DAY, TS_OFF_MEGA = 0.5;
+export const TS_FIRST = 3, TS_STAR_BUFF = 2.5, TS_PREVIEW_MS = 7 * DAY, TS_OFF_MEGA = 0.8, TS_ON_MEGA = 1.2;
 const TS_SHOW_AT = { 3: Date.UTC(2026, 11, 25, 20) };   // 첫 시즌은 2026-12-26 05:00 KST부터 미리 공개 (v2.183.0 사전 공지)
 // 뽑기 대상을 고정 목록으로 둔다: 새 원소를 추가해도 이미 공개한 시즌의 5종이 바뀌지 않는다 (추가할 때는 목록 대신 시즌별 예외로)
 export const TS_POOL = ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He', 'Na', 'Cl', 'S', 'U', 'Li', 'F', 'Ca', 'I', 'Ti', 'Ra', 'Si', 'Mg', 'Cu', 'Hg', 'P', 'Ag', 'Br', 'Co'];
@@ -74,7 +74,7 @@ export function tsStars(no) {
   return starMem.get(no).slice();
 }
 // 판에 넘기는 규칙: createGame(…, { tse: tsRules(no) })
-export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), star: tsStars(no), sb: TS_STAR_BUFF, om: TS_OFF_MEGA } : null);
+export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), star: tsStars(no), sb: TS_STAR_BUFF, om: TS_OFF_MEGA, sm: TS_ON_MEGA } : null);
 
 // ---------- 시즌 보상 (v2.174.0) ----------
 // 층 보상: 단계마다 시즌에 1번, 판이 끝나는 즉시 · 순위 보상: 시즌이 끝난 뒤 tools/tseason.mjs 가 우편으로 지급

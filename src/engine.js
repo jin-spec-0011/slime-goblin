@@ -47,7 +47,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
     ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
     intro, ip: { merge: 0, combo: 0, mega: 0 },
-    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1, om: +opts.tse.om || 0.5 } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
+    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1, om: +opts.tse.om || 0.8, sm: +opts.tse.sm || 1 } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
   };
   if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
   s.rng = makeRng(s);
@@ -262,8 +262,8 @@ function makeElement(s, sym, lv = 1) {
 // v2.180.0 화학 · 속성 조합 배율: 어디서나 COMBO_BUFF배, 시즌 탑의 추천 조합 4종은 sb배 (곱하지 않고 바꿈)
 export const tseBuff = (s, kind, key = '') => (kind !== 'compound' && kind !== 'fusion' ? 1 : kind === 'compound' && s.tse?.star?.includes(key) ? s.tse.sb : s.comboBuff ?? CFG.COMBO_BUFF);
 export const tseMegaOk = (s, sym) => !s.tse || s.tse.five.includes(sym);
-// v2.183.0 시즌 5종이 아닌 원소의 메가: 만들 수 있지만 공격 · 체력 om배(0.5)
-export const tseMegaMul = (s, sym) => (tseMegaOk(s, sym) ? 1 : s.tse.om || 0.5);
+// v2.183.0 시즌 5종이 아닌 원소의 메가: 만들 수 있지만 공격 · 체력 om배(0.8)
+export const tseMegaMul = (s, sym) => (!s.tse ? 1 : tseMegaOk(s, sym) ? s.tse.sm || 1 : s.tse.om || 0.8);   // v2.184.0 시즌 5종은 sm배
 function makeCompound(s, rec, lv) {
   const sl = {
     id: s.nextId++, kind: 'compound', key: rec.key, label: rec.label, name: rec.name, els: Object.keys(rec.need),
@@ -769,7 +769,7 @@ export function makeMega(s, list) {
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
   s.megas.push(mega); tallyMade(s, mega.key); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy }); ipBump(s, 'mega');
   say(s, `${mega.name} 슬라임 가동! (구역 ${zx + 1},${zy + 1} 기준 3×3)`);
-  return ok(combo ? `조합 메가 생성: ${mega.name}` : tseMegaOk(s, src.key) ? '메가 슬라임 생성' : `${mega.name} 생성 (시즌 원소가 아니라 공격 · 체력 −50%)`);
+  return ok(combo ? `조합 메가 생성: ${mega.name}` : tseMegaOk(s, src.key) ? '메가 슬라임 생성' : `${mega.name} 생성 (시즌 원소가 아니라 공격 · 체력 −${Math.round((1 - tseMegaMul(s, src.key)) * 100)}%)`);
 }
 
 // =====================================================================
