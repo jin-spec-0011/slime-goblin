@@ -2582,8 +2582,9 @@ META.setGenHold(true);
     t('시즌 탑: 추천에 속성 합성 최대 3개, 버프 조합이 비밀 족보보다 앞', fu.length >= 1 && fu.length <= 3 && i(c => c.type === 'joke') > i(c => c.type === 'compound') && fu.every(c => ENG.recipeHint(s, c.list).state === 'fusion' && ENG.recipeHint(s, c.list).fusion.key === c.recipe.key));
     const n = mk(true, null); lay(n, ['Fe', 'S', 'U', 'N', 'O', 'H']); t('시즌이 아닌 탑: 추천은 예전 그대로', !ENG.craftable(n).some(c => c.type === 'fusion')); }
   { const s = mk(true, R3); lay(s, ['Fe', 'S']); const q = ENG.restoreGame(ENG.serializeGame(s)); t('시즌 탑: 일시정지 저장 후에도 규칙 유지', q.tse?.no === 3 && q.tse.five.length === 5 && ENG.tseMegaMul(q, 'H') === 0.8 && ENG.tseMegaMul(q, 'Fe') === 1.2 && ENG.megaAllowed(q, 'H', false)); }
-  { const run = tse => { const s = mk(true, tse); s.knownJokes = ['SUN']; s.autoFav = ['SUN']; s.catalysts = 60; lay(s, ['Fe', 'Br']); for (let i = 0; i < 3; i++) autoPlay(s); return Object.keys(s.made || {}).length; };
-    t('시즌 탑 자동: 즐겨찾기가 있어도 다른 조합을 만듦 (시즌이 아니면 즐겨찾기만)', run(R3) > 0 && run(null) === 0); }
+  { const run = (tse, fav = ['SUN']) => { const s = mk(true, tse); s.knownJokes = ['SUN']; s.autoFav = fav; s.catalysts = 60; lay(s, ['Fe', 'Br']); for (let i = 0; i < 3; i++) autoPlay(s); return Object.keys(s.made || {}).length; };
+    t('v2.185.0 시즌 탑 자동: 즐겨찾기가 있으면 즐겨찾기만 (시즌이 아닐 때와 같음)', run(R3) === 0 && run(null) === 0);
+    t('v2.185.0 시즌 탑 자동: 즐겨찾기가 없으면 모든 조합', run(R3, []) > 0); }
   // 저장
   { const p = M.newProfile(); p.towerBest = 126; const a = T.tsRecord(p, 3, 40), b = T.tsRecord(p, 3, 30); t('시즌 기록: 더 높은 층만 · 최고 기록과 별개', a.isNew && !b.isNew && p.ts.best === 40 && p.towerBest === 126);
     p.ts.deck = T.tsDeck(3); const q = M.loadProfile({ getItem: () => JSON.stringify({ ...p, v: 1 }) }); t('시즌 기록: 저장 · 불러오기 유지', q.ts.no === 3 && q.ts.best === 40 && q.ts.deck.join() === T.tsDeck(3).join());

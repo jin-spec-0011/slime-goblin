@@ -826,7 +826,7 @@ function bestAutoAction(s) {
   const cells = [];
   for (const [i, [x, y]] of PATH.entries()) { const sl = s.cells[0][y][x]; cells.push({ x, y, z: 0, idx: i, sl }); }
   const filled = cells.filter(c => c.sl), empty = cells.filter(c => !c.sl);
-  const mats = favMats(s), noCombo = s.autoNoCombo || (favOnly(s) && !s.tse);   // v2.173.0 탑 시즌: 즐겨찾기를 먼저 만들고 나머지 조합도 만든다
+  const mats = favMats(s), noCombo = s.autoNoCombo || favOnly(s);   // v2.185.0 탑 시즌도 즐겨찾기만 (v2.173.0에는 나머지 조합도 만들었음)
   { const f = favAction(s, filled, mats); if (f) return f; }
   let best = null;
   const offer = (gain, run, msg) => { if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, run, msg }; };
