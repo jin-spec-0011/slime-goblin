@@ -1,4 +1,5 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
+import { evDeal, evAtk, evTaken, evHit, evHas, evCls, EV } from './tcards.js';   // v2.187.0 탑 이변 카드
 import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, WIDE_CFG, wideOf, INTRO_STAGES, INTRO_ROUNDS, towerGemAt } from './data.js';
 import { boostStatus, boostFx, boostHeal } from './slimetrait.js';   // v2.73.0 🎰 슬라임 고유 특성 강화
 
@@ -47,7 +48,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     knownJokes: Array.isArray(opts.knownJokes) ? [...opts.knownJokes] : null,   // v2.38.0 보유 비밀 레시피
     ult: { cnt: 0, used: {}, t: {} },   // v2.82.0 필살기: 발동 횟수 · 사용한 슬라임 · 지속 효과 남은 초
     intro, ip: { merge: 0, combo: 0, mega: 0 },
-    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1, om: +opts.tse.om || 0.8, sm: +opts.tse.sm || 1 } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
+    ...(tower && opts.tse && Array.isArray(opts.tse.five) ? { tse: { no: opts.tse.no | 0, five: opts.tse.five.slice(), star: [...(opts.tse.star || [])], sb: +opts.tse.sb || 1, om: +opts.tse.om || 0.8, sm: +opts.tse.sm || 1, ...(opts.tse.ev ? { ev: 1 } : {}) } } : {}),   // v2.173.0 탑 시즌 규칙 (tseason.js)
   };
   if (intro) { s.deck = ch.deck.slice(); s.catalysts = ch.catalysts; s.mods = { ...s.mods, catPerRound: 0 }; s.autoField = true; }   // v2.83.0 입문: 고정 덱 · 촉매는 3단계만
   s.rng = makeRng(s);
@@ -58,7 +59,7 @@ export function createGame(seed = Date.now(), opts = {}) {
     s.raidHp = opts.raidScale?.hp || 1; s.raidSpd = opts.raidScale?.spd || 1; s.raidDps = opts.raidScale?.dps || 0;
     if (opts.raid === 'shield') { s.tank = { dmg: 0 }; setPath('rows'); } }   // v2.89.0 탱커 레이드: 3×3 전장 · 죽지 않는 보스 · 점수 = 준 피해   // v2.31.1: 왕 · 오우거는 플레이어 전투력에 따라 체력 · 공격 속도 증가
   for (let i = 0; i < mods.startSlimes; i++) addQueue(s);
-  rollRound(s);
+  rollRound(s); evDeal(s);   // v2.187.0 시작 층을 사서 건너뛴 쉼터만큼 이변 카드를 먼저 고른다
   // v2.26.13: 시작 안내 메시지(준비 단계…) 제거
   return s;
 }
@@ -353,6 +354,7 @@ export function setMods(s, mods) {
   s.mods = { ...DEFAULT_MODS, ...keep, ...mods };   // 적응형 난이도는 게임 시작 시 고정 (게임 중 강화로 바뀌지 않음)
   for (const k of Object.keys(keep)) if (mods[k] === undefined) s.mods[k] = keep[k];
   s.mods = applyDebuff(s.mods, s.chd);               // v2.37.0 챕터 디버프 유지
+  if (s.ev && s.ev.base !== 1) s.mods.baseHp = Math.max(1, Math.round(s.mods.baseHp * s.ev.base));   // v2.187.0 이변 카드의 거점 감소 유지
   for (const sl of allSlimes(s)) { applySlimeMods(s, sl); recalc(sl); }
   // v2.26.9: 이미 만든 메가(쉬는 층 포함)에도 강화 반영. 이전 배율로 나눠 기본값을 구한 뒤 새 배율을 곱함
   // 체력은 받은 피해를 유지한 채 최대 체력 증가분만큼 더함 (줄어들면 현재 체력은 최대치로 제한)
@@ -386,15 +388,19 @@ function spPick(s) {
   const n = (s.deck?.length || 8) + sp.length, i = Math.floor(s.rng() * n);
   return i < sp.length ? sp[i] : null;
 }
+function freeCells(s) {
+  if (slimeCount(s) >= CFG.CAP) return [];
+  const gobAt = new Set(s.goblins.filter(g => !g.dead && PATH[g.idx] && BOSS_INFO[g.type]).map(g => `${PATH[g.idx][0]},${PATH[g.idx][1]}`)), empty = [];
+  for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (onPath(x, y) && !s.cells[0][y][x] && !gobAt.has(`${x},${y}`)) empty.push([x, y]);
+  return empty;
+}
 function addQueue(s) {
   const e = dropElement(s), sp = spPick(s);
   if (s.autoField) {
     // 보스(고블린 왕·오우거·폭식)가 있는 칸에는 새 슬라임을 넣지 않는다: 보스가 같은 칸에서 새 슬라임과 끝없이 싸우며 멈추는 문제 (v2.15.5)
     // 일반 고블린 칸에는 그대로 떨어진다 (v2.15.6: 고블린이 필드를 덮으면 놓을 곳이 없어지는 문제 방지)
-    const gobAt = new Set(s.goblins.filter(g => !g.dead && PATH[g.idx] && BOSS_INFO[g.type]).map(g => `${PATH[g.idx][0]},${PATH[g.idx][1]}`));
-    const empty = [];
-    for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++) if (onPath(x, y) && !s.cells[0][y][x] && !gobAt.has(`${x},${y}`)) empty.push([x, y]);
-    if (empty.length && slimeCount(s) < CFG.CAP) {
+    const empty = freeCells(s);
+    if (empty.length) {
       const [x, y] = empty[Math.floor(s.rng() * empty.length)];
       s.cells[0][y][x] = (sp && spMake(s, sp)) || makeElement(s, e.sym, dropLv(s));
       s.fx.push({ k: 'drop', x, y });
@@ -466,6 +472,11 @@ const PATH_IDX_OF = (x, y) => PATH.findIndex(q => q[0] === x && q[1] === y);
 // 슬라임 제거. 체력이 0 이하이면 비상 격벽이 먼저 막을 수 있다 → 실제로 제거했으면 true
 function removeSlime(s, sl) {
   if (sl.hp <= 0 && lastStandSave(s, sl)) return false;
+  if (sl.hp <= 0 && evHas(s, 'burst') && evCls(sl) !== 'e') {   // v2.187.0 이변 카드 '잔류 반응'
+    const p = posOfSlime(s, sl), prev = s.atkBy; s.atkBy = /^[\w+-]{1,16}$/.test(sl.key) ? sl.key : null;
+    if (p) for (const g of s.goblins) if (!g.dead && PATH[g.idx] && PATH[g.idx][0] === p.x && PATH[g.idx][1] === p.y) hurt(s, g, sl.atk * EV.burst);
+    s.atkBy = prev;
+  }
   for (let z = 0; z < CFG.D; z++) for (let y = 0; y < CFG.H; y++) for (let x = 0; x < CFG.W; x++)
     if (s.cells[z][y][x] === sl) s.cells[z][y][x] = null;
   return true;
@@ -508,6 +519,7 @@ function bonus(s, sl, col, x, y) {
   const sk = sl.ampT > 0 ? ULT_CFG.ampMul : 1;
   if (sl.fx?.auraJoke && helpedBy(s, sl, x, y).some(o => o.kind === 'joke')) atk *= 1 + sl.fx.auraJoke * sk;
   if (sl.fx?.union) atk *= 1 + sl.fx.union * sk * distinctKeys(s);
+  if (s.ev) atk *= evAtk(s, sl);
   const env = s.envBoost || s.ch.boost || {};
   for (const a of sl.attrs) atk *= env[a] || 1; // 챕터 환경 효과 (2~5챕터는 매일 08:00 랜덤)
   if (dbf(s, 'attrDown') && sl.attrs.includes(s.debuff.attr)) atk *= CFG.DEBUFF_ATTR;   // 탑 디버프: 속성 약화
@@ -687,9 +699,19 @@ export function combine(s, list) {
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
   if (res.kind !== 'mixture') tallyMade(s, res.key);
   const p0 = list[0]; s.cells[p0.z][p0.y][p0.x] = res;
+  let twice = '';
+  if (s.ev && res.kind !== 'mixture') {   // v2.187.0 이변 카드 '이중 합성' · '재료 회수'
+    const free = evHas(s, 'dup') && s.rng() < EV.dup ? freeCells(s) : [];
+    if (free.length) {
+      const [x, y] = free[Math.floor(s.rng() * free.length)];
+      s.cells[0][y][x] = h.state === 'joke' ? makeJoke(s, h.joke, lv) : h.state === 'match' ? makeCompound(s, h.recipe, lv) : makeFusion(s, h.fusion, lv);
+      tallyMade(s, res.key); s.fx.push({ k: 'drop', x, y }); twice = ' 🎁 하나 더!';
+    }
+    if (evHas(s, 'recyc')) addQueue(s);
+  }
   s.catalysts--; computeCounts(s); s.fx.push({ k: 'combo', x: p0.x, y: p0.y, list: list.map(({ x, y }) => ({ x, y })), joke: h.state === 'joke' }); ipBump(s, 'combo');
-  if (h.state === 'joke') return { ok: true, msg: `🎉 비밀 족보 발견! ${res.label} ${res.name}`, joke: h.joke.key };
-  return ok(h.state === 'match' ? `${res.label} 합성 성공!` : h.state === 'fusion' ? `속성 합성: ${res.label}!` : `혼합물 ${res.label} 생성`);
+  if (h.state === 'joke') return { ok: true, msg: `🎉 비밀 족보 발견! ${res.label} ${res.name}${twice}`, joke: h.joke.key };
+  return ok(h.state === 'match' ? `${res.label} 합성 성공!${twice}` : h.state === 'fusion' ? `속성 합성: ${res.label}!${twice}` : `혼합물 ${res.label} 생성`);
 }
 
 // v2.98.0 판 안에서 만든 슬라임 집계 (운영자 사용 현황용): 조합 결과(혼합물 제외)와 메가를 만들 때마다 +1
@@ -714,6 +736,8 @@ export function megaAllowed(s, key, combo) {
 // 메가 슬라임: Lv5 같은 슬라임 3개(조합 슬라임은 megaNeed 마리) -> 3x3 구역
 //  - 원소(순수 속성 포함): 제한 없음
 //  - 조합(화학 족보·비밀 족보·속성 합성): 동시에 COMBO_MEGA_MAX마리까지, 파괴되면 다시 만들 수 있음
+// v2.187.0 이변 카드 '별의 축복': 메가를 만들거나 별을 올릴 때마다 모든 슬라임 회복
+const evHeal = s => { if (evHas(s, 'mheal')) for (const o of [...s.cells.flat(2), ...s.megas]) if (o) o.hp = Math.min(o.maxhp, o.hp + o.maxhp * EV.heal); };
 export function makeMega(s, list) {
   if (s.round < CFG.MEGA_ROUND && !s.tower && !s.intro) return err(`메가 슬라임은 ${CFG.MEGA_ROUND}라운드부터 사용 가능합니다.`);
   const need = megaNeed(s, getCell(s, list[0]?.x, list[0]?.y, list[0]?.z)?.kind || 'element');
@@ -738,7 +762,7 @@ export function makeMega(s, list) {
     same.atk *= r; same.hp = Math.min(mx, same.hp + (mx - same.maxhp)); same.maxhp = mx; same.star = star + 1;
     if (CFG.MEGA_STACK_HEAL) same.hp = Math.min(mx, same.hp + (mx - same.hp) * CFG.MEGA_STACK_HEAL * ov / 9);   // v2.87.0 회복은 겹친 칸 수에 비례   // v2.67.0 겹치기 회복: 잃은 체력의 일부
     list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
-    tallyMade(s, same.key);
+    tallyMade(s, same.key); evHeal(s);
     computeCounts(s); s.fx.push({ k: 'mega', x: same.zx + 1, y: same.zy + 1, zx: same.zx, zy: same.zy, up: true }); ipBump(s, 'mega');
     say(s, `${same.name} ★${same.star}! (공격·체력 ×${starMul(same.star).toFixed(1)}${CFG.MEGA_STACK_HEAL && ov ? ` · 잃은 체력 ${Math.round(CFG.MEGA_STACK_HEAL * ov / 9 * 100)}% 회복 (겹침 ${ov}/9)` : ''})`);
     return ok(`${same.name} ★${same.star}`);
@@ -767,7 +791,7 @@ export function makeMega(s, list) {
   }
   mega.hp = mega.maxhp;
   list.forEach(p => { s.cells[p.z][p.y][p.x] = null; });
-  s.megas.push(mega); tallyMade(s, mega.key); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy }); ipBump(s, 'mega');
+  s.megas.push(mega); evHeal(s); tallyMade(s, mega.key); computeCounts(s); s.fx.push({ k: 'mega', x: zx + 1, y: zy + 1, zx, zy }); ipBump(s, 'mega');
   say(s, `${mega.name} 슬라임 가동! (구역 ${zx + 1},${zy + 1} 기준 3×3)`);
   return ok(combo ? `조합 메가 생성: ${mega.name}` : tseMegaOk(s, src.key) ? '메가 슬라임 생성' : `${mega.name} 생성 (시즌 원소가 아니라 공격 · 체력 −${Math.round((1 - tseMegaMul(s, src.key)) * 100)}%)`);
 }
@@ -1056,6 +1080,7 @@ function makeGoblin(s, type) {
   if (s.tower && CFG.TOWER_BOSS_HP[type]) hpMul *= CFG.TOWER_BOSS_HP[type];
   if (s.raid && type === s.raid) hpMul *= (CFG.RAID_HP_MUL[type] || 3) * (s.raidHp || 1);   // 레이드 보스 체력 ×3 × 전투력 보정   // 탑 보스(오우거·폭식) 체력 보정: 처치율 약 30% (v2.22.0)
   if (s.chd?.comp && !s.tower && !s.raid && !(d.chAnchor && !s.ch.floorEq)) hpMul *= s.chd.comp;   // 오우거 고정 능력치 규칙은 유지   // v2.37.0 챕터 디버프 보정 (고블린 체력, 표시 안 함): 1~5챕터 승률 유지용
+  if (s.ev) hpMul *= s.ev.gob;
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   let hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
   if (s.raid && type === s.raid && s.raidDps > 0) { const rd = s.raidDps, ref = CFG.RAID_DPS_REF, ex = CFG.RAID_DPS_EXP?.[type] || 1, eff = rd > ref ? ref * Math.pow(rd / ref, ex) : rd; hp = Math.max(1, Math.round(eff * CFG.RAID_TARGET_SEC * (CFG.RAID_CALIB[type] || 1))); }   // v2.91.0 시즌 2~: 탱커 딜량(초당) × 목표 시간 × 보스별 보정 = 보스 체력
@@ -1119,7 +1144,7 @@ function startRound(s) {
   s.rest = false;
   for (const sl of [...allSlimes(s), ...allMegas(s)]) if (sl.rageN) sl.rageN = 0;   // v2.63.0 RAGE: 분노 누적은 라운드마다 초기화
   if (s.raid) s.raidStart = s.tick;
-  s.phase = 'run'; s.spawnList = buildSpawn(s, s.round);
+  s.phase = 'run'; s.evRun = s.tick; s.spawnList = buildSpawn(s, s.round);
   say(s, `라운드 ${s.round} 시작! 고블린 ${s.spawnList.length}마리`);
 }
 
@@ -1184,6 +1209,7 @@ const isBossGob = (s, g) => !!(g.boss || g.type === 'giant' || g.type === 'glutt
 function hurtA(s, g, dmg, aff, by) { s.atkAttr = by?.attrs?.[0] || null; hurt(s, g, dmg, aff); s.atkAttr = null; }
 function hurt(s, g, dmg, aff = 1) {
   if (g.dead) return;
+  if (s.ev) dmg = evHit(s, dmg, aff, isBossGob(s, g));
   if (s.ult?.t?.weaken > 0) dmg *= ULT_CFG.weakenMul;   // v2.82.0 약화 필살기
   if (g.exposeT >= s.tick) dmg *= 1 + (g.exposeAmt || 0);   // v2.102.0 노출(방파제): 슬라임 · 메가 모든 피해 증가
   g.hp -= dmg; s.fx.push({ k: 'dmg', idx: g.idx, v: Math.round(dmg), who: 'g', aff, ...(s.quiet ? { q: 1 } : {}), ...(s.atkAttr ? { a: s.atkAttr } : {}) });
@@ -1353,6 +1379,7 @@ const isComboSl = o => o.kind === 'compound' || o.kind === 'fusion' || (o.kind =
 const sharedDef = (s, x, y, key) => { let v = 0; for (const o of neighborSlimes(s, x, y)) if (o.kind === 'joke' && !(o.sealed > 0) && o.fx?.[key] > v) v = o.fx[key]; return v * WIDE_CFG.def; };
 function hitSlime(s, g, t, raw, ranged = false) {
   if (!s.wideOff && isComboSl(t)) raw *= 1 - CFG.COMBO_GUARD;
+  if (s.ev) raw *= evTaken(s, t);
   const at = t.kind !== 'mega' && !s.wideOff ? posOfSlime(s, t) : null;
   const f = t.fx || {};
   if (f.invuln && s.tick % f.invuln.every < f.invuln.dur) { s.fx.push({ k: 'block', idx: g.idx }); if (t.key === 'TINCAN' && isBossGob(s, g)) ctAdd(s, 'canBoss'); return 0; }
@@ -1563,6 +1590,7 @@ function actMega(s, m) {
   m.cd++;
   const fx = m.fx || {};
   let base = 1;
+  if (s.ev) base *= evAtk(s, m);
   if (fx.union) base *= 1 + fx.union * distinctKeys(s);
   if (fx.auraJoke && megaJokeNear(s, m)) base *= 1 + fx.auraJoke;
   if (fx.rage) { m.rageN = Math.min(Math.round(fx.rage.max / fx.rage.step), (m.rageN || 0) + 1); m.rageMul = 1 + fx.rage.step * m.rageN; base *= m.rageMul; }
@@ -1742,7 +1770,7 @@ export function step(s) {
   s.fx = []; s.tick++;
   restFloors(s);
   s.dropAcc += 1; // 지급 속도 강화: 간격이 소수(2.5초 등)여도 누적으로 처리
-  const dropEvery = s.mods.dropEvery * (dbf(s, 'slowDrop') ? CFG.DEBUFF_DROP : 1);   // 탑 디버프: 보급 지연
+  const dropEvery = s.mods.dropEvery * (s.ev?.drop || 1) * (dbf(s, 'slowDrop') ? CFG.DEBUFF_DROP : 1);   // 탑 디버프: 보급 지연
   while (s.dropAcc >= dropEvery) {
     s.dropAcc -= dropEvery; if (!addQueue(s)) say(s, '필드가 가득 차고 겹칠 슬라임이 없어 지급되지 않았습니다.');
     if (s.mods.twin > 0 && s.rng() < s.mods.twin) { addQueue(s); s.fx.push({ k: 'twin' }); }   // v2.30.0: 쌍둥이 소환
@@ -1862,7 +1890,7 @@ export function step(s) {
       s.phase = 'won'; say(s, `챕터 ${s.chapter} ${s.ch.name} 클리어! 골드 +${g0}, 원소 결정 +${Math.round(c)}${manual ? ' (직접 지휘 1.5배)' : ''}`); return;
     }
     s.fx.push({ k: 'round' });
-    s.round++; s.phase = 'prep'; rollRound(s); s.prepLeft = s.tower ? CFG.TOWER_PREP : CFG.PREP_TICKS; s.catalysts += s.mods.catPerRound;
+    s.round++; s.phase = 'prep'; rollRound(s); s.prepLeft = s.tower ? CFG.TOWER_PREP : CFG.PREP_TICKS; s.catalysts += s.mods.catPerRound + (s.ev?.cat || 0);
     // v2.31.0: 탑 20층마다 쉼터 — 고블린 없이 최대 60초(슬라임 지급은 계속), 거점 30% 회복, [시작]으로 바로 출발
     s.rest = !!(s.tower && (s.round - 1) % CFG.TOWER_REST_EVERY === 0);
     if (s.rest) {
@@ -1871,6 +1899,7 @@ export function step(s) {
       s.fx.push({ k: 'rest', heal }); say(s, `🏕 ${s.round - 1}층 쉼터: 고블린이 오지 않습니다. 준비가 끝나면 [시작]으로 바로 출발!`);
     }
     for (let i = 0; i < CFG.ROUND_BONUS_SLIMES; i++) addQueue(s);
-    say(s, `${s.tower ? `탑 ${s.round - 1}층` : `라운드 ${s.round - 1}`} 클리어! 골드 +${g0}, 촉매 +${s.mods.catPerRound}`);
+    say(s, `${s.tower ? `탑 ${s.round - 1}층` : `라운드 ${s.round - 1}`} 클리어! 골드 +${g0}, 촉매 +${s.mods.catPerRound + (s.ev?.cat || 0)}`);
+    evDeal(s);   // v2.187.0 쉼터마다 이변 카드 3장 (탑 시즌 규칙에 ev가 있을 때만)
   }
 }

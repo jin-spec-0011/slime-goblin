@@ -27,7 +27,7 @@ export const setTsConfig = c => { OFF = validTsConf(c) && !c.on; return !OFF; };
 // 지금 적용할 시즌 번호 (0 = 시즌 규칙 없음). preview: 운영자 미리 해보기 (시작 전 · 꺼짐 상태에서도 다음 시즌 규칙으로)
 export function tsLive(now = Date.now(), preview = false) {
   const no = tsNo(now), on = !OFF && no >= TS_FIRST;
-  return on ? no : preview ? Math.max(TS_FIRST, no) : 0;
+  return preview ? Math.max(TS_FIRST, no, Math.min(no + 2, Math.floor(+preview) || 0)) : on ? no : 0;   // v2.187.0 preview에 시즌 번호를 주면 그 시즌으로 (두 시즌 뒤까지)
 }
 // 시작 7일 전부터 다음 시즌 5종 공개 · 첫 시즌은 TS_SHOW_AT부터 (0 = 공개할 시즌 없음)
 export function tsUpcoming(now = Date.now()) {
@@ -73,8 +73,11 @@ export function tsStars(no) {
   if (!starMem.has(no)) { const L = chemOf(tsDeck(no)), few = r => Object.values(r.need).reduce((a, n) => a + n, 0) <= 4; starMem.set(no, [...L.filter(few), ...L.filter(r => !few(r))].slice(0, 4).map(r => r.key)); }
   return starMem.get(no).slice();
 }
+// v2.187.0 이변 카드가 있는 시즌 (tcards.js). 다음 시즌에도 이어 가려면 번호를 추가한다
+export const TS_EV_SEASONS = [4];
+export const tsHasCards = no => TS_EV_SEASONS.includes(no);
 // 판에 넘기는 규칙: createGame(…, { tse: tsRules(no) })
-export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), star: tsStars(no), sb: TS_STAR_BUFF, om: TS_OFF_MEGA, sm: TS_ON_MEGA } : null);
+export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), star: tsStars(no), sb: TS_STAR_BUFF, om: TS_OFF_MEGA, sm: TS_ON_MEGA, ...(tsHasCards(no) ? { ev: 1 } : {}) } : null);
 
 // ---------- 시즌 보상 (v2.174.0) ----------
 // 층 보상: 단계마다 시즌에 1번, 판이 끝나는 즉시 · 순위 보상: 시즌이 끝난 뒤 tools/tseason.mjs 가 우편으로 지급

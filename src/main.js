@@ -12,9 +12,10 @@ import {
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
-import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll } from './tseason.js';   // v2.173.0 탑 시즌
+import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards } from './tseason.js';   // v2.173.0 탑 시즌
 import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
+import { TCARDS, EV_GROUPS, EV_AUTO_SEC, EV_MAX, evPick, evFit, evBest, evOwed } from './tcards.js';   // v2.187.0 탑 이변 카드
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
@@ -101,7 +102,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.186.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.187.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -676,10 +677,10 @@ function renderHud() {
   const waveKilled = renderWave(g);
   refit(performance.now());
   $('hCount').textContent = `${slimeCount(g)}/${g.intro ? PATH.length : CFG.CAP}`;
-  renderDope(g);
+  renderDope(g); evBadge(g);
   $('bStart').classList.toggle('restgo', !!(g.rest && g.phase === 'prep'));
   $('hPhase').textContent = g.raid && g.phase === 'run' ? `⏱ 남은 ${g.raidLeft ?? CFG.RAID_TIME}초` : g.phase === 'prep' ? (g.rest ? `🏕 쉼터 ${g.prepLeft}` : `준비 ${g.prepLeft}`) : g.phase === 'run' ? `전투 ${g.spawnList.length + g.goblins.length}${waveKilled != null ? ` · 처치 ${waveKilled}` : ''}` : '종료';
-  { const de = g.mods?.dropEvery || CFG.DROP_EVERY; $('hTick').style.width = `${Math.min(100, (((g.dropAcc || 0) + ui.acc / CFG.TICK_MS) / de) * 100)}%`; }
+  { const de = (g.mods?.dropEvery || CFG.DROP_EVERY) * (g.ev?.drop || 1); $('hTick').style.width = `${Math.min(100, (((g.dropAcc || 0) + ui.acc / CFG.TICK_MS) / de) * 100)}%`; }
   $('bStart').disabled = g.phase !== 'prep';
   $('bShop').disabled = g.phase === 'over' || g.phase === 'won';
   $('rbShop').disabled = g.phase === 'over' || g.phase === 'won';   // v2.62.0 레이드 중 상점
@@ -905,6 +906,7 @@ window.addEventListener('popstate', () => {
   if (ui.paused && open && $('mTitle').textContent === '⏸ 일시정지') { $('mAlt').click(); return; }   // 2번째 = 🏠 홈
   armBack();
   if (document.getElementById('pSheet')) { closeSheet(); return; }   // v2.168.0 고르기 창만 닫기
+  if (open && $('mBody').querySelector('[data-tc]')) { pauseGame(); return; }   // v2.187.0 이변 카드 고르기: 닫지 않고 일시정지
   if (open) { closeModal(); return; }   // 상점 등 열린 창은 먼저 닫기
   if (!ui.paused) pauseGame();
 });
@@ -1462,8 +1464,38 @@ async function showNameForm(done) {
     NAMES.byUid[ACC.uid] = r.name; saveProf(true); sfx('buy'); if (box.isConnected) { closeCard(); closeModal(); done(); }
   };
 }
+// ---------- v2.187.0 탑 이변 카드 ----------
+const evCard = (k, tag = '', attr = '') => { const c = TCARDS[k], b = attr ? 'button' : 'div'; return `<${b}${attr ? ' type="button" ' + attr : ''} class="tcard"><span class="ic">${c.icon}</span><span class="tx"><b>${c.name}${tag}</b><small class="up">▲ ${c.up}</small><small class="dn">▼ ${c.down}</small></span></${b}>`; };
+const evAllCards = () => EV_GROUPS.map((n, i) => `<p class="tcg">${n}</p>${Object.keys(TCARDS).filter(k => TCARDS[k].g === i).map(k => evCard(k)).join('')}`).join('');
+const tsCardBox = no => (tsHasCards(no) ? `<div class="seab evb"><div class="seah"><b>🃏 이변 카드</b><span>${CFG.TOWER_REST_EVERY}층마다 1장</span></div><p class="seap">${CFG.TOWER_REST_EVERY}층마다 쉼터에서 카드 3장 중 <b>1장을 골라</b> 그 판이 끝날 때까지 씁니다. 같은 카드는 한 번만 나오고, 한 판에 최대 ${EV_MAX}장입니다. 시작 층을 사면 건너뛴 쉼터의 카드를 먼저 고릅니다.</p><details class="searw"><summary>카드 ${Object.keys(TCARDS).length}장 모두 보기</summary>${evAllCards()}</details></div>` : '');
+let cardTimer = null;
+function showCards() {
+  const g = ui.g, list = g.offer, n = evFit(g), few = n.sum < 6, best = evBest(g), done = (g.cards || []).length, left = evOwed(g) - done;
+  const title = left > 1 ? `🃏 이변 카드 · ${left}장 고르기` : `🃏 ${Math.floor((g.round - 1) / CFG.TOWER_REST_EVERY) * CFG.TOWER_REST_EVERY}층 쉼터 · 이변 카드`;
+  let sel = best, sec = ui.auto ? EV_AUTO_SEC : 0; const pct = x => Math.round(n[x] / n.sum * 100), seg = (x, name) => (n[x] ? `<i class="${x}" style="flex:${n[x]}">${pct(x) >= 18 ? `${name} ${pct(x)}%` : ''}</i>` : '');
+  showModal(title, `<p class="tcp">고른 카드는 <b>이번 판이 끝날 때까지</b> 유지됩니다.${sec ? '<br><b id="tcSec"></b>' : ''}</p>${few ? '' : `<div class="tcbar">${seg('e', '원소')}${seg('c', '화학 · 속성')}${seg('j', '비밀')}</div>`}
+    ${list.map(k => evCard(k, k === best && !few ? '<em>내 전장 추천</em>' : '', `data-tc="${k}"`)).join('')}
+    <p class="tch">지금까지 고른 카드: ${(g.cards || []).map(k => `${TCARDS[k].icon} ${TCARDS[k].name}`).join(' · ') || '없음'}</p>`, { okText: '이 카드 선택', onOk: () => take() });
+  const stop = () => { clearInterval(cardTimer); cardTimer = null; };
+  const take = () => { stop(); if (ui.g !== g || !evPick(g, sel)) return; sfx('buy'); ui.msg = `🃏 ${TCARDS[sel].name}: ${TCARDS[sel].up}`; ui.msgAt = performance.now(); render(); };
+  const btns = [...$('mBody').querySelectorAll('[data-tc]')], paint = () => { btns.forEach(b => { b.classList.toggle('on', b.dataset.tc === sel); b.setAttribute('aria-pressed', String(b.dataset.tc === sel)); }); if ($('tcSec')) $('tcSec').textContent = sec ? `🤖 ${sec}초 뒤 자동 진행` : '🤖 자동 진행을 멈췄습니다'; };
+  btns.forEach(b => { b.onclick = () => { sel = b.dataset.tc; sec = 0; stop(); sfx('click'); paint(); }; });   // 직접 고르면 자동 진행을 멈춘다
+  paint(); stop();
+  if (sec) cardTimer = setInterval(() => {
+    if (!btns[0].isConnected || $('modal').classList.contains('hidden')) { stop(); return; }
+    if (document.hidden) return;
+    if (--sec > 0) { paint(); return; }
+    closeModal(); take();
+  }, 1000);
+}
+// 전투 줄 오른쪽 🃏 장수 · 누르면 이번 판에 고른 카드
+function evBadge(g) {
+  const b = $('evBadge'), n = (g.cards || []).length; if (b.dataset.n === String(n)) return;
+  b.dataset.n = n; b.hidden = !n; b.textContent = `🃏 ${n}`;
+}
+$('evBadge').onclick = () => { const L = ui.g?.cards || []; if (L.length) showModal('🃏 이번 판 이변 카드', L.map(k => evCard(k)).join(''), { okText: '닫기' }); };
 // ---------- v2.173.0 무한의 탑 시즌 ----------
-const tsPreview = () => isAdminNow() && lsGet('esd.tsPreview') === '1';          // 운영자 미리 해보기
+const tsPreview = () => (isAdminNow() ? Math.max(0, Math.floor(+lsGet('esd.tsPreview')) || 0) : 0);   // 운영자 미리 해보기: 0 = 끔 · 시즌 번호 (예전 값 1 = 시즌 3)
 const liveTs = () => tsLive(Date.now(), tsPreview());                              // 지금 적용할 시즌 (0 = 시즌 규칙 없음)
 const seasonDeck = no => (tsGet(PROF, no).deck || PROF.deck).slice();              // 시즌 덱은 따로 저장 → 챕터 · 레이드 덱은 그대로
 const tsElName = k => ELEMENTS.find(e => e.sym === k)?.name || k;
@@ -1475,7 +1507,7 @@ const tsBuffCard = (no, tail = '') => `<div class="seab buf"><div class="seah"><
 const offTxt = `−${Math.round((1 - TS_OFF_MEGA) * 100)}%`;   // v2.183.0 시즌 5종이 아닌 원소 메가의 공격 · 체력
 const onTxt = `+${Math.round((TS_ON_MEGA - 1) * 100)}%`;   // v2.184.0 시즌 5종 메가의 공격 · 체력
 const tsHow = '<div class="seahow"><div><i>1</i>5종 메가는 <b>공격 · 체력 ' + onTxt + '</b></div><div><i>2</i>다른 원소 메가는 <b>공격 · 체력 ' + offTxt + '</b></div><div><i>3</i>조합 슬라임은 <b>2마리로 메가</b></div></div>';
-const tsNextCard = () => { const n = tsUpcoming(); return n ? tsFiveCard(n, `🔜 시즌 ${n} 메가 원소`, `${tsWhen(tsStart(n))} 시작`, 'next', `<p class="seap">메가의 공격 · 체력이 이 5종은 <b>${onTxt}</b>, 다른 원소는 <b>${offTxt}</b>입니다. 추천 조합 4종은 <b>${TS_STAR_BUFF}배</b> 강해집니다.</p>${tsStarRow(n)}<button class="btn seago" id="tsNextInfo">📜 시즌 규칙 · 보상 보기</button>`) : ''; };
+const tsNextCard = () => { const n = tsUpcoming(); return n ? tsFiveCard(n, `🔜 시즌 ${n} 메가 원소`, `${tsWhen(tsStart(n))} 시작`, 'next', `<p class="seap">메가의 공격 · 체력이 이 5종은 <b>${onTxt}</b>, 다른 원소는 <b>${offTxt}</b>입니다. 추천 조합 4종은 <b>${TS_STAR_BUFF}배</b> 강해집니다.</p>${tsStarRow(n)}${tsHasCards(n) ? `<p class="seap">🃏 새 규칙 <b>이변 카드</b>: ${CFG.TOWER_REST_EVERY}층마다 카드 3장 중 1장을 고릅니다.</p>` : ''}<button class="btn seago" id="tsNextInfo">📜 시즌 규칙 · 보상 보기</button>`) : ''; };
 // v2.174.0 시즌 보상: 층 보상(단계마다 시즌에 1번) · 순위 보상(시즌이 끝나면 우편)
 const tsRewTxt = r => [r.dia ? `💎 ${r.dia}` : '', r.box ? `${CHEST_IMG} ${r.box}` : ''].filter(Boolean).join(' ');
 const tsRewCard = st => { const next = TS_FLOORS.find(x => x.f > (st.got | 0)); return `<div class="searew"><div class="seah"><b>🎁 시즌 층 보상</b><span>시즌마다 1회씩</span></div>
@@ -1497,7 +1529,7 @@ async function showTsLast(no) {   // 지난 시즌 결과 (정산 명단)
   el.outerHTML = !r.ok ? `<p>결과를 불러오지 못했습니다. ${escHtml(r.msg)}</p>` : !L.length ? '<p>아직 정산 전입니다. 시즌이 끝난 월요일 아침에 결과가 나옵니다.</p>'
     : `<p class="tnote">참가 ${r.result.players | 0}명 · 순위 보상은 우체통으로 보냈습니다</p><ol class="rank">${L.map((v, i) => `<li class="${ACC && v.uid === ACC.uid ? 'me' : ''}${i ? '' : ' r1'}"${pcAttr(v)}><span class="n">${i ? v.rank : '👑'}</span><span class="nm">${escHtml(nameOf(v))}</span><span class="f">${v.floor | 0}F · ${tsRewTxt({ dia: v.dia | 0, box: v.box | 0 })}</span></li>`).join('')}</ol>`;
 }
-const tsIntroBody = no => `<p class="seap first">4주 동안 새 규칙으로 겨룹니다. <b>최고 기록과 강화는 그대로</b>이고, 시즌 기록만 새로 시작합니다.</p>${tsFiveCard(no, '🌀 메가 원소 5종', `${tsWhen(tsEnd(no))}까지`)}${tsBuffCard(no)}${tsHow}<p class="seap">🎁 <b>${TS_FLOORS.map(x => x.f).join(' · ')}층</b>에 도달할 때마다 보상을 받고, 탑을 오르는 동안 ⭐ <b>육성 조각이 시즌에 최대 ${TS_GROW.max}개</b> 나옵니다. 시즌이 끝나면 <b>${TS_RANKS[TS_RANKS.length - 1].to}위까지</b> 순위 보상을 우체통으로 보냅니다.</p>`;
+const tsIntroBody = no => `<p class="seap first">4주 동안 새 규칙으로 겨룹니다. <b>최고 기록과 강화는 그대로</b>이고, 시즌 기록만 새로 시작합니다.</p>${tsFiveCard(no, '🌀 메가 원소 5종', `${tsWhen(tsEnd(no))}까지`)}${tsBuffCard(no)}${tsHow}${tsCardBox(no)}<p class="seap">🎁 <b>${TS_FLOORS.map(x => x.f).join(' · ')}층</b>에 도달할 때마다 보상을 받고, 탑을 오르는 동안 ⭐ <b>육성 조각이 시즌에 최대 ${TS_GROW.max}개</b> 나옵니다. 시즌이 끝나면 <b>${TS_RANKS[TS_RANKS.length - 1].to}위까지</b> 순위 보상을 우체통으로 보냅니다.</p>`;
 function showTsNext(no) {   // v2.183.0 시작 전 미리 보기
   showModal(`🔜 무한의 탑 시즌 ${no}`, `<p class="seap first"><b>${tsWhen(tsStart(no))}</b>에 시작합니다. 그 전까지 탑은 지금 규칙 그대로입니다.</p>${tsIntroBody(no)}<div class="seah" style="margin-top:12px"><b>🏆 순위 보상</b></div>${tsRankRew()}`, { okText: '◀ 무한의 탑', onOk: () => showTower() });
 }
@@ -2579,7 +2611,7 @@ let towerTab = 'season';
 function showTower(force = false) {
   const view = ++towerView, open = towerUnlocked(), sn = liveTs(), st = sn ? tsGet(PROF, sn) : null, sTab = !!sn && towerTab === 'season';
   if (sn && open && !st.seen) { showTsIntro(sn); return; }
-  const upcoming = tsNextCard(), prevRow = isAdminNow() && !tsLive() ? `<div class="tsprev">🛠 운영자 · 시즌 규칙 미리 해보기 <button class="btn sm" id="tPrev">${tsPreview() ? '끄기' : '켜기'}</button></div>` : '';
+  const upcoming = tsNextCard(), prevRow = isAdminNow() ? `<div class="tsprev" id="tPrev"><span>🛠 미리 해보기</span>${[0, ...(tsLive() ? [tsLive() + 1] : [TS_FIRST, TS_FIRST + 1])].map(n => `<button class="btn sm${(tsPreview() && sn !== tsLive() ? sn : 0) === n ? ' on' : ''}" data-pv="${n}">${n ? `시즌 ${n}` : '끔'}</button>`).join('')}</div>` : '';
   const mine = ACC
     ? `<div class="mine"><span class="cup">🏆</span><div><b>${escHtml(myName())}</b><span id="tMyRank">순위 확인 중…</span></div><span class="fl">${PROF.towerBest}F</span></div>`
     : `<div class="mine guest"><span class="cup">🏆</span><div><b>내 최고 ${PROF.towerBest}층</b><span>로그인하면 랭킹에 등록됩니다</span></div><button class="lnk" id="tLogin">로그인 · 가입</button></div>`;
@@ -2588,10 +2620,11 @@ function showTower(force = false) {
     <div>💰 층 클리어 골드<small>층마다 ×1.1씩 증가</small></div><div>💎 5층마다 +1<small>5 · 10 · 15층…</small></div>
     <div>🧩 10층마다 조각 1<small>10개 = 환생 기회 1회</small></div><div>🔮 10층부터 기록 보상<small>환생할 때 현자의 돌</small></div>
     <div>🏕 20층마다 쉼터<small>거점 30% 회복</small></div><div>${CHEST_IMG} 층마다 ${Math.round(TOWER_BOX.p * 100)}% 확률<small>박스 · 오늘 ${Math.max(0, tbLeft)}/${TOWER_BOX.perDay}개 남음</small></div></div></div>`;
-  const seaTop = sn ? `${tsFiveCard(sn, `🌀 시즌 ${sn} 메가 원소`, `${tsLive() ? `${tsWeek()}주차 · ${tsDaysLeft(sn)}일 남음` : '미리 해보기'}`)}${tsBuffCard(sn, open ? '<button class="btn seago" id="tsApply">🧪 시즌 추천 덱으로 시작</button>' : '')}
+  const seaTop = sn ? `${tsFiveCard(sn, `🌀 시즌 ${sn} 메가 원소`, `${tsLive() === sn ? `${tsWeek()}주차 · ${tsDaysLeft(sn)}일 남음` : '미리 해보기'}`)}${tsBuffCard(sn, open ? '<button class="btn seago" id="tsApply">🧪 시즌 추천 덱으로 시작</button>' : '')}
     <div class="searec"><div class="on"><small>시즌 기록</small><b>${st.best}F</b><span id="tMyRank">${ACC ? '순위 확인 중…' : '로그인하면 순위 등록'}</span></div><div><small>최고 기록 (유지)</small><b>${PROF.towerBest}F</b><span>환생 · 칭호에 사용</span></div></div>${ACC ? '' : '<p class="tnote"><button class="lnk" id="tLogin">로그인 · 가입</button></p>'}` : '';
+  const seaCard = sn ? tsCardBox(sn) : '';
   const seaMore = sn ? `<details class="searw"><summary>🏆 시즌 순위 보상 보기</summary>${tsRankRew()}<p class="tnote">시즌이 끝난 월요일(${tsWhen(tsEnd(sn))} 이후)에 우체통으로 받습니다.</p></details>${sn > TS_FIRST ? `<p class="tnote"><button class="lnk" id="tsLastBtn">🏁 시즌 ${sn - 1} 결과 보기</button></p>` : ''}` : '';
-  showModal('♾ 무한의 탑', `${prevRow}${upcoming}${sn ? seaTop + tsRewCard(st) : towerRew + mine}
+  showModal('♾ 무한의 탑', `${prevRow}${upcoming}${sn ? seaTop + seaCard + tsRewCard(st) : towerRew + mine}
     ${open ? '' : `<p class="tnote">🔒 챕터 ${TOWER_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 랭킹은 지금도 볼 수 있어요.</p>`}
     ${sn ? `<div class="seatab"><button data-tt="season" class="${sTab ? 'on' : ''}">🏆 시즌 순위</button><button data-tt="best" class="${sTab ? '' : 'on'}">👑 최고 기록 순위</button></div>` : ''}
     <div class="rhead"><b>${sTab ? `시즌 ${sn} 순위` : '전체 랭킹'} TOP 100</b><button class="lnk" id="tRefresh">↻ 새로고침</button></div>
@@ -2604,12 +2637,12 @@ function showTower(force = false) {
   if ($('tsApply')) $('tsApply').onclick = () => { closeModal(); applyTsDeck(sn); };
   if ($('tsNextInfo')) $('tsNextInfo').onclick = () => showTsNext(tsUpcoming() || TS_FIRST);
   if ($('tsLastBtn')) $('tsLastBtn').onclick = () => showTsLast(sn - 1);
-  if ($('tPrev')) $('tPrev').onclick = () => { lsSet('esd.tsPreview', tsPreview() ? '' : '1'); showTower(); };
+  for (const b of document.querySelectorAll('[data-pv]')) b.onclick = () => { lsSet('esd.tsPreview', +b.dataset.pv ? b.dataset.pv : ''); showTower(); };
   for (const b of document.querySelectorAll('[data-tt]')) b.onclick = () => { towerTab = b.dataset.tt; showTower(); };
   for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => { closeModal(); startGame(TOWER_ID, showTower, false, { floor: +b.dataset.start, price: +b.dataset.price }); };
   (async () => {
     const adm = ACC ? await checkAdmin() : false;      // 운영자: 랭킹 비공개 (기록을 내리고 목록에서도 제외)
-    if (adm && !tsLive() && !$('tPrev') && view === towerView && $('tRank')) { showTower(force); return; }   // 운영자 확인이 늦게 끝난 경우: 미리 해보기 줄 표시
+    if (adm && !$('tPrev') && view === towerView && $('tRank')) { showTower(force); return; }   // 운영자 확인이 늦게 끝난 경우: 미리 해보기 줄 표시
     if (sTab && ACC && !adm) await syncTs().catch(() => null);
     if (adm || (ACC && (PROF.towerBest > (ACC.submitted || 0) || PROF.stones !== ACC.stonesSent))) await syncFloor();
     const [r0] = await Promise.all([sTab ? fetchTsRank(sn, force) : fetchRanking(STORE, force || adm), loadTitles()]), r = r0.ok && adm ? { ...r0, list: r0.list.filter(e => e.uid !== ACC.uid) } : r0;
@@ -2746,7 +2779,7 @@ function showHelp(after = null, backLabel = null) {
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개(조합 슬라임은 2개)가 모이면 조합보다 메가를 먼저 만듭니다.</p>
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(${liveTs() ? '시즌' : '최고'} 기록 −10층까지).</p>${liveTs() ? `
-    <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>이 공격 · 체력 ${onTxt}, 다른 원소는 ${offTxt}입니다. 추천 조합 <b>${tsStars(liveTs()).map(k => RECIPES.find(r => r.key === k).label).join(' · ')}</b>는 공격 · 체력이 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 4주마다 새로 시작합니다.</p>` : ''}
+    <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>이 공격 · 체력 ${onTxt}, 다른 원소는 ${offTxt}입니다. 추천 조합 <b>${tsStars(liveTs()).map(k => RECIPES.find(r => r.key === k).label).join(' · ')}</b>는 공격 · 체력이 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 4주마다 새로 시작합니다.${tsHasCards(liveTs()) ? ` 이번 시즌에는 ${CFG.TOWER_REST_EVERY}층마다 쉼터에서 <b>이변 카드</b> 3장 중 1장을 고릅니다. 카드는 그 판이 끝날 때까지 유지됩니다.` : ''}</p>` : ''}
     <p><b>🔥 골드 버닝</b>: 챕터를 이기면 1단계 오르고 지면 1단계 내려갑니다(최대 5단계). 단계에 따라 챕터에서 얻는 골드가 최대 ×3까지 늘어나고, 챕터를 이길 때마다 <b>버닝 보너스</b>(탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 × 챕터/5${burnEventOn() ? `, ${fmtWhen(burnConfig().end)}까지 ${burnEventTimes()}배 이벤트` : ''})를 추가로 받습니다.</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(탑 💰1,500 Lv1 · 챕터 💰5,000 Lv5)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8~10종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간, 상한은 탑 최고 층 × 💰1만 · 최소 5만 · 최대 ${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
@@ -3199,7 +3232,7 @@ function checkEnd() {
       if (g.round > prev) syncFloor();                 // 신기록이면 랭킹 등록 (로그인 시)
       const rankLine = ACC ? `<p>🏆 ${g.round > prev ? '랭킹에 새 기록을 등록합니다.' : '랭킹 기록은 최고 층 기준입니다.'} <button class="lnk" id="eRank">랭킹 보기</button></p>`
         : `<p style="color:var(--sub)">🏆 로그인하면 이 기록이 전체 랭킹에 올라갑니다. <button class="lnk" id="eRank">로그인 · 랭킹</button></p>`;
-      showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${tr ? `<p class="seaend">🌀 시즌 ${g.tse.no} 기록 <b>${tr.best}층</b>${tr.isNew ? ' (신기록!)' : ''}</p>${tc ? `<p class="burnbonus">🎁 시즌 ${tc.floors.join(' · ')}층 보상 <b>${tsRewTxt(tc)}</b>${tc.box ? ' <small>(박스는 홈 퀘스트에서 열기)</small>' : ''}</p>` : ''}${ui.tbGame === g && ui.tsGp ? `<p class="burnbonus">⭐ 이번 판 육성 조각 <b>+${ui.tsGp}</b> <small>(시즌 ${PROF.ts?.gp | 0}/${TS_GROW.max})</small></p>` : ''}` : g.tse ? '<p class="tnote">이 판을 시작한 시즌이 끝나 시즌 기록에는 반영되지 않습니다.</p>' : ''}${earned}${fragLine}${rankLine}
+      showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${tr ? `<p class="seaend">🌀 시즌 ${g.tse.no} 기록 <b>${tr.best}층</b>${tr.isNew ? ' (신기록!)' : ''}</p>${g.cards?.length ? `<p class="tnote">🃏 ${g.cards.map(k => TCARDS[k].icon).join(' ')}</p>` : ''}${tc ? `<p class="burnbonus">🎁 시즌 ${tc.floors.join(' · ')}층 보상 <b>${tsRewTxt(tc)}</b>${tc.box ? ' <small>(박스는 홈 퀘스트에서 열기)</small>' : ''}</p>` : ''}${ui.tbGame === g && ui.tsGp ? `<p class="burnbonus">⭐ 이번 판 육성 조각 <b>+${ui.tsGp}</b> <small>(시즌 ${PROF.ts?.gp | 0}/${TS_GROW.max})</small></p>` : ''}` : g.tse ? '<p class="tnote">이 판을 시작한 시즌이 끝나 시즌 기록에는 반영되지 않습니다.</p>' : ''}${earned}${fragLine}${rankLine}
         ${prestigeTip(g.round > prev)}`,
         { okText: '다시 도전', onOk: () => startGame(TOWER_ID, showHome), altText: '🏠 홈', onAlt: showHome });
       $('eRank').onclick = () => { closeModal(); if (ACC) showTower(true); else showAccount('signup', () => showTower(true)); };
@@ -3473,6 +3506,7 @@ function frame(t) {
   const g = ui.g;
   flushFx();   // v2.81.0 플레이어 행동(겹치기 · 조합 · 메가)의 이벤트는 틱을 기다리지 않고 바로 연출 (step이 fx를 비우므로 이전엔 소리 · 연출이 빠졌음)
   const anyModal = !$('modal').classList.contains('hidden');
+  if (g?.offer && !anyModal && !ui.paused && ui.inGame && g.phase !== 'over') { showCards(); requestAnimationFrame(frame); return; }   // v2.187.0 쉼터 이변 카드: 고를 때까지 시간 정지
   if (!anyModal || $('mTitle').textContent !== '🛒 상점') ui.liveShop = false;
   // v2.65.0 박스 열기 · 메가 강화 연출 · 스토리 화면도 팝업처럼 시간 정지 (홈에서 열었을 때 뒤에서 판이 돌던 문제)
   const overlay = !!document.getElementById('storyView') || [$('chestFx'), $('megaFx')].some(el => el && !el.hidden);
