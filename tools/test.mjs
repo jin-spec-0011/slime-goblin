@@ -2625,4 +2625,25 @@ if(process.env.T_FAIL&&u.pathname.includes('/users/'+process.env.T_FAIL+'/grant'
   fsy.rmSync(dir, { recursive: true, force: true });
   const w = readFileSync(new URL('../.github/workflows/tower-season.yml', import.meta.url), 'utf8'); t('시즌 정산 예약: 월요일 05:30 KST · 수동 실행은 시험이 기본 · 레이드 정산과 동시에 돌지 않음', w.includes("'30 20 * * 0'") && /default: true/.test(w) && /group: raid-season/.test(w));
 }
+{ // 레이드 주간 정산: 마감까지 대기 · 놓친 주 자동 지급 (가짜 서버)
+  const R = await import('../src/season.js'), fsy = await import('node:fs'), os = await import('node:os'), dir = fsy.mkdtempSync(`${os.tmpdir()}/raids-`), f = `${dir}/db.json`, load = () => JSON.parse(fsy.readFileSync(f, 'utf8'));
+  fsy.writeFileSync(`${dir}/pre.mjs`, `import fs from 'node:fs';const F=${JSON.stringify(f)};let off=+process.env.T_NOW-Date.now();const dn=Date.now.bind(Date),st=setTimeout;Date.now=()=>dn()+off;
+globalThis.setTimeout=(fn,ms,...a)=>{if(ms>=3e4&&process.env.T_JUMP){off+=ms;return st(fn,0,...a)}return st(fn,ms,...a)};
+globalThis.fetch=async(url,o={})=>{const u=new URL(url),J=(b,s=200)=>new Response(JSON.stringify(b),{status:s}),m=o.method||'GET';if(u.host.includes('identitytoolkit'))return J({localId:'admin',idToken:'t',refreshToken:'r',expiresIn:'36000'});if(!u.host.includes('firebasedatabase'))return J({},404);
+const db=JSON.parse(fs.readFileSync(F,'utf8')),k=u.pathname.slice(1).replace('.json','').split('/');let q=db;for(const x of k.slice(0,-1))q=(q[x]??=(m==='GET'?undefined:{}))??{};if(m==='GET')return process.env.T_BAD&&u.pathname.includes('/season/'+process.env.T_BAD)?J({error:'x'},500):J(q[k.at(-1)]??null);
+const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Object.entries(v).map(([a,c])=>[a,fix(c)]))):v;q[k.at(-1)]=o.body?fix(JSON.parse(o.body)):null;fs.writeFileSync(F,JSON.stringify(db));return J({})}`);
+  const W = R.sidOfNo(6), close = R.seasonClose(W), ent = (sid, uid, score) => ({ [R.raidBossOfSeason(sid)]: { [uid]: { nick: uid, score, at: R.seasonStart(sid) + 9e6, days: 1 } } }), done = { done: true, attPaid: true, at: 1 };
+  const reset = res => fsy.writeFileSync(f, JSON.stringify({ admins: { admin: true }, users: { admin: { nick: '운영자' } }, season: { [W - 1]: ent(W - 1, 'old', 900), [W]: ent(W, 'cur', 700) }, seasonResult: res }));
+  const run = (now, args = [], env = {}) => { const r = spawnSync(process.execPath, ['--import', `file://${dir}/pre.mjs`, new URL('./season.mjs', import.meta.url).pathname, ...args], { encoding: 'utf8', timeout: 20000, env: { ...process.env, GITHUB_STEP_SUMMARY: '', FB_SERVER_KEY: '', ADMIN_NICK: '운영자계정', ADMIN_PW: 'pw123456', T_JUMP: '1', T_NOW: String(now), ...env } }); return { code: r.status, out: r.stdout + r.stderr }; };
+  const prevDone = { [W - 4]: done, [W - 3]: done, [W - 2]: done, [W - 1]: done };
+  reset(prevDone); { const x = run(close - 3.8 * 36e5, ['--wait']), db = load(); t('레이드 정산: 마감 전에 시작하면 기다렸다가 이번 주를 지급', x.code === 0 && /기다렸다가/.test(x.out) && db.seasonResult[W].done === true && db.users.cur.grant.crystals === R.RANK_DIA[0] && !db.users.old);
+    const a = fsy.readFileSync(f, 'utf8'), y = run(close + 36e5, ['--wait']); t('레이드 정산: 다음 예약은 건너뛰고 두 번 지급하지 않음', y.code === 0 && /이미 정산 완료/.test(y.out) && fsy.readFileSync(f, 'utf8') === a); }
+  reset(prevDone); { const a = fsy.readFileSync(f, 'utf8'), x = run(close - 3 * 36e5), y = run(close - 5 * 36e5, ['--wait']); t('레이드 정산: 수동 실행이나 마감이 많이 남은 때는 기다리지도 지급하지도 않음', x.code === 0 && y.code === 0 && !/기다렸다가/.test(x.out + y.out) && fsy.readFileSync(f, 'utf8') === a); }
+  reset({ [W - 3]: done, [W - 2]: done }); { const x = run(close + 36e5, ['--dry']), a = load(); t('레이드 정산: 시험 실행은 놓친 주도 계산만', x.code === 0 && /놓친 정산/.test(x.out) && !a.seasonResult[W - 1] && !a.seasonResult[W] && !a.users.old);
+    const y = run(close + 36e5, ['--wait']), db = load(); t('레이드 정산: 놓친 주와 이번 주를 함께 지급', y.code === 0 && db.seasonResult[W - 1].done && db.seasonResult[W].done && db.users.old.grant.crystals === R.RANK_DIA[0] && db.users.cur.grant.crystals === R.RANK_DIA[0]); }
+  reset({ [W - 3]: done, [W - 2]: done }); { const x = run(close + 36e5, ['--wait'], { T_BAD: String(W - 1) }), db = load(); t('레이드 정산: 놓친 주 처리가 실패해도 이번 주는 지급하고 실패로 알림', x.code === 1 && !db.seasonResult[W - 1] && db.seasonResult[W].done && db.users.cur.grant.crystals === R.RANK_DIA[0]); }
+  reset({}); { const x = run(close + 36e5, ['--sid', '6']), db = load(); t('레이드 정산: 주차를 지정하면 그 주만', x.code === 0 && db.seasonResult[W].done && !db.seasonResult[W - 1] && !db.users.old); }
+  fsy.rmSync(dir, { recursive: true, force: true });
+  const w = readFileSync(new URL('../.github/workflows/raid-season.yml', import.meta.url), 'utf8'); t('레이드 정산 예약: 정각을 피해 토 13:07부터 일 07:07까지 6번 · 예약 실행만 대기 · 대기 시간보다 긴 제한', w.includes("'7 4,6,8,10,13,22 * * 6'") && /"\$EVENT" = "schedule" \]; then ARGS="\$ARGS --wait"/.test(w) && +/timeout-minutes: (\d+)/.exec(w)[1] >= 255);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

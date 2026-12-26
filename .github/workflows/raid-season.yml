@@ -1,9 +1,10 @@
-# v2.35.0 보스 레이드 주간 정산: 매주 토요일 17:00 (한국 시간) 자동 + Actions 탭에서 수동 실행
+# v2.35.0 보스 레이드 주간 정산: 매주 토요일 17:00 (한국 시간) 마감 뒤 자동 + Actions 탭에서 수동 실행
+# 예약은 몇 시간씩 늦거나 빠질 수 있어 여러 번 건다. 마감 전에 시작하면 마감까지 기다리고(--wait), 이미 지급했으면 건너뛰고, 놓친 주(최근 3주)도 함께 지급한다
 # 필요한 Secrets: ADMIN_NICK, ADMIN_PW (운영자 계정 닉네임 · 비밀번호), FB_SERVER_KEY (정산 전용 Firebase API 키)
 name: Raid weekly settlement
 on:
   schedule:
-    - cron: '0 8 * * 6'          # UTC 토 08:00 = KST 토 17:00 (GitHub 사정으로 수십 분 늦을 수 있음)
+    - cron: '7 4,6,8,10,13,22 * * 6'   # KST 토 13:07 · 15:07 · 17:07 · 19:07 · 22:07, 일 07:07 (혼잡한 정각을 피함)
   workflow_dispatch:
     inputs:
       sid:
@@ -22,7 +23,7 @@ concurrency:
 jobs:
   settle:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 270       # 마감까지 기다리는 시간(최대 4시간) 포함
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,8 +36,10 @@ jobs:
           FB_SERVER_KEY: ${{ secrets.FB_SERVER_KEY }}
           SID: ${{ inputs.sid }}
           DRY: ${{ inputs.dry }}
+          EVENT: ${{ github.event_name }}
         run: |
           ARGS=""
           if [ -n "$SID" ]; then ARGS="$ARGS --sid $SID"; fi
           if [ "$DRY" = "true" ]; then ARGS="$ARGS --dry"; fi
+          if [ "$EVENT" = "schedule" ]; then ARGS="$ARGS --wait"; fi
           node tools/season.mjs $ARGS

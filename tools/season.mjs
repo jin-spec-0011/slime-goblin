@@ -1,5 +1,6 @@
 // v2.35.0 보스 레이드 주간 정산 (GitHub Actions: 매주 토요일 17:00 KST 자동 · 수동 실행 가능)
-//   node tools/season.mjs [--sid N] [--dry]   (N = 화면의 시즌 번호. 첫 시즌 = 1)
+//   node tools/season.mjs [--sid N] [--dry] [--wait]   (N = 화면의 시즌 번호. 첫 시즌 = 1)
+//   --sid 없이 실행하면 방금 마감된 주 + 최근 3주 안에 놓친 주를 함께 정산한다 · --wait: 마감 4시간 전부터는 마감까지 기다렸다가 정산 (예약 실행용)
 //   환경 변수: ADMIN_NICK, ADMIN_PW (GitHub 저장소 Secrets) — 운영자 계정으로 로그인해 🎁 개별 지급을 보낸다
 //              FB_SERVER_KEY (Secrets) — 정산 전용 Firebase API 키. 게임의 웹 키는 사이트에서만 쓰도록 제한될 수 있어 따로 둔다
 // 순서: 시즌 기록 읽기 → 보스별 1·2·3위 💎3·2·1 + 3일 이상 참가상 💰 계산 → seasonResult/{sid} 에 먼저 기록(중복 지급 방지)
@@ -74,15 +75,22 @@ async function payMissingAtt(acc, sid, result) {
   const r = await sendAll(acc, `${sid}/att`, list, `⚔ ${seasonLabel(sid)} 시즌 출석 보상`);
   if (!r.fail) { await saveSeasonResult(r.acc, `${sid}/attPaid`, true); log('출석 보상 지급 완료'); } else process.exitCode = 1;
 }
+const LOOKBACK = 3, WAIT_MAX = 4 * 3600e3, AFTER_CLOSE = 60e3;
+// 마감 전에 시작한 예약 실행: 마감 1분 뒤까지 기다린다. 마감이 WAIT_MAX 보다 많이 남았으면 기다리지 않는다
+async function waitForClose() {
+  const until = seasonClose(seasonId(Date.now())) + AFTER_CLOSE, left = until - Date.now();
+  if (left <= 0 || left > WAIT_MAX) return;
+  log(`마감 전입니다. ${kst(until)}까지 기다렸다가 정산합니다.`);
+  while (Date.now() < until) await new Promise(r => setTimeout(r, Math.min(600e3, until - Date.now())));
+}
 async function main() {
+  if (args.includes('--wait') && opt('--sid') === undefined && !DRY) await waitForClose();
   const now = Date.now();
   // --sid 는 주차 번호(1, 2, 3… · 3주 = 1시즌)로 넣는다. 1000 이상이면 내부 번호로 본다 (호환)
   const sidArg = opt('--sid') !== undefined ? Math.floor(+opt('--sid')) : null;
   const sid = sidArg !== null ? (sidArg >= 1000 ? sidArg : sidOfNo(sidArg)) : settleTarget(now);
   if (!(sid > 0)) throw new Error('시즌 번호가 올바르지 않습니다.');
   if (sid === seasonId(now) && raidOpen(now)) throw new Error(`${seasonLabel(sid)}은(는) 아직 진행 중입니다 (마감 ${kst(seasonClose(sid))}).`);
-  log(`${seasonLabel(sid)} (내부 번호 ${sid}) · 주간 보스 ${raidBossOfSeason(sid)}: ${kst(seasonStart(sid))} ~ ${kst(seasonClose(sid))}${DRY ? ' (시험 실행: 지급 안 함)' : ''}`);
-
   const nick = process.env.ADMIN_NICK, pw = process.env.ADMIN_PW;
   if (!nick || !pw) throw new Error('ADMIN_NICK / ADMIN_PW 가 없습니다. GitHub 저장소 Settings → Secrets and variables → Actions 에 등록하세요.');
   const key = String(process.env.FB_SERVER_KEY || '').trim();
@@ -96,10 +104,23 @@ async function main() {
   const ad = await isAdmin(acc); if (ad.account) acc = ad.account;
   if (!ad.ok || !ad.admin) throw new Error('이 계정은 운영자(admins)가 아닙니다.');
 
+  if (sidArg === null) for (let old = Math.max(sidOfNo(1), sid - LOOKBACK); old < sid; old++) {   // 최근에 놓친 주 먼저. 실패해도 이번 주 정산은 계속한다
+    try {
+      const p = await fetchSeasonResult(old);
+      if (!p.ok) throw new Error(`정산 기록 조회 실패: ${p.msg}`);
+      if (p.result?.done && (!isSeasonLastWeek(old) || p.result.attPaid)) continue;
+      log(`⚠ 놓친 정산을 이어서 처리합니다: ${seasonLabel(old)}`); acc = await settleWeek(acc, old);
+    } catch (e) { log(`❌ ${seasonLabel(old)}: ${e.message}`); process.exitCode = 1; }
+  }
+  await settleWeek(acc, sid);
+}
+// 한 주 정산. 갱신된 로그인 정보를 돌려준다
+async function settleWeek(acc, sid) {
+  log(`${seasonLabel(sid)} (내부 번호 ${sid}) · 주간 보스 ${raidBossOfSeason(sid)}: ${kst(seasonStart(sid))} ~ ${kst(seasonClose(sid))}${DRY ? ' (시험 실행: 지급 안 함)' : ''}`);
   const prev = await fetchSeasonResult(sid);
   if (!prev.ok) throw new Error(`정산 기록 조회 실패: ${prev.msg}`);
   let result = prev.result;
-  if (result?.done) { log(`이미 정산 완료 (${kst(result.doneAt || 0)}). 건너뜁니다.`); await payMissingAtt(acc, sid, result); return; }
+  if (result?.done) { log(`이미 정산 완료 (${kst(result.doneAt || 0)}). 건너뜁니다.`); await payMissingAtt(acc, sid, result); return acc; }
 
   if (!result) {
     const [all, conf] = await Promise.all([fetchSeasonAll(sid), fetchConfig()]);
@@ -118,14 +139,15 @@ async function main() {
     result = { sid, at: Date.now(), winners: s.winners, participants: s.participants, grants, done: false, attPaid: isSeasonLastWeek(sid) };
     for (const [boss, w] of Object.entries(s.winners)) log(`${boss}: ${w.map(v => `${v.rank}위 ${v.nick} ${v.score}점 💎${v.dia}`).join(' / ') || '기록 없음'}`);
     log(`참가상 ${s.participants}명 · 지급 대상 ${Object.keys(grants).length}명`);
-    if (DRY) { log('시험 실행이라 기록 · 지급하지 않았습니다.'); return; }
+    if (DRY) { log('시험 실행이라 기록 · 지급하지 않았습니다.'); return acc; }
     const w = await saveSeasonResult(acc, sid, { ...result, at: { '.sv': 'timestamp' } }); if (w.account) acc = w.account;
     if (!w.ok) throw new Error(`정산 결과 저장 실패: ${w.msg}`);
   } else log('지난 실행이 중간에 멈췄습니다. 못 보낸 사람에게만 다시 보냅니다.');
-  if (DRY) return;
+  if (DRY) return acc;
 
   const r = await sendAll(acc, `${sid}/grants`, result.grants, `⚔ ${seasonLabel(sid)} ${result.attPaid ? '레이드 · 출석 보상' : '레이드 보상'}`), fail = r.fail; acc = r.acc;
   if (!fail) { await saveSeasonResult(acc, `${sid}/done`, true); await saveSeasonResult(acc, `${sid}/doneAt`, { '.sv': 'timestamp' }); log('정산 완료'); await payMissingAtt(acc, sid, result); }
   else process.exitCode = 1;
+  return acc;
 }
 main().catch(e => { log(`❌ ${e.message}`); process.exitCode = 1; }).finally(writeSummary);
