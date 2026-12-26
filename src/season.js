@@ -65,7 +65,7 @@ export const isSeasonLastWeek = sid => weekInSeason(sid) === seasonLen(sid);
 export const seasonFirstSid = sid => sid - (weekInSeason(sid) - 1);
 // 출석 판정에 쓰는 날짜 키 (engine.envDay 와 같은 공식: 활동 기록 activity/{day} 의 day) — 이 시즌 20일치
 export const seasonAttCount = sid => seasonLen(sid) * 7 - 1;
-export const SEASON_ATT_TIERS4 = [{ days: 9, mul: 20, dia: 0, boxes: 0 }, { days: 18, mul: 40, dia: 10, boxes: 0 }, { days: 27, mul: 60, dia: 20, boxes: 1 }];   // 4주 시즌 (3주 단계의 비율 그대로)
+export const SEASON_ATT_TIERS4 = [{ days: 9, mul: 20, dia: 0, boxes: 0 }, { days: 18, mul: 40, dia: 10, boxes: 0 }, { days: 25, mul: 60, dia: 20, boxes: 1 }];   // 4주 시즌 · v2.187.2 마지막 단계 27 → 25일 (전체 27일 중 이틀까지 빠져도 받음)
 export const seasonAttTiers = sid => (seasonLen(sid) === 3 ? SEASON_ATT_TIERS : SEASON_ATT_TIERS4);
 export const seasonAttDays = sid => { const f = seasonFirstSid(sid), a = []; for (let k = 0; k < seasonAttCount(sid); k++) a.push(Math.floor((seasonStart(f) + k * DAY + 12 * 3600000 + 3600000) / DAY)); return a; };
 export function seasonAttReward(count, att, cfg = GOLD_DEFAULT, sid = SEASON_NO_OFFSET + 1) {
