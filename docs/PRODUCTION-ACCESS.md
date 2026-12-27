@@ -38,10 +38,10 @@ Play 콘솔이 묻는 항목은 크게 세 묶음이다 (프로덕션 신청 화
 **질문 (예상)**: 테스터의 참여도(사용 빈도, 피드백)를 설명해 주세요.
 
 **답변 (한국어)**
-> 테스터는 실제 기기에서 설치 후 캐릭터 육성, 챕터, 레이드, 시즌 순위 등 핵심 기능을 반복해서 플레이했습니다. 앱은 서버 점수와 순위를 쓰기 때문에 접속 기록, 순위 데이터, 문의로 사용 상황을 확인했습니다. 설치 직후 "앱을 사용할 수 없음" 오류가 그룹 반영 지연이나 계정 불일치에서 나온다는 점을 확인해 모집 공지에 안내를 추가했습니다. **[kim 확인: 접속 지표나 구체적 피드백 건수가 있으면 숫자로 추가. 서비스 테스터의 실제 접속 수가 낮으면 그 수치로만 서술]**
+> 로그인한 계정 기준으로 14일(12/14~12/27) 동안 하루 평균 약 5명(4~8명)이 플레이했고, 누적 플레이는 약 100시간, 주간 레이드 도전은 97회였습니다. 테스트 구간(12/21~12/27)에도 하루 4~5명이 계속 접속했습니다. 이들은 챕터, 레이드, 시즌 순위 등 핵심 기능을 반복 사용했습니다. 나머지 옵트인 테스터는 설치를 유지했으며, 게스트로 플레이한 경우는 서버 기록에 잡히지 않습니다. 이 수치는 게임 운영자 화면의 로그인 플레이어 집계 기준입니다. **[kim 확인: 1/3에 12/21~1/3 구간 수치로 갱신]**
 
 **Answer (English)**
-> Testers installed the app on real devices and repeatedly played the core features: character growth, chapters, raids and season rankings. Because scores and rankings are stored on the server, I checked usage through access records, ranking data and direct messages. When some testers saw "App not available", I found it came from Google Group propagation delay or account mismatch and added guidance to the recruiting notice. **[kim: add concrete numbers such as active users or feedback count]**
+> Based on logged-in accounts, an average of about 5 players (range 4 to 8) played each day over 14 days (Dec 14 to Dec 27), with about 100 hours of total play and 97 weekly raid attempts. During the test window (Dec 21 to Dec 27), 4 to 5 players were active every day, repeatedly using the core features: chapters, raids and season rankings. The other opted-in testers kept the app installed; guest play is not recorded on the server. These figures come from the game's admin dashboard, which counts logged-in players only. **[kim: refresh with Dec 21 to Jan 3 numbers on Jan 3]**
 
 ### 2.3 피드백에 따른 수정
 
@@ -88,7 +88,8 @@ main 브랜치 커밋 기준 (12/21 이후). 피드백 출처는 **[kim 확인]*
 ## 4. 신청 전 점검 (1/3까지)
 
 1. 옵트인 테스터 수가 14일 내내 12명 이상이었는지 일별 기록을 확인한다.
-2. Play 콘솔 신청 화면의 질문 문구와 이 문서를 대조하고, **[kim 확인]** 항목을 모두 채운다.
-3. "Play Games 서비스 추가"(12/9)가 데이터 보안 선언과 맞는지 확인한다.
-4. 스토어 등록정보의 새 스크린샷 업로드와 게시 개요의 검토 대기 변경 여부를 확인한다.
-5. 신청 후 답변 이력을 보관한다 (심사 거절 시 재신청에 필요).
+2. 운영자 화면에서 12/21~1/3 구간의 일별 플레이 인원, 총 플레이 시간, 레이드 도전 수를 뽑아 2.2의 숫자를 갱신한다. 옵트인 수(Play 콘솔)와 참여도(게임 로그)는 출처를 구분해 적는다.
+3. Play 콘솔 신청 화면의 질문 문구와 이 문서를 대조하고, **[kim 확인]** 항목을 모두 채운다.
+4. "Play Games 서비스 추가"(12/9)가 데이터 보안 선언과 맞는지 확인한다.
+5. 스토어 등록정보의 새 스크린샷 업로드와 게시 개요의 검토 대기 변경 여부를 확인한다.
+6. 신청 후 답변 이력을 보관한다 (심사 거절 시 재신청에 필요).
