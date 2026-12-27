@@ -582,23 +582,31 @@ $('awToggle').onclick = async () => {
 };
 
 // ---------- 🌀 탑 시즌 켜기/끄기 (v2.173.0, config/tseason · 값이 없으면 시즌 3부터 자동) ----------
-let tsOn = true;
+let tsOn = true, tsEv = true;   // tsEv: 이변 카드만 켜기/끄기 (v2.188.0)
 const tsDay = ms => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
 async function loadTseason() {
   const cur = tsNo(), from = Math.max(TS_FIRST, cur), nm = k => ELEMENTS.find(e => e.sym === k)?.name || k;
   $('tsRows').innerHTML = [0, 1, 2].map(i => from + i).map(n => `<tr><td><b>시즌 ${n}</b>${n === cur ? ' <small>진행 중</small>' : ''}</td><td>${tsDay(tsStart(n))}</td><td>${tsFive(n).map(nm).join(' · ')}</td><td>${tsDeck(n).slice(5).map(nm).join(' · ')}</td><td>${tsStars(n).map(k => esc(RECIPES.find(r => r.key === k)?.label || k)).join(' · ')}</td></tr>`).join('');
   $('tsInfo').textContent = `메가 공격 · 체력: 시즌 5종 +${Math.round((TS_ON_MEGA - 1) * 100)}%, 다른 원소 −${Math.round((1 - TS_OFF_MEGA) * 100)}%, 추천 조합 4종은 공격 · 체력 ${TS_STAR_BUFF}배 (다른 화학 · 속성 조합은 어디서나 ${CFG.COMBO_BUFF}배). 시즌 ${from}: ${tsDay(tsStart(from))} 05:00 ~ ${tsDay(tsEnd(from))} 05:00`;
-  const b = $('tsToggle'), c = await fetchConfig();
-  if (!c) { b.disabled = true; b.textContent = '상태를 불러오지 못함'; $('tsState').textContent = '확인 실패'; $('tsState').className = 'pill exp'; msg('tsMsg', '설정을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.', false); return; }
-  tsOn = !(validTsConf(c.tseason) && !c.tseason.on);
+  const b = $('tsToggle'), e = $('tsEvToggle'), c = await fetchConfig();
+  if (!c) { b.disabled = e.disabled = true; e.textContent = '이변 카드'; b.textContent = '상태를 불러오지 못함'; $('tsState').textContent = '확인 실패'; $('tsState').className = 'pill exp'; msg('tsMsg', '설정을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.', false); return; }
+  tsOn = !(validTsConf(c.tseason) && !c.tseason.on); tsEv = !(validTsConf(c.tseason) && c.tseason.ev === false);
   $('tsState').textContent = !tsOn ? '꺼짐' : cur >= TS_FIRST ? '진행 중' : '시작 예약됨'; $('tsState').className = `pill ${tsOn ? 'on' : 'off'}`;
   b.dataset.label = ''; b.dataset.confirm = ''; b.disabled = false; b.textContent = tsOn ? '탑 시즌 끄기' : '탑 시즌 켜기';
+  e.dataset.label = ''; e.dataset.confirm = ''; e.disabled = false; e.textContent = tsEv ? '🃏 이변 카드만 끄기 (지금 켜짐)' : '🃏 이변 카드 켜기 (지금 꺼짐)';
 }
 $('tsToggle').onclick = async () => {
   const b = $('tsToggle'), next = !tsOn; if (!confirmTwice(b, next ? '모든 플레이어에게 켤까요?' : '모든 플레이어에게 끌까요?')) return;
-  b.disabled = true; const r = await saveTseason(acc, next); restore(b); if (r.account) keep(r.account);
+  b.disabled = true; const r = await saveTseason(acc, next, tsEv); restore(b); if (r.account) keep(r.account);
   if (r.ok) { msg('tsMsg', next ? '탑 시즌을 켰습니다. 시작일이 지났으면 앱을 새로 열 때 적용됩니다.' : '탑 시즌을 껐습니다. 앱을 새로 열면 예전 탑으로 돌아가고, 시즌 기록은 지워지지 않습니다.', true); await loadTseason(); }
   else msg('tsMsg', `저장하지 못했습니다: ${r.msg} · 처음 사용할 때는 Firebase 콘솔에 최신 보안 규칙(config/tseason)을 게시해야 합니다.`, false);
+};
+
+$('tsEvToggle').onclick = async () => {
+  const b = $('tsEvToggle'), next = !tsEv; if (!confirmTwice(b, next ? '이변 카드를 켤까요?' : '이변 카드만 끌까요?')) return;
+  b.disabled = true; const r = await saveTseason(acc, tsOn, next); restore(b); if (r.account) keep(r.account);
+  if (r.ok) { msg('tsMsg', `이변 카드를 ${next ? '켰습니다' : '껐습니다'}. 앱을 새로 연 뒤 시작하는 판부터 적용되고, 진행 중인 판은 그대로입니다.`, true); await loadTseason(); }
+  else msg('tsMsg', `저장하지 못했습니다: ${r.msg}`, false);
 };
 
 // ---------- 📢 운영 (공지 · 버닝) ----------

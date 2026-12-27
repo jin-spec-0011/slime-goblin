@@ -21,9 +21,9 @@ export const tsWeek = (now = Date.now()) => weekInSeason(seasonId(now));
 export const tsDaysLeft = (no, now = Date.now()) => Math.max(0, Math.ceil((tsEnd(no) - now) / DAY));
 
 // 켜기/끄기: 운영자 페이지 config/tseason = { on, at }. 값이 없으면 시즌 3부터 자동으로 켜짐 · on:false 면 예전 탑으로
-let OFF = false;
+let OFF = false, EV_OFF = false;   // v2.188.0 EV_OFF: 이변 카드만 끄기 (config/tseason.ev === false)
 export const validTsConf = c => !!c && typeof c === 'object' && typeof c.on === 'boolean';
-export const setTsConfig = c => { OFF = validTsConf(c) && !c.on; return !OFF; };
+export const setTsConfig = c => { OFF = validTsConf(c) && !c.on; EV_OFF = validTsConf(c) && c.ev === false; return !OFF; };
 // 지금 적용할 시즌 번호 (0 = 시즌 규칙 없음). preview: 운영자 미리 해보기 (시작 전 · 꺼짐 상태에서도 다음 시즌 규칙으로)
 export function tsLive(now = Date.now(), preview = false) {
   const no = tsNo(now), on = !OFF && no >= TS_FIRST;
@@ -73,9 +73,12 @@ export function tsStars(no) {
   if (!starMem.has(no)) { const L = chemOf(tsDeck(no)), few = r => Object.values(r.need).reduce((a, n) => a + n, 0) <= 4; starMem.set(no, [...L.filter(few), ...L.filter(r => !few(r))].slice(0, 4).map(r => r.key)); }
   return starMem.get(no).slice();
 }
-// v2.187.0 이변 카드가 있는 시즌 (tcards.js). 다음 시즌에도 이어 가려면 번호를 추가한다
-export const TS_EV_SEASONS = [4];
-export const tsHasCards = no => TS_EV_SEASONS.includes(no);
+// v2.188.0 이변 카드(tcards.js)는 첫 시즌부터 계속 유지 · 운영자 페이지에서 카드만 끌 수 있음
+export const tsHasCards = no => no >= TS_FIRST && !EV_OFF;
+// v2.188.0 🧪 시작 전 맛보기를 여는 시즌: 새 규칙이 처음 들어오는 시즌만 (예고가 공개된 동안 · 0 = 없음)
+export const TS_TRY_SEASONS = [3];
+export const tsTryNo = (now = Date.now()) => { const n = tsUpcoming(now); return TS_TRY_SEASONS.includes(n) ? n : 0; };
+export const tsTryFloor = best => Math.max(1, Math.floor((best | 0) / 20) * 10 + 1);   // 최고 층의 절반 (10층 단위 + 1): 더 높으면 빈 전장으로 시작하자마자 진다
 // 판에 넘기는 규칙: createGame(…, { tse: tsRules(no) })
 export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), star: tsStars(no), sb: TS_STAR_BUFF, om: TS_OFF_MEGA, sm: TS_ON_MEGA, ...(tsHasCards(no) ? { ev: 1 } : {}) } : null);
 

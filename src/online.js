@@ -439,7 +439,7 @@ export const saveStoneHp = (acc, v) => adminPut(acc, 'config/stoneHp', Math.roun
 export const clearStoneHp = acc => adminPut(acc, 'config/stoneHp', null, 'DELETE');
 // v2.170.0 🫧 각성 켜기/끄기 (기본 꺼짐)
 // v2.173.0 탑 시즌 켜기/끄기 (값이 없으면 시즌 3부터 자동으로 켜짐)
-export const saveTseason = (acc, on) => adminPut(acc, 'config/tseason', { on: !!on, at: { '.sv': 'timestamp' } });
+export const saveTseason = (acc, on, ev = true) => adminPut(acc, 'config/tseason', { on: !!on, ev: !!ev, at: { '.sv': 'timestamp' } });   // ev: 이변 카드 (v2.188.0)
 export const saveAwaken = (acc, on) => adminPut(acc, 'config/awaken', { on: !!on, at: { '.sv': 'timestamp' } });
 
 // v2.33.2 운영자: 보스별 레이드 랭킹 초기화 (raid/{boss} 통째로 삭제 · 규칙상 운영자만 · 삭제만 가능)

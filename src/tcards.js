@@ -1,5 +1,5 @@
 // v2.187.0 탑 이변 카드 (순수 함수): 20층마다 쉼터에서 3장 중 1장을 골라 그 판이 끝날 때까지 유지 · 같은 카드는 한 번만
-// 켜지는 조건: 탑 시즌 규칙의 ev (tseason.js TS_EV_SEASONS) → 다른 시즌 · 챕터 · 레이드에는 영향 없음
+// 켜지는 조건: 탑 시즌 규칙의 ev (tseason.js tsHasCards, 시즌 3부터) → 시즌이 아닌 탑 · 챕터 · 레이드에는 영향 없음
 // a = 공격 배율 { e 원소, c 화학 · 속성 조합, j 비밀 } · t = 받는 피해 배율 · gob = 고블린 체력 · drop = 지급 간격 · cat = 층마다 촉매 · cat0 = 바로 받는 촉매 · base = 거점 최대 체력 · f = 특수 규칙
 import { CFG, JOKES } from './data.js';
 const JK = new Set(JOKES.map(j => j.key)), all = v => ({ e: v, c: v, j: v });

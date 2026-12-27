@@ -2651,14 +2651,20 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), h = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), bat = m.slice(m.indexOf('function renderFavs'), m.indexOf('// ---------- 다층 전장 (v2.26.0)'));
   t('즐겨찾기 편집: 전투 · 덱 화면에서 열리고 추천 버튼에는 별이 없음', h.includes('id="bFav"') && m.includes("$('dFav').onclick") && bat.length > 1000 && !/rstar|fstar|data-rs|data-fs/.test(bat));
 }
-{ // v2.187.0 탑 이변 카드 (시즌 4)
+{ // v2.187.0 탑 이변 카드 (v2.188.0 시즌 3부터)
   const C = await import('../src/tcards.js'), T = await import('../src/tseason.js'), K = Object.keys(C.TCARDS), R4 = T.tsRules(4);
   const mk = (o = {}) => { const s = createGame(5, { tower: 1, autoField: true, tse: R4, ...o }); return s; }, bare = s => { s.cells[0].forEach(r => r.fill(null)); s.queue = []; s.megas = []; s.catalysts = 50; return s; };
   const force = (s, ...ks) => { for (const k of ks) { s.offer = [k]; C.evPick(s, k); s.offer = null; } return s; };
   const near = (a, b) => Math.abs(a - b) < 1e-9;
   t('이변 카드: 17장 · 이득과 대가가 모두 있음', K.length === 17 && K.every(k => { const c = C.TCARDS[k]; return c.icon && c.name && c.up && c.down && C.EV_GROUPS[c.g]; }) && K.length >= C.EV_MAX + 2);
-  t('이변 카드: 시즌 4에만 켜짐', !T.tsRules(3).ev && R4.ev === 1 && !T.tsRules(5).ev && T.tsHasCards(4) && !T.tsHasCards(3));
-  t('이변 카드: 시즌 3 · 시즌 아님 · 챕터 · 레이드에는 나오지 않음', !mk({ tower: 81, tse: T.tsRules(3) }).offer && !mk({ tower: 81, tse: null }).offer && !createGame(5, { chapter: 5, tse: R4 }).offer && !createGame(5, { chapter: 5, raid: 'king', tse: R4 }).offer);
+  t('이변 카드: 시즌 3부터 모든 시즌에 유지', !T.tsHasCards(2) && [3, 4, 5, 9, 30].every(n => T.tsHasCards(n) && T.tsRules(n).ev === 1) && mk({ tower: 81, tse: T.tsRules(3) }).offer?.length === 3);
+  { T.setTsConfig({ on: true, at: 1, ev: false }); const off = !T.tsHasCards(3) && !T.tsRules(4).ev && T.tsRules(4).five.length === 5 && !mk({ tower: 81, tse: T.tsRules(3) }).offer && T.tsLive(T.tsStart(3)) === 3;
+    T.setTsConfig({ on: true, at: 1 }); const old = T.tsHasCards(3); T.setTsConfig({ on: true, at: 1, ev: true }); const on = T.tsHasCards(3); T.setTsConfig(null); t('이변 카드: 운영자가 카드만 끌 수 있고 시즌은 그대로 · 예전 설정값은 켜짐', off && old && on && T.tsHasCards(3)); }
+  { const at = (y, m, d, h = 0) => Date.UTC(y, m - 1, d, h) - 9 * 3600000;
+    t('맛보기: 시즌 3 시작 전에만 열리고 시즌 4부터는 없음', T.tsTryNo(at(2026, 12, 27, 20)) === 3 && T.tsTryNo(T.tsStart(3) - 1) === 3 && T.tsTryNo(T.tsStart(3)) === 0 && T.tsTryNo(T.tsStart(4) - 1) === 0 && T.tsTryNo(T.tsStart(5) - 1) === 0);
+    T.setTsConfig({ on: false, at: 1 }); const off = T.tsTryNo(at(2026, 12, 27, 20)) === 0; T.setTsConfig(null); t('맛보기: 탑 시즌을 끄면 함께 닫힘', off);
+    t('맛보기: 시작 층은 최고 층의 절반 이하', [[0, 1], [19, 1], [61, 31], [117, 51], [126, 61], [145, 71]].every(([b, f]) => T.tsTryFloor(b) === f)); }
+  t('이변 카드: 시즌 아님 · 챕터 · 레이드에는 나오지 않음', !mk({ tower: 81, tse: null }).offer && !createGame(5, { chapter: 5, tse: R4 }).offer && !createGame(5, { chapter: 5, raid: 'king', tse: R4 }).offer);
   t('이변 카드: 1 · 11층 시작은 없음, 21층부터 쉼터 수만큼 (최대 10장)', [[1, 0], [11, 0], [21, 1], [31, 1], [41, 2], [81, 4], [491, 10]].every(([f, n]) => { const s = mk({ tower: f }); let c = 0; while (s.offer) { if (s.offer.length !== 3 || new Set(s.offer).size !== 3 || s.offer.some(k => (s.cards || []).includes(k))) return false; if (!C.evPick(s, s.offer[1])) return false; c++; } return c === n && (s.cards || []).length === n; }));
   { const s = mk({ tower: 41 }), o = s.offer.join(), r = ENG.restoreGame(ENG.serializeGame(s)); t('이변 카드: 나갔다 이어해도 같은 3장, 목록에 없는 카드는 못 고름', r.offer.join() === o && C.evDeal(r).join() === o && !C.evPick(r, K.find(k => !r.offer.includes(k))) && !C.evPick(r, 'zzz') && C.evPick(r, r.offer[0]) && r.cards.length === 1 && r.offer.length === 3); }
   { const s = mk({ tower: 20 }); s.phase = 'run'; s.spawnList = []; s.goblins = []; s.tick = 5; for (let i = 0; i < 3 && s.round === 20; i++) step(s); t('이변 카드: 20층을 넘기면 쉼터에서 3장', s.round === 21 && s.rest && s.offer?.length === 3); }
