@@ -1,0 +1,94 @@
+# 프로덕션 접근 신청서 초안 · 테스트 기록 (Element Slime Defense)
+
+> 작성일 2026-12-27 · 신청 예정일 2027-01-04 (비공개 테스트 14일 종료 다음 날)
+> **[kim 확인]** 표시는 kim만 아는 사실이라 직접 채우거나 확인해야 한다. 사실과 다른 내용은 적지 않는다 (Play 정책 위반 시 반려).
+> 이 문서에는 비밀번호, 테스터 이메일, 개인정보를 적지 않는다. Play 콘솔 질문 문구는 화면과 다를 수 있으므로 신청 화면을 열어 대조한다.
+
+## 1. 테스트 운영 요약 (사실 기록)
+
+| 항목 | 내용 |
+|---|---|
+| 앱 | Element Slime Defense (`io.github.jinspec0011.slimedefense`) |
+| 트랙 | 비공개 테스트, 구글 그룹 관리 방식 |
+| 배포 버전 | 2.76.0 (versionCode 20760001), 12/9 제출 |
+| 테스트 시작 | 2026-12-21 (옵트인 12명 달성일, 14일 카운트 시작) |
+| 14일 종료 | 2027-01-03 |
+| 옵트인 테스터 수 | 12/21 12명 → 12/27 35명 |
+| 모집 경로 | **[kim 확인]** 실제 사용한 경로만 기재 (구글 그룹 모집 공지, 지인, 커뮤니티, 외부 테스트 서비스 등) |
+| 피드백 수집 | **[kim 확인]** (메신저, 게임 내 문의, 구글 그룹 등) |
+
+주의: 외부 서비스로 모집한 테스터가 있으면 그 사실대로 답한다. 지어낸 모집 경로는 심사에서 불리하다.
+
+## 2. 신청서 답변 초안
+
+Play 콘솔이 묻는 항목은 크게 세 묶음이다 (프로덕션 신청 화면의 실제 문구와 대조).
+
+### 2.1 테스터 모집 · 참여
+
+**질문 (예상)**: 비공개 테스트에서 테스터를 어떻게 모집했나요?
+
+**답변 (한국어)**
+> 구글 그룹으로 테스터를 관리하고, 앱 설명과 참여 방법(그룹 가입, 옵트인 링크, 설치)을 정리한 모집 공지를 배포했습니다. 12/21에 옵트인 테스터 12명을 넘겼고 12/27 기준 35명이 참여 중입니다. **[kim 확인: 모집 경로를 사실대로 구체화]**
+
+**Answer (English)**
+> I manage testers through a Google Group and shared a recruiting notice with the app description and the join steps (group membership, opt-in link, install). The closed test passed 12 opted-in testers on Dec 21 and had 35 as of Dec 27. **[kim: state the real recruiting channels]**
+
+### 2.2 테스트 참여도와 피드백
+
+**질문 (예상)**: 테스터의 참여도(사용 빈도, 피드백)를 설명해 주세요.
+
+**답변 (한국어)**
+> 테스터는 실제 기기에서 설치 후 캐릭터 육성, 챕터, 레이드, 시즌 순위 등 핵심 기능을 반복해서 플레이했습니다. 앱은 서버 점수와 순위를 쓰기 때문에 접속 기록, 순위 데이터, 문의로 사용 상황을 확인했습니다. 설치 직후 "앱을 사용할 수 없음" 오류가 그룹 반영 지연이나 계정 불일치에서 나온다는 점을 확인해 모집 공지에 안내를 추가했습니다. **[kim 확인: 접속 지표나 구체적 피드백 건수가 있으면 숫자로 추가]**
+
+**Answer (English)**
+> Testers installed the app on real devices and repeatedly played the core features: character growth, chapters, raids and season rankings. Because scores and rankings are stored on the server, I checked usage through access records, ranking data and direct messages. When some testers saw "App not available", I found it came from Google Group propagation delay or account mismatch and added guidance to the recruiting notice. **[kim: add concrete numbers such as active users or feedback count]**
+
+### 2.3 피드백에 따른 수정
+
+**질문 (예상)**: 테스트 중 어떤 개선을 했고 프로덕션 준비는 어떻게 했나요?
+
+**답변 (한국어)**
+> 테스트 기간 동안 화면 대응과 안정성을 중심으로 수정했습니다. 폴드와 짧은 화면에서 아래 버튼이 잘리는 문제를 고쳤고(v2.164.0), 앱으로 복귀할 때 전장이 줄어드는 문제를 고쳤습니다(v2.169.1). 주간 레이드 정산에서 시즌 마지막 주 출석 보상 누락을 고쳤고, 정산 로그인 방식을 전용 키로 바꿨습니다. 메가 강화 효과 소급 지급과 보상 표시 오류도 바로잡았습니다. 스토어 스크린샷은 만료된 이벤트가 보이는 이전 이미지를 현재 화면 기준으로 새로 촬영했고, 개인정보처리방침, 계정 삭제 기능, 데이터 보안 선언, 콘텐츠 등급은 모두 완료했습니다. **[kim 확인: 위 수정이 테스터 피드백에서 나왔는지 구분해서 기재]**
+
+**Answer (English)**
+> During the test I focused on screen compatibility and stability. I fixed bottom buttons being clipped on foldable and short screens (v2.164.0), the battlefield shrinking after returning to the app (v2.169.1), a missing last-week attendance reward in weekly raid settlement, and the settlement login method (now a dedicated key). I also corrected reward display issues and granted missing mega-upgrade effects retroactively. I retook the store screenshots from the current UI because the old ones showed an expired event. The privacy policy, in-app account deletion, data safety form and content rating are complete.
+
+### 2.4 앱 소개 · 프로덕션 준비 (예상 질문)
+
+| 질문 | 답변 초안 |
+|---|---|
+| 앱 설명 | 원소 슬라임을 조합해 고블린을 막는 타워 디펜스 게임. 챕터, 주간 레이드, 시즌 순위, 도감 수집이 있습니다 |
+| 앱의 가치 | 짧은 세션에서 조합과 성장을 즐기고, 주간 레이드와 순위로 장기 목표를 줍니다 |
+| 예상 설치 수 | **[kim 확인]** (근거 있는 보수적 추정치, 예: 첫 달 수백 명 수준) |
+| 수익화 계획 | 출시 시점에는 결제 없음. 출시 이후 기간제 배속권 등을 검토하며, 도입 전에 Play 콘솔 선언을 갱신합니다 |
+| 개선 계획 | 자동 모드 개편, 시즌 콘텐츠, 성능 점검 |
+
+## 3. 테스트 기간 수정 기록
+
+main 브랜치 커밋 기준 (12/21 이후). 피드백 출처는 **[kim 확인]** 열에 기입한다.
+
+| 날짜 | 버전 | 내용 | 분류 | 출처 [kim 확인] |
+|---|---|---|---|---|
+| 12/23 | v2.164.0 | 폴드 · 짧은 화면에서 아래 버튼 잘림 수정, 넓은 화면 좌우 배치 | 화면 대응 | |
+| 12/24 | v2.166.2 | 받지 못한 메가 강화 효과 소급 지급 | 보상 정정 | |
+| 12/24 | v2.166.1 | 메가 강화 성공 시 슬라임 효과 +2% 복구 | 버그 수정 | |
+| 12/25 | v2.169.1 | 앱 복귀 때 전장이 축소되던 문제 수정 | 버그 수정 | |
+| 12/25 | (raid) | 시즌 마지막 주 출석 보상 누락 수정 | 보상 정정 | |
+| 12/25 | (raid) | 주간 정산이 전용 키로 로그인, 로그인 거부 원문을 로그에 출력 | 안정성 | |
+| 12/26 | v2.187.1 | 레이드 화면의 시즌 출석 보상 안내를 실제 기준으로 수정 | 표시 오류 | |
+| 12/26 | (raid) | 정산: 예약 6회, 마감까지 대기, 놓친 주 자동 지급 | 안정성 | |
+
+테스트 운영 중 확인한 사항
+
+| 날짜 | 내용 | 조치 |
+|---|---|---|
+| 12/10~12/13 | 일부 테스터가 설치 링크에서 "앱을 사용할 수 없음" 표시 | 구글 그룹 반영 지연, 계정 불일치로 확인. 모집 공지에 링크, 계정, 반영 대기 안내를 추가 |
+| 12/12 | 스토어 스크린샷이 만료된 이벤트와 잘린 화면을 포함 | 현재 UI 기준 새 5장 촬영 (업로드는 kim) |
+
+## 4. 신청 전 점검 (1/3까지)
+
+1. 옵트인 테스터 수가 14일 내내 12명 이상이었는지 일별 기록을 확인한다.
+2. Play 콘솔 신청 화면의 질문 문구와 이 문서를 대조하고, **[kim 확인]** 항목을 모두 채운다.
+3. "Play Games 서비스 추가"(12/9)가 데이터 보안 선언과 맞는지 확인한다.
+4. 스토어 등록정보의 새 스크린샷 업로드와 게시 개요의 검토 대기 변경 여부를 확인한다.
+5. 신청 후 답변 이력을 보관한다 (심사 거절 시 재신청에 필요).
