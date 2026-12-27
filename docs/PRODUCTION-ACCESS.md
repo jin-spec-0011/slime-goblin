@@ -14,10 +14,10 @@
 | 테스트 시작 | 2026-12-21 (옵트인 12명 달성일, 14일 카운트 시작) |
 | 14일 종료 | 2027-01-03 |
 | 옵트인 테스터 수 | 12/21 12명 → 12/27 35명 |
-| 모집 경로 | **[kim 확인]** 실제 사용한 경로만 기재 (구글 그룹 모집 공지, 지인, 커뮤니티, 외부 테스트 서비스 등) |
+| 모집 경로 (12/27 kim 확인) | 지인 7명 + 외부 테스트 참여 서비스 2곳 (closedtesting12.com, betaflow). 12/21 시작 12명 기준 지인 7명, 나머지는 서비스. 35명의 경로별 내역은 **[kim 확인]** |
 | 피드백 수집 | **[kim 확인]** (메신저, 게임 내 문의, 구글 그룹 등) |
 
-주의: 외부 서비스로 모집한 테스터가 있으면 그 사실대로 답한다. 지어낸 모집 경로는 심사에서 불리하다.
+주의: 외부 서비스 테스터가 포함된 사실은 숨기지 않고 답한다. 서비스 테스터는 사용 빈도가 낮을 수 있어, 참여도 답변은 실제로 확인한 지표(접속 기록 등)로만 쓴다.
 
 ## 2. 신청서 답변 초안
 
@@ -28,17 +28,17 @@ Play 콘솔이 묻는 항목은 크게 세 묶음이다 (프로덕션 신청 화
 **질문 (예상)**: 비공개 테스트에서 테스터를 어떻게 모집했나요?
 
 **답변 (한국어)**
-> 구글 그룹으로 테스터를 관리하고, 앱 설명과 참여 방법(그룹 가입, 옵트인 링크, 설치)을 정리한 모집 공지를 배포했습니다. 12/21에 옵트인 테스터 12명을 넘겼고 12/27 기준 35명이 참여 중입니다. **[kim 확인: 모집 경로를 사실대로 구체화]**
+> 구글 그룹으로 테스터를 관리했습니다. 지인 7명에게는 앱 설명과 참여 방법(그룹 가입, 옵트인 링크, 설치)을 정리한 모집 공지를 보냈고, 부족한 인원은 외부 비공개 테스트 참여 서비스(closedtesting12.com, betaflow)로 보완했습니다. 12/21에 옵트인 12명을 넘겼고 12/27 기준 35명이 참여 중입니다. **[kim 확인: 35명 중 경로별 인원]**
 
 **Answer (English)**
-> I manage testers through a Google Group and shared a recruiting notice with the app description and the join steps (group membership, opt-in link, install). The closed test passed 12 opted-in testers on Dec 21 and had 35 as of Dec 27. **[kim: state the real recruiting channels]**
+> I managed testers through a Google Group. I sent a recruiting notice (app description and join steps: group membership, opt-in link, install) to 7 acquaintances and filled the remaining slots with external closed-testing services (closedtesting12.com and betaflow). The test passed 12 opted-in testers on Dec 21 and had 35 as of Dec 27. **[kim: add the per-channel breakdown of the 35]**
 
 ### 2.2 테스트 참여도와 피드백
 
 **질문 (예상)**: 테스터의 참여도(사용 빈도, 피드백)를 설명해 주세요.
 
 **답변 (한국어)**
-> 테스터는 실제 기기에서 설치 후 캐릭터 육성, 챕터, 레이드, 시즌 순위 등 핵심 기능을 반복해서 플레이했습니다. 앱은 서버 점수와 순위를 쓰기 때문에 접속 기록, 순위 데이터, 문의로 사용 상황을 확인했습니다. 설치 직후 "앱을 사용할 수 없음" 오류가 그룹 반영 지연이나 계정 불일치에서 나온다는 점을 확인해 모집 공지에 안내를 추가했습니다. **[kim 확인: 접속 지표나 구체적 피드백 건수가 있으면 숫자로 추가]**
+> 테스터는 실제 기기에서 설치 후 캐릭터 육성, 챕터, 레이드, 시즌 순위 등 핵심 기능을 반복해서 플레이했습니다. 앱은 서버 점수와 순위를 쓰기 때문에 접속 기록, 순위 데이터, 문의로 사용 상황을 확인했습니다. 설치 직후 "앱을 사용할 수 없음" 오류가 그룹 반영 지연이나 계정 불일치에서 나온다는 점을 확인해 모집 공지에 안내를 추가했습니다. **[kim 확인: 접속 지표나 구체적 피드백 건수가 있으면 숫자로 추가. 서비스 테스터의 실제 접속 수가 낮으면 그 수치로만 서술]**
 
 **Answer (English)**
 > Testers installed the app on real devices and repeatedly played the core features: character growth, chapters, raids and season rankings. Because scores and rankings are stored on the server, I checked usage through access records, ranking data and direct messages. When some testers saw "App not available", I found it came from Google Group propagation delay or account mismatch and added guidance to the recruiting notice. **[kim: add concrete numbers such as active users or feedback count]**
