@@ -14,7 +14,7 @@
 | 테스트 시작 | 2026-12-21 (옵트인 12명 달성일, 14일 카운트 시작) |
 | 14일 종료 | 2027-01-03 |
 | 옵트인 테스터 수 | 12/21 12명 → 12/27 35명 |
-| 모집 경로 (12/27 kim 확인) | 지인 7명 + 외부 테스트 참여 서비스 2곳 (closedtesting12.com, betaflow). 12/21 시작 12명 기준 지인 7명, 나머지는 서비스. 35명의 경로별 내역은 **[kim 확인]** |
+| 모집 경로 (12/27 kim 확인) | 지인 7명 + 외부 테스트 참여 서비스 2곳 (closedtesting12.com, betaflow). 35명 중 지인 7명, 외부 서비스 28명 (12/27 kim 확인) |
 | 피드백 수집 | **[kim 확인]** (메신저, 게임 내 문의, 구글 그룹 등) |
 
 주의: 외부 서비스 테스터가 포함된 사실은 숨기지 않고 답한다. 서비스 테스터는 사용 빈도가 낮을 수 있어, 참여도 답변은 실제로 확인한 지표(접속 기록 등)로만 쓴다.
@@ -28,10 +28,10 @@ Play 콘솔이 묻는 항목은 크게 세 묶음이다 (프로덕션 신청 화
 **질문 (예상)**: 비공개 테스트에서 테스터를 어떻게 모집했나요?
 
 **답변 (한국어)**
-> 구글 그룹으로 테스터를 관리했습니다. 지인 7명에게는 앱 설명과 참여 방법(그룹 가입, 옵트인 링크, 설치)을 정리한 모집 공지를 보냈고, 부족한 인원은 외부 비공개 테스트 참여 서비스(closedtesting12.com, betaflow)로 보완했습니다. 12/21에 옵트인 12명을 넘겼고 12/27 기준 35명이 참여 중입니다. **[kim 확인: 35명 중 경로별 인원]**
+> 구글 그룹으로 테스터를 관리했습니다. 지인 7명에게는 앱 설명과 참여 방법(그룹 가입, 옵트인 링크, 설치)을 정리한 모집 공지를 보냈고, 부족한 인원은 외부 비공개 테스트 참여 서비스(closedtesting12.com, betaflow)로 보완했습니다. 12/21에 옵트인 12명을 넘겼고 12/27 기준 35명(지인 7명, 서비스 28명)이 참여 중입니다.
 
 **Answer (English)**
-> I managed testers through a Google Group. I sent a recruiting notice (app description and join steps: group membership, opt-in link, install) to 7 acquaintances and filled the remaining slots with external closed-testing services (closedtesting12.com and betaflow). The test passed 12 opted-in testers on Dec 21 and had 35 as of Dec 27. **[kim: add the per-channel breakdown of the 35]**
+> I managed testers through a Google Group. I sent a recruiting notice (app description and join steps: group membership, opt-in link, install) to 7 acquaintances and filled the remaining slots with external closed-testing services (closedtesting12.com and betaflow). The test passed 12 opted-in testers on Dec 21 and had 35 as of Dec 27 (7 acquaintances and 28 from the services).
 
 ### 2.2 테스트 참여도와 피드백
 
