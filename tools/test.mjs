@@ -2194,8 +2194,10 @@ for (const c of CHAPTERS) {
   { const pl = { mods: {}, deck: ['Fe', 'Ca', 'F', 'Na'] }; const dps = ENG.tankDps(pl.mods, pl.deck);
     const hpOf = sc => { const g = createGame(3, { chapter: 5, raid: 'giant', mods: pl.mods, deck: pl.deck, raidScale: sc }); g.prepLeft = 1; let n = 0, b; while (!(b = g.goblins.find(o => o.type === 'giant')) && n++ < 400) step(g); return b?.maxhp; };
     t('v2.91.0 탱커 딜량 > 0', dps > 0);
-    t('v2.91.0 시즌 2 방식: 보스 체력 = 초당 딜 × 100초 × 보정', hpOf({ hp: 1, spd: 1, dps: 1000 }) === Math.round(1000 * CFG.RAID_TARGET_SEC * CFG.RAID_CALIB.giant));
-    t('v2.91.0 dps 없으면(시즌 1) 기존 체력 방식 유지', hpOf({ hp: 1, spd: 1 }) !== Math.round(1000 * CFG.RAID_TARGET_SEC * CFG.RAID_CALIB.giant)); }
+    t('v2.189.0 레이드 보스 체력: 탱커 1등 딜이면 기준 체력 그대로', hpOf({ hp: 1, spd: 1, dps: CFG.RAID_TOP.dps }) === CFG.RAID_TOP.hp.giant);
+    t('v2.189.0 레이드 보스 체력: 딜이 셀수록 체력은 높고, 체력 ÷ 딜은 줄어 더 빨리 잡음 (초보 구간은 같은 비율)', ['king', 'giant', 'glutton'].every(b => { const D = [500, 5000, 34000, 1e5, 675000, 3272000, 9e6], H = D.map(d => ENG.raidTopHp(b, d)), q = D.map((d, i) => H[i] / d); return H.every((h, i) => !i || h > H[i - 1]) && q.every((x, i) => !i || (i <= 2 ? Math.abs(x / q[0] - 1) < 0.01 : x < q[i - 1])); }));
+    t('v2.189.0 레이드 보스 체력: 잘못된 딜 값에도 1 이상', [0, -5, NaN, undefined].every(d => ENG.raidTopHp('king', d) >= 1));
+    t('v2.91.0 dps 없으면(시즌 1) 기존 체력 방식 유지', hpOf({ hp: 1, spd: 1 }) !== hpOf({ hp: 1, spd: 1, dps: 1000 })); }
   { const g = createGame(77, { chapter: 5, raid: 'shield', mods: {}, deck: ['Fe'] }); g.cells.forEach(f => f.forEach(r => r.fill(null))); g.queue = []; g.autoField = false;
     const lv5 = (x, y) => { for (let i = 0; i < 5; i++) put(g, 'Fe', x, y, 0); }; [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]].forEach(([x, y]) => lv5(x, y)); g.prepLeft = 1;
     const n0 = g.cells.flat(2).filter(Boolean).length; for (let i = 0; i < 120; i++) step(g);

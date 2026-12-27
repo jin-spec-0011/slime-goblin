@@ -47,8 +47,9 @@ export const CFG = {
   TOWER_REST_HEAL: 0.3,
   RAID_HP_MUL: { king: 0.35, giant: 5, glutton: 0.13, shield: 0.4 },   // 보스 레이드 체력 배율 (v2.35.0 돌파 방식에 맞춰 재조정: 포획 피로 없이 화력으로 깎음)
   RAID_TANK_HARM: false, RAID_TANK_RANGE: 'all', RAID_TANK_HP: 1e12, RAID_TANK_MOVE_EVERY: 2, RAID_TANK_STOMP: 1.2, RAID_TANK_SLAM_EVERY: 6, RAID_TANK_SLAM: 3, RAID_TANK_ZX: 1, RAID_TANK_ZY: 1,   // v2.89.0 탱커 레이드: 3×3 전장 (1,1)~(3,3) · 죽지 않는 보스 · 4초마다 전장 전체 강타
-  RAID_TARGET_SEC: 100, RAID_CALIB: { king: 0.025, giant: 0.0346, glutton: 0.014 },   // v2.91.0 시즌 2~: 다른 보스 체력 = 탱커 초당 딜량 × 목표 100초 × 보스별 보정(시뮬레이션으로 맞춤)
-  RAID_DPS_REF: 8600, RAID_DPS_EXP: { king: 1.5, giant: 1.5, glutton: 2.5 },   // v2.133.0 기준 딜(강화 25 수준) 이상에서는 체력이 (딜/기준)^지수 로 자람: 상위권만 단단해지고 중위권은 그대로
+  // v2.189.0 레이드 보스 체력 = 탱커 레이드 1등 기준: hp[보스] × (내 탱커 딜 ÷ 1등 탱커 딜)^exp. 1등이 약 60초에 잡고, 딜이 낮을수록 체력이 덜 줄어 강한 순서대로 점수가 높다
+  // low 아래(초보)는 딜에 비례해 더 줄어 누구나 비슷한 비율까지 깎을 수 있다 · dps = 1등 강화의 자동 플레이 탱커 딜(초당) · hp = 실제 1등이 자동 플레이보다 1.5배 강한 것을 반영 (2026-12-21 주차, 판당 6,353점). 탱커 주간이 끝나면 새 1등 점수로 다시 맞춘다
+  RAID_TOP: { dps: 3272000, exp: 0.7, low: 34000, hp: { king: 20700000, giant: 28700000, glutton: 21000000 } },
   HEALCUT: 0.5, PLATE_DUR: 1, GAMMA_EVERY: 3, GAMMA_RANGE: 2,   // v2.146.0 재생 차단 회복 −50% · 은도금 지속 +1초(중첩 없음) · 감마 관통 3번째 공격마다 뒤 2칸
   PCT_BOSS: 0.25, PCT_CAP: 12, IGNITE_MUL: 1.5, CONDUCT_MAX: 1.5,   // v2.137.0 수은 비율 피해(보스 ×0.25 · 틱 상한 공격×12) · 인 발화(독+화상 시 화상 피해 ×1.5 추가) · 구리 전도 증폭(이웃 연쇄 위력 상한 +150%)
   RAID_TANK_REF: 650000, RAID_TANK_DIV: 1000,   // (v2.141.0부터 점수는 season.js tankScore: √피해 ÷ 5. 이 값은 쓰지 않음)

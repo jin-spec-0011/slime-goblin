@@ -103,7 +103,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.188.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.189.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -3108,7 +3108,7 @@ function raidScale(boss, mods, deck) {
   const e = CFG.RAID_SCALE_HP[boss] || 0; if (!e) return { hp: 1, spd: 1 };
   const r = Math.max(1, powerOf(mods, deck) / powerOf(planMods(PLAN_LV[CORE_CHAPTERS]), null));
   const sc = { hp: Math.pow(r, e), spd: Math.min(CFG.RAID_SPD_MAX, Math.pow(r, CFG.RAID_SCALE_SPD)) };
-  if (seasonNo(seasonId()) >= 2 && CFG.RAID_CALIB[boss]) { try { sc.dps = tankDpsCached(mods, deck); } catch { /* 계산 실패 시 기존 방식 */ } }   // v2.91.0 시즌 2~: 탱커 딜량으로 체력 결정 (평균 클리어 약 100초)
+  if (seasonNo(seasonId()) >= 2 && CFG.RAID_TOP.hp[boss]) { try { sc.dps = tankDpsCached(mods, deck); } catch { /* 계산 실패 시 기존 방식 */ } }   // v2.91.0 시즌 2~: 탱커 딜량으로 체력 결정 (v2.189.0 탱커 1등 기준)
   return sc;
 }
 let tdKey = '', tdVal = 0;

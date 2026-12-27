@@ -1065,6 +1065,11 @@ export const __megaDownForTest = (s, m) => megaDown(s, m);   // 테스트용
 export const __pitCellsForTest = s => pitMegaCells(s);   // 테스트용
 export const __makeElementForTest = (s, sym, lv = 1) => { const sl = makeElement(s, sym); sl.lv = lv; recalc(sl); return sl; };   // 테스트용
 export const __makeGoblinForTest = (s, type) => makeGoblin(s, type);   // 테스트용
+// v2.189.0 레이드 보스 체력 (시즌 2~): 탱커 레이드 1등 기준. 딜이 낮으면 체력도 줄지만 딜보다 덜 줄어, 강한 순서대로 빨리 잡는다
+export function raidTopHp(type, dps) {
+  const T = CFG.RAID_TOP, d = Math.max(1, +dps || 1);
+  return Math.max(1, Math.round(T.hp[type] * Math.pow(Math.max(d, T.low) / T.dps, T.exp) * Math.min(1, d / T.low)));
+}
 function makeGoblin(s, type) {
   const d = GOBLINS[type], r = s.tower ? CFG.ROUNDS - 1 : s.round - 1;
   // 챕터 배율은 라운드가 갈수록 커진다: 1라운드 30% 적용 -> 10라운드 100% (초반 붕괴 방지)
@@ -1083,7 +1088,7 @@ function makeGoblin(s, type) {
   if (s.ev) hpMul *= s.ev.gob;
   if (dbf(s, 'gobHp')) hpMul *= CFG.DEBUFF_GOB; if (dbf(s, 'gobAtk')) atkMul *= CFG.DEBUFF_GOB;      // 탑 디버프
   let hp = Math.round(d.hp * Math.pow(CFG.HP_GROWTH, r) * hpMul);
-  if (s.raid && type === s.raid && s.raidDps > 0) { const rd = s.raidDps, ref = CFG.RAID_DPS_REF, ex = CFG.RAID_DPS_EXP?.[type] || 1, eff = rd > ref ? ref * Math.pow(rd / ref, ex) : rd; hp = Math.max(1, Math.round(eff * CFG.RAID_TARGET_SEC * (CFG.RAID_CALIB[type] || 1))); }   // v2.91.0 시즌 2~: 탱커 딜량(초당) × 목표 시간 × 보스별 보정 = 보스 체력
+  if (s.raid && type === s.raid && s.raidDps > 0 && CFG.RAID_TOP.hp[type]) hp = raidTopHp(type, s.raidDps);
   return {
     id: s.nextId++, type, name: d.name, ch: d.ch, color: d.color, hp, maxhp: hp,
     atk: d.atk * (1 + CFG.ATK_GROWTH * r) * atkMul * (d.chAnchor ? 1 : CFG.GOBLIN_ATK_MUL), def: d.def + Math.floor(r / 3) + (dbf(s, 'gobDef') ? CFG.DEBUFF_DEF : 0), spd: d.spd, leak: d.leak,
