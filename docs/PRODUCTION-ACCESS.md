@@ -15,7 +15,7 @@
 | 14일 종료 | 2027-01-03 |
 | 옵트인 테스터 수 | 12/21 12명 → 12/27 35명 |
 | 모집 경로 (12/27 kim 확인) | 지인 7명 + 외부 테스트 참여 서비스 2곳 (closedtesting12.com, betaflow). 35명 중 지인 7명, 외부 서비스 28명 (12/27 kim 확인) |
-| 피드백 수집 | **[kim 확인]** (메신저, 게임 내 문의, 구글 그룹 등) |
+| 피드백 수집 (12/28 kim 확인) | 지인 테스터가 개발자에게 **직접 구두로 전달**. 문서 기록 없음 |
 
 주의: 외부 서비스 테스터가 포함된 사실은 숨기지 않고 답한다. 서비스 테스터는 사용 빈도가 낮을 수 있어, 참여도 답변은 실제로 확인한 지표(접속 기록 등)로만 쓴다.
 
@@ -48,10 +48,10 @@ Play 콘솔이 묻는 항목은 크게 세 묶음이다 (프로덕션 신청 화
 **질문 (예상)**: 테스트 중 어떤 개선을 했고 프로덕션 준비는 어떻게 했나요?
 
 **답변 (한국어)**
-> 테스트 기간 동안 지인 테스터의 피드백을 받아 화면 대응, 안정성, 편의 기능을 중심으로 수정했습니다. 폴드와 짧은 화면에서 아래 버튼이 잘리는 문제를 고쳤고(v2.164.0), 앱으로 복귀할 때 전장이 줄어드는 문제를 고쳤습니다(v2.169.1). 주간 레이드 정산에서 시즌 마지막 주 출석 보상 누락을 고쳤고, 정산 로그인 방식을 전용 키로 바꿨습니다. 메가 강화 효과 소급 지급과 보상 표시 오류도 바로잡았습니다. 스토어 스크린샷은 만료된 이벤트가 보이는 이전 이미지를 현재 화면 기준으로 새로 촬영했고, 개인정보처리방침, 계정 삭제 기능, 데이터 보안 선언, 콘텐츠 등급은 모두 완료했습니다. 수정 대부분은 테스터 피드백에서 나왔고, 수정 기록은 별도로 정리해 두었습니다.
+> 테스트 기간 동안 지인 테스터가 직접 말로 전달한 피드백을 받아 기존 화면과 기능을 수정·변경했고, 새 콘텐츠와 기능 추가는 개발자가 기획했습니다. 폴드와 짧은 화면에서 아래 버튼이 잘리는 문제를 고쳤고(v2.164.0), 앱으로 복귀할 때 전장이 줄어드는 문제를 고쳤습니다(v2.169.1). 주간 레이드 정산에서 시즌 마지막 주 출석 보상 누락을 고쳤고, 정산 로그인 방식을 전용 키로 바꿨습니다. 메가 강화 효과 소급 지급과 보상 표시 오류도 바로잡았습니다. 스토어 스크린샷은 만료된 이벤트가 보이는 이전 이미지를 현재 화면 기준으로 새로 촬영했고, 개인정보처리방침, 계정 삭제 기능, 데이터 보안 선언, 콘텐츠 등급은 모두 완료했습니다. 수정·변경은 테스터 피드백, 신규 콘텐츠는 개발자 기획으로 구분해 수정 기록에 정리했습니다.
 
 **Answer (English)**
-> During the test I focused on screen compatibility, stability and convenience features, based mostly on feedback from my acquaintance testers. I fixed bottom buttons being clipped on foldable and short screens (v2.164.0), the battlefield shrinking after returning to the app (v2.169.1), a missing last-week attendance reward in weekly raid settlement, and the settlement login method (now a dedicated key). I also corrected reward display issues and granted missing mega-upgrade effects retroactively. I retook the store screenshots from the current UI because the old ones showed an expired event. The privacy policy, in-app account deletion, data safety form and content rating are complete.
+> During the test I focused on screen compatibility, stability and convenience features, Existing screens and features were fixed or changed based on feedback that my acquaintance testers gave me in person, while new content and features were planned by me as the developer. I fixed bottom buttons being clipped on foldable and short screens (v2.164.0), the battlefield shrinking after returning to the app (v2.169.1), a missing last-week attendance reward in weekly raid settlement, and the settlement login method (now a dedicated key). I also corrected reward display issues and granted missing mega-upgrade effects retroactively. I retook the store screenshots from the current UI because the old ones showed an expired event. The privacy policy, in-app account deletion, data safety form and content rating are complete.
 
 ### 2.4 앱 소개 · 프로덕션 준비 (예상 질문)
 
@@ -65,7 +65,7 @@ Play 콘솔이 묻는 항목은 크게 세 묶음이다 (프로덕션 신청 화
 
 ## 3. 테스트 기간 수정 기록
 
-main 브랜치 커밋 기준 (12/21 이후). kim 확인(12/28): 이 업데이트는 **대부분 지인 테스터의 피드백**에서 나왔다. 항목별 출처가 다르면 열에서 고친다.
+main 브랜치 커밋 기준 (12/21 이후). kim 확인(12/28) 분류 기준: **수정·변경은 테스터 피드백, 새 콘텐츠 생성·추가는 개발자 기획**. 피드백은 구두 전달이라 서면 근거가 없다.
 
 | 날짜 | 버전 | 내용 | 분류 | 출처 |
 |---|---|---|---|---|
@@ -77,10 +77,10 @@ main 브랜치 커밋 기준 (12/21 이후). kim 확인(12/28): 이 업데이트
 | 12/25 | (raid) | 주간 정산이 전용 키로 로그인, 로그인 거부 원문을 로그에 출력 | 안정성 | 지인 테스터 피드백 |
 | 12/26 | v2.187.1 | 레이드 화면의 시즌 출석 보상 안내를 실제 기준으로 수정 | 표시 오류 | 지인 테스터 피드백 |
 | 12/26 | (raid) | 정산: 예약 6회, 마감까지 대기, 놓친 주 자동 지급 | 안정성 | 지인 테스터 피드백 |
-| 12/23 | v2.163.0 | 랭킹 플레이어 카드, 표시용 닉네임 변경, 계정 화면 덱 관리 | 기능 개선 | 지인 테스터 피드백 |
+| 12/23 | v2.163.0 | 랭킹 플레이어 카드, 표시용 닉네임 변경, 계정 화면 덱 관리 | 신규 기능 | 개발자 기획 |
 | 12/24 | v2.167.0 | 연구 화면을 메가, 특성, 육성, 속성 4개로 분리 | 화면 개선 | 지인 테스터 피드백 |
 | 12/24 | v2.168.0 | 연구에서 슬라임 바로 고르기, 도감 등급 정렬과 조회 | 편의 개선 | 지인 테스터 피드백 |
-| 12/26 | v2.186.0 | 즐겨찾기 편집 창 | 편의 개선 | 지인 테스터 피드백 |
+| 12/26 | v2.186.0 | 즐겨찾기 편집 창 | 신규 기능 | 개발자 기획 |
 
 테스트 운영 중 확인한 사항
 
