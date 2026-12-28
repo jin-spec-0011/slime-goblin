@@ -143,6 +143,15 @@ export function addMail(p, g) {
   p.mail = sanitizeMail([...p.mail, { ...g, id, at: +g.at }]);
   return true;
 }
+// v2.189.3 ☁ 계정과 이 기기의 진행 비교. 저장 시각은 새 기기에서 앱을 켜기만 해도 '방금'이 되므로, 줄지 않는 값(환생 · 탑 최고 · 누적 골드)으로 판단한다
+const sumOf = o => Object.values(o || {}).reduce((a, v) => a + (+v || 0), 0);
+const progNums = p => [+p?.prestiges || 0, +p?.towerBest || 0, +p?.totalGold || 0];
+export const blankProgress = p => !p || (progNums(p).every(v => !(v > 0)) && !(+p.stones > 0) && !sumOf(p.upgrades) && !sumOf(p.research));   // 아직 플레이하지 않은 진행
+export function cloudAhead(local, cloud) {   // 계정 쪽 진행이 확실히 더 많은가 (한쪽씩 앞서면 false → 시각으로 판단)
+  if (blankProgress(cloud)) return false; if (blankProgress(local)) return true;
+  const a = progNums(local), b = progNums(cloud);
+  return a.every((v, i) => v <= b[i]) && a.some((v, i) => v < b[i]);
+}
 export function newProfile() {
   return {
     v: 1, gold: 0, crystals: 0, stones: 0, prestiges: 0, recipes: null,   // recipes: 보유 비밀 레시피 키 (v2.38.0, null = 아직 이전 전)

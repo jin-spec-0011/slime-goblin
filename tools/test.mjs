@@ -1073,6 +1073,14 @@ for (const c of CHAPTERS) {
   t('규칙: config/raidReset 누구나 읽기 · 운영자만 쓰기', rules.config.raidReset['.read'] === true && /admins/.test(rules.config.raidReset['.write']));
   globalThis.fetch = realFetch;
 }
+// v2.189.3 ☁ 계정과 이 기기의 진행 비교
+{
+  const { newProfile, blankProgress, cloudAhead } = await import('../src/meta.js'), P = o => ({ ...newProfile(), ...o }), big = P({ towerBest: 149, prestiges: 20, totalGold: 1e12 });
+  t('☁ 비교: 새 프로필은 빈 진행 · 조금이라도 하면 아님', blankProgress(newProfile()) && blankProgress(null) && !blankProgress(P({ totalGold: 5 })) && !blankProgress(P({ upgrades: { atk: 1 } })) && !blankProgress(P({ stones: 1 })));
+  t('☁ 비교: 새 기기 · 진행이 적은 기기면 계정이 앞섬', cloudAhead(newProfile(), big) && cloudAhead(P({ totalGold: 900, towerBest: 3 }), big));
+  t('☁ 비교: 같거나 이 기기가 앞서거나 서로 엇갈리면 계정 우선 아님', !cloudAhead(big, big) && !cloudAhead(P({ ...big, totalGold: 2e12 }), big) && !cloudAhead(P({ towerBest: 150, totalGold: 1 }), big));
+  t('☁ 비교: 계정 저장이 비어 있으면 계정 우선 아님', !cloudAhead(newProfile(), newProfile()) && !cloudAhead(big, null));
+}
 // v2.189.2 레이드 점수 자동 재등록 (서버 규칙 흉내: n은 정확히 +1, 점수는 판당 160까지)
 {
   const RQ = await import('../src/raidq.js'), SS = await import('../src/season.js'), realFetch = globalThis.fetch, realNow = Date.now;

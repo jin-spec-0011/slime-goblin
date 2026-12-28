@@ -9,7 +9,7 @@ import {
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
   powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   GEN_MAX, GEN_MISSION, genGoals, genReady, genSlots, awaken, setAwakenConfig, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
-  QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX,
+  QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX, blankProgress, cloudAhead,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
 import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards, tsTryNo, tsTryFloor } from './tseason.js';   // v2.173.0 탑 시즌
@@ -104,7 +104,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.189.2'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.189.3'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1952,7 +1952,7 @@ async function syncFloor(force = false) {
   }
   if (!(PROF.towerBest >= 1) || (!force && PROF.towerBest <= (ACC.submitted || 0))) {
     // 기록은 그대로지만 현자의 돌이 바뀌었으면(환생 등) 랭킹의 🔮만 갱신
-    if (PROF.stones !== ACC.stonesSent) { const st = await submitStones(ACC, PROF.stones); if (st.account) setAcc({ ...ACC, ...st.account }); }
+    if (cloudChecked && PROF.stones !== ACC.stonesSent) { const st = await submitStones(ACC, PROF.stones); if (st.account) setAcc({ ...ACC, ...st.account }); }
     return null;
   }
   const r = await submitFloor(ACC, PROF.towerBest, PROF.stones, myTitleCode());
@@ -1973,9 +1973,10 @@ function statsExtra() {
 }
 async function pushStats(force = false) {
   if (!ACC) return;
-  pushCard();                                          // v2.163.0 공개 플레이어 카드
   pushCloud(force);                                    // v2.32.0: 진행 데이터도 계정에 저장
   syncActivity(ACC, actState(), force).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.34.0 이용 지표
+  if (!cloudChecked) return;                           // v2.189.3 ☁ 비교 전에는 공개 카드 · 칭호 · 보유 현황을 올리지 않음 (새 기기의 빈 진행이 올라가지 않게)
+  pushCard();                                          // v2.163.0 공개 플레이어 카드
   syncTitle(ACC, myTitleCode()).then(r => { if (r?.account) setAcc({ ...ACC, ...r.account }); }).catch(() => {});   // v2.70.0 👑 랭킹 칭호
   try { const r = await syncStats(ACC, statsExtra(), force); if (r.account) setAcc({ ...ACC, ...r.account }); if (r.expired) setAcc(null); } catch { /* 무시 */ }
 }
@@ -2010,6 +2011,12 @@ async function pushCloud(force = false) {
 }
 const progressText = p => `💰 ${fmt(p?.gold || 0)} · 💎 ${p?.crystals || 0} · 🔮 ${p ? stonesLeft(p) : 0} · 🗼 ${p?.towerBest || 0}층`;
 const timeText = ms => { if (!ms) return '-'; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// v2.189.3 진행이 더 많은 계정 저장을 덮어쓰기 전에 한 번 더 확인
+function showLoseCloud(r, go, back) {
+  showModal('⚠ 계정 진행이 사라집니다', `<p>계정에 저장된 진행이 이 기기보다 <b>더 많습니다.</b> 이 기기 진행으로 덮어쓰면 <b>되돌릴 수 없습니다.</b></p>
+    <div class="cloudcmp"><div class="rec"><b>☁ 사라질 진행</b><span>${progressText(r.data?.prof)}</span><small>저장 ${timeText(r.at)}</small></div><div><b>📱 남을 진행</b><span>${progressText(PROF)}</span><small>이 기기</small></div></div>`,
+    { okText: '◀ 다시 고르기', onOk: back, altText: '덮어쓰기', onAlt: go });
+}
 // 로그인 직후 · 앱 시작 시 한 번: 서버와 이 기기 비교
 async function checkCloud(after = showHome, tries = 0) {
   if (!ACC) return;
@@ -2021,16 +2028,19 @@ async function checkCloud(after = showHome, tries = 0) {
   // v2.45.0 운영자가 삭제한 계정: 로그아웃하고 안내 (삭제된 계정이 ☁ 저장을 다시 만드는 것도 막음)
   try { if (await isDeleted(ACC)) { setAcc(null); PROF.cloudAt = 0; cloudChecked = false; saveProf(true); showModal('삭제된 계정', `<p>${DELETED_NOTICE}</p><p style="color:var(--sub)">이 기기의 게임 진행은 그대로 남아 있습니다. 새 닉네임으로 가입할 수 있습니다.</p>`, { okText: '확인', onOk: showHome }); return; } } catch { /* 확인 실패: 그대로 진행 */ }
   if (!r.ok) return;                                             // 규칙 게시 전·오프라인: 아무것도 안 함 (나중에 다시)
-  const ok = () => { cloudChecked = true; };
-  if (r.empty) { ok(); pushCloud(true); return; }                     // 서버에 없음 → 이 기기 진행을 올림
-  if (PROF.cloudAt && r.at <= PROF.cloudAt) { ok(); pushCloud(); return; }   // 이 기기가 마지막으로 맞춘 뒤 바뀐 것 없음
-  const localAt = PROF.lastSeen || 0, cloudNewer = r.at >= localAt;
-  showModal('☁ 계정 진행 불러오기', `<p>계정에 저장된 진행이 있습니다. 어느 쪽으로 할까요?</p>
-    <div class="cloudcmp"><div class="${cloudNewer ? 'rec' : ''}"><b>☁ 계정</b><span>${progressText(r.data?.prof)}</span><small>저장 ${timeText(r.at)}${cloudNewer ? ' · 더 최근' : ''}</small></div>
-    <div class="${cloudNewer ? '' : 'rec'}"><b>📱 이 기기</b><span>${progressText(PROF)}</span><small>마지막 ${timeText(localAt)}${cloudNewer ? '' : ' · 더 최근'}</small></div></div>
-    <p style="color:var(--sub);font-size:12px">고르지 않은 쪽의 진행은 사라집니다. 일시정지한 판은 이 기기에만 남습니다.</p>`,
-    { okText: '☁ 계정 불러오기', onOk: () => { ok(); applyCloud(r.data, r.at); ui.msg = '☁ 계정 진행을 불러왔습니다.'; after(); },
-      altText: '📱 이 기기 유지', onAlt: () => { ok(); pushCloud(true); after(); } });   // 창을 그냥 닫으면 아무 쪽도 덮어쓰지 않음 (다음 실행 때 다시 물음)
+  const ok = () => { cloudChecked = true; }, sync = () => { pushStats(true); syncFloor().catch(() => {}); };
+  if (r.empty) { ok(); sync(); return; }                     // 서버에 없음 → 이 기기 진행을 올림
+  if (PROF.cloudAt && r.at <= PROF.cloudAt) { ok(); sync(); return; }   // 이 기기가 마지막으로 맞춘 뒤 바뀐 것 없음
+  // v2.189.3 추천: 계정 진행이 더 많으면 시각과 관계없이 계정. 이 기기의 진행이 비어 있으면 '이 기기 유지'를 아예 보여 주지 않음
+  const localAt = PROF.lastSeen || 0, ahead = cloudAhead(PROF, r.data?.prof), blank = ahead && blankProgress(PROF), cloudNewer = ahead || r.at >= localAt, why = ahead ? '진행이 더 많음' : '더 최근';
+  const useCloud = () => { ok(); applyCloud(r.data, r.at); ui.msg = '☁ 계정 진행을 불러왔습니다.'; sync(); after(); }, keep = () => { ok(); sync(); after(); };
+  const ask = () => showModal('☁ 계정 진행 불러오기', `<p>계정에 저장된 진행이 있습니다. 어느 쪽으로 할까요?</p>
+    <div class="cloudcmp"><div class="${cloudNewer ? 'rec' : ''}"><b>☁ 계정</b><span>${progressText(r.data?.prof)}</span><small>저장 ${timeText(r.at)}${cloudNewer ? ` · <b>👍 추천</b> (${why})` : ''}</small></div>
+    <div class="${cloudNewer ? '' : 'rec'}"><b>📱 이 기기</b><span>${blank ? '플레이 기록 없음' : progressText(PROF)}</span><small>${blank ? '새 기기' : `마지막 ${timeText(localAt)}`}${cloudNewer ? '' : ' · <b>👍 추천</b> (더 최근)'}</small></div></div>
+    <p style="color:var(--sub);font-size:12px">${blank ? '이 기기에는 아직 플레이 기록이 없습니다. 계정 진행을 불러오면 이어서 할 수 있습니다.' : '고르지 않은 쪽의 진행은 사라집니다. 일시정지한 판은 이 기기에만 남습니다.'}</p>`,
+    { okText: '☁ 계정 불러오기', onOk: useCloud,
+      ...(blank ? { altText: '나중에', onAlt: after } : { altText: '📱 이 기기 유지', onAlt: ahead ? () => showLoseCloud(r, keep, ask) : keep }) });   // 창을 그냥 닫으면 아무 쪽도 덮어쓰지 않음 (다음 실행 때 다시 물음)
+  ask();
 }
 // v2.34.0 운영자 개별 지급: users/{uid}/grant 를 받아 적용하고 지운다. ☁ 비교(불러오기)가 끝난 뒤에만 적용 → 불러오기로 덮어써지지 않게
 // v2.104.0 📮 우체통: 운영자가 보낸 지급 한 건 = 우편 한 통. 받기를 누르면 그때 적용 (받기 전에는 계정에 저장되어 기기를 바꿔도 남음)
@@ -2472,8 +2482,11 @@ async function showCloudManual(kind, after) {
       { okText: '⬇ 불러오기', onOk: () => { cloudChecked = true; applyCloud(r.data, r.at); ui.msg = '☁ 계정 진행을 불러왔습니다.'; showTitles(after); }, altText: '취소', onAlt: back });
     return;
   }
+  const ahead = !r.empty && cloudAhead(PROF, r.data?.prof);
+  if (ahead && blankProgress(PROF)) { showModal('☁ 이 기기 → 계정 저장', `${cmp}<p>이 기기에는 아직 플레이 기록이 없어 저장할 수 없습니다. <b>⬇ 불러오기</b>로 계정 진행을 가져오세요.</p>`, { okText: '확인', onOk: back }); return; }
+  const save = async () => { cloudChecked = true; const before = PROF.cloudAt | 0; await pushCloud(true); ui.msg = (PROF.cloudAt | 0) !== before ? `☁ 저장했습니다 (${timeText(PROF.cloudAt)})` : '☁ 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; ui.msgAt = performance.now(); showTitles(after); };
   showModal('☁ 이 기기 → 계정 저장', `${cmp}<p style="color:var(--sub);font-size:12px">${r.empty ? '' : '계정에 저장된 진행이 이 기기 진행으로 <b>덮어써집니다</b>. 다른 기기에서 더 진행했다면 먼저 불러오기를 하세요.'}</p>`,
-    { okText: '⬆ 저장', onOk: async () => { cloudChecked = true; const before = PROF.cloudAt | 0; await pushCloud(true); ui.msg = (PROF.cloudAt | 0) !== before ? `☁ 저장했습니다 (${timeText(PROF.cloudAt)})` : '☁ 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; ui.msgAt = performance.now(); showTitles(after); }, altText: '취소', onAlt: back });
+    { okText: '⬆ 저장', onOk: ahead ? () => showLoseCloud(r, save, back) : save, altText: '취소', onAlt: back });
 }
 function showTitles(after = showHome, got = null) {
   const cnt = titleEffCount(PROF), bonus = Math.round(emeraldBonus(PROF) * 100), cap = Math.round(EMERALD_MAX * 100), ctx = titleCtx();
