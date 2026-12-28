@@ -104,7 +104,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.189.3'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.189.4'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -2073,7 +2073,7 @@ function applyMail(g) {
     for (const j of JOKES) if (g.recipes[j.key]) { if (!have.includes(j.key)) { PROF.recipes.push(j.key); if (PROF.rpieces) delete PROF.rpieces[j.key]; tGot.push(`🧪 비밀 슬라임 ${escHtml(j.label)} ${escHtml(j.name)} 레시피 (${escHtml(needText(j.need))})`); } else tGot.push(`🧪 ${escHtml(j.label)} 레시피 (이미 알고 있음)`); }
   }
   const rp = Math.max(0, Math.min(400, Math.floor(+g.rpiece || 0))); if (rp) tGot.push(...giveRecipePieces(rp).lines);
-  return [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오늘의 퀘스트에서 열기)`, grow && `⭐ 육성 조각 ${grow} (연구 → 육성에서 사용)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...qGot, ...tGot].filter(Boolean);
+  return [gold && `💰 ${gold.toLocaleString()}`, crys && `💎 ${crys}`, stones && `🔮 ${stones}`, boxes && `${CHEST_IMG} 박스 ${boxes} (홈 오른쪽 퀘스트 버튼에서 열기)`, grow && `⭐ 육성 조각 ${grow} (연구 → 육성에서 사용)`, g.raid && '⚔ 오늘 레이드 도전 3회 다시 채움', ...qGot, ...tGot].filter(Boolean);
 }
 const mailDate = at => { const d = new Date(+at || 0); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function claimMails(ids) {
@@ -2370,10 +2370,8 @@ function showHome() {
     ? `<button class="who" id="hTitles" title="계정 · 칭호">👤 <b>${escHtml(myName())}</b>${titleTag() || '<small>👑 칭호</small>'}</button><button class="lnk" id="hLogout">로그아웃</button>`
     : `<button class="who" id="hTitles" title="계정 · 칭호">👤 게스트${titleTag() || ''}</button><button class="lnk" id="hLogin">로그인 · 가입</button>`;
   const q = questState(PROF, envDay()), canAtt = attClaimable().length, mailN = (PROF.mail || []).length;
-  const tg = PROF.slimeTarget, trN = tg ? (PROF.slimeTr || {})[tg] | 0 : 0, rcp = ensureRecipes() || [];
+  const tg = PROF.slimeTarget, trN = tg ? (PROF.slimeTr || {})[tg] | 0 : 0; ensureRecipes();
   const heroKey = tg || (PROF.deck && PROF.deck[0]) || 'FIRE';
-  const made = new Set(PROF.codex || []), cxAll = CODEX_KEYS(), cxN = [...cxAll].filter(k => made.has(k)).length, cxPct = Math.floor(cxN / Math.max(1, cxAll.size) * 1000) / 10;
-  const nextT = Math.min(100, (Math.floor(cxPct / CODEX_STEP) + 1) * CODEX_STEP), jokeN = JOKES.length, jokeHave = JOKES.filter(j => rcp.includes(j.key)).length;
   const chNow = CHAPTERS[Math.max(0, Math.min(CHAPTERS.length, open) - 1)];
   const raidTag = raidOn ? (raidOpenFor() ? `${raidLeftText()}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}` : '🌙') : '🔒';
   showModal('Element Slime Defense', `<div class="hub">
@@ -2387,10 +2385,8 @@ function showHome() {
       <button class="hhero" id="hHero" aria-label="육성할 슬라임 선택"><img src="assets/slime_${escHtml(heroKey)}.png" alt="" data-hide-on-error>
         <span class="plate"><b>${tg ? `${escHtml(traitName(tg))} <em>${isJokeKey(tg) ? `${gradeTxt(gradeStep(PROF, tg))} · ` : ''}고유 능력 +${Math.round(SLIME_TR_STEP * 100 * trN)}%</em>` : '육성 중인 슬라임 없음'}</b><span>${tg ? '🎯 특성 대상 · 누르면 변경' : '🎯 누르면 키울 슬라임을 고를 수 있어요'} · 🌀 메가 Lv${megaUpLv(PROF)}</span></span></button>
     </div>
-    <button class="hcoll" id="hColl"><div class="r1"><b>🧪 비밀 슬라임 수집</b><span>${jokeHave} / ${jokeN}</span></div><div class="bar"><i style="width:${Math.round(jokeHave / Math.max(1, jokeN) * 100)}%"></i></div><div class="r2"><span>📚 도감 ${cxPct}%</span><span>${cxPct >= 100 ? '도감 완성!' : `${nextT}% 달성 시 📦 박스 ${CODEX_BOX}개`}</span></div></button>
     ${resume}
     <div class="hdock">
-      ${questCardHtml()}
       <button class="hcta" id="hChap"><b>▶ 챕터 도전</b><small>${chNow ? `챕터 ${chNow.id} · ${escHtml(chNow.name)}` : ''} · ${cleared}/${CHAPTERS.length} 클리어</small></button>
       <div class="hgates">
         <button class="hgate" id="hTower"><span class="ic">♾</span><b>무한의 탑</b><small>${towerOpen ? (liveTs() ? `시즌 ${tsGet(PROF, liveTs()).best}F` : `${PROF.towerBest}F`) : '🔒 챕터 ' + TOWER_UNLOCK_CH}</small></button>
@@ -2406,7 +2402,6 @@ function showHome() {
   $('modal').classList.add('hubmode');   // 홈 전용 배경 (showModal 이 다른 화면을 열 때 지움)
   $('hQBtn').onclick = () => { closeModal(); showBoxOpen(); };
   $('hHero').onclick = () => openSheet('fx', () => { closeModal(); showHome(); });
-  $('hColl').onclick = () => { closeModal(); showCodex(showHome); };
   $('hAtt').onclick = () => { closeModal(); showAttendance(showHome); };   // v2.108.0
   $('hMail').onclick = () => { closeModal(); showMail(showHome); };
   $('hIntro').onclick = () => { closeModal(); showIntro(); };
@@ -2546,7 +2541,7 @@ function showCoupon() {
     if (r.reward.boxes) questState(PROF, envDay()).boxes += r.reward.boxes;   // v2.56.0 📦 박스: 홈의 퀘스트 박스에 더함 (홈에서 열기)
     saveProf(true); setMods(ui.g, modsOf(PROF));
     closeModal();
-    showModal('🎉 쿠폰 보상', `<p>코드 <b>${escHtml(r.code)}</b></p><p style="font-size:18px">${escHtml(rewardText(r.reward))}</p>${r.reward.boxes ? '<p style="color:var(--sub)">📦 박스는 홈 화면의 오늘의 퀘스트에서 열 수 있어요.</p>' : ''}`, { okText: '확인', onOk: showHome });
+    showModal('🎉 쿠폰 보상', `<p>코드 <b>${escHtml(r.code)}</b></p><p style="font-size:18px">${escHtml(rewardText(r.reward))}</p>${r.reward.boxes ? '<p style="color:var(--sub)">📦 박스는 홈 화면 오른쪽 퀘스트 버튼에서 열 수 있어요.</p>' : ''}`, { okText: '확인', onOk: showHome });
   });
   setTimeout(() => { try { $('cCode').focus({ preventScroll: true }); } catch { /* 무시 */ } }, 50);
 }
@@ -2617,7 +2612,7 @@ function showChapterSelect() {
       <b>${locked ? '🔒' : c.id}. ${c.name}</b><span>${c.pathLabel} · 환경 ${atl(chapterBoost(c))}</span>${chDebuffText(c.id) ? `<span class="chdbf">⚠ ${chDebuffText(c.id)}</span>` : ''}<span class="chrcp">📜 레시피 조각 ${Math.round(recipeDropRate(c.id) * 100)}%</span><span>${locked ? `챕터 ${c.id - 1} 클리어 시 열림` : rec}</span></button>${sw}</div>`;
   }).join('');
   const left = Math.max(0, nextEnvChange() - Date.now()), lh = Math.floor(left / 3600000), lm = Math.floor((left % 3600000) / 60000);
-  showModal('⚔ 챕터 선택', `<p class="envnote">🔄 2~5챕터 환경은 <b>매일 08:00</b>에 바뀝니다 · 다음 변경까지 ${lh}시간 ${lm}분</p><div class="chlist">${rows}</div>`, { noOk: true, altText: '◀ 홈', onAlt: showHome });
+  showModal('⚔ 챕터 선택', `${questCardHtml()}<p class="envnote">🔄 2~5챕터 환경은 <b>매일 08:00</b>에 바뀝니다 · 다음 변경까지 ${lh}시간 ${lm}분</p><div class="chlist">${rows}</div>`, { noOk: true, altText: '◀ 홈', onAlt: showHome });
   for (const b of document.querySelectorAll('.chbtn')) b.onclick = () => { closeModal(); startGame(+b.dataset.ch, showChapterSelect); };
   for (const b of document.querySelectorAll('.sweepbtn')) b.onclick = () => showSweepConfirm(+b.dataset.sw);
 }
@@ -3609,7 +3604,7 @@ function codexGain(seen) {
   const keys = CODEX_KEYS(), r = codexMark(PROF, seen, keys.size);
   if (r.boxes) {
     questState(PROF, envDay()).boxes += r.boxes; sfx('win');
-    ui.msg = `📚 도감 완성도 ${r.tier * CODEX_STEP}% 달성! 박스 +${r.boxes} (홈 오늘의 퀘스트에서 열기)`; ui.msgAt = performance.now();
+    ui.msg = `📚 도감 완성도 ${r.tier * CODEX_STEP}% 달성! 박스 +${r.boxes} (홈 오른쪽 퀘스트 버튼에서 열기)`; ui.msgAt = performance.now();
   }
   if (r.added) { saveProf(true); if (r.boxes) { pushCloud(true); pushStats(true); } }
   return r;
@@ -3620,7 +3615,7 @@ function towerBoxCheck(g) {
   let got = 0, gp = 0; const sea = g.tse && tsLive() === g.tse.no ? g.tse.no : 0;   // v2.174.1 시즌 중에만 육성 조각 (운영자 미리 해보기 제외)
   while (g.round > ui.tbFloor) { ui.tbFloor++; if (towerBoxRoll(PROF, envDay(), secureRnd())) got++; if (sea && tsGrowRoll(PROF, sea, secureRnd())) gp++; }
   if (gp) { addGrow(PROF, gp); ui.tsGp = (ui.tsGp | 0) + gp; }
-  if (got || gp) { saveProf(true); sfx('win'); ui.msg = gp ? `⭐ ${ui.tbFloor - 1}층 클리어: 육성 조각 +${gp} (시즌 ${PROF.ts.gp}/${TS_GROW.max})${got ? ` · 박스 +${got}` : ''}` : `🎁 ${ui.tbFloor - 1}층 클리어 보너스: 박스 +${got}! (홈 오늘의 퀘스트에서 열기)`; ui.msgAt = performance.now(); }
+  if (got || gp) { saveProf(true); sfx('win'); ui.msg = gp ? `⭐ ${ui.tbFloor - 1}층 클리어: 육성 조각 +${gp} (시즌 ${PROF.ts.gp}/${TS_GROW.max})${got ? ` · 박스 +${got}` : ''}` : `🎁 ${ui.tbFloor - 1}층 클리어 보너스: 박스 +${got}! (홈 오른쪽 퀘스트 버튼에서 열기)`; ui.msgAt = performance.now(); }
   towerTitleCheck(g);
 }
 // v2.68.0 👑 탑 50층 · 100층 첫 도달: 환생 회차마다 1단계씩
