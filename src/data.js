@@ -54,7 +54,7 @@ export const CFG = {
   PCT_BOSS: 0.25, PCT_CAP: 12, IGNITE_MUL: 1.5, CONDUCT_MAX: 1.5,   // v2.137.0 수은 비율 피해(보스 ×0.25 · 틱 상한 공격×12) · 인 발화(독+화상 시 화상 피해 ×1.5 추가) · 구리 전도 증폭(이웃 연쇄 위력 상한 +150%)
   RAID_TANK_REF: 650000, RAID_TANK_DIV: 1000,   // (v2.141.0부터 점수는 season.js tankScore: √피해 ÷ 5. 이 값은 쓰지 않음)
   RAID_TIME: 180,               // 제한 시간(게임 초)
-  RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 08:00 한국 시간 초기화)
+  RAID_PER_DAY: 3,              // 하루 도전 횟수 (매일 05:00 한국 시간 초기화 · season.js raidDay)
   RAID_SCALE_HP: { king: 0.8, giant: 0.75, glutton: 0.6, shield: 0.7 },   // v2.33.0 보스별: 플레이어 전투력 비율^지수 만큼 체력 증가 (v2.31.1 왕 · 오우거 0.6)
   RAID_SCALE_SPD: 0.25,         // 전투력 비율^0.25 만큼 공격 속도 증가 (최대 RAID_SPD_MAX배)
   RAID_SPD_MAX: 2.5,

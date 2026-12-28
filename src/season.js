@@ -29,6 +29,9 @@ export const raidOpen = (now = Date.now()) => now < seasonClose(seasonId(now));
 export const nextOpen = (now = Date.now()) => (raidOpen(now) ? now : seasonStart(seasonId(now) + 1));
 // 정산할 시즌: 마감 이후면 이번 시즌, 열려 있는 동안이면 지난 시즌
 export const settleTarget = (now = Date.now()) => (raidOpen(now) ? seasonId(now) - 1 : seasonId(now));
+// v2.189.1 레이드 하루 (도전 횟수 · 하루 💎): 매일 05:00 KST에 바뀜 = 주간 시작 시각과 같음 → 누구나 한 주 최대 6일 × 3회
+// 번호는 08:00 이후 engine.envDay 와 같아서, 예전 버전이 저장한 오늘 횟수가 그대로 이어진다
+export const raidDay = (now = Date.now()) => Math.floor((now + 4 * 3600000) / DAY);
 // 시즌 안 요일 비트 (월=0 … 토=5)
 export const seasonDayBit = (now = Date.now()) => 1 << Math.min(6, Math.floor((now - seasonStart(seasonId(now))) / DAY));
 export const bitCount = n => { let c = 0; for (let v = n >>> 0; v; v >>>= 1) c += v & 1; return c; };

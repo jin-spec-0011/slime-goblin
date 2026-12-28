@@ -13,7 +13,7 @@ import {
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
 import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards, tsTryNo, tsTryFloor } from './tseason.js';   // v2.173.0 탑 시즌
-import { seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
+import { raidDay, seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
 import { TCARDS, EV_GROUPS, EV_AUTO_SEC, EV_MAX, evPick, evFit, evBest, evOwed } from './tcards.js';   // v2.187.0 탑 이변 카드
 import { showStory } from './story.js';
@@ -103,7 +103,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.189.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.189.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -3055,7 +3055,7 @@ function prestigeTip(record) {
 }
 
 // ---------- ⚔ 보스 레이드 (v2.31.0) ----------
-// 하루 RAID_PER_DAY회 (매일 08:00 한국 시간 초기화) · 보스 체력 ×3 · 제한 RAID_TIME초 · 기록 = 처치 시간
+// 하루 RAID_PER_DAY회 (매일 05:00 한국 시간 초기화 · v2.189.1) · 보스 체력 ×3 · 제한 RAID_TIME초 · 기록 = 처치 시간
 const RAID_INFO = { king: { img: 'goblin_king', name: '고블린 왕', note: `${CFG.RAID_KING_EVERY}초마다 호위병 ${CFG.RAID_KING_GUARDS}마리 소환 + 회복` }, giant: { img: 'goblin_giant', name: '오우거', note: `${CFG.RAID_OGRE_EVERY}초마다 3×3 지진 (슬라임 ${CFG.RAID_OGRE_SEAL}초 기절)` }, glutton: { img: 'goblin_glutton', name: '폭식', note: `Lv${CFG.RAID_GLUTTON_EAT} 이하 슬라임을 먹음` }, shield: { img: 'goblin_shield', name: '철벽 방패 고블린', note: `죽지 않는 탱커 · 3×3 전장에서 ${CFG.RAID_TIME}초 동안 준 피해가 점수 (메가 · 조합은 바깥 칸에서 만들어 올리기)` } };
 // v2.33.3: 오늘 도전 시각(ts)을 남기고, 운영자가 횟수를 초기화하면(RAID_RESET = 서버 시각) 그 이전 도전은 세지 않는다
 let RAID_RESET = 0;
@@ -3063,7 +3063,7 @@ let RAID_RESET = 0;
 function actState() { const day = envDay(); if (!PROF.act || PROF.act.day !== day) PROF.act = { day, sec: 0, raid: 0, ms: 0 }; return PROF.act; }
 function actTick(dt) { markAtt(); const a = actState(); a.ms = (a.ms || 0) + dt; if (a.ms >= 1000) { a.sec += Math.floor(a.ms / 1000); a.ms %= 1000; } }
 function raidState() {
-  const day = envDay(); if (!PROF.raid || PROF.raid.day !== day) PROF.raid = { day, n: 0, ts: [], best: PROF.raid?.best || {} };
+  const day = raidDay(); if (!PROF.raid || PROF.raid.day !== day) PROF.raid = { day, n: 0, ts: [], best: PROF.raid?.best || {} };
   const st = PROF.raid; st.best ||= {}; st.ts ||= []; st.dia |= 0; st.got60 = !!st.got60;   // v2.35.0 오늘 받은 💎 · 60% 💎 받음
   if (RAID_RESET > (st.resetAt || 0)) { st.resetAt = RAID_RESET; st.ts = st.ts.filter(t => t > RAID_RESET); st.n = st.ts.length; saveProf(true); }
   return st;
@@ -3146,7 +3146,7 @@ function showRaid(after = showHome) {
   // v2.50.2 순서: 시즌 안내 → 이번 주 순위 → 점수 방법 안내 → 도전
   const rankBox = `<div class="rtopbox"><b>🏆 이번 주 ${BOSS_INFO[wb].icon} ${RAID_INFO[wb].name} 순위</b><div class="rwd">${RANK_DIA.map((d, i) => `<span><em>${['🥇', '🥈', '🥉'][i]}</em> ${i + 1}위 <b>💎${d}</b></span>`).join('')}</div><small class="rsub">토 17:00 정산 · 이번 주 보스 점수 기준</small><div id="raidTop"><p class="empty">순위 불러오는 중…</p></div></div>`;
   showModal('⚔ 보스 레이드', `${head}${rankBox}
-    ${lockedRaid ? `<p class="tnote">🔒 챕터 ${RAID_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 순위는 지금도 볼 수 있어요.</p>` : ''}<p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 08:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
+    ${lockedRaid ? `<p class="tnote">🔒 챕터 ${RAID_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 순위는 지금도 볼 수 있어요.</p>` : ''}<p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 05:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
   document.querySelectorAll('[data-rmt]').forEach(el => { el.onclick = () => { document.querySelectorAll('[data-rmt]').forEach(b => b.classList.toggle('on', b === el)); document.querySelectorAll('[data-rmp]').forEach(p => { p.hidden = p.dataset.rmp !== el.dataset.rmt; }); }; });
@@ -3194,7 +3194,7 @@ function startRaid(boss, after) {
   if (!raidUnlocked()) { showModal('⚔ 보스 레이드', `<p>챕터 ${RAID_UNLOCK_CH}을(를) 클리어하면 도전할 수 있습니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   if (!isAdminNow() && boss !== weeklyBoss()) { showModal('⚔ 보스 레이드', `<p>이번 주 보스는 <b>${BOSS_INFO[weeklyBoss()].icon} ${RAID_INFO[weeklyBoss()].name}</b>입니다. 다른 보스는 도전할 수 없습니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }   // v2.50.0 주간 보스
   if (!raidOpenFor()) { showModal('⚔ 보스 레이드', `<p>🌙 지금은 레이드 휴식 시간입니다 (토 17:00 ~ 월 05:00). 다음 시즌은 <b>월요일 05:00</b>에 시작합니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
-  if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 08:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
+  if (!raidLeftToday()) { showModal('⚔ 보스 레이드', `<p>오늘 도전 횟수(${CFG.RAID_PER_DAY}회)를 모두 썼습니다. 매일 05:00(한국 시간)에 다시 채워집니다.</p>`, { okText: '◀ 레이드', onOk: () => showRaid(after) }); return; }
   showDeck({ okText: `⚔ ${RAID_INFO[boss].name} 레이드 시작 (남은 ${raidLeftText()}회)`, cancelText: '◀ 레이드', onCancel: () => showRaid(after),
     onConfirm: () => { const st = raidState(); st.n += 1; st.ts.push(Date.now()); actState().raid += 1; saveProf(true); clearSave(); newGame(CORE_CHAPTERS, 1, boss); } });   // v2.105.0 레이드는 오늘의 퀘스트에서 제외
 }

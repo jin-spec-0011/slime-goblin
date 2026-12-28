@@ -731,6 +731,9 @@ for (const c of CHAPTERS) {
   const kst = (y, m, d, h, mi = 0) => Date.UTC(y, m - 1, d, h - 9, mi);
   const a = kst(2026, 11, 30, 7, 59), b = kst(2026, 11, 30, 8, 0), c = kst(2026, 12, 1, 7, 30);
   t('환경: 같은 날(08:00 전후 기준)이면 같은 결과', JSON.stringify(ENG.chapterBoost(CHAPTERS[1], b)) === JSON.stringify(ENG.chapterBoost(CHAPTERS[1], c)));
+  { const SS = await import('../src/season.js'), k = s => Date.parse(s + '+09:00'), H = 3600000;
+    t('v2.189.1 레이드 하루: 매일 05:00에 바뀌고, 월 05시~토 17시는 정확히 6일', SS.raidDay(k('2027-01-05T04:59:59')) + 1 === SS.raidDay(k('2027-01-05T05:00:00')) && (() => { const s = SS.seasonStart(2974), d = new Set(); for (let x = s; x < SS.seasonClose(2974); x += H) d.add(SS.raidDay(x)); return d.size === 6; })());
+    t('v2.189.1 레이드 하루: 08:00에는 바뀌지 않고, 08시 이후 번호는 예전 저장값(envDay)과 같음', SS.raidDay(k('2027-01-04T05:00:00')) === SS.raidDay(k('2027-01-04T08:00:00')) && [8, 12, 23, 28].every(h => { const x = k('2026-12-28T00:00:00') + h * H; return SS.raidDay(x) === ENG.envDay(x); }) && SS.raidDay(k('2026-12-28T06:00:00')) === ENG.envDay(k('2026-12-28T06:00:00')) + 1); }
   t('환경: 08:00에 하루가 바뀜', ENG.envDay(a) + 1 === ENG.envDay(b) && ENG.nextEnvChange(a) === b);
   t('환경: 1챕터는 고정 (없음)', JSON.stringify(ENG.chapterBoost(CHAPTERS[0], b)) === '{}');
   const ok = [2, 3, 4, 5].every(id => { const e = ENG.chapterBoost(CHAPTERS[id - 1], b), v = Object.values(e).sort(); return Object.keys(e).length === 2 && v[0] === ENG.ENV_DAILY[id].down && v[1] === ENG.ENV_DAILY[id].up; });
