@@ -48,10 +48,10 @@ Play 콘솔이 묻는 항목은 크게 세 묶음이다 (프로덕션 신청 화
 **질문 (예상)**: 테스트 중 어떤 개선을 했고 프로덕션 준비는 어떻게 했나요?
 
 **답변 (한국어)**
-> 테스트 기간 동안 화면 대응과 안정성을 중심으로 수정했습니다. 폴드와 짧은 화면에서 아래 버튼이 잘리는 문제를 고쳤고(v2.164.0), 앱으로 복귀할 때 전장이 줄어드는 문제를 고쳤습니다(v2.169.1). 주간 레이드 정산에서 시즌 마지막 주 출석 보상 누락을 고쳤고, 정산 로그인 방식을 전용 키로 바꿨습니다. 메가 강화 효과 소급 지급과 보상 표시 오류도 바로잡았습니다. 스토어 스크린샷은 만료된 이벤트가 보이는 이전 이미지를 현재 화면 기준으로 새로 촬영했고, 개인정보처리방침, 계정 삭제 기능, 데이터 보안 선언, 콘텐츠 등급은 모두 완료했습니다. **[kim 확인: 위 수정이 테스터 피드백에서 나왔는지 구분해서 기재]**
+> 테스트 기간 동안 지인 테스터의 피드백을 받아 화면 대응, 안정성, 편의 기능을 중심으로 수정했습니다. 폴드와 짧은 화면에서 아래 버튼이 잘리는 문제를 고쳤고(v2.164.0), 앱으로 복귀할 때 전장이 줄어드는 문제를 고쳤습니다(v2.169.1). 주간 레이드 정산에서 시즌 마지막 주 출석 보상 누락을 고쳤고, 정산 로그인 방식을 전용 키로 바꿨습니다. 메가 강화 효과 소급 지급과 보상 표시 오류도 바로잡았습니다. 스토어 스크린샷은 만료된 이벤트가 보이는 이전 이미지를 현재 화면 기준으로 새로 촬영했고, 개인정보처리방침, 계정 삭제 기능, 데이터 보안 선언, 콘텐츠 등급은 모두 완료했습니다. 수정 대부분은 테스터 피드백에서 나왔고, 수정 기록은 별도로 정리해 두었습니다.
 
 **Answer (English)**
-> During the test I focused on screen compatibility and stability. I fixed bottom buttons being clipped on foldable and short screens (v2.164.0), the battlefield shrinking after returning to the app (v2.169.1), a missing last-week attendance reward in weekly raid settlement, and the settlement login method (now a dedicated key). I also corrected reward display issues and granted missing mega-upgrade effects retroactively. I retook the store screenshots from the current UI because the old ones showed an expired event. The privacy policy, in-app account deletion, data safety form and content rating are complete.
+> During the test I focused on screen compatibility, stability and convenience features, based mostly on feedback from my acquaintance testers. I fixed bottom buttons being clipped on foldable and short screens (v2.164.0), the battlefield shrinking after returning to the app (v2.169.1), a missing last-week attendance reward in weekly raid settlement, and the settlement login method (now a dedicated key). I also corrected reward display issues and granted missing mega-upgrade effects retroactively. I retook the store screenshots from the current UI because the old ones showed an expired event. The privacy policy, in-app account deletion, data safety form and content rating are complete.
 
 ### 2.4 앱 소개 · 프로덕션 준비 (예상 질문)
 
@@ -65,18 +65,22 @@ Play 콘솔이 묻는 항목은 크게 세 묶음이다 (프로덕션 신청 화
 
 ## 3. 테스트 기간 수정 기록
 
-main 브랜치 커밋 기준 (12/21 이후). 피드백 출처는 **[kim 확인]** 열에 기입한다.
+main 브랜치 커밋 기준 (12/21 이후). kim 확인(12/28): 이 업데이트는 **대부분 지인 테스터의 피드백**에서 나왔다. 항목별 출처가 다르면 열에서 고친다.
 
-| 날짜 | 버전 | 내용 | 분류 | 출처 [kim 확인] |
+| 날짜 | 버전 | 내용 | 분류 | 출처 |
 |---|---|---|---|---|
-| 12/23 | v2.164.0 | 폴드 · 짧은 화면에서 아래 버튼 잘림 수정, 넓은 화면 좌우 배치 | 화면 대응 | |
-| 12/24 | v2.166.2 | 받지 못한 메가 강화 효과 소급 지급 | 보상 정정 | |
-| 12/24 | v2.166.1 | 메가 강화 성공 시 슬라임 효과 +2% 복구 | 버그 수정 | |
-| 12/25 | v2.169.1 | 앱 복귀 때 전장이 축소되던 문제 수정 | 버그 수정 | |
-| 12/25 | (raid) | 시즌 마지막 주 출석 보상 누락 수정 | 보상 정정 | |
-| 12/25 | (raid) | 주간 정산이 전용 키로 로그인, 로그인 거부 원문을 로그에 출력 | 안정성 | |
-| 12/26 | v2.187.1 | 레이드 화면의 시즌 출석 보상 안내를 실제 기준으로 수정 | 표시 오류 | |
-| 12/26 | (raid) | 정산: 예약 6회, 마감까지 대기, 놓친 주 자동 지급 | 안정성 | |
+| 12/23 | v2.164.0 | 폴드 · 짧은 화면에서 아래 버튼 잘림 수정, 넓은 화면 좌우 배치 | 화면 대응 | 지인 테스터 피드백 |
+| 12/24 | v2.166.2 | 받지 못한 메가 강화 효과 소급 지급 | 보상 정정 | 지인 테스터 피드백 |
+| 12/24 | v2.166.1 | 메가 강화 성공 시 슬라임 효과 +2% 복구 | 버그 수정 | 지인 테스터 피드백 |
+| 12/25 | v2.169.1 | 앱 복귀 때 전장이 축소되던 문제 수정 | 버그 수정 | 지인 테스터 피드백 |
+| 12/25 | (raid) | 시즌 마지막 주 출석 보상 누락 수정 | 보상 정정 | 지인 테스터 피드백 |
+| 12/25 | (raid) | 주간 정산이 전용 키로 로그인, 로그인 거부 원문을 로그에 출력 | 안정성 | 지인 테스터 피드백 |
+| 12/26 | v2.187.1 | 레이드 화면의 시즌 출석 보상 안내를 실제 기준으로 수정 | 표시 오류 | 지인 테스터 피드백 |
+| 12/26 | (raid) | 정산: 예약 6회, 마감까지 대기, 놓친 주 자동 지급 | 안정성 | 지인 테스터 피드백 |
+| 12/23 | v2.163.0 | 랭킹 플레이어 카드, 표시용 닉네임 변경, 계정 화면 덱 관리 | 기능 개선 | 지인 테스터 피드백 |
+| 12/24 | v2.167.0 | 연구 화면을 메가, 특성, 육성, 속성 4개로 분리 | 화면 개선 | 지인 테스터 피드백 |
+| 12/24 | v2.168.0 | 연구에서 슬라임 바로 고르기, 도감 등급 정렬과 조회 | 편의 개선 | 지인 테스터 피드백 |
+| 12/26 | v2.186.0 | 즐겨찾기 편집 창 | 편의 개선 | 지인 테스터 피드백 |
 
 테스트 운영 중 확인한 사항
 
