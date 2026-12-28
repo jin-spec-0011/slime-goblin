@@ -1073,6 +1073,31 @@ for (const c of CHAPTERS) {
   t('규칙: config/raidReset 누구나 읽기 · 운영자만 쓰기', rules.config.raidReset['.read'] === true && /admins/.test(rules.config.raidReset['.write']));
   globalThis.fetch = realFetch;
 }
+// v2.189.2 레이드 점수 자동 재등록 (서버 규칙 흉내: n은 정확히 +1, 점수는 판당 160까지)
+{
+  const RQ = await import('../src/raidq.js'), SS = await import('../src/season.js'), realFetch = globalThis.fetch, realNow = Date.now;
+  const T0 = SS.seasonStart(2974) + 3600e3; Date.now = () => T0;
+  const db = {}; let mode = '';                        // get: 조회 실패 · put: 보내기 실패 · lost: 등록됐지만 응답 끊김
+  globalThis.fetch = async (url, o = {}) => {
+    const path = String(url).split('.firebasedatabase.app/')[1].split('.json')[0], put = o.method === 'PUT';
+    if (mode === 'get' || (mode === 'put' && put)) throw new Error('net');
+    if (put) { const v = JSON.parse(o.body), c = db[path]; if (v.n !== (c ? c.n + 1 : 1) || v.score < (c?.score || 0) || v.score > (c?.score || 0) + 160) return { ok: false, status: 401, json: async () => null }; db[path] = v; if (mode === 'lost') throw new Error('net'); }
+    return { ok: true, status: 200, json: async () => db[path] ?? null };
+  };
+  const acc = { uid: 'u1', nick: '테스트', idToken: 'k', refreshToken: 'r', exp: T0 + 9e6 }, P = 'season/2974/king/u1';
+  let mem = ''; const q = RQ.makeRaidQueue({ get: () => mem, set: v => { mem = v; } }, (x, on) => ON.submitSeason(acc, x.sid, x.boss, x, '', on));
+  let no = 0; const run = (score, o = {}) => ({ id: `r${++no}`, uid: 'u1', sid: 2974, boss: 'king', score, killed: true, sec: 30, dayBit: 1, att: 3, ...o }), is = (n, s, left) => (db[P]?.n || 0) === n && (db[P]?.score || 0) === s && q.count('u1') === left;
+  q.add(run(100)); await q.flush('u1'); t('레이드 재등록: 정상이면 바로 등록되고 대기열이 빔', is(1, 100, 0) && q.result('r1').ok);
+  mode = 'get'; q.add(run(110)); await q.flush('u1'); const a = is(1, 100, 1) && !q.result('r2').ok; mode = 'put'; q.add(run(120)); await q.flush('u1'); const b = is(1, 100, 2);
+  mode = ''; await Promise.all([q.flush('u1'), q.flush('u1')]); t('레이드 재등록: 끊긴 동안 쌓인 판을 순서대로, 동시에 불러도 한 번씩만 등록', a && b && is(3, 330, 0));
+  mode = 'lost'; q.add(run(130)); await q.flush('u1'); const c = is(4, 460, 1); mode = ''; await q.flush('u1'); t('레이드 재등록: 등록됐는데 응답만 끊긴 판은 다시 더하지 않음', c && is(4, 460, 0));
+  mode = 'put'; q.add(run(90)); await q.flush('u1'); mode = ''; db[P] = { ...db[P], n: 5, score: 500 }; await q.flush('u1'); t('레이드 재등록: 그사이 다른 기기에서 등록해도 내 판이 더해짐', is(6, 590, 0));
+  mode = 'put'; q.add(run(80)); await q.flush('u1'); mode = ''; delete db[P]; await q.flush('u1'); t('레이드 재등록: 운영자가 기록을 지운 뒤에도 보관한 판은 등록', is(1, 80, 0));
+  q.add(run(70, { uid: 'u2' })); await q.flush('u1'); t('레이드 재등록: 다른 계정의 판은 보내지 않음', is(1, 80, 0) && q.count('u2') === 1);
+  mode = 'get'; q.add(run(60)); await q.flush('u1'); mode = ''; Date.now = () => SS.seasonClose(2974) + 6 * 60000; await q.flush('u1'); t('레이드 재등록: 마감이 지난 점수는 보내지 않고 버림', is(1, 80, 0));
+  t('레이드 재등록: 손상된 저장값에도 오류 없음', RQ.rqParse('{x').length === 0 && RQ.rqParse('[null,1,{"id":3}]').length === 0);
+  globalThis.fetch = realFetch; Date.now = realNow;
+}
 // v2.34.0 운영 기능: 검증 함수 · 버닝 설정 · 규칙
 {
   t('공지: 켜기는 내용 필수', !ON.validNotice({ on: true, text: '  ' }).ok && ON.validNotice({ on: true, text: '점검 안내' }).ok && ON.validNotice({ text: 'x'.repeat(300) }).notice.text.length === 200);

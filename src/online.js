@@ -5,6 +5,7 @@
 // DOM 의존 없음: Node 테스트에서 순수 함수 검증 가능
 
 import { TS_FIRST, tsNo } from './tseason.js';
+import { rqApplied } from './raidq.js';
 import { JOKES } from './data.js';   // v2.97.0 비밀 슬라임 지급 검증   // v2.68.0 👑 칭호 지급 검증
 export const FB = {
   apiKey: 'AIzaSyCPAiwt_cj8lEqmv-CTDSUIDkcMD8JvsLs',          // 웹용 공개 키 (보안은 DB 규칙이 담당)
@@ -396,15 +397,18 @@ export const deleteRankEntry = (acc, kind, uid) => adminPut(acc, kind === 'tower
 // season/{sid}/{boss}/{uid} = { nick, score(주간 누적), n(판 수), days(요일 비트), best(최단 처치 초, 0=없음), att(누적 접속일), at }
 //   규칙: 본인만 · 판마다 n +1 · 점수 증가는 판당 160 이하 · 운영자는 삭제만
 // seasonResult/{sid} = 정산 결과 (누구나 읽기 · 운영자만 쓰기)
-export async function submitSeason(acc, sid, boss, run, ttl = '') {
+// v2.189.2 run.n0 · run.exp: 이 판을 전에 보냈을 때의 값 (응답이 끊겼지만 등록된 판은 다시 더하지 않음) · onTry: 보내기 직전에 그 값을 저장
+export async function submitSeason(acc, sid, boss, run, ttl = '', onTry = null) {
   if (!acc || !RAID_BOSSES.includes(boss) || !(sid > 0)) return { ok: false, msg: '등록할 수 없습니다.' };
   const add = Math.max(0, Math.min(boss === 'shield' ? 100000 : 160, Math.round(+run.score || 0)));   // 탱커 레이드(철벽 방패)는 피해 기반 점수
   const t = await freshToken(acc); if (!t.ok) return t;
   const a = t.account, path = `season/${sid}/${boss}/${a.uid}`;
-  const cur = await req(dbUrl(path)); const c = cur.ok && cur.body ? cur.body : {};
+  const cur = await req(dbUrl(path)); if (!cur.ok) return { ok: false, account: a, msg: dbErr(cur) };
+  const c = cur.body || {}; if (rqApplied(run, cur.body)) return { ok: true, account: a, entry: c, msg: '' };
   const best = run.killed ? (c.best ? Math.min(+c.best, Math.round(run.sec)) : Math.round(run.sec)) : (+c.best || 0);
   const next = { nick: a.nick, score: (+c.score || 0) + add, n: (+c.n || 0) + 1, days: ((+c.days || 0) | (run.dayBit || 0)) & 127, best, att: Math.max(0, Math.min(100000, run.att | 0)), at: { '.sv': 'timestamp' } };
   if (TITLE_CODE_RE.test(ttl)) next.ttl = ttl;
+  onTry?.({ n0: next.n - 1, exp: next.score });
   const w = await req(dbUrl(path, a.idToken), json('PUT', next));
   return { ok: w.ok, account: a, entry: next, msg: w.ok ? '' : dbErr(w) };
 }

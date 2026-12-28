@@ -13,6 +13,7 @@ import {
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
 import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards, tsTryNo, tsTryFloor } from './tseason.js';   // v2.173.0 탑 시즌
+import { makeRaidQueue } from './raidq.js';   // v2.189.2 레이드 점수 등록 대기열
 import { raidDay, seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
 import { TCARDS, EV_GROUPS, EV_AUTO_SEC, EV_MAX, evPick, evFit, evBest, evOwed } from './tcards.js';   // v2.187.0 탑 이변 카드
@@ -103,7 +104,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.189.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.189.2'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -3146,12 +3147,12 @@ function showRaid(after = showHome) {
   // v2.50.2 순서: 시즌 안내 → 이번 주 순위 → 점수 방법 안내 → 도전
   const rankBox = `<div class="rtopbox"><b>🏆 이번 주 ${BOSS_INFO[wb].icon} ${RAID_INFO[wb].name} 순위</b><div class="rwd">${RANK_DIA.map((d, i) => `<span><em>${['🥇', '🥈', '🥉'][i]}</em> ${i + 1}위 <b>💎${d}</b></span>`).join('')}</div><small class="rsub">토 17:00 정산 · 이번 주 보스 점수 기준</small><div id="raidTop"><p class="empty">순위 불러오는 중…</p></div></div>`;
   showModal('⚔ 보스 레이드', `${head}${rankBox}
-    ${lockedRaid ? `<p class="tnote">🔒 챕터 ${RAID_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 순위는 지금도 볼 수 있어요.</p>` : ''}<p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 05:00 충전 · 월 05:00 ~ 토 17:00)</small></p>${cards}${tiers}
+    ${lockedRaid ? `<p class="tnote">🔒 챕터 ${RAID_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 순위는 지금도 볼 수 있어요.</p>` : ''}<p class="raidleft">오늘 남은 도전 <b>${open ? raidLeftText() : 0}/${isAdminNow() ? '∞' : CFG.RAID_PER_DAY}</b>회 <small>(매일 05:00 충전 · 월 05:00 ~ 토 17:00)</small></p><p class="tnote" id="raidWait" hidden></p>${cards}${tiers}
     ${ACC ? '' : '<p style="color:var(--sub);font-size:12px">로그인해야 주간 순위와 순위 보상에 참여할 수 있습니다.</p>'}`, { okText: '◀ 홈', onOk: after });
   document.querySelectorAll('[data-raid]').forEach(el => { el.onclick = () => startRaid(el.dataset.raid, after); });
   document.querySelectorAll('[data-rmt]').forEach(el => { el.onclick = () => { document.querySelectorAll('[data-rmt]').forEach(b => b.classList.toggle('on', b === el)); document.querySelectorAll('[data-rmp]').forEach(p => { p.hidden = p.dataset.rmp !== el.dataset.rmt; }); }; });
   document.querySelectorAll('[data-rrank]').forEach(el => { el.onclick = () => showRaidRank(el.dataset.rrank, after); });
-  Promise.all([fetchSeason(ss.sid, wb, 100), loadTitles()]).then(([r]) => { const el = $('raidTop'); if (!el) return;
+  flushRaidQ().catch(() => ({})).then(() => { const e = $('raidWait'), n = ACC ? RAIDQ.count(ACC.uid) : 0; if (e) { e.hidden = !n; e.textContent = `⏳ 등록을 기다리는 점수 ${n}판 · 인터넷이 연결되면 자동으로 등록합니다`; } return Promise.all([fetchSeason(ss.sid, wb, 100), loadTitles()]); }).then(([r]) => { const el = $('raidTop'); if (!el) return;
     if (!r.ok) { el.innerHTML = '<p class="empty">순위를 불러오지 못했습니다.</p>'; return; }
     const list = r.list.filter(v => !(ACC && isAdminNow() && v.uid === ACC.uid)), medal = ['🥇', '🥈', '🥉'];
     const mine = v => (ACC && v.uid === ACC.uid ? ' me' : ''), myIdx = ACC ? list.findIndex(v => v.uid === ACC.uid) : -1;
@@ -3164,6 +3165,21 @@ function showRaid(after = showHome) {
     const i = ACC ? r.list.findIndex(v => v.uid === ACC.uid) : -1;
     e.textContent = i >= 0 ? `현재 ${i + 1}위 / ${r.list.length}명` : r.list.length ? `1위 ${r.list[0].score.toLocaleString()}점` : '아직 기록 없음'; }).catch(() => {});
 }
+// v2.189.2 등록하지 못한 레이드 점수 다시 보내기: 레이드 화면 · 판이 끝날 때 · 앱을 켤 때 · 인터넷이 다시 연결될 때
+const RAIDQ = makeRaidQueue({ get: () => lsGet('esd.raidQ'), set: v => lsSet('esd.raidQ', v) }, async (x, onTry) => {
+  if (!ACC || ACC.uid !== x.uid) return { ok: false, msg: '로그인이 필요합니다.' };
+  const r = await submitSeason(ACC, x.sid, x.boss, x, myTitleCode(), onTry);
+  if (r.account && ACC?.uid === r.account.uid) setAcc({ ...ACC, ...r.account });
+  if (r.ok && x.killed) submitRaid(ACC, x.boss, x.sec, myTitleCode()).catch(() => {});
+  return r;
+});
+async function flushRaidQ() {
+  if (!ACC || !RAIDQ.count(ACC.uid)) return;
+  if (await checkAdmin()) { RAIDQ.clear(ACC.uid); return; }
+  await RAIDQ.flush(ACC.uid);
+}
+window.addEventListener('online', () => { flushRaidQ().catch(() => {}); });
+setTimeout(() => { flushRaidQ().catch(() => {}); }, 4000);
 async function showRaidRank(boss, after, tab = 'week') {
   const title = `🏆 ${RAID_INFO[boss].name} 순위`;
   const tabs = `<div class="tabs">${[['week', '📊 이번 주 점수'], ['last', '🗓 지난 시즌'], ['best', '⏱ 최단 기록']].map(([k, l]) => `<button class="btn ${k === tab ? 'on' : ''}" data-rt="${k}">${l}</button>`).join('')}</div>`;
@@ -3219,13 +3235,14 @@ function raidEnd(g) {
     <p class="raidtime">+<b>${rw.score}</b>점 <small>(${tierName})</small> · 이번 주 ${(ss.score[g.raid] || 0).toLocaleString()}점</p>
     <p>보상: 💰 ${rw.gold.toLocaleString()}${rw.dia ? ` · 💎 ${rw.dia}` : ''} <small>(오늘 💎 ${st.dia}/${DIA_PER_DAY})</small></p>`;
   body += ACC ? '<p id="raidRankMsg" style="color:var(--sub)">주간 점수 등록 중…</p>' : '<p style="color:var(--sub)">로그인하면 주간 순위에 참여할 수 있습니다.</p>';
-  if (ACC && sameSeason) checkAdmin().then(async adm => {
-    if (adm) return { ok: true, msg: '🛠 운영자 계정은 순위에 등록되지 않습니다.' };
-    const r = await submitSeason(ACC, seasonId(), g.raid, { score: rw.score, killed, sec, dayBit: seasonDayBit(), att: PROF.att | 0 }, myTitleCode());
-    if (killed) submitRaid(ACC, g.raid, sec, myTitleCode()).catch(() => {});
+  const rqItem = ACC && sameSeason ? { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, uid: ACC.uid, sid: seasonId(), boss: g.raid, score: rw.score, killed, sec, dayBit: seasonDayBit(), att: PROF.att | 0 } : null;
+  if (rqItem) RAIDQ.add(rqItem);   // v2.189.2 먼저 기기에 보관한 뒤 등록 → 인터넷이 끊기거나 앱을 꺼도 사라지지 않음
+  if (rqItem) checkAdmin().then(async adm => {
+    if (adm) { RAIDQ.clear(rqItem.uid); return { ok: true, msg: '🛠 운영자 계정은 순위에 등록되지 않습니다.' }; }
+    await flushRaidQ(); const r = RAIDQ.result(rqItem.id) || { ok: false, msg: '' };
     const l = r.ok ? await fetchSeason(seasonId(), g.raid, 100) : null, i = l?.ok ? l.list.findIndex(v => v.uid === ACC.uid) : -1;
     return { ...r, msg: r.ok ? `📊 주간 ${r.entry.score.toLocaleString()}점${i >= 0 ? ` · 현재 ${i + 1}위` : ''}` : r.msg };
-  }).then(r => { if (r.account) setAcc({ ...ACC, ...r.account }); const e = $('raidRankMsg'); if (e) e.textContent = r.ok ? r.msg : `순위 등록 실패: ${r.msg || ''}`; }).catch(() => {});
+  }).then(r => { if (r.account) setAcc({ ...ACC, ...r.account }); const e = $('raidRankMsg'); if (e) e.textContent = r.ok ? r.msg : `⏳ 점수를 아직 등록하지 못했습니다. 보관해 두었다가 자동으로 다시 등록합니다. ${r.msg || ''}`; }).catch(() => {});
   showModal(killed ? '🏆 레이드 처치!' : '⚔ 레이드 종료', body, { okText: '⚔ 레이드 목록', onOk: () => showRaid(), altText: '🏠 홈', onAlt: showHome });
 }
 
