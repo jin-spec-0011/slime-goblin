@@ -16,7 +16,7 @@ export const FA_LIMIT = { cat: 10, repair: 5, slime: 5, mega: 10, fx: 5, res: 5 
 export const FA_KEEP_G = [0, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12], FA_KEEP_D = [0, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000];
 export const FA_REPAIR_AT = 0.5;                                      // 거점 체력이 이 비율보다 낮으면 수리
 export const FA_DEFAULT = {   // ch 0 = 아직 안 고름 (화면에서 가장 높은 챕터로)
-  where: 'ch', ch: 0, runs: { ch: 'quest', tower: 1 }, keepG: 1e6, keepD: 500,
+  where: 'ch', ch: 0, runs: { ch: 'quest', tower: 1 }, keepG: 1e6, keepD: 500, dope: true,
   shop: { on: true, cat: { on: true, n: 5 }, repair: { on: true, n: 3 }, slime: { on: false, n: 3 } },
   up: { on: false, mega: { on: false, n: 5 }, fx: { on: false, n: 1 }, res: { on: false, n: 1, attr: '' }, grade: { on: false, to: 2 } },
 };
@@ -29,7 +29,7 @@ export function faClean(raw, admin = false) {
   const runs = w => near(FA_RUNS[w][who], rn[w], D.runs[w]);
   return {
     where: c.where === 'tower' ? 'tower' : 'ch', ch: Math.max(0, Math.floor(+c.ch) || 0), runs: { ch: runs('ch'), tower: runs('tower') },
-    keepG: near(FA_KEEP_G, c.keepG, D.keepG), keepD: near(FA_KEEP_D, c.keepD, D.keepD),
+    keepG: near(FA_KEEP_G, c.keepG, D.keepG), keepD: near(FA_KEEP_D, c.keepD, D.keepD), dope: typeof c.dope === 'boolean' ? c.dope : D.dope,
     shop: { on: typeof sh.on === 'boolean' ? sh.on : D.shop.on, cat: item(sh, D.shop, 'cat'), repair: item(sh, D.shop, 'repair'), slime: item(sh, D.shop, 'slime') },
     up: { on: up.on === true, mega: item(up, D.up, 'mega'), fx: item(up, D.up, 'fx'), res: { ...item(up, D.up, 'res'), attr: ATTRS[obj(up.res).attr] ? up.res.attr : '' },
       grade: { on: obj(up.grade).on === true, to: Math.max(0, Math.min(GRADES.length - 1, Number.isFinite(+obj(up.grade).to) && obj(up.grade).to !== null && obj(up.grade).to !== undefined ? Math.floor(+up.grade.to) : D.up.grade.to)) } },
@@ -44,6 +44,11 @@ export function faShopPick(cfg, { bought, gold, baseHp, baseMax, price, can, wan
   if (ok('cat') && wantCat()) return 'cat';
   return ok('slime') ? 'slime' : '';
 }
+
+// ⚡ 도핑 (무한의 탑, v2.192.0): 거점 앞 cells칸에 고블린이 foes마리 이상 몰렸을 때. 거점이 min 아래면 쉼 (도핑하면 거점이 더 줄어듦)
+//   켜면 촉매 15개를 남기고 조합, 끄면 모두 조합에 사용. 보스 층에 맞춰 쓰는 방식보다 층수가 높아 이 방식을 고름
+export const FA_DOPE = { cells: 4, foes: 3, min: 0.2 };
+export const faDopeNow = ({ foes, baseHp, baseMax }) => foes >= FA_DOPE.foes && baseHp >= baseMax * FA_DOPE.min;
 
 // 판과 판 사이 강화: 고른 대상만, 남겨 둘 💎 아래로는 쓰지 않음 → [{ k, key, n 도전, win 성공, spent, from, to, why }]
 //   why: '' 정한 횟수를 다 함 · 'dia' 남겨 둘 💎 · 'pick' 대상 없음 · 'max' 최대 단계 · 'lock' 아직 안 열림 · 'pc' 조각 부족 · 'to' 정한 등급까지 올림
@@ -98,7 +103,7 @@ export function faMerge(log, list) {
 }
 
 // 진행 기록
-export const faNew = (cfg, box0 = 0) => ({ cfg, done: 0, win: 0, lose: 0, streak: 0, stop: false, gold: 0, dia: 0, rcp: 0, full: [], grow: 0, frag: 0, best: 0, box0, spentG: 0, buy: { cat: 0, repair: 0, slime: 0 }, bought: { cat: 0, repair: 0, slime: 0 }, log: [], g: null, prevAuto: 0 });
+export const faNew = (cfg, box0 = 0) => ({ cfg, done: 0, win: 0, lose: 0, streak: 0, stop: false, gold: 0, dia: 0, rcp: 0, full: [], grow: 0, frag: 0, best: 0, box0, spentG: 0, dopeN: 0, buy: { cat: 0, repair: 0, slime: 0 }, bought: { cat: 0, repair: 0, slime: 0 }, log: [], g: null, prevAuto: 0 });
 export const faTower = s => s.cfg.where === 'tower';
 export const faRunsOf = s => s.cfg.runs[s.cfg.where];
 export function faRecord(s, r) {

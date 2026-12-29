@@ -13,7 +13,7 @@ import {
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
 import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards, tsLocked, tsWeeks, tsTryNo, tsTryFloor } from './tseason.js';   // v2.173.0 탑 시즌
-import { FA_RUNS, FA_KEEP_G, FA_KEEP_D, FA_LIMIT, FA_LOSE, FA_QUEST_CAP, FA_REPAIR_AT, faMode, faOpenFor, faClean, faShopPick, faUpgrade, faMerge, faNew, faTower, faRecord, faNext, faTotal } from './fullauto.js';   // v2.191.0 풀오토
+import { FA_RUNS, FA_KEEP_G, FA_KEEP_D, FA_LIMIT, FA_LOSE, FA_QUEST_CAP, FA_REPAIR_AT, faMode, faOpenFor, faClean, faShopPick, FA_DOPE, faDopeNow, faUpgrade, faMerge, faNew, faTower, faRecord, faNext, faTotal } from './fullauto.js';   // v2.191.0 풀오토
 import { makeRaidQueue } from './raidq.js';   // v2.189.2 레이드 점수 등록 대기열
 import { raidDay, seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
@@ -105,7 +105,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.191.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.192.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1017,6 +1017,7 @@ function applyAutoCfg(g = ui.g) {
   if (!g) return;
   g.megaFirst = false; g.autoNoMega = !ui.autoCfg.mega; g.autoNoCombo = !ui.autoCfg.combo; g.autoMergeOnly = !ui.autoCfg.mega && !ui.autoCfg.combo;
   g.autoFav = Array.isArray(PROF.cxFav) ? PROF.cxFav.slice() : [];   // v2.148.0 자동 조합은 즐겨찾기를 Lv5로 먼저
+  g.autoKeep = ui.fa && ui.fa.g === g ? faKeep(g) : null;   // v2.192.0 풀오토만 남길 촉매를 직접 정함 (null = 예전 그대로)
 }
 // v2.47.0 ⚙ 설정: 기본 배속(×1~×3) · 기본 자동 모드(유지 / 끔 / 켬) — 새 판을 시작하거나 이어할 때 적용
 const SPEED_CHOICES = [1, 2, 3, 'keep'], AUTO_CHOICES = [['keep', '유지'], ['0', '끔'], ['1', '켬']];
@@ -1755,6 +1756,7 @@ function showFullAuto(where = '', back = showHome) {
       ${tower ? `<p class="fasub">${sno ? `시즌 ${sno} · ` : ''}1층부터 시작하고, 거점이 무너지면 한 판이 끝납니다.</p>` : ch ? `<div class="farow"><span class="tx"><b>챕터 ${ch.id} · ${escHtml(ch.name)}</b><small>${adm ? '열린 챕터 중에서 고릅니다' : '클리어한 챕터 중에서 고릅니다'}</small></span><span class="fastep"><button type="button" data-fc="${chs[i - 1]?.id || ''}" ${i > 0 ? '' : 'disabled'} aria-label="이전 챕터">◀</button><button type="button" data-fc="${chs[i + 1]?.id || ''}" ${i < chs.length - 1 ? '' : 'disabled'} aria-label="다음 챕터">▶</button></span></div>` : ''}</div>
     <div class="fabox"><b>몇 판 할까요</b><div class="fach">${FA_RUNS[c.where][adm ? 'admin' : 'user'].map(n => `<button type="button" class="${c.runs[c.where] === n ? 'on' : ''}" data-fr="${n}" ${n === 'quest' && !qLeft ? 'disabled' : ''}>${n === 'quest' ? `퀘스트<small>${qLeft ? `${qLeft}판 남음` : '오늘 완료'}</small>` : `${n}판`}</button>`).join('')}</div>${tower ? '' : `<p class="fasub">${FA_LOSE}번 연속으로 지면 멈춥니다</p>`}</div>
     <div class="fabox list"><div class="farow"><span class="ic">🃏</span><span class="tx"><b>덱 ${deck.length}종</b><small>자동 ${autoName()} · ⭐즐겨찾기 ${favs ? `${favs}종만 조합` : '없음 = 모든 조합'}</small></span><button type="button" class="btn sm" id="faDeck">변경</button></div>
+      ${tower ? `<div class="farow"><span class="ic">⚡</span><span class="tx"><b>도핑</b><small>${c.dope ? `거점 앞에 고블린이 ${FA_DOPE.foes}마리 이상 몰렸을 때` : '꺼짐 · 촉매를 모두 조합에 사용'}</small></span>${faSw('dope', c.dope)}</div>` : ''}
       <div class="farow"><span class="ic">🛒</span><span class="tx"><b>전투 상점</b><small>${faShopTxt(c.shop)}</small></span>${faSw('shop.on', c.shop.on)}<button type="button" class="btn sm" id="faShop">설정</button></div>
       <div class="farow"><span class="ic">⬆</span><span class="tx"><b>강화</b><small>${faUpTxt(c.up)}</small></span>${faSw('up.on', c.up.on)}<button type="button" class="btn sm" id="faUp">설정</button></div></div>
     <div class="fabox list"><b class="fahd">남겨 둘 재화 <small>이 아래로는 쓰지 않습니다</small></b><div class="farow"><span class="tx"><b>💰 골드</b></span>${faStep('keepG', faShort(c.keepG))}</div><div class="farow"><span class="tx"><b>💎 다이아</b></span>${faStep('keepD', faShort(c.keepD))}</div></div>
@@ -1813,8 +1815,17 @@ function faRun(s) {   // 한 판 시작
 }
 const faOn = g => !!(ui.fa && g && ui.fa.g === g);
 const faLabel = () => `풀오토\n${ui.fa.done + 1}/${faTotal(ui.fa, faTower(ui.fa) ? 0 : faQuestLeft())}판`;
-function faTick(g) {   // 자동 행동 뒤에 상점 이용 (한 틱에 1개)
+// v2.192.0 ⚡ 도핑: 탑에서만. 켜면 촉매 15개를 남기고, 끄면 모두 조합에 쓴다
+const faKeep = g => (g.tower && ui.fa.cfg.dope ? CFG.DOPE_COST : 0);
+function faDope(g) {
+  const s = ui.fa; if (!g.tower || !s.cfg.dope || !dopeCheck(g).ok) return;
+  if (!faDopeNow({ foes: g.goblins.filter(o => !o.dead && o.idx >= PATH.length - FA_DOPE.cells).length, baseHp: g.baseHp, baseMax: g.mods.baseHp })) return;
+  const r = useDope(g); if (!r.ok) return;
+  s.dopeN++; sfx('ult'); ui.msg = r.msg; ui.msgAt = performance.now();
+}
+function faTick(g) {   // 자동 행동 뒤에 도핑 · 상점 이용 (상점은 한 틱에 1개)
   const s = ui.fa; if (!faOn(g) || g.phase === 'over' || g.phase === 'won') return;
+  faDope(g);
   const k = faShopPick(s.cfg, { bought: s.bought, gold: PROF.gold, baseHp: g.baseHp, baseMax: g.mods.baseHp, price: x => shopPrice(g, x), can: x => shopCheck(g, x).ok, wantCat: () => autoWantsCat(g) });
   if (!k) return;
   const price = shopPrice(g, k); if (!shopApply(g, k).ok) return;
@@ -1845,7 +1856,7 @@ function faFinish(why, live = false) {   // live: 진행 중인 판은 계속 �
   const tower = faTower(s), box = Math.max(0, questState(PROF, envDay()).boxes - s.box0), bn = Object.values(s.buy).reduce((a, v) => a + v, 0), dia = s.log.filter(e => e.k !== 'grade').reduce((a, e) => a + e.spent, 0);
   const tile = (n, v, up = true) => `<div>${n}<b class="${up ? 'up' : ''}">${v}</b></div>`;
   showModal('🤖 풀오토 결과', `<p class="fasub">${live ? '풀오토를 껐습니다. 진행 중인 판은 계속할 수 있습니다' : FA_END_WHY[why]}.</p>
-    <div class="fabox"><div class="fahead"><b>${tower ? '♾ 무한의 탑' : `🗺 챕터 ${s.cfg.ch}`}</b><span>${tower ? `${s.done}판 · 최고 ${s.best}층` : `${s.done}판 · ${s.win}승 ${s.lose}패`}</span></div><div class="fagrid">${tile('💰 골드', `+${fmt(s.gold)}`, s.gold)}${tile('💎 다이아', `+${fmt(s.dia)}`, s.dia)}${tile('📦 박스', `+${box}`, box)}${tower ? tile('🧩 탑 조각', `+${s.frag}`, s.frag) : tile('📜 레시피 조각', `+${s.rcp}`, s.rcp)}${tile('⭐ 육성 조각', `+${s.grow}`, s.grow)}${tower ? tile('🏆 최고 기록', `${PROF.towerBest}층`, false) : tile('🎯 퀘스트', faQuestLeft() ? `${QUEST.chap - faQuestLeft()}/${QUEST.chap}` : '완료', false)}</div>${s.full.length ? `<p class="fasub">📜 레시피 완성: <b>${s.full.map(escHtml).join(' · ')}</b></p>` : ''}</div>
+    <div class="fabox"><div class="fahead"><b>${tower ? '♾ 무한의 탑' : `🗺 챕터 ${s.cfg.ch}`}</b><span>${tower ? `${s.done}판 · 최고 ${s.best}층` : `${s.done}판 · ${s.win}승 ${s.lose}패`}</span></div><div class="fagrid">${tile('💰 골드', `+${fmt(s.gold)}`, s.gold)}${tile('💎 다이아', `+${fmt(s.dia)}`, s.dia)}${tile('📦 박스', `+${box}`, box)}${tower ? tile('🧩 탑 조각', `+${s.frag}`, s.frag) : tile('📜 레시피 조각', `+${s.rcp}`, s.rcp)}${tile('⭐ 육성 조각', `+${s.grow}`, s.grow)}${tower ? tile('🏆 최고 기록', `${PROF.towerBest}층`, false) : tile('🎯 퀘스트', faQuestLeft() ? `${QUEST.chap - faQuestLeft()}/${QUEST.chap}` : '완료', false)}</div>${s.full.length ? `<p class="fasub">📜 레시피 완성: <b>${s.full.map(escHtml).join(' · ')}</b></p>` : ''}${s.dopeN ? `<p class="fasub">⚡ 도핑 ${s.dopeN}회</p>` : ''}</div>
     ${s.cfg.shop.on ? `<div class="fabox"><div class="fahead"><b>🛒 상점에서 쓴 골드</b><span>${s.spentG ? `−${fmt(s.spentG)}` : '0'}</span></div>${bn ? `<p class="fasub">${Object.keys(s.buy).filter(k => s.buy[k]).map(k => `${SHOP[k].icon} ${{ cat: '촉매', repair: '거점 수리', slime: 'Lv5 슬라임' }[k]} ${s.buy[k]}회`).join(' · ')}</p>` : ''}</div>` : ''}
     ${s.log.length ? `<div class="fabox list"><div class="fahead"><b>⬆ 강화에 쓴 다이아</b><span>${dia ? `−${fmt(dia)}` : '0'}</span></div>${faUpRows(s.log)}</div>` : ''}`,
     live ? { okText: '이 판 계속하기' } : { okText: '🔁 한 번 더', onOk: () => faStart(showHome), altText: '🏠 홈', onAlt: showHome });

@@ -826,9 +826,11 @@ const favRecipe = (s, k) => { const j = JOKES.find(x => x.key === k); return j ?
 const favOnly = s => !s.autoNoCombo && Array.isArray(s.autoFav) && s.autoFav.some(k => favRecipe(s, k));
 // v2.155.0 탑 자동 조합: 결과가 Lv5인 조합만 만들고(낮은 레벨 조합 슬라임이 판을 막지 않게) 도핑용 촉매는 남긴다. 직접 하는 조합 · 즐겨찾기 · 챕터 · 레이드는 그대로
 const towerAuto = s => !!s.tower && !s.raid;
+// v2.192.0 자동 조합이 남겨 둘 촉매: 풀오토가 정한 값(s.autoKeep) 우선, 없으면 예전 그대로 (탑 = 도핑용 15개, 즐겨찾기 · 그 밖에는 0)
+const keepCat = (s, fav) => s.autoKeep ?? (!fav && towerAuto(s) ? CFG.DOPE_COST : 0);
 function favMats(s) {   // 즐겨찾기에 필요한 원소 (자동 조합이 꺼졌거나 촉매가 없으면 비움)
   const mats = new Set();
-  if (s.catalysts > 0 && !s.autoNoCombo && Array.isArray(s.autoFav)) for (const k of s.autoFav) { const r = favRecipe(s, k); if (r) for (const e of Object.keys(r.need)) mats.add(e); }
+  if (s.catalysts > keepCat(s, true) && !s.autoNoCombo && Array.isArray(s.autoFav)) for (const k of s.autoFav) { const r = favRecipe(s, k); if (r) for (const e of Object.keys(r.need)) mats.add(e); }
   return mats;
 }
 function favAction(s, filled, mats) {
@@ -875,7 +877,7 @@ function bestAutoAction(s) {
   if (s.autoMergeOnly || (s.autoNoMega && noCombo)) return best;   // 겹치기만: 배치 · 같은 슬라임 겹치기만 (조합 · 메가는 직접)
   if ((s.autoNoMega || noCombo) && best) return best;   // v2.77.0 메가만 / 조합만: 배치 · 겹치기를 먼저 끝낸 뒤
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
-  if (s.catalysts > (towerAuto(s) ? CFG.DOPE_COST : 0) && !noCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
+  if (s.catalysts > keepCat(s, false) && !noCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
     const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
     const tryList = list => {
       list.sort((p, q) => p.idx - q.idx);
@@ -962,8 +964,8 @@ export function autoPlay(s, maxActions = 4) {
 
 // v2.191.0 풀오토 상점: 촉매가 없어서 다음 자동 조합을 못 하고 있는지 (판은 바꾸지 않음)
 export function autoWantsCat(s) {
-  if (s.catalysts > 0 || s.autoNoCombo || s.phase === 'over' || s.phase === 'won') return false;
-  const c = s.catalysts, id = s.nextId; s.catalysts = 1;
+  const keep = keepCat(s, favOnly(s)); if (s.catalysts !== keep || s.autoNoCombo || s.phase === 'over' || s.phase === 'won') return false;   // 도핑용으로 모으는 중(keep보다 적음)에는 사지 않음
+  const c = s.catalysts, id = s.nextId; s.catalysts = keep + 1;
   try { return !!bestAutoAction(s)?.cat; } finally { s.catalysts = c; s.nextId = id; }
 }
 

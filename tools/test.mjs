@@ -2756,6 +2756,16 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
     for (let i = 0; i < 60; i++) { ENG.autoPlay(g); const a = JSON.stringify([g.cells, g.queue, g.catalysts]); if (ENG.autoWantsCat(g)) want++; if (JSON.stringify([g.cells, g.queue, g.catalysts]) !== a) want = -1e9; ENG.autoPlay(base); step(g); step(base); }
     const same = JSON.stringify(g.cells) === JSON.stringify(base.cells); g.catalysts = 1; const has = ENG.autoWantsCat(g); g.catalysts = 0; g.autoNoCombo = true;
     t('풀오토 상점: 촉매가 없어 조합을 못 하는지 확인해도 판은 그대로 · 촉매가 있거나 조합이 꺼져 있으면 사지 않음', want > 0 && same && !has && !ENG.autoWantsCat(g), JSON.stringify([want, same, has])); }
+  { // v2.192.0 ⚡ 풀오토 도핑
+    const dn = (foes, baseHp) => F.faDopeNow({ foes, baseHp, baseMax: 100 });
+    t('풀오토 도핑: 거점 앞에 3마리 이상 몰렸을 때만 · 거점 20% 아래면 쉼', !dn(2, 100) && dn(3, 100) && dn(9, 20) && !dn(9, 19));
+    t('풀오토 도핑: 설정은 참 · 거짓만 저장', F.faClean({ dope: false }).dope === false && F.faClean({ dope: true }).dope === true && F.faClean({ dope: 'x' }).dope === F.FA_DEFAULT.dope);
+    const mk = o => { const g = createGame(11, { tower: 9, deck: ['H', 'O', 'C', 'Fe', 'N', 'He', 'U', 'S'] }); for (let i = 0; i < 25; i++) { ENG.autoPlay(g); step(g); } return Object.assign(g, o); };
+    const spend = (keep, cat, fav = []) => { const g = mk({ autoKeep: keep, autoFav: fav }); let lo = 99; for (let i = 0; i < 12; i++) { g.catalysts = cat; ENG.autoPlay(g); lo = Math.min(lo, g.catalysts); step(g); } return lo; };
+    t('도핑용 촉매: 풀오토가 정한 수만큼만 남기고 조합 · 정하지 않으면 예전처럼 탑은 15개', spend(null, 15) === 15 && spend(undefined, 15) === 15 && spend(15, 15) === 15 && spend(9, 9) === 9, JSON.stringify([spend(null, 15), spend(15, 15), spend(9, 9)]));
+    const fv = keep => { const g = mk({ autoFav: ['H2O'], autoKeep: keep, catalysts: 5 }); g.cells[0].forEach(r => r.fill(null)); ['H', 'H', 'O'].forEach((e, i) => { const [x, y] = PATH[i]; g.queue = [{ id: 900 + i, sym: e }]; placeFromQueue(g, 0, x, y, 0); const q = getCell(g, x, y, 0); q.lv = 5; }); g.queue = []; ENG.autoPlay(g, 1); return g.catalysts; };
+    t('도핑용 촉매: 즐겨찾기 조합도 정한 수를 남김 · 정하지 않으면 예전 그대로 모두 사용', fv(null) === 4 && fv(5) === 5 && fv(4) === 4, JSON.stringify([fv(null), fv(5), fv(4)]));
+  }
   const m = rd('../src/main.js'), W = JSON.parse(rd('../database.rules.json')).rules.config.fullauto;
   t('풀오토 규칙: 누구나 읽기 · 운영자만 쓰기 · 세 가지 값만', W['.read'] === true && /admins/.test(W['.write']) && W['.validate'].includes('^(off|admin|all)$'));
   t('풀오토: 버튼은 공개 범위에 따라 보이고, 새 판 · 홈에서는 풀오토가 풀림 · 캐시 목록에 있음', /const faOpen = \(\) => faOpenFor\(CONF\?\.fullauto, isAdminNow\(\)\)/.test(m) && /function newGame[^\n]*\n  if \(ui\.fa\) faClear\(\)/.test(m) && /function showHome\(\) \{\n  if \(ui\.fa\) faClear\(\)/.test(m) && rd('../sw.js').includes('./src/fullauto.js'));
