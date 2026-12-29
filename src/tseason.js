@@ -1,10 +1,10 @@
 // v2.173.0 무한의 탑 시즌 (순수 함수: 게임 · 운영자 페이지 공용)
-// - 일정은 레이드 시즌과 같음 (season.js): 시즌 3 = 2027-01-18(월) 05:00 KST부터, 4주마다 바뀜
+// - 일정 (v2.190.0): 첫 시즌인 시즌 3 = 2026-12-30(수) 05:00 ~ 2027-01-18(월) 05:00 KST, 시즌 4부터 4주씩 (레이드 시즌이 바뀌는 날과 같음 · 번호는 레이드보다 1 큼)
 // - 규칙: 시즌마다 정해진 원소 5종은 메가 공격 · 체력 ×TS_ON_MEGA (v2.184.0), 다른 원소 메가는 ×TS_OFF_MEGA (v2.183.0, 그 전에는 메가 불가)
 // - v2.179.0 시즌 추천 조합 4종(추천 덱으로 만드는 화학 조합)은 어떤 덱으로 만들어도 ×2
 // - 최고 기록(towerBest)은 그대로 두고 시즌 기록(p.ts.best)만 시즌마다 새로 시작
 import { ELEMENTS, RECIPES } from './data.js';
-import { seasonNo, seasonId, seasonStart, sidOfNo, weekInSeason, DAY, SEASON1_WEEKS, WEEKS_PER_SEASON } from './season.js';
+import { seasonNo, seasonId, seasonStart, sidOfNo, DAY, WEEK, SEASON1_WEEKS, WEEKS_PER_SEASON } from './season.js';
 
 export const TS_FIRST = 3, TS_STAR_BUFF = 2.5, TS_PREVIEW_MS = 7 * DAY, TS_OFF_MEGA = 0.8, TS_ON_MEGA = 1.2;
 const TS_SHOW_AT = { 3: Date.UTC(2026, 11, 25, 20) };   // 첫 시즌은 2026-12-26 05:00 KST부터 미리 공개 (v2.183.0 사전 공지)
@@ -14,10 +14,16 @@ const TS_FIXED = { 3: ['Fe', 'ELEC', 'N', 'O', 'U'] };   // 첫 시즌은 밸런
 const TS_FIXED_MATS = { 3: ['H', 'S', 'P'] };
 const ATTR = Object.fromEntries(ELEMENTS.map(e => [e.sym, e.attr]));
 
-export const tsStart = no => seasonStart(sidOfNo(no <= 1 ? 1 : SEASON1_WEEKS + (no - 2) * WEEKS_PER_SEASON + 1));
+const TS_OPEN = Date.UTC(2026, 11, 29, 20);          // v2.190.0 시즌 3 시작 = 2026-12-30(수) 05:00 KST (원래 2027-01-18이던 것을 앞당김)
+const raidStart = r => seasonStart(sidOfNo(r <= 1 ? 1 : SEASON1_WEEKS + (r - 2) * WEEKS_PER_SEASON + 1));   // 레이드 시즌 r이 시작하는 월요일 05:00
+export const tsStart = no => (no === TS_FIRST ? TS_OPEN : raidStart(no > TS_FIRST ? no - 1 : no));   // 탑 시즌 4 = 레이드 시즌 3이 시작하는 2027-01-18
 export const tsEnd = no => tsStart(no + 1);
-export const tsNo = (now = Date.now()) => seasonNo(seasonId(now));
-export const tsWeek = (now = Date.now()) => weekInSeason(seasonId(now));
+export const tsNo = (now = Date.now()) => (now < TS_OPEN ? Math.min(TS_FIRST - 1, seasonNo(seasonId(now))) : Math.max(TS_FIRST, seasonNo(seasonId(now)) + 1));
+export const tsWeek = (now = Date.now()) => Math.max(1, Math.floor((now - tsStart(tsNo(now))) / WEEK) + 1);
+export const tsWeeks = no => Math.round((tsEnd(no) - tsStart(no)) / WEEK);   // 시즌 길이 (주, 반올림)
+// 첫 시즌 준비 시간: 시작 2시간 전(03:00)부터 시작(05:00)까지 탑에 들어갈 수 없음. 이미 하던 판은 끝까지 할 수 있다
+export const TS_LOCK_MS = 2 * 3600000;
+export const tsLocked = (now = Date.now()) => !OFF && now >= TS_OPEN - TS_LOCK_MS && now < TS_OPEN;
 export const tsDaysLeft = (no, now = Date.now()) => Math.max(0, Math.ceil((tsEnd(no) - now) / DAY));
 
 // 켜기/끄기: 운영자 페이지 config/tseason = { on, at }. 값이 없으면 시즌 3부터 자동으로 켜짐 · on:false 면 예전 탑으로
@@ -77,7 +83,7 @@ export function tsStars(no) {
 export const tsHasCards = no => no >= TS_FIRST && !EV_OFF;
 // v2.188.0 🧪 시작 전 맛보기를 여는 시즌: 새 규칙이 처음 들어오는 시즌만 (예고가 공개된 동안 · 0 = 없음)
 export const TS_TRY_SEASONS = [3];
-export const tsTryNo = (now = Date.now()) => { const n = tsUpcoming(now); return TS_TRY_SEASONS.includes(n) ? n : 0; };
+export const tsTryNo = (now = Date.now()) => { const n = tsUpcoming(now); return TS_TRY_SEASONS.includes(n) && !tsLocked(now) ? n : 0; };
 export const tsTryFloor = best => Math.max(1, Math.floor((best | 0) / 20) * 10 + 1);   // 최고 층의 절반 (10층 단위 + 1): 더 높으면 빈 전장으로 시작하자마자 진다
 // 판에 넘기는 규칙: createGame(…, { tse: tsRules(no) })
 export const tsRules = no => (no >= TS_FIRST ? { no, five: tsFive(no), star: tsStars(no), sb: TS_STAR_BUFF, om: TS_OFF_MEGA, sm: TS_ON_MEGA, ...(tsHasCards(no) ? { ev: 1 } : {}) } : null);

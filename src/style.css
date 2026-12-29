@@ -1245,3 +1245,4 @@ body.side .recorow { align-items: flex-start; }
 .tryst{display:flex;justify-content:space-between;align-items:center;background:#382d24;border-radius:10px;padding:8px 12px}.tryst span{font-size:14px;font-weight:700}.tryst small{display:block;font-size:12px;font-weight:400;color:var(--sub)}.tryst>b{font-size:22px;color:#ffd34d}
 .tryres{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tryres div{background:#382d24;border:2px solid var(--line);border-radius:12px;padding:12px 6px;text-align:center}.tryres .on{border-color:#6be0b8;background:#24443a}.tryres small{display:block;font-size:13px;color:var(--sub)}.tryres b{font-size:28px}
 #evBadge.trybg{background:#2f7a63;border-color:#6be0b8;color:#fff}
+.lockno{border-left-color:#ffb84d}.lockno small b{display:inline;font-size:inherit}

@@ -2582,7 +2582,9 @@ META.setGenHold(true);
 }
 { // v2.173.0 무한의 탑 시즌
   const T = await import('../src/tseason.js'), SE = await import('../src/season.js'), M = META, HR = 3600000, at = s => Date.parse(s + '+09:00'), rd = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-  t('탑 시즌: 시즌 3 = 2027-01-18 05:00 ~ 02-15 05:00, 레이드 시즌과 같은 번호', T.tsStart(3) === at('2027-01-18T05:00:00') && T.tsEnd(3) === at('2027-02-15T05:00:00') && [3, 4, 9].every(n => T.tsNo(T.tsStart(n)) === n && T.tsNo(T.tsStart(n) - 1) === n - 1 && SE.weekInSeason(SE.seasonId(T.tsStart(n))) === 1));
+  t('탑 시즌: 시즌 3 = 2026-12-30 05:00 ~ 2027-01-18 05:00, 시즌 4부터 4주씩 · 레이드 시즌이 바뀌는 날에 시작', T.tsStart(3) === at('2026-12-30T05:00:00') && T.tsEnd(3) === at('2027-01-18T05:00:00') && T.tsEnd(4) === at('2027-02-15T05:00:00') && [3, 4, 5, 9].every(n => T.tsNo(T.tsStart(n)) === n && T.tsNo(T.tsStart(n) - 1) === n - 1) && [4, 5, 9].every(n => SE.weekInSeason(SE.seasonId(T.tsStart(n))) === 1 && T.tsWeeks(n) === 4) && T.tsWeeks(3) === 3);
+  t('탑 시즌: 주차는 시즌 시작부터 7일씩', T.tsWeek(T.tsStart(3)) === 1 && T.tsWeek(T.tsStart(3) + 7 * 24 * HR) === 2 && T.tsWeek(T.tsEnd(3) - 1) === 3 && T.tsWeek(T.tsStart(4)) === 1 && T.tsWeek(T.tsEnd(4) - 1) === 4);
+  t('탑 시즌: 준비 시간은 12-30 03:00 ~ 05:00뿐 · 맛보기도 닫힘 · 시즌을 끄면 막지 않음', (() => { T.setTsConfig(null); const a = at('2026-12-30T03:00:00'), b = at('2026-12-30T05:00:00'), r = !T.tsLocked(a - 1) && T.tsLocked(a) && T.tsLocked(b - 1) && !T.tsLocked(b) && !T.tsLocked(T.tsStart(4) - 1) && T.tsTryNo(a - 1) === 3 && T.tsTryNo(a) === 0; T.setTsConfig({ on: false, at: 1 }); const off = !T.tsLocked(a); T.setTsConfig(null); return r && off; })());
   T.setTsConfig(null); const s3 = T.tsStart(3);
   t('탑 시즌: 시작 1초 전까지 꺼짐, 시작하면 자동으로 켜짐', T.tsLive(s3 - 1000) === 0 && T.tsLive(s3) === 3 && T.tsLive(T.tsStart(4)) === 4);
   { const s4 = T.tsStart(4), a3 = at('2026-12-26T05:00:00'); t('탑 시즌: 5종 공개는 시작 7일 전부터, 첫 시즌은 2026-12-26부터', T.tsUpcoming(a3 - 1) === 0 && T.tsUpcoming(a3) === 3 && T.tsUpcoming(s3 - 1) === 3 && T.tsUpcoming(s3) === 0 && T.tsUpcoming(s4 - 7 * 24 * HR - 1) === 0 && T.tsUpcoming(s4 - 7 * 24 * HR) === 4); }
@@ -2699,7 +2701,7 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   { T.setTsConfig({ on: true, at: 1, ev: false }); const off = !T.tsHasCards(3) && !T.tsRules(4).ev && T.tsRules(4).five.length === 5 && !mk({ tower: 81, tse: T.tsRules(3) }).offer && T.tsLive(T.tsStart(3)) === 3;
     T.setTsConfig({ on: true, at: 1 }); const old = T.tsHasCards(3); T.setTsConfig({ on: true, at: 1, ev: true }); const on = T.tsHasCards(3); T.setTsConfig(null); t('이변 카드: 운영자가 카드만 끌 수 있고 시즌은 그대로 · 예전 설정값은 켜짐', off && old && on && T.tsHasCards(3)); }
   { const at = (y, m, d, h = 0) => Date.UTC(y, m - 1, d, h) - 9 * 3600000;
-    t('맛보기: 시즌 3 시작 전에만 열리고 시즌 4부터는 없음', T.tsTryNo(at(2026, 12, 27, 20)) === 3 && T.tsTryNo(T.tsStart(3) - 1) === 3 && T.tsTryNo(T.tsStart(3)) === 0 && T.tsTryNo(T.tsStart(4) - 1) === 0 && T.tsTryNo(T.tsStart(5) - 1) === 0);
+    t('맛보기: 시즌 3 시작 전에만 열리고 시즌 4부터는 없음', T.tsTryNo(at(2026, 12, 27, 20)) === 3 && T.tsTryNo(T.tsStart(3) - T.TS_LOCK_MS - 1) === 3 && T.tsTryNo(T.tsStart(3)) === 0 && T.tsTryNo(T.tsStart(4) - 1) === 0 && T.tsTryNo(T.tsStart(5) - 1) === 0);
     T.setTsConfig({ on: false, at: 1 }); const off = T.tsTryNo(at(2026, 12, 27, 20)) === 0; T.setTsConfig(null); t('맛보기: 탑 시즌을 끄면 함께 닫힘', off);
     t('맛보기: 시작 층은 최고 층의 절반 이하', [[0, 1], [19, 1], [61, 31], [117, 51], [126, 61], [145, 71]].every(([b, f]) => T.tsTryFloor(b) === f)); }
   t('이변 카드: 시즌 아님 · 챕터 · 레이드에는 나오지 않음', !mk({ tower: 81, tse: null }).offer && !createGame(5, { chapter: 5, tse: R4 }).offer && !createGame(5, { chapter: 5, raid: 'king', tse: R4 }).offer);
@@ -2721,7 +2723,7 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   { const s = force(bare(mk()), 'mheal'), l = ['Fe', 'Fe', 'Fe', 'H'].map((e, i) => { const [x, y] = PATH[i * 2]; put(s, e, x, y, 0); const c = getCell(s, x, y, 0); c.lv = 5; c.hp = 1; return { x, y, z: 0 }; }), h = getCell(s, l[3].x, l[3].y, 0); makeMega(s, l.slice(0, 3)); t('이변 카드: 별의 축복은 메가를 만들 때 회복', near(h.hp, 1 + h.maxhp * C.EV.heal)); }
   { const s = force(bare(mk()), 'react', 'mix', 'dup'); s.phase = 'run'; for (let i = 0; i < 40; i++) { ENG.autoPlay(s); step(s); } const r = ENG.restoreGame(ENG.serializeGame(s)); const same = near(C.evAtk(r, co), C.evAtk(s, co)); step(r); t('이변 카드: 저장했다 이어해도 효과 유지', same && r.ev.div[1] === 0.32 && r.ev.f.dup === 1 && r.cards.length === 3); }
   { const n = { e: 0, c: 10, j: 0, sum: 10, kinds: 1, pair: 1, base: 1 }; t('이변 카드: 내 전장 추천은 조합이 많으면 조합 카드, 원소만 있으면 화학 반응 촉진을 피함', ['react', 'twin', 'bond'].includes(K.slice().sort((a, b) => C.evScore(b, n) - C.evScore(a, n))[0]) && C.evScore('react', { ...n, e: 10, c: 0, kinds: 0, pair: 0 }) < 0); }
-  { const s4 = T.tsStart(4), d = 864e5; t('운영자 미리 해보기: 시즌 번호를 골라 켬 (시즌 진행 중에도 다음 시즌)', T.tsLive(T.tsStart(3) - 20 * d, 4) === 4 && T.tsLive(s4 - d, 4) === 4 && T.tsLive(s4 - d, 1) === 3 && T.tsLive(s4 - d, 0) === 3 && T.tsLive(T.tsStart(3) - 20 * d, 99) <= 4); }
+  { const s4 = T.tsStart(4), d = 864e5; t('운영자 미리 해보기: 시즌 번호를 골라 켬 (시즌 진행 중에도 다음 시즌)', T.tsLive(T.tsStart(3) - 5 * d, 4) === 4 && T.tsLive(s4 - d, 4) === 4 && T.tsLive(s4 - d, 1) === 3 && T.tsLive(s4 - d, 0) === 3 && T.tsLive(T.tsStart(3) - 5 * d, 99) <= 4); }
   { const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), h = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), w = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'); t('이변 카드: 화면 연결 · 오프라인 파일 목록', h.includes('id="evBadge"') && m.includes('if (g?.offer && !anyModal') && w.includes("'./src/tcards.js'")); }
 }
 { // v2.187.1 레이드 화면의 시즌 출석 안내는 지급 기준(seasonAttTiers)에서 만든다
