@@ -1246,3 +1246,23 @@ body.side .recorow { align-items: flex-start; }
 .tryres{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tryres div{background:#382d24;border:2px solid var(--line);border-radius:12px;padding:12px 6px;text-align:center}.tryres .on{border-color:#6be0b8;background:#24443a}.tryres small{display:block;font-size:13px;color:var(--sub)}.tryres b{font-size:28px}
 #evBadge.trybg{background:#2f7a63;border-color:#6be0b8;color:#fff}
 .lockno{border-left-color:#ffb84d}.lockno small b{display:inline;font-size:inherit}
+
+/* v2.191.0 🤖 풀오토 */
+#bAuto.fa { background: #2f7d62; border-color: #6be0b8; color: #fff; white-space: pre-line; line-height: 1.2; font-size: 13px; padding-left: 2px; padding-right: 2px; }
+.faentry { width: 100%; margin-bottom: 8px; background: #2f7d62; border-color: #6be0b8; color: #fff; padding: 9px 10px; } .faentry b { display: block; font-size: 15px; } .faentry small { display: block; font-size: 12px; color: #d8f5ea; font-weight: 400; }
+.fabox { background: #42352a; border: 1px solid var(--line); border-radius: 11px; padding: 10px 11px; margin-bottom: 8px; font-size: 14px; text-align: left; } .fabox.list { padding: 2px 11px; }
+.fasub { font-size: 12.5px; color: var(--sub); margin: 6px 0 8px; line-height: 1.5; text-align: left; } .fabox .fasub { margin: 6px 0 0; }
+.fach { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .fabox.list .fach { margin: 0 0 10px; }
+.fach button { flex: 1 1 0; min-width: 48px; min-height: 42px; background: #5d4c3d; border: 2px solid #7d6855; border-radius: 9px; padding: 6px 2px; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.fach button.on { background: #2f7d62; border-color: #6be0b8; color: #fff; } .fach button:disabled { opacity: .45; cursor: default; } .fach button small { display: block; font-size: 11px; font-weight: 400; }
+.fach.attr button { flex-basis: 22%; }
+.farow { display: flex; align-items: center; gap: 8px; padding: 9px 0; } .farow + .farow { border-top: 1px solid #5d4c3d; } .farow .tx { flex: 1; min-width: 0; } .farow .tx b { display: block; font-size: 14px; } .farow small { display: block; font-size: 12px; color: var(--sub); line-height: 1.4; }
+.farow .ic { font-size: 22px; width: 32px; text-align: center; flex: none; } .farow img { width: 36px; height: 36px; object-fit: contain; flex: none; } .farow .btn.sm { flex: none; min-width: 0; padding: 6px 9px; }
+.farow b.up, .fagrid b.up { color: #7dffb0; } .farow.dim, .fach.dim { opacity: .5; } .fahd { display: block; padding-top: 9px; } .fahd small { font-size: 12px; font-weight: 400; color: var(--sub); }
+.fasw { width: 48px; height: 28px; border-radius: 14px; border: 0; background: #7d6855; position: relative; flex: none; cursor: pointer; touch-action: manipulation; } .fasw::after { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .12s; } .fasw.on { background: #35a37f; } .fasw.on::after { left: 24px; }
+.fastep { display: flex; align-items: center; gap: 6px; flex: none; } .fastep b { min-width: 38px; text-align: center; font-size: 13px; } .fastep button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #9b8670; background: #6d5a49; color: var(--text); font: inherit; font-weight: 700; padding: 0; cursor: pointer; touch-action: manipulation; } .fastep button:disabled { opacity: .4; }
+.fawarn { border-left: 4px solid #ffb84d; background: #382c21; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.5; margin: 0 0 8px; text-align: left; }
+.fahead { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .fabox.list .fahead { padding: 9px 0; border-bottom: 1px solid #5d4c3d; } .fahead span { font-size: 13px; font-weight: 700; color: #ffd34d; }
+.fagrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; } .fagrid div { background: #5d4c3d; border-radius: 9px; text-align: center; padding: 8px 2px; font-size: 11.5px; color: var(--sub); } .fagrid b { display: block; font-size: 15px; color: var(--text); margin-top: 2px; }
+.faend { text-align: center; font-size: 18px; margin: 8px 0; } .faend.win b { color: #7dffb0; } .faend.sm { font-size: 14px; } .fawide { width: 100%; min-height: 46px; margin-bottom: 8px; }
+.faentry, .fasub, .fawarn, .faend { word-break: keep-all; }

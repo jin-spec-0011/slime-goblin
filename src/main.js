@@ -13,6 +13,7 @@ import {
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
 import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards, tsLocked, tsWeeks, tsTryNo, tsTryFloor } from './tseason.js';   // v2.173.0 탑 시즌
+import { FA_RUNS, FA_KEEP_G, FA_KEEP_D, FA_LIMIT, FA_LOSE, FA_QUEST_CAP, FA_REPAIR_AT, faMode, faOpenFor, faClean, faShopPick, faUpgrade, faMerge, faNew, faTower, faRecord, faNext, faTotal } from './fullauto.js';   // v2.191.0 풀오토
 import { makeRaidQueue } from './raidq.js';   // v2.189.2 레이드 점수 등록 대기열
 import { raidDay, seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
@@ -22,7 +23,7 @@ import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
-  introDoneSteps, tankDps, autoPlay, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
+  introDoneSteps, tankDps, autoPlay, autoWantsCat, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
   jokeKnown, getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, tseBuff, tseMegaOk, comboPair, megaNeed, fieldCounts, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes, useDope, dopeCheck } from './engine.js';
 
 const $ = id => document.getElementById(id);
@@ -104,7 +105,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.190.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.191.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -694,7 +695,8 @@ function renderHud() {
   $('bPause').textContent = ui.paused ? '재개' : '정지';
   $('bPause').classList.toggle('on', ui.paused);
   $('bAuto').classList.toggle('on', !!ui.auto); $('bAuto').classList.toggle('merge', !!ui.auto && !ui.autoCfg.mega && !ui.autoCfg.combo); $('bAuto').setAttribute('aria-pressed', String(!!ui.auto));
-  $('bAuto').textContent = autoLabel();   // v2.77.0 자동 · 자동·메가 · 자동·조합 · 자동·겹치기
+  $('bAuto').classList.toggle('fa', !!ui.fa);
+  $('bAuto').textContent = ui.fa ? faLabel() : autoLabel();   // v2.77.0 자동 · 자동·메가 · 자동·조합 · 자동·겹치기
 }
 
 function setInfo(html, op = 1) {
@@ -1068,10 +1070,10 @@ function showAutoSettings(after = null) {
 // 자동 버튼: 누르면 켜기/끄기 · 길게 누르면(0.5초) 자동 설정
 { let t = null, long = false;
   const cancel = () => { clearTimeout(t); t = null; };
-  $('bAuto').addEventListener('pointerdown', () => { long = false; cancel(); t = setTimeout(() => { long = true; t = null; sfx('click'); showAutoSettings(); }, 500); });
+  $('bAuto').addEventListener('pointerdown', () => { long = false; cancel(); t = setTimeout(() => { long = true; t = null; sfx('click'); if (ui.fa) showFaStop(); else showAutoSettings(); }, 500); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('bAuto').addEventListener(ev, cancel);
   $('bAuto').addEventListener('contextmenu', e => e.preventDefault());
-  $('bAuto').onclick = () => { if (long) { long = false; return; } setAuto(!ui.auto); };
+  $('bAuto').onclick = () => { if (long) { long = false; return; } if (ui.fa) { showFaStop(); return; } setAuto(!ui.auto); };
 }
 // 팝업 버튼은 열 때마다 동작을 지정한다 (ok: 확인 버튼, alt: 보조 버튼)
 let modalOk = null, modalAlt = null;
@@ -1699,6 +1701,162 @@ function startGame(ch, back = showHome, fresh = false, start = { floor: 1, price
   showDeck({ season: tower ? liveTs() : 0, okText: tower ? (skip ? `♾ ${start.floor}층부터 입장 (💰${start.price.toLocaleString()})` : '♾ 무한의 탑 입장') : `⚔ 챕터 ${ch} 입장`, onConfirm: enter, cancelText: '◀ 뒤로', onCancel: back,
     note: tower ? `♾ <b>무한의 탑${skip ? ` ${start.floor}층부터` : ''}</b> 입장 전 덱을 확인하세요.` : `⚔ <b>챕터 ${ch}. ${CHAPTERS[ch - 1].name}</b> 입장 전 덱을 확인하세요.` });
 }
+// ---------- v2.191.0 🤖 풀오토: 챕터 · 탑을 이어서 하고, 전투 상점과 강화를 정한 한도 안에서 대신 한다 (규칙: fullauto.js) ----------
+const FA_KEY = 'esd.fullauto';
+const faOpen = () => faOpenFor(CONF?.fullauto, isAdminNow());
+const faLoad = () => { let c = null; try { c = JSON.parse(lsGet(FA_KEY) || 'null'); } catch { /* 손상된 설정은 기본값 */ } return faClean(c, isAdminNow()); };
+const faSave = c => lsSet(FA_KEY, JSON.stringify(c));
+const faQuestLeft = () => { const q = questState(PROF, envDay()); return q.done ? 0 : Math.max(0, QUEST.chap - q.chap); };
+const faChapters = () => CHAPTERS.filter(c => c.id <= unlocked() && (isAdminNow() || sweepCleared(c.id)));   // 플레이어는 클리어한 챕터만
+const faEntry = () => (faOpen() ? `<button type="button" class="btn faentry" id="faGo"><b>🤖 풀오토</b><small>정한 판 수만큼 이어서 자동으로 진행${isAdminNow() && faMode(CONF?.fullauto) === 'admin' ? ' · 운영자 전용' : ''}</small></button>` : '');
+const faBind = (where, back) => { if ($('faGo')) $('faGo').onclick = () => { closeModal(); showFullAuto(where, back); }; };
+let faLock = null;   // 화면 꺼짐 방지 (지원하지 않는 기기는 그대로)
+async function faWake(on) {
+  try {
+    if (!on) { const l = faLock; faLock = null; if (l) await l.release(); return; }
+    if (faLock && !faLock.released) return;
+    if (navigator.wakeLock && !document.hidden) { const l = await navigator.wakeLock.request('screen'); if (ui.fa) faLock = l; else await l.release(); }
+  } catch { faLock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.fa) faWake(true); });
+function faClear() {   // 풀오토 끝: 자동 버튼은 풀오토 전 상태로
+  const s = ui.fa; ui.fa = null; clearInterval(faTimer); faTimer = null; faWake(false);
+  if (s) ui.auto = s.prevAuto;
+  return s;
+}
+let faTimer = null;
+const faSw = (path, on) => `<button type="button" class="fasw${on ? ' on' : ''}" data-fsw="${path}" role="switch" aria-checked="${on}" aria-label="켜기 · 끄기"></button>`;
+const faStep = (path, txt) => `<span class="fastep"><button type="button" data-fst="${path}:-1" aria-label="줄이기">−</button><b>${txt}</b><button type="button" data-fst="${path}:1" aria-label="늘리기">＋</button></span>`;
+const faShort = n => (n ? fmt(n) : '0');
+const FA_REW_WHY = { dia: '남겨 둘 💎에 닿아 멈춤', pick: '강화할 대상을 고르지 않음', max: '최대 단계라서 멈춤', lock: `메가 강화 Lv${TRAIT_FROM}부터 가능`, pc: '육성 조각 부족', to: '정한 등급까지 올림' };
+const FA_END_WHY = { done: '정한 판을 모두 마쳤습니다', stop: '직접 멈췄습니다', lose: `${FA_LOSE}번 연속으로 져서 멈췄습니다`, cap: `퀘스트를 채우지 못해 ${FA_QUEST_CAP}판에서 멈췄습니다`, lock: '무한의 탑 입장 제한 시간이라 멈췄습니다', deck: `덱이 ${DECK_MIN}~${DECK_MAX}종이 아니라서 멈췄습니다`, off: '풀오토가 꺼져 멈췄습니다' };
+function faBindCtl(c, redraw) {   // 스위치 · 숫자 버튼 공용
+  const at = path => { const k = path.split('.'), last = k.pop(); return [k.reduce((o, x) => o[x], c), last, k.at(-1)]; };
+  for (const b of document.querySelectorAll('[data-fsw]')) b.onclick = () => { const [o, k] = at(b.dataset.fsw); o[k] = !o[k]; faSave(c); redraw(); };
+  for (const b of document.querySelectorAll('[data-fst]')) b.onclick = () => {
+    const [path, d] = b.dataset.fst.split(':'), [o, k, item] = at(path), list = path === 'keepG' ? FA_KEEP_G : path === 'keepD' ? FA_KEEP_D : null;
+    o[k] = list ? list[Math.max(0, Math.min(list.length - 1, list.indexOf(o[k]) + +d))] : Math.max(1, Math.min(FA_LIMIT[item], o[k] + +d));
+    faSave(c); redraw();
+  };
+}
+const faUpTxt = u => { const L = [u.mega.on && '메가', u.fx.on && '특성', u.res.on && '연구', u.grade.on && '육성'].filter(Boolean); return !u.on ? '꺼짐 · 켜면 판과 판 사이에 자동으로 강화' : L.length ? L.join(' · ') : '켤 항목을 골라 주세요'; };
+const faShopTxt = s => { const L = [s.cat.on && `촉매 ${s.cat.n}회`, s.repair.on && `거점 수리 ${s.repair.n}회`, s.slime.on && `Lv5 슬라임 ${s.slime.n}회`].filter(Boolean); return !s.on ? '꺼짐' : L.join(' · ') || '켤 상품을 골라 주세요'; };
+function showFullAuto(where = '', back = showHome) {
+  if (!faOpen()) { back(); return; }
+  const c = faLoad(), adm = isAdminNow(), chs = faChapters(); if (where) c.where = where;
+  if (c.where === 'tower' && !towerUnlocked()) c.where = 'ch';
+  if (!chs.some(x => x.id === c.ch)) c.ch = chs.length ? chs.at(-1).id : 0;
+  const tower = c.where === 'tower', qLeft = faQuestLeft(); if (c.runs.ch === 'quest' && !qLeft) c.runs.ch = 1;
+  faSave(c);
+  const redraw = () => showFullAuto('', back), sno = tower ? liveTs() : 0, deck = sno ? seasonDeck(sno) : PROF.deck, favs = (PROF.cxFav || []).length;
+  const block = tower ? (towerLocked() ? '지금은 무한의 탑에 들어갈 수 없습니다.' : '') : chs.length ? '' : '챕터를 한 번 클리어하면 풀오토를 쓸 수 있습니다.';
+  const ch = CHAPTERS[c.ch - 1], i = chs.findIndex(x => x.id === c.ch);
+  showModal('🤖 풀오토', `<div class="fabox"><b>어디서 할까요</b><div class="fach"><button type="button" class="${tower ? '' : 'on'}" data-fw="ch">🗺 챕터</button><button type="button" class="${tower ? 'on' : ''}" data-fw="tower" ${towerUnlocked() ? '' : 'disabled'}>♾ 무한의 탑</button></div>
+      ${tower ? `<p class="fasub">${sno ? `시즌 ${sno} · ` : ''}1층부터 시작하고, 거점이 무너지면 한 판이 끝납니다.</p>` : ch ? `<div class="farow"><span class="tx"><b>챕터 ${ch.id} · ${escHtml(ch.name)}</b><small>${adm ? '열린 챕터 중에서 고릅니다' : '클리어한 챕터 중에서 고릅니다'}</small></span><span class="fastep"><button type="button" data-fc="${chs[i - 1]?.id || ''}" ${i > 0 ? '' : 'disabled'} aria-label="이전 챕터">◀</button><button type="button" data-fc="${chs[i + 1]?.id || ''}" ${i < chs.length - 1 ? '' : 'disabled'} aria-label="다음 챕터">▶</button></span></div>` : ''}</div>
+    <div class="fabox"><b>몇 판 할까요</b><div class="fach">${FA_RUNS[c.where][adm ? 'admin' : 'user'].map(n => `<button type="button" class="${c.runs[c.where] === n ? 'on' : ''}" data-fr="${n}" ${n === 'quest' && !qLeft ? 'disabled' : ''}>${n === 'quest' ? `퀘스트<small>${qLeft ? `${qLeft}판 남음` : '오늘 완료'}</small>` : `${n}판`}</button>`).join('')}</div>${tower ? '' : `<p class="fasub">${FA_LOSE}번 연속으로 지면 멈춥니다</p>`}</div>
+    <div class="fabox list"><div class="farow"><span class="ic">🃏</span><span class="tx"><b>덱 ${deck.length}종</b><small>자동 ${autoName()} · ⭐즐겨찾기 ${favs ? `${favs}종만 조합` : '없음 = 모든 조합'}</small></span><button type="button" class="btn sm" id="faDeck">변경</button></div>
+      <div class="farow"><span class="ic">🛒</span><span class="tx"><b>전투 상점</b><small>${faShopTxt(c.shop)}</small></span>${faSw('shop.on', c.shop.on)}<button type="button" class="btn sm" id="faShop">설정</button></div>
+      <div class="farow"><span class="ic">⬆</span><span class="tx"><b>강화</b><small>${faUpTxt(c.up)}</small></span>${faSw('up.on', c.up.on)}<button type="button" class="btn sm" id="faUp">설정</button></div></div>
+    <div class="fabox list"><b class="fahd">남겨 둘 재화 <small>이 아래로는 쓰지 않습니다</small></b><div class="farow"><span class="tx"><b>💰 골드</b></span>${faStep('keepG', faShort(c.keepG))}</div><div class="farow"><span class="tx"><b>💎 다이아</b></span>${faStep('keepD', faShort(c.keepD))}</div></div>
+    ${block ? `<p class="fawarn">${block}</p>` : '<p class="fasub">앱을 내리거나 화면이 꺼지면 잠시 멈추고, 돌아오면 이어집니다. 보스 레이드에는 쓸 수 없습니다.</p>'}`,
+    { okText: '▶ 시작', okDisabled: !!block, onOk: () => faStart(back), altText: '◀ 뒤로', onAlt: back });
+  for (const b of document.querySelectorAll('[data-fw]')) b.onclick = () => { c.where = b.dataset.fw; faSave(c); redraw(); };
+  for (const b of document.querySelectorAll('[data-fr]')) b.onclick = () => { c.runs[c.where] = b.dataset.fr === 'quest' ? 'quest' : +b.dataset.fr; faSave(c); redraw(); };
+  for (const b of document.querySelectorAll('[data-fc]')) b.onclick = () => { if (+b.dataset.fc) { c.ch = +b.dataset.fc; faSave(c); redraw(); } };
+  faBindCtl(c, redraw);
+  $('faDeck').onclick = () => { closeModal(); showDeck({ season: sno, okText: '저장', onConfirm: redraw, cancelText: '취소', onCancel: redraw }); };
+  $('faShop').onclick = () => { closeModal(); faShopPage(redraw); };
+  $('faUp').onclick = () => { closeModal(); faUpPage(redraw); };
+}
+function faShopPage(back) {
+  const c = faLoad(), s = c.shop, sum = (k, n) => { let t = 0; for (let i = 0; i < n; i++) t += Math.round((k === 'slime' ? SHOP.slime.baseChapter : SHOP[k].base) * Math.pow(1.5, i)); return t; }, tower = c.where === 'tower';
+  const item = (k, desc) => `<div class="fabox list"><div class="farow"><span class="ic">${SHOP[k].icon}</span><span class="tx"><b>${k === 'slime' ? 'Lv5 슬라임' : SHOP[k].name}</b><small>${desc}</small></span>${faSw(`shop.${k}.on`, s[k].on)}</div>
+    <div class="farow${s[k].on ? '' : ' dim'}"><span class="tx"><small>한 판에 최대 · ${k === 'slime' && tower ? '탑은 층이 오를수록 비쌉니다' : `모두 사면 💰${fmt(sum(k, s[k].n))}`}</small></span>${faStep(`shop.${k}.n`, `${s[k].n}회`)}</div></div>`;
+  showModal('🛒 풀오토 · 전투 상점', `<p class="fasub">같은 판에서 살 때마다 가격이 1.5배가 됩니다. 정한 횟수까지만 삽니다.</p>
+    ${item('cat', '조합할 재료는 있는데 촉매가 없을 때')}${item('repair', `거점 체력이 ${Math.round(FA_REPAIR_AT * 100)}% 아래로 내려갔을 때`)}${item('slime', '빈칸이 있을 때')}
+    ${s.on ? `<p class="fawarn">남겨 둘 골드 <b>${faShort(c.keepG)}</b> 아래로는 사지 않습니다</p>` : '<p class="fawarn">전투 상점이 꺼져 있습니다. 앞 화면에서 켜야 삽니다.</p>'}`, { okText: '저장', onOk: back });
+  faBindCtl(c, () => faShopPage(back));
+}
+function faUpPage(back) {
+  const c = faLoad(), u = c.up, redraw = () => faUpPage(back), st = PROF.slimeTarget || '', gt = gradeOwned(PROF, PROF.gradeTarget) ? PROF.gradeTarget : '';
+  if (!u.res.attr) { u.res.attr = Object.keys(ATTRS)[0]; faSave(c); }
+  const a = u.res.attr, pic = k => (k ? `<img src="assets/slime_${escHtml(k)}.png" alt="" data-hide-on-error>` : '<span class="ic">❔</span>'), pick = m => `<button type="button" class="btn sm" data-fp="${m}">고르기</button>`;
+  const top = (k, img, name, desc) => `<div class="farow">${img}<span class="tx"><b>${name}</b><small>${desc}</small></span>${faSw(`up.${k}.on`, u[k].on)}</div>`, num = (k, extra = '') => `<div class="farow${u[k].on ? '' : ' dim'}"><span class="tx"><small>한 판마다 최대</small></span>${extra}${faStep(`up.${k}.n`, `${u[k].n}회`)}</div>`;
+  const gi = gt ? gradeInfo(gradeStep(PROF, gt)) : null, rl = PROF.research[a] | 0;
+  showModal('⬆ 풀오토 · 강화', `<p class="fasub">한 판이 끝날 때마다 고른 대상만 강화합니다. 대상이 없거나 최대 단계면 다른 슬라임으로 넘어가지 않고 쉽니다.</p>
+    <div class="fabox list">${top('mega', '<span class="ic">🌀</span>', `메가 강화 Lv${megaUpLv(PROF)}`, `1회 💎${MEGA_UP.cost} · 지금 성공 ${+(megaUpRate(PROF) * 100).toFixed(1)}%${megaUpLv(PROF) + 1 >= TRAIT_FROM ? ` · 성공하면 ${st ? `${escHtml(fxName(st))} 특성 +1` : '특성 +1 (대상 고르기 필요)'}` : ''}`)}${num('mega')}</div>
+    <div class="fabox list">${top('fx', pic(st), `특성 · ${st ? escHtml(fxName(st)) : '고르지 않음'}`, st ? (fxLv(PROF, st) >= fxMaxOf(st) ? `Lv${fxLv(PROF, st)} · 최대 단계` : `Lv${fxLv(PROF, st)} · 다음 💎${FX_UP.base + FX_UP.step * fxLv(PROF, st)} · 성공 100%`) : '올릴 슬라임을 골라 주세요')}${num('fx', pick('fx'))}</div>
+    <div class="fabox list">${top('res', '<span class="ic">🔬</span>', `속성 연구 · ${ATTRS[a].icon}${ATTRS[a].label}`, `Lv${rl} · 다음 💎${researchCost(rl)} · 성공 ${+(researchRate(PROF, a) * 100).toFixed(1)}%`)}<div class="fach attr${u.res.on ? '' : ' dim'}">${Object.keys(ATTRS).map(k => `<button type="button" class="${k === a ? 'on' : ''}" data-fa="${k}">${ATTRS[k].icon}<small>${ATTRS[k].label}</small></button>`).join('')}</div>${num('res')}</div>
+    <div class="fabox list">${top('grade', pic(gt), `육성 · ${gt ? escHtml(fxName(gt)) : '고르지 않음'}`, gi ? `지금 ${gradeTxt(gi.n)} · ${gi.cost ? `성공 ${Math.round(gi.rate * 100)}% · 1회 조각 ${gi.cost}개 (보유 ${growPieces(PROF)})` : '최대 등급'}` : '레시피를 가진 비밀 슬라임만 고를 수 있습니다')}<div class="farow${u.grade.on ? '' : ' dim'}"><span class="tx"><small>고른 등급의 ★5까지 · 실패해도 조각을 씁니다</small></span>${pick('gr')}</div><div class="fach${u.grade.on ? '' : ' dim'}">${GRADES.map((g, i) => `<button type="button" class="${i === u.grade.to ? 'on' : ''}" data-fg="${i}">${g.name}</button>`).join('')}</div></div>
+    ${u.on ? `<p class="fawarn">남겨 둘 다이아 <b>${faShort(c.keepD)}</b> 아래로는 쓰지 않습니다. 오른 강화 단계는 되돌릴 수 없습니다.</p>` : '<p class="fawarn">강화가 꺼져 있습니다. 앞 화면에서 켜야 강화합니다.</p>'}`, { okText: '저장', onOk: back });
+  faBindCtl(c, redraw);
+  for (const b of document.querySelectorAll('[data-fa]')) b.onclick = () => { u.res.attr = b.dataset.fa; faSave(c); redraw(); };
+  for (const b of document.querySelectorAll('[data-fg]')) b.onclick = () => { u.grade.to = +b.dataset.fg; faSave(c); redraw(); };
+  for (const b of document.querySelectorAll('[data-fp]')) b.onclick = () => openSheet(b.dataset.fp, () => { saveProf(true); redraw(); });
+}
+function faStart(back = showHome, fresh = false) {
+  const cfg = faLoad(); if (!faOpen()) { back(); return; }
+  if (cfg.where === 'ch' && (!faChapters().some(x => x.id === cfg.ch) || (cfg.runs.ch === 'quest' && !faQuestLeft()))) { showFullAuto('', back); return; }
+  if (cfg.where === 'tower' && towerLocked()) { showTowerLock(back); return; }
+  const deck = cfg.where === 'tower' && liveTs() ? seasonDeck(liveTs()) : PROF.deck, sv = savedInfo();
+  if (!deckReady(deck)) { showDeck({ season: cfg.where === 'tower' ? liveTs() : 0, okText: '▶ 풀오토 시작', onConfirm: () => faStart(back, fresh), cancelText: '◀ 뒤로', onCancel: () => showFullAuto('', back) }); return; }
+  if (sv && !fresh) {
+    showModal('저장된 게임이 있습니다', `<p><b>${saveLabel(sv)}</b> 일시정지 상태가 저장되어 있습니다.</p><p style="color:var(--sub)">풀오토를 시작하면 저장된 상태는 사라집니다.</p>`, { okText: '▶ 풀오토 시작', onOk: () => faStart(back, true), altText: '취소', onAlt: () => showFullAuto('', back) });
+    return;
+  }
+  clearSave(); const s = faNew(cfg, questState(PROF, envDay()).boxes); s.prevAuto = ui.auto; faRun(s); faWake(true);
+}
+function faRun(s) {   // 한 판 시작
+  s.bought = { cat: 0, repair: 0, slime: 0 }; ui.fa = null;
+  newGame(faTower(s) ? TOWER_ID : s.cfg.ch); s.g = ui.g; ui.fa = s; ui.auto = 1; applyAutoCfg();
+  closeModal(); render();
+}
+const faOn = g => !!(ui.fa && g && ui.fa.g === g);
+const faLabel = () => `풀오토\n${ui.fa.done + 1}/${faTotal(ui.fa, faTower(ui.fa) ? 0 : faQuestLeft())}판`;
+function faTick(g) {   // 자동 행동 뒤에 상점 이용 (한 틱에 1개)
+  const s = ui.fa; if (!faOn(g) || g.phase === 'over' || g.phase === 'won') return;
+  const k = faShopPick(s.cfg, { bought: s.bought, gold: PROF.gold, baseHp: g.baseHp, baseMax: g.mods.baseHp, price: x => shopPrice(g, x), can: x => shopCheck(g, x).ok, wantCat: () => autoWantsCat(g) });
+  if (!k) return;
+  const price = shopPrice(g, k); if (!shopApply(g, k).ok) return;
+  PROF.gold -= price; s.spentG += price; s.bought[k]++; s.buy[k]++; saveProf(true);
+}
+// 판이 끝났을 때: 기록 → 강화 → 다음 판 또는 결과
+function faRunEnd(r) {
+  const s = ui.fa, tower = faTower(s); faRecord(s, r);
+  if (s.cfg.up.on) { faMerge(s.log, faUpgrade(PROF, s.cfg, secureRnd)); saveProf(true); }
+  const n = faNext(s, faQuestLeft());
+  if (n.go) n.why = !faOpen() ? 'off' : tower && towerLocked() ? 'lock' : !deckReady(tower && liveTs() ? seasonDeck(liveTs()) : PROF.deck) ? 'deck' : '';
+  if (n.why) { faFinish(n.why); return; }
+  let sec = 3; const total = faTotal(s, faQuestLeft());
+  const go = () => { clearInterval(faTimer); faTimer = null; if (ui.fa === s) faRun(s); };
+  showModal('🤖 풀오토 진행 중', `<p class="faend ${r.won ? 'win' : ''}">${tower ? `♾ <b>${r.floor}층</b>에서 끝` : `챕터 ${s.cfg.ch} <b>${r.won ? '클리어' : '실패'}</b>`}</p><p class="faend sm">💰 +${fmt(r.gold)}${r.dia ? ` · 💎 +${r.dia}` : ''}${r.rcp ? ' · 📜 레시피 조각 +1' : ''}${r.grow ? ` · ⭐ 육성 조각 +${r.grow}` : ''}</p>
+    <p class="faend sm"><b id="faSec"></b></p>`, { okText: '▶ 바로 시작', onOk: go, altText: '■ 그만하기', onAlt: () => faFinish('stop') });
+  const paint = () => { if ($('faSec')) $('faSec').textContent = `${sec}초 뒤 다음 판 (${s.done + 1}/${total})`; };
+  paint(); clearInterval(faTimer);
+  faTimer = setInterval(() => { if (ui.fa !== s || !$('faSec')) { clearInterval(faTimer); faTimer = null; return; } if (document.hidden) return; if (--sec > 0) { paint(); return; } closeModal(); go(); }, 1000);
+}
+function faUpRows(log) {
+  const nm = e => (e.k === 'mega' ? '🌀 메가 강화' : e.k === 'fx' ? `🎯 특성 · ${e.key ? escHtml(fxName(e.key)) : '대상 없음'}` : e.k === 'res' ? `🔬 연구 · ${ATTRS[e.key]?.label || '대상 없음'}` : `⭐ 육성 · ${e.key ? escHtml(fxName(e.key)) : '대상 없음'}`), lv = (e, v) => (e.k === 'grade' ? gradeTxt(v) : `Lv${v}`);
+  return log.map(e => `<div class="farow"><span class="tx"><b>${nm(e)}</b><small>${e.n ? `${e.n}회 도전 · ${e.win}회 성공 · ${e.k === 'grade' ? `조각 ${e.spent}개` : `💎${fmt(e.spent)}`}` : '강화하지 않음'}${e.why ? ` · ${FA_REW_WHY[e.why]}` : ''}</small></span><b class="${e.to > e.from ? 'up' : ''}">${e.to > e.from ? `${lv(e, e.from)} → ${lv(e, e.to)}` : '-'}</b></div>`).join('');
+}
+function faFinish(why, live = false) {   // live: 진행 중인 판은 계속 직접 함
+  const s = faClear(); if (!s) return; if (live) ui.auto = 1;
+  saveProf(true); pushCloud(true); pushStats(true);
+  const tower = faTower(s), box = Math.max(0, questState(PROF, envDay()).boxes - s.box0), bn = Object.values(s.buy).reduce((a, v) => a + v, 0), dia = s.log.filter(e => e.k !== 'grade').reduce((a, e) => a + e.spent, 0);
+  const tile = (n, v, up = true) => `<div>${n}<b class="${up ? 'up' : ''}">${v}</b></div>`;
+  showModal('🤖 풀오토 결과', `<p class="fasub">${live ? '풀오토를 껐습니다. 진행 중인 판은 계속할 수 있습니다' : FA_END_WHY[why]}.</p>
+    <div class="fabox"><div class="fahead"><b>${tower ? '♾ 무한의 탑' : `🗺 챕터 ${s.cfg.ch}`}</b><span>${tower ? `${s.done}판 · 최고 ${s.best}층` : `${s.done}판 · ${s.win}승 ${s.lose}패`}</span></div><div class="fagrid">${tile('💰 골드', `+${fmt(s.gold)}`, s.gold)}${tile('💎 다이아', `+${fmt(s.dia)}`, s.dia)}${tile('📦 박스', `+${box}`, box)}${tower ? tile('🧩 탑 조각', `+${s.frag}`, s.frag) : tile('📜 레시피 조각', `+${s.rcp}`, s.rcp)}${tile('⭐ 육성 조각', `+${s.grow}`, s.grow)}${tower ? tile('🏆 최고 기록', `${PROF.towerBest}층`, false) : tile('🎯 퀘스트', faQuestLeft() ? `${QUEST.chap - faQuestLeft()}/${QUEST.chap}` : '완료', false)}</div>${s.full.length ? `<p class="fasub">📜 레시피 완성: <b>${s.full.map(escHtml).join(' · ')}</b></p>` : ''}</div>
+    ${s.cfg.shop.on ? `<div class="fabox"><div class="fahead"><b>🛒 상점에서 쓴 골드</b><span>${s.spentG ? `−${fmt(s.spentG)}` : '0'}</span></div>${bn ? `<p class="fasub">${Object.keys(s.buy).filter(k => s.buy[k]).map(k => `${SHOP[k].icon} ${{ cat: '촉매', repair: '거점 수리', slime: 'Lv5 슬라임' }[k]} ${s.buy[k]}회`).join(' · ')}</p>` : ''}</div>` : ''}
+    ${s.log.length ? `<div class="fabox list"><div class="fahead"><b>⬆ 강화에 쓴 다이아</b><span>${dia ? `−${fmt(dia)}` : '0'}</span></div>${faUpRows(s.log)}</div>` : ''}`,
+    live ? { okText: '이 판 계속하기' } : { okText: '🔁 한 번 더', onOk: () => faStart(showHome), altText: '🏠 홈', onAlt: showHome });
+}
+function showFaStop() {   // 풀오토 중 자동 버튼
+  const s = ui.fa; if (!s) return;
+  showModal('🤖 풀오토', `<p class="fasub">${ui.fa.done + 1}번째 판을 진행하고 있습니다.${s.stop ? ' <b>이 판이 끝나면 멈춥니다.</b>' : ''}</p><button type="button" class="btn fawide" id="faLast">${s.stop ? '↩ 계속 이어서 하기' : '이 판까지만 하고 멈추기'}</button><button type="button" class="btn fawide" id="faOff">풀오토 끄고 직접 하기</button>`, { okText: '▶ 계속' });
+  $('faLast').onclick = () => { s.stop = !s.stop; closeModal(); ui.msg = s.stop ? '🤖 이 판이 끝나면 풀오토를 멈춥니다' : '🤖 풀오토를 계속합니다'; ui.msgAt = performance.now(); };
+  $('faOff').onclick = () => { closeModal(); if (s.done) faFinish('stop', true); else { faClear(); ui.auto = 1; ui.msg = '🤖 풀오토를 껐습니다. 자동은 켜져 있습니다'; ui.msgAt = performance.now(); } };
+}
+
 $('bUpg').onclick = () => showUpgrades('up');
 // ---------- 전투 중 상점: 3가지 옵션, 가격 따로, 같은 판에서 살 때마다 x1.5 ----------
 function startRaidCountdown() {   // v2.49.0 레이드 상점을 닫으면 준비 시간을 5초로 줄여 곧바로 시작
@@ -2337,6 +2495,7 @@ function runTitleCheck() {
   saveProf(true); pushCloud(true); pushStats(true);
 }
 function showHome() {
+  if (ui.fa) faClear();   // v2.191.0 홈으로 나가면 풀오토 끝
   ui.inGame = false; document.body.classList.remove('ingame');
   runTitleCheck();
   if ((PROF.emRefund | 0) > 0) {   // v2.113.0 에메랄드 → 💎 환급 안내 (한 번)
@@ -2622,9 +2781,10 @@ function showChapterSelect() {
       <b>${locked ? '🔒' : c.id}. ${c.name}</b><span>${c.pathLabel} · 환경 ${atl(chapterBoost(c))}</span>${chDebuffText(c.id) ? `<span class="chdbf">⚠ ${chDebuffText(c.id)}</span>` : ''}<span class="chrcp">📜 레시피 조각 ${Math.round(recipeDropRate(c.id) * 100)}%</span><span>${locked ? `챕터 ${c.id - 1} 클리어 시 열림` : rec}</span></button>${sw}</div>`;
   }).join('');
   const left = Math.max(0, nextEnvChange() - Date.now()), lh = Math.floor(left / 3600000), lm = Math.floor((left % 3600000) / 60000);
-  showModal('⚔ 챕터 선택', `${questCardHtml()}<p class="envnote">🔄 2~5챕터 환경은 <b>매일 08:00</b>에 바뀝니다 · 다음 변경까지 ${lh}시간 ${lm}분</p><div class="chlist">${rows}</div>`, { noOk: true, altText: '◀ 홈', onAlt: showHome });
+  showModal('⚔ 챕터 선택', `${questCardHtml()}${faEntry()}<p class="envnote">🔄 2~5챕터 환경은 <b>매일 08:00</b>에 바뀝니다 · 다음 변경까지 ${lh}시간 ${lm}분</p><div class="chlist">${rows}</div>`, { noOk: true, altText: '◀ 홈', onAlt: showHome });
   for (const b of document.querySelectorAll('.chbtn')) b.onclick = () => { closeModal(); startGame(+b.dataset.ch, showChapterSelect); };
   for (const b of document.querySelectorAll('.sweepbtn')) b.onclick = () => showSweepConfirm(+b.dataset.sw);
+  faBind('ch', showChapterSelect);
 }
 // v2.124.0 ⚡ 빠른 클리어: 확인 창(예상 보상) → 결과 창
 function sweepCleared(ch) { return +(lsGet(lsBest(ch)) || 0) > CFG.ROUNDS; }
@@ -2678,7 +2838,7 @@ function showTower(force = false) {
     <div class="searec"><div class="on"><small>시즌 기록</small><b>${st.best}F</b><span id="tMyRank">${ACC ? '순위 확인 중…' : '로그인하면 순위 등록'}</span></div><div><small>최고 기록 (유지)</small><b>${PROF.towerBest}F</b><span>환생 · 칭호에 사용</span></div></div>${ACC ? '' : '<p class="tnote"><button class="lnk" id="tLogin">로그인 · 가입</button></p>'}` : '';
   const seaCard = sn ? tsCardBox(sn) : '';
   const seaMore = sn ? `<details class="searw"><summary>🏆 시즌 순위 보상 보기</summary>${tsRankRew()}<p class="tnote">시즌이 끝난 월요일(${tsWhen(tsEnd(sn))} 이후)에 우체통으로 받습니다.</p></details>${sn > TS_FIRST ? `<p class="tnote"><button class="lnk" id="tsLastBtn">🏁 시즌 ${sn - 1} 결과 보기</button></p>` : ''}` : '';
-  showModal('♾ 무한의 탑', `${prevRow}${lock ? `<div class="tryno lockno"><b>🔒 시즌 준비 중</b><small>${lockTxt}</small></div>` : ''}${upcoming}${sn ? seaTop + seaCard + tsRewCard(st) : towerRew + mine}
+  showModal('♾ 무한의 탑', `${prevRow}${lock ? `<div class="tryno lockno"><b>🔒 시즌 준비 중</b><small>${lockTxt}</small></div>` : ''}${upcoming}${canGo ? faEntry() : ''}${sn ? seaTop + seaCard + tsRewCard(st) : towerRew + mine}
     ${open ? '' : `<p class="tnote">🔒 챕터 ${TOWER_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 랭킹은 지금도 볼 수 있어요.</p>`}
     ${sn ? `<div class="seatab"><button data-tt="season" class="${sTab ? 'on' : ''}">🏆 시즌 순위</button><button data-tt="best" class="${sTab ? '' : 'on'}">👑 최고 기록 순위</button></div>` : ''}
     <div class="rhead"><b>${sTab ? `시즌 ${sn} 순위` : '전체 랭킹'} TOP 100</b><button class="lnk" id="tRefresh">↻ 새로고침</button></div>
@@ -2688,6 +2848,7 @@ function showTower(force = false) {
     canGo ? { okText: '1층부터 도전', onOk: () => startGame(TOWER_ID, showTower), altText: '◀ 홈', onAlt: showHome } : { noOk: true, altText: '◀ 홈', onAlt: showHome });
   if ($('tLogin')) $('tLogin').onclick = () => { closeModal(); showAccount('signup', () => showTower(true)); };
   $('tRefresh').onclick = () => showTower(true);
+  faBind('tower', showTower);
   if ($('tsApply')) $('tsApply').onclick = () => { closeModal(); applyTsDeck(sn); };
   if ($('tsTry')) $('tsTry').onclick = () => showTry(tsTryNo());
   if ($('tsNextInfo')) $('tsNextInfo').onclick = () => showTsNext(tsUpcoming() || TS_FIRST);
@@ -3303,6 +3464,7 @@ function checkEnd() {
       if (tr) syncTs().catch(() => {});
       if (tc) { pushCloud(true); pushStats(true); }
       if (g.round > prev) syncFloor();                 // 신기록이면 랭킹 등록 (로그인 시)
+      if (faOn(g)) { faRunEnd({ won: false, gold: Math.floor(g.gold || 0), dia: (g.crystals | 0) + (tc?.dia | 0), frag: fr, floor: g.round, grow: ui.tbGame === g ? ui.tsGp | 0 : 0 }); return; }   // v2.191.0
       const rankLine = ACC ? `<p>🏆 ${g.round > prev ? '랭킹에 새 기록을 등록합니다.' : '랭킹 기록은 최고 층 기준입니다.'} <button class="lnk" id="eRank">랭킹 보기</button></p>`
         : `<p style="color:var(--sub)">🏆 로그인하면 이 기록이 전체 랭킹에 올라갑니다. <button class="lnk" id="eRank">로그인 · 랭킹</button></p>`;
       showModal(`무한의 탑 ${g.round}층`, `<p>도달 <b>${g.round}층</b> · 최고 기록 <b>${PROF.towerBest}층</b>${g.round > prev ? ' (신기록!)' : ''}</p>${tr ? `<p class="seaend">🌀 시즌 ${g.tse.no} 기록 <b>${tr.best}층</b>${tr.isNew ? ' (신기록!)' : ''}</p>${g.cards?.length ? `<p class="tnote">🃏 ${g.cards.map(k => TCARDS[k].icon).join(' ')}</p>` : ''}${tc ? `<p class="burnbonus">🎁 시즌 ${tc.floors.join(' · ')}층 보상 <b>${tsRewTxt(tc)}</b>${tc.box ? ' <small>(박스는 홈 퀘스트에서 열기)</small>' : ''}</p>` : ''}${ui.tbGame === g && ui.tsGp ? `<p class="burnbonus">⭐ 이번 판 육성 조각 <b>+${ui.tsGp}</b> <small>(시즌 ${PROF.ts?.gp | 0}/${TS_GROW.max})</small></p>` : ''}` : g.tse ? '<p class="tnote">이 판을 시작한 시즌이 끝나 시즌 기록에는 반영되지 않습니다.</p>' : ''}${earned}${fragLine}${rankLine}
@@ -3338,6 +3500,7 @@ function checkEnd() {
     let emLine = '', emGot = '';
     if (won && last && !PROF.emeraldCycle) { const tr = grantTitle(PROF, 'ch10'); PROF.emeraldCycle = true; saveProf(true); pushCloud(true); emGot = tr ? tr.name : ''; emLine = `<p class="burnbonus">👑 칭호 <b>${escHtml(emGot)}</b> 획득! (메가 슬라임 +${Math.round(emeraldBonus(PROF) * 100)}% · 홈 아이디를 누르면 칭호 보관함)</p>`; }
     else if (won && last) emLine = `<p style="color:var(--sub)">👑 이번 회차 칭호는 이미 받았습니다. 환생하면 다시 받을 수 있어요.</p>`;
+    if (faOn(g)) { faRunEnd({ won, gold: Math.floor((g.gold || 0) + (bonus || 0)), dia: g.crystals | 0, rcp: rd.piece ? 1 : 0, full: rd.complete ? rj.label : '', grow: gd?.got | 0 }); return; }   // v2.191.0
     const body = `<p>챕터 ${n} <b>${g.ch.name}</b> · 도달 라운드 <b>${g.round}</b> · 처치 <b>${g.kills}</b> · 남은 거점 <b>${Math.max(0, Math.ceil(g.baseHp))}</b></p>
       <p>최고 기록: ${best > CFG.ROUNDS ? '클리어' : `라운드 ${best}`}</p>
       ${rewardCard(g, bonus, rd, rj, emGot, gd)}${burnLine}${bonusLine}${rcpLine}${emLine}${questLine}${tw ? '<p>🔓 <b>무한의 탑</b>이 열렸습니다!</p>' : ''}${rw ? '<p>🔓 <b>보스 레이드</b>가 열렸습니다!</p>' : ''}${next && !last ? `<p>🔓 챕터 ${next} <b>${CHAPTERS[next - 1].name}</b>이(가) 열렸습니다!${next > CORE_CHAPTERS ? ' <small>(고난도 · 탑 고층 수준)</small>' : ''}</p>` : ''}`;
@@ -3590,7 +3753,7 @@ function frame(t) {
     ui.acc = Math.min(ui.acc + dt * ui.speed, CFG.TICK_MS * MAX_TICKS_PER_FRAME);
     while (ui.acc >= CFG.TICK_MS) {
       ui.acc -= CFG.TICK_MS; step(g); flushFx(); if (performance.now() - (ui.msgAt || 0) > 2500) ui.msg = '';   // 알림은 2.5초 유지
-      if (ui.auto && !ui.combo) runAuto();   // v2.77.0 직접 조합을 고르는 동안은 자동 잠시 멈춤
+      if (ui.auto && !ui.combo) { runAuto(); if (ui.fa) faTick(g); }   // v2.77.0 직접 조합을 고르는 동안은 자동 잠시 멈춤
       if (ui.sel?.t === 'q' && !g.queue.some(q => q.id === ui.sel.id)) ui.sel = null;
       if (ui.sel?.t === 'c' && !getCell(g, ui.sel.x, ui.sel.y, ui.sel.z)) ui.sel = null;
       ui.comboList = ui.comboList.filter(p => getCell(g, p.x, p.y, p.z));
@@ -3641,6 +3804,7 @@ function towerTitleCheck(g) {
   }
 }
 function newGame(chapter = ui.g?.chapter || 1, towerStart = 1, raid = null, trial = null) {   // trial: 시즌 맛보기 { no, deck }
+  if (ui.fa) faClear();   // 풀오토가 시작한 판이 아니면 풀오토 끝 (faRun이 다시 이어 붙임)
   if (raid) {                                          // v2.31.0 보스 레이드: 내 강화 그대로, 적응형 난이도 없음 (기록 경쟁)
     const mods = modsOf(PROF), deck = PROF.deck.slice();
     ui.g = createGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { chapter: CORE_CHAPTERS, raid, mods: { ...mods, pitMega: 0 }, deck, raidScale: raidScale(raid, mods, deck), knownJokes: playRecipes() });

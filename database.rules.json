@@ -131,6 +131,11 @@
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
         ".validate": "newData.hasChildren(['on', 'at']) && newData.child('on').isBoolean() && newData.child('at').isNumber() && newData.child('at').val() <= now"
       },
+      "fullauto": {
+        ".read": true,
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['mode', 'at']) && newData.child('mode').isString() && newData.child('mode').val().matches(/^(off|admin|all)$/) && newData.child('at').isNumber() && newData.child('at').val() <= now"
+      },
       "boxGold": {
         ".read": true,
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",

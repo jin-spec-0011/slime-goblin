@@ -836,7 +836,7 @@ function favAction(s, filled, mats) {
   const on = {}; for (const c of filled) on[c.sl.key] = (on[c.sl.key] || 0) + 1;
   const can = craftable(s).filter(c => c.type !== 'mega' && c.lv >= CFG.MAX_LV && s.autoFav.includes(c.recipe.key))
     .sort((a, b) => (on[a.recipe.key] || 0) - (on[b.recipe.key] || 0) || s.autoFav.indexOf(a.recipe.key) - s.autoFav.indexOf(b.recipe.key));
-  if (can.length) return { gain: 1e9, run: () => combine(s, can[0].list), msg: `즐겨찾기 조합: ${can[0].recipe.label}` };
+  if (can.length) return { gain: 1e9, run: () => combine(s, can[0].list), msg: `즐겨찾기 조합: ${can[0].recipe.label}`, cat: true };
   let best = null;   // 겹쳐서 가장 높은 레벨이 되는 재료 쌍부터 (뒤쪽 슬라임을 앞쪽으로)
   for (const a of filled) for (const b of filled) {
     const lv = Math.min(CFG.MAX_LV, a.sl.lv + b.sl.lv);
@@ -853,7 +853,7 @@ function bestAutoAction(s) {
   const mats = favMats(s), noCombo = s.autoNoCombo || favOnly(s);   // v2.185.0 탑 시즌도 즐겨찾기만 (v2.173.0에는 나머지 조합도 만들었음)
   { const f = favAction(s, filled, mats); if (f) return f; }
   let best = null;
-  const offer = (gain, run, msg) => { if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, run, msg }; };
+  const offer = (gain, run, msg, cat = false) => { if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, run, msg, cat }; };   // cat: 촉매를 쓰는 행동
   const levelUp = (sl, add) => { const c = { ...sl, lv: Math.min(CFG.MAX_LV, sl.lv + add), maxhp: 0 }; recalc(c); return c; };
 
   // 1) 덱 카드: 같은 슬라임 위에 겹치기(가장 앞쪽 우선) 또는 빈칸 중 가장 앞쪽에 배치
@@ -886,7 +886,7 @@ function bestAutoAction(s) {
       let gain = V(res, list[0].idx) - list.reduce((a, c) => a + V(c.sl, c.idx), 0) + refillValue(s) * list.slice(1).reduce((a, c) => a + posW(c.idx), 0);
       if (h.state === 'joke' && h.joke.onCreate) gain += (h.joke.onCreate.baseHp || 0) * 2 + (h.joke.onCreate.catalysts || 0) * 3;
       const label = res.label;
-      offer(gain, () => combine(s, list.map(({ x, y, z }) => ({ x, y, z }))), `자동 조합: ${label}`);
+      offer(gain, () => combine(s, list.map(({ x, y, z }) => ({ x, y, z }))), `자동 조합: ${label}`, true);
     };
     // 3-1) 정해진 재료가 있는 족보(비밀·화학): 원소별로 레벨 높은 순 후보에서 필요 수만큼
     for (const r of [...JOKES.filter(j => jokeKnown(s, j.key)), ...RECIPES]) {   // v2.38.0 보유한 비밀 레시피만
@@ -958,6 +958,13 @@ export function autoPlay(s, maxActions = 4) {
     s.autoRounds.add(s.round);
   }
   return done;
+}
+
+// v2.191.0 풀오토 상점: 촉매가 없어서 다음 자동 조합을 못 하고 있는지 (판은 바꾸지 않음)
+export function autoWantsCat(s) {
+  if (s.catalysts > 0 || s.autoNoCombo || s.phase === 'over' || s.phase === 'won') return false;
+  const c = s.catalysts, id = s.nextId; s.catalysts = 1;
+  try { return !!bestAutoAction(s)?.cat; } finally { s.catalysts = c; s.nextId = id; }
 }
 
 export function skipPrep(s) {

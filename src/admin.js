@@ -1,13 +1,14 @@
 // 운영자 페이지 스크립트 (CSP: 인라인 스크립트 금지 → 별도 파일, v2.60.0)
 import { signIn, isAdmin, listCodes, saveCode, deleteCode, randomCode, validCode, rewardText, rewardOf, COUPON_BOX_MAX, ACCOUNT_KEY, listPlayers, hideFromRanking,
   fetchRaidRanking, resetRaid, RAID_BOSSES, fetchRaidReset, resetRaidCount, fetchConfig, saveNotice, saveBurn, clearBurn, sendGrant,
-  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, saveStoneHp, clearStoneHp, saveAwaken, saveTseason, fetchTsRank, deleteTsEntry, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
+  fetchActivity, countSaves, fetchTowerAll, deleteRankEntry, fetchSeason, fetchSeasonResult, deleteSeasonEntry, saveRaidGold, clearRaidGold, saveBoxGold, clearBoxGold, saveMergePass, clearMergePass, saveStoneHp, clearStoneHp, saveAwaken, saveFullauto, saveTseason, fetchTsRank, deleteTsEntry, adminDeletePlayer, fetchPresence, presenceState } from './online.js';
 import { seasonId, seasonLabel, seasonStart, seasonClose, raidOpen, nextOpen, settleTarget, goldBase, GOLD_DEFAULT, validGoldCfg, PART_MUL, RANK_DIA } from './season.js';
 import { envDay } from './engine.js';
 import { chapterRewards, towerRewards, raidRewards } from './rewards.js';
 import { JOKES, RECIPES, FUSIONS, ELEMENTS, CFG } from './data.js';
 import { codexRows, CODEX_CATS } from './codexdata.js';
 import { BOX_TABLE } from './season.js';
+import { faMode } from './fullauto.js';
 import { TS_FIRST, tsNo, tsStart, tsEnd, tsFive, tsDeck, tsStars, TS_STAR_BUFF, TS_OFF_MEGA, TS_ON_MEGA, validTsConf } from './tseason.js';
 import { BURN_BONUS_EVENT, BURN_BONUS_NORMAL, BURN_EVENT_END, BURN_UNIT, MERGE_PASS_DEFAULT, validMergePass, STONE_HP_DEFAULT, STONE_HP_MAX, STONE_ATK, validStoneHp, GEN_MISSION, genSlots, validAwaken, FIXED_TITLES, titleName, parseUse, GRADES, gradeInfo, parseGrades } from './meta.js';
 import { fetchTitles, fetchNames, parseTitleCode, fetchSaveAdmin } from './online.js';
@@ -44,7 +45,7 @@ function logout() { acc = null; try { localStorage.removeItem(ADMIN_KEY); } catc
 
 // ---------- 탭 ----------
 const loaded = {};
-const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), usage: () => loadUsage(), ops: () => { loadOps(); loadTseason(); loadMergePass(); loadStoneHp(); loadAwaken(); }, coupon: () => refresh() };
+const LOADERS = { dash: () => loadDash(), players: () => loadPlayers(), rank: () => loadRank(), raid: () => { loadRaid(); loadRaidCount(); loadGold(); loadBoxGold(); }, reward: () => loadRewards(), codex: () => loadCodex(), usage: () => loadUsage(), ops: () => { loadOps(); loadFullauto(); loadTseason(); loadMergePass(); loadStoneHp(); loadAwaken(); }, coupon: () => refresh() };
 function openTab(tab) {
   if (!LOADERS[tab]) tab = 'dash';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -579,6 +580,21 @@ $('awToggle').onclick = async () => {
   b.disabled = true; const r = await saveAwaken(acc, next); restore(b); if (r.account) keep(r.account);
   if (r.ok) { msg('awMsg', `각성을 ${next ? '켰습니다' : '껐습니다'}. 플레이어가 앱을 새로 열면 적용됩니다.`, true); await loadAwaken(); }
   else msg('awMsg', `저장하지 못했습니다: ${r.msg} · 처음 사용할 때는 Firebase 콘솔에 최신 보안 규칙(config/awaken)을 게시해야 합니다.`, false);
+};
+
+// ---------- 🤖 풀오토 공개 범위 (v2.191.0, config/fullauto · 값이 없으면 관리자만) ----------
+const FA_TXT = { off: '꺼짐', admin: '관리자만', all: '모두에게 공개' };
+async function loadFullauto() {
+  const bs = [...document.querySelectorAll('[data-fam]')], c = await fetchConfig();
+  if (!c) { bs.forEach(b => { b.disabled = true; }); $('faState').textContent = '확인 실패'; $('faState').className = 'pill exp'; msg('faMsg', '설정을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.', false); return; }
+  const m = faMode(c.fullauto); $('faState').textContent = FA_TXT[m]; $('faState').className = `pill ${m === 'all' ? 'on' : m === 'admin' ? 'adm' : 'off'}`;
+  bs.forEach(b => { restore(b); b.disabled = b.dataset.fam === m; b.classList.toggle('go', b.dataset.fam === m); });
+}
+for (const b of document.querySelectorAll('[data-fam]')) b.onclick = async () => {
+  const m = b.dataset.fam; if (!confirmTwice(b, m === 'all' ? '모든 플레이어에게 공개할까요?' : m === 'off' ? '아무도 못 쓰게 끌까요?' : '관리자만 쓰게 할까요?')) return;
+  b.disabled = true; const r = await saveFullauto(acc, m); restore(b); if (r.account) keep(r.account);
+  if (r.ok) { msg('faMsg', `풀오토를 '${FA_TXT[m]}'(으)로 바꿨습니다. 앱을 새로 열면 적용됩니다.`, true); await loadFullauto(); }
+  else msg('faMsg', `저장하지 못했습니다: ${r.msg} · 처음 사용할 때는 Firebase 콘솔에 최신 보안 규칙(config/fullauto)을 게시해야 합니다.`, false);
 };
 
 // ---------- 🌀 탑 시즌 켜기/끄기 (v2.173.0, config/tseason · 값이 없으면 시즌 3부터 자동) ----------
