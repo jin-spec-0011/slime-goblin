@@ -104,7 +104,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.190.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.190.1'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1536,7 +1536,8 @@ function showTowerLock(back = () => showTower()) {
 }
 const tsNoStarted = no => Date.now() >= tsStart(no);
 // ---------- v2.173.0 무한의 탑 시즌 ----------
-const tsPreview = () => (isAdminNow() ? Math.max(0, Math.floor(+lsGet('esd.tsPreview')) || 0) : 0);   // 운영자 미리 해보기: 0 = 끔 · 시즌 번호 (예전 값 1 = 시즌 3)
+const TS_PREVIEW_UI = false;   // v2.190.1 운영자 시즌 미리 해보기 숨김 (켜 둔 값도 무시). 다시 쓰려면 true
+const tsPreview = () => (TS_PREVIEW_UI && isAdminNow() ? Math.max(0, Math.floor(+lsGet('esd.tsPreview')) || 0) : 0);   // 운영자 미리 해보기: 0 = 끔 · 시즌 번호 (예전 값 1 = 시즌 3)
 const liveTs = () => tsLive(Date.now(), tsPreview());                              // 지금 적용할 시즌 (0 = 시즌 규칙 없음)
 const seasonDeck = no => (tsGet(PROF, no).deck || PROF.deck).slice();              // 시즌 덱은 따로 저장 → 챕터 · 레이드 덱은 그대로
 const tsElName = k => ELEMENTS.find(e => e.sym === k)?.name || k;
@@ -2662,9 +2663,9 @@ let towerTab = 'season';
 function showTower(force = false) {
   const view = ++towerView, open = towerUnlocked(), sn = liveTs(), st = sn ? tsGet(PROF, sn) : null, sTab = !!sn && towerTab === 'season';
   if (sn && open && !st.seen) { showTsIntro(sn); return; }
-  const lock = towerLocked(), canGo = open && !lock;
+  const wasAdm = isAdminNow(), lock = towerLocked(), canGo = open && !lock;
   if (lock) setTimeout(() => { if ($('mTitle').textContent === '♾ 무한의 탑' && !$('modal').classList.contains('hidden') && view === towerView) showTower(true); }, tsStart(TS_FIRST) - Date.now() + 500);   // 5시가 되면 바로 시즌 화면으로
-  const upcoming = tsNextCard(), prevRow = isAdminNow() ? `<div class="tsprev" id="tPrev"><span>🛠 미리 해보기</span>${[0, ...(tsLive() ? [tsLive() + 1] : [TS_FIRST, TS_FIRST + 1])].map(n => `<button class="btn sm${(tsPreview() && sn !== tsLive() ? sn : 0) === n ? ' on' : ''}" data-pv="${n}">${n ? `시즌 ${n}` : '끔'}</button>`).join('')}</div>` : '';
+  const upcoming = tsNextCard(), prevRow = TS_PREVIEW_UI && isAdminNow() ? `<div class="tsprev" id="tPrev"><span>🛠 미리 해보기</span>${[0, ...(tsLive() ? [tsLive() + 1] : [TS_FIRST, TS_FIRST + 1])].map(n => `<button class="btn sm${(tsPreview() && sn !== tsLive() ? sn : 0) === n ? ' on' : ''}" data-pv="${n}">${n ? `시즌 ${n}` : '끔'}</button>`).join('')}</div>` : '';
   const mine = ACC
     ? `<div class="mine"><span class="cup">🏆</span><div><b>${escHtml(myName())}</b><span id="tMyRank">순위 확인 중…</span></div><span class="fl">${PROF.towerBest}F</span></div>`
     : `<div class="mine guest"><span class="cup">🏆</span><div><b>내 최고 ${PROF.towerBest}층</b><span>로그인하면 랭킹에 등록됩니다</span></div><button class="lnk" id="tLogin">로그인 · 가입</button></div>`;
@@ -2696,7 +2697,7 @@ function showTower(force = false) {
   for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => { closeModal(); startGame(TOWER_ID, showTower, false, { floor: +b.dataset.start, price: +b.dataset.price }); };
   (async () => {
     const adm = ACC ? await checkAdmin() : false;      // 운영자: 랭킹 비공개 (기록을 내리고 목록에서도 제외)
-    if (adm && !$('tPrev') && view === towerView && $('tRank')) { showTower(force); return; }   // 운영자 확인이 늦게 끝난 경우: 미리 해보기 줄 표시
+    if (adm && !wasAdm && isAdminNow() && view === towerView && $('tRank')) { showTower(force); return; }   // 운영자 확인이 늦게 끝난 경우: 운영자용 화면으로 다시 그림
     if (sTab && ACC && !adm) await syncTs().catch(() => null);
     if (adm || (ACC && (PROF.towerBest > (ACC.submitted || 0) || PROF.stones !== ACC.stonesSent))) await syncFloor();
     const [r0] = await Promise.all([sTab ? fetchTsRank(sn, force) : fetchRanking(STORE, force || adm), loadTitles()]), r = r0.ok && adm ? { ...r0, list: r0.list.filter(e => e.uid !== ACC.uid) } : r0;
