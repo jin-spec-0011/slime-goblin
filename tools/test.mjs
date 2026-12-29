@@ -2756,6 +2756,16 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
     for (let i = 0; i < 60; i++) { ENG.autoPlay(g); const a = JSON.stringify([g.cells, g.queue, g.catalysts]); if (ENG.autoWantsCat(g)) want++; if (JSON.stringify([g.cells, g.queue, g.catalysts]) !== a) want = -1e9; ENG.autoPlay(base); step(g); step(base); }
     const same = JSON.stringify(g.cells) === JSON.stringify(base.cells); g.catalysts = 1; const has = ENG.autoWantsCat(g); g.catalysts = 0; g.autoNoCombo = true;
     t('풀오토 상점: 촉매가 없어 조합을 못 하는지 확인해도 판은 그대로 · 촉매가 있거나 조합이 꺼져 있으면 사지 않음', want > 0 && same && !has && !ENG.autoWantsCat(g), JSON.stringify([want, same, has])); }
+  { // v2.192.1 철벽 방패: 탑에서 잡지도 놓치지도 못해 판이 끝나지 않던 문제
+    const run = opt => { const g = createGame(5, { ...opt, mods: { ...createGame(5, opt).mods, hp: 1e9 }, deck: ['H', 'O', 'C', 'Fe', 'N', 'He', 'U', 'S'] }); return g; };
+    const g = run({ tower: 1 }); for (let i = 0; i < 40; i++) { ENG.autoPlay(g); if (g.phase === 'run') { g.spawnList = []; g.goblins = []; } step(g); }
+    g.phase = 'prep'; g.round = 220; ENG.rollRound(g); g.prepLeft = 1; g.goblins = []; g.baseHp = g.mods.baseHp; let n = 0;
+    while (n++ < 400 && g.round === 220 && g.phase !== 'over') step(g);
+    t('철벽 방패(탑 220층): 튼튼한 슬라임에게 붙잡혀도 400초 안에 끝남', g.boss !== 'shield' || g.round > 220 || g.phase === 'over');
+    t('철벽 방패(탑 220층): 거점에 닿지 않고 붙잡힌 채 쓰러짐', g.round === 221 && n < 400, `${g.round} ${n}`);
+    const r = createGame(5, { chapter: 5, raid: 'shield', mods: { ...createGame(5, { chapter: 5 }).mods, hp: 1e9 } }); for (let i = 0; i < 90; i++) { ENG.autoPlay(r); step(r); }
+    const b = r.goblins.find(x => x.type === 'shield'); t('철벽 방패(레이드): 갇혀도 체력이 저절로 줄지 않음', !!b && b.fatigue === 0);
+  }
   { // v2.192.0 ⚡ 풀오토 도핑
     const dn = (foes, baseHp) => F.faDopeNow({ foes, baseHp, baseMax: 100 });
     t('풀오토 도핑: 거점 앞에 3마리 이상 몰렸을 때만 · 거점 20% 아래면 쉼', !dn(2, 100) && dn(3, 100) && dn(9, 20) && !dn(9, 19));
@@ -2769,6 +2779,6 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   const m = rd('../src/main.js'), W = JSON.parse(rd('../database.rules.json')).rules.config.fullauto;
   t('풀오토 규칙: 누구나 읽기 · 운영자만 쓰기 · 세 가지 값만', W['.read'] === true && /admins/.test(W['.write']) && W['.validate'].includes('^(off|admin|all)$'));
   t('풀오토: 버튼은 공개 범위에 따라 보이고, 새 판 · 홈에서는 풀오토가 풀림 · 캐시 목록에 있음', /const faOpen = \(\) => faOpenFor\(CONF\?\.fullauto, isAdminNow\(\)\)/.test(m) && /function newGame[^\n]*\n  if \(ui\.fa\) faClear\(\)/.test(m) && /function showHome\(\) \{\n  if \(ui\.fa\) faClear\(\)/.test(m) && rd('../sw.js').includes('./src/fullauto.js'));
-  t('풀오토: 플레이어 업데이트 노트에는 나오지 않음', !NOTES.NOTES.some(n => JSON.stringify(n).includes('풀오토')) && NOTES.NOTES_ALL[0].admin === true);
+  t('풀오토: 플레이어 업데이트 노트에는 나오지 않음', !NOTES.NOTES.some(n => JSON.stringify(n).includes('풀오토')) && NOTES.NOTES_ALL.filter(n => JSON.stringify(n).includes('풀오토')).every(n => n.admin === true));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
