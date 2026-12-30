@@ -105,7 +105,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.194.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.195.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1477,9 +1477,9 @@ async function showNameForm(done) {
   };
 }
 // ---------- v2.187.0 탑 이변 카드 ----------
-const evCard = (k, tag = '', attr = '') => { const c = TCARDS[k], b = attr ? 'button' : 'div'; return `<${b}${attr ? ' type="button" ' + attr : ''} class="tcard"><span class="ic">${c.icon}</span><span class="tx"><b>${c.name}${tag}</b><small class="up">▲ ${c.up}</small><small class="dn">▼ ${c.down}</small></span></${b}>`; };
+const evCard = (k, tag = '', attr = '') => { const c = TCARDS[k], b = attr ? 'button' : 'div'; return `<${b}${attr ? ' type="button" ' + attr : ''} class="tcard"><span class="ic">${c.icon}</span><span class="tx"><b>${c.name}${tag}</b><small class="up">▲ ${c.up}</small></span></${b}>`; };
 const evAllCards = () => EV_GROUPS.map((n, i) => `<p class="tcg">${n}</p>${Object.keys(TCARDS).filter(k => TCARDS[k].g === i).map(k => evCard(k)).join('')}`).join('');
-const tsCardBox = no => (tsHasCards(no) ? `<div class="seab evb"><div class="seah"><b>🃏 이변 카드</b><span>${CFG.TOWER_REST_EVERY}층마다 1장</span></div><p class="seap">${CFG.TOWER_REST_EVERY}층마다 쉼터에서 카드 3장 중 <b>1장을 골라</b> 그 판이 끝날 때까지 씁니다. 같은 카드는 한 번만 나오고, 한 판에 최대 ${EV_MAX}장입니다. 시작 층을 사면 건너뛴 쉼터의 카드를 먼저 고릅니다.</p><details class="searw"><summary>카드 ${Object.keys(TCARDS).length}장 모두 보기</summary>${evAllCards()}</details></div>` : '');
+const tsCardBox = no => (tsHasCards(no) ? `<div class="seab evb"><div class="seah"><b>🃏 이변 카드</b><span>${CFG.TOWER_REST_EVERY}층마다 1장</span></div><p class="seap">${CFG.TOWER_REST_EVERY}층마다 쉼터에서 카드 3장 중 <b>1장을 골라</b> 그 판이 끝날 때까지 씁니다. 불이익은 없습니다. 같은 카드는 한 번만 나오고, 한 판에 최대 ${EV_MAX}장입니다. 시작 층을 사면 건너뛴 쉼터의 카드를 먼저 고릅니다.</p><details class="searw"><summary>카드 ${Object.keys(TCARDS).length}장 모두 보기</summary>${evAllCards()}</details></div>` : '');
 let cardTimer = null;
 function showCards() {
   const g = ui.g, list = g.offer, n = evFit(g), few = n.sum < 6, best = evBest(g), done = (g.cards || []).length, left = evOwed(g) - done;

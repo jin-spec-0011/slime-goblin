@@ -1,5 +1,5 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
-import { evDeal, evAtk, evTaken, evHit, evHas, evCls, EV } from './tcards.js';   // v2.187.0 탑 이변 카드
+import { evDeal, evRefresh, evAtk, evTaken, evHit, evHas, evCls, EV } from './tcards.js';   // v2.187.0 탑 이변 카드
 import { sameCounts, fusionOf, fusionWays } from './fusion.js';
 export { fusionWays };
 import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, WIDE_CFG, wideOf, INTRO_STAGES, INTRO_ROUNDS, towerGemAt } from './data.js';
@@ -226,6 +226,7 @@ export function restoreGame(json) {
   s.rng = makeRng(s);
   if (!s.ult) s.ult = { cnt: 0, used: {}, t: {} };   // v2.82.0 이전 저장
   for (const m of allMegas(s)) if (!('fx' in m)) megaBackfill(m);   // v2.66.0 이전 저장 메가: 특수 능력 채우기
+  evRefresh(s);
   return s;
 }
 // v2.66.0 메가 특수 능력 원본 (저장 이전 버전 복원용)
