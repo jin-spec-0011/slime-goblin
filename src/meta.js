@@ -288,16 +288,7 @@ export function buyResearchN(p, attr, want = 10, rnd = Math.random) {
   return { ...r, tries, spent: had - p.crystals, from, to: p.research[attr] };
 }
 
-// ---------- 무한의 탑 시작층 구매 (골드 소모처) ----------
-// 11 · 21 · 31 …층부터 시작 (앞 층 건너뛰기), 최고 기록보다 10층 이상 낮은 곳까지만 · 💰50,000부터 10층마다 x4
-export const TOWER_SKIP = { step: 10, base: 50000, growth: 4 };
-export function towerStartOptions(p) {
-  const out = [{ floor: 1, price: 0 }];
-  for (let f = TOWER_SKIP.step + 1; f + TOWER_SKIP.step - 1 <= (p.towerBest || 0); f += TOWER_SKIP.step) {
-    out.push({ floor: f, price: Math.round(TOWER_SKIP.base * Math.pow(TOWER_SKIP.growth, (f - 1) / TOWER_SKIP.step - 1)) });
-  }
-  return out;
-}
+// v2.197.0 무한의 탑 시작층 구매(골드)는 빠른 등반으로 바뀜 → climb.js
 
 // 덱: DECK_MIN~DECK_MAX종, 균등 지급 (8종 미만이면 같은 슬라임이 너무 자주 나와 난이도가 무너짐)
 export const DECK_POOL = ELEMENTS.filter(e => !e.noDrop).map(e => e.sym); // 물은 H₂O로만 얻으므로 덱에서 제외

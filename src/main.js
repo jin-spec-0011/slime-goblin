@@ -7,7 +7,7 @@ import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs, clear
 import {
   gradeString, GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
   TRAIT_FROM, traitName, SLIME_TR_STEP, TRAIT_POOL, traitPoolFor, EMERALD_STEP,
-  powerOf, tallyUse, useString, planMods, PLAN_LV, towerStartOptions, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
+  powerOf, tallyUse, useString, planMods, PLAN_LV, STONE_GOLD, STONE_ATK, STONE_HP, setStoneHpConfig, BURN_MULS, BURN_MAX, burnLevel, burnAfter, burnBonus, burnEventOn, burnBonusPerFloor, BURN_EVENT_END, setBurnConfig, burnConfig, burnEventTimes, emeraldBonus, EMERALD_MAX, TITLES, FIXED_TITLES, RANDOM_TITLES, setTitleLv, titleCnt, MISSION_TITLES, EM_REFUND_DIA, TITLE_MAX_LV, grantTitle, titleLv, titleCount, titleEffCount, TITLE_EFF_MAX, titleName, fragsOf, addFrags,
   GEN_MAX, GEN_MISSION, genGoals, genReady, genSlots, awaken, setAwakenConfig, genLv, stonesLeft, genOpen, restoreGen, SP_SLOTS, spOpen, spDeckOf, DECK_POOL, DECK_MIN, DECK_MAX, toggleDeck, deckReady, adaptiveDiff, stoneGain, recordGain, chanceGain, prestige, recipeDrop, recipeDropRate, RECIPE_DROP_BY_CH, RECIPE_DROP, RECIPE_PIECES, piecesTotal, PRESTIGE_MIN_FLOOR, offlineReward, fmt, dropEvery, OFFLINE_RATE, OFFLINE_MAX_SEC, OFFLINE_MAX_GOLD,
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX, blankProgress, cloudAhead,
 } from './meta.js';
@@ -18,6 +18,7 @@ import { makeRaidQueue } from './raidq.js';   // v2.189.2 레이드 점수 등�
 import { raidDay, seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
 import { TCARDS, EV_GROUPS, EV_AUTO_SEC, EV_MAX, evPick, evFit, evBest, evOwed } from './tcards.js';   // v2.187.0 탑 이변 카드
+import { climbOptions, climbDia, climbNew, climbTick, climbBack, climbRestore, climbLand } from './climb.js';   // v2.197.0 ⏩ 빠른 등반
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
@@ -105,7 +106,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.196.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.197.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -905,6 +906,7 @@ let backArmed = false;
 function armBack() { if (backArmed) return; try { history.pushState({ esd: 1 }, ''); backArmed = true; } catch { /* 미지원 */ } }
 window.addEventListener('popstate', () => {
   backArmed = false;
+  if (ui.climb) { armBack(); climbStop(); return; }   // v2.197.0 뒤로 가기 = 등반 취소
   const g = ui.g;
   if (!ui.inGame || !g || g.phase === 'over' || g.phase === 'won') return;
   const open = !$('modal').classList.contains('hidden');
@@ -921,6 +923,7 @@ function savedInfo() { try { const d = JSON.parse(lsGet(LS_SAVE) || 'null'); ret
 const saveLabel = d => (d.tower ? `무한의 탑 ${d.round}층` : d.intro ? `입문 코스 ${d.intro}` : `챕터 ${d.chapter}-${d.round}`);
 const clearSave = () => lsSet(LS_SAVE, '');
 function pauseGame() {
+  if (ui.climb) return;
   const g = ui.g;
   if (g.phase === 'over' || g.phase === 'won') return;
   commitEarnings(0); saveProf(true);
@@ -1479,7 +1482,7 @@ async function showNameForm(done) {
 // ---------- v2.187.0 탑 이변 카드 ----------
 const evCard = (k, tag = '', attr = '') => { const c = TCARDS[k], b = attr ? 'button' : 'div'; return `<${b}${attr ? ' type="button" ' + attr : ''} class="tcard"><span class="ic">${c.icon}</span><span class="tx"><b>${c.name}${tag}</b><small class="up">▲ ${c.up}</small></span></${b}>`; };
 const evAllCards = () => EV_GROUPS.map((n, i) => `<p class="tcg">${n}</p>${Object.keys(TCARDS).filter(k => TCARDS[k].g === i).map(k => evCard(k)).join('')}`).join('');
-const tsCardBox = no => (tsHasCards(no) ? `<div class="seab evb"><div class="seah"><b>🃏 이변 카드</b><span>${CFG.TOWER_REST_EVERY}층마다 1장</span></div><p class="seap">${CFG.TOWER_REST_EVERY}층마다 쉼터에서 카드 3장 중 <b>1장을 골라</b> 그 판이 끝날 때까지 씁니다. 불이익은 없습니다. 같은 카드는 한 번만 나오고, 한 판에 최대 ${EV_MAX}장입니다. 시작 층을 사면 건너뛴 쉼터의 카드를 먼저 고릅니다.</p><details class="searw"><summary>카드 ${Object.keys(TCARDS).length}장 모두 보기</summary>${evAllCards()}</details></div>` : '');
+const tsCardBox = no => (tsHasCards(no) ? `<div class="seab evb"><div class="seah"><b>🃏 이변 카드</b><span>${CFG.TOWER_REST_EVERY}층마다 1장</span></div><p class="seap">${CFG.TOWER_REST_EVERY}층마다 쉼터에서 카드 3장 중 <b>1장을 골라</b> 그 판이 끝날 때까지 씁니다. 불이익은 없습니다. 같은 카드는 한 번만 나오고, 한 판에 최대 ${EV_MAX}장입니다. 빠른 등반으로 지나온 쉼터의 카드는 도착해서 한꺼번에 고릅니다.</p><details class="searw"><summary>카드 ${Object.keys(TCARDS).length}장 모두 보기</summary>${evAllCards()}</details></div>` : '');
 let cardTimer = null;
 function showCards() {
   const g = ui.g, list = g.offer, n = evFit(g), few = n.sum < 6, best = evBest(g), done = (g.cards || []).length, left = evOwed(g) - done;
@@ -1676,7 +1679,7 @@ function showDeck(opts = {}) {
 }
 // 게임 입장: 챕터·무한의 탑 모두 덱 확인(8~10종) 후 시작
 // 프롤로그: 챕터 1을 처음 시작할 때 한 번 자동 재생 (이미 1챕터를 해 본 플레이어는 홈의 📖 스토리로만)
-function startGame(ch, back = showHome, fresh = false, start = { floor: 1, price: 0 }) {
+function startGame(ch, back = showHome, fresh = false, start = { floor: 1 }) {   // start: { floor, dia, climb: 빠른 등반 } · 운영자는 climb 없이 그 층에서 바로 시작
   if (ch >= TOWER_ID && towerLocked()) { showTowerLock(); return; }
   const sv = savedInfo();
   if (sv && !fresh) {
@@ -1692,16 +1695,53 @@ function startGame(ch, back = showHome, fresh = false, start = { floor: 1, price
   const skip = tower && start.floor > 1;
   const enter = () => {
     if (tower && towerLocked()) { showTowerLock(); return; }   // 덱 화면을 연 채로 3시가 된 경우
-    if (skip) {                                        // 탑 시작층 구매: 입장하는 순간 결제
-      if (PROF.gold < start.price) { showModal('골드가 부족합니다', `<p>${start.floor}층부터 시작하려면 💰${start.price.toLocaleString()}이 필요합니다. (보유 💰${fmt(PROF.gold)})</p>`, { okText: '◀ 무한의 탑', onOk: showTower }); return; }
-      PROF.gold -= start.price; saveProf(true);
-    }
+    if (start.climb) { climbGo(start); return; }        // v2.197.0 ⏩ 빠른 등반 (💎은 도착할 때 차감)
     newGame(ch, start.floor);
     if (ui.g.tse) ui.msg = `🌀 시즌 ${ui.g.tse.no} 메가 원소: ${ui.g.tse.five.map(tsElName).join(' · ')}`;
-    if (skip) ui.msg = `♾ ${start.floor}층부터 시작합니다. (💰${start.price.toLocaleString()} 차감)`;
+    if (skip) ui.msg = `♾ ${start.floor}층부터 시작합니다.`;
   };
-  showDeck({ season: tower ? liveTs() : 0, okText: tower ? (skip ? `♾ ${start.floor}층부터 입장 (💰${start.price.toLocaleString()})` : '♾ 무한의 탑 입장') : `⚔ 챕터 ${ch} 입장`, onConfirm: enter, cancelText: '◀ 뒤로', onCancel: back,
-    note: tower ? `♾ <b>무한의 탑${skip ? ` ${start.floor}층부터` : ''}</b> 입장 전 덱을 확인하세요.` : `⚔ <b>챕터 ${ch}. ${CHAPTERS[ch - 1].name}</b> 입장 전 덱을 확인하세요.` });
+  showDeck({ season: tower ? liveTs() : 0, okText: tower ? (start.climb ? `⏩ ${start.floor}층까지 빠른 등반 (${climbCost(start.dia)})` : skip ? `♾ ${start.floor}층부터 입장` : '♾ 무한의 탑 입장') : `⚔ 챕터 ${ch} 입장`, onConfirm: enter, cancelText: '◀ 뒤로', onCancel: back,
+    note: tower ? `♾ <b>무한의 탑${skip && !start.climb ? ` ${start.floor}층부터` : ''}</b> 입장 전 덱을 확인하세요.` : `⚔ <b>챕터 ${ch}. ${CHAPTERS[ch - 1].name}</b> 입장 전 덱을 확인하세요.` });
+}
+// ---------- v2.197.0 ⏩ 빠른 등반: 1층부터 목표 층까지 자동 전투를 화면 없이 계산하고 전장을 넘겨받는다 (규칙: climb.js) ----------
+const climbCost = dia => (dia ? `💎${dia}` : '무료');
+const climbBest = () => { const n = liveTs(); return n ? tsGet(PROF, n).best | 0 : PROF.towerBest | 0; };   // 시즌 중에는 시즌 기록 기준
+function climbNoDia(floor, dia) { showModal('💎이 부족합니다', `<p>${floor}층까지 빠른 등반에는 💎${dia}이 필요합니다. (보유 💎${fmt(PROF.crystals)})</p>`, { okText: '◀ 무한의 탑', onOk: () => showTower() }); }
+function climbGo({ floor, dia = 0 }) {
+  if (PROF.crystals < dia) { climbNoDia(floor, dia); return; }
+  newGame(TOWER_ID, 1);
+  const g = ui.g, all = !ui.autoCfg.mega && !ui.autoCfg.combo;
+  applyAutoCfg(g); if (all) { g.autoNoMega = g.autoNoCombo = g.autoMergeOnly = false; }   // 자동 설정이 겹치기만이면 올라가는 동안은 메가 · 조합도 만듦
+  const c = ui.climb = { ...climbNew(g, floor), dia, best: climbBest() };
+  showModal('⏩ 빠른 등반', `<div class="climb"><b class="clf"><span id="clF">1</span>층 <i>→ ${floor}층</i></b><u><i id="clB"></i></u><p>자동 전투로 슬라임 · 메가 · 촉매를 쌓으며 올라가고 있습니다.</p><small>${dia ? `💎${dia}은 도착하면 차감됩니다. ` : ''}취소하면 아무것도 쓰지 않습니다.</small></div>`,
+    { noOk: true, altText: '취소', onAlt: climbStop });
+  const run = () => {
+    if (ui.climb !== c) return;
+    const end = performance.now() + (document.hidden ? 300 : 28); let r = '';
+    try { while (!r && performance.now() < end) r = climbTick(c); } catch (e) { console.error(e); r = 'err'; }
+    if (r === 'done') { climbEnd(c, c.g, floor, dia); return; }
+    if (r) { climbFail(c, r); return; }
+    if ($('clF')) { $('clF').textContent = c.floor; $('clB').style.width = `${Math.min(100, Math.round((c.floor - 1) / (floor - 1) * 100))}%`; }
+    setTimeout(run, 0);
+  };
+  setTimeout(run, 30);
+}
+function climbIdle() { ui.climb = null; newGame(Math.min(unlocked(), 1)); ui.inGame = false; document.body.classList.remove('ingame'); ui.paused = true; }   // 계산하던 판을 버림 (홈 뒤의 빈 판으로 되돌림)
+function climbStop() { if (!ui.climb) return; climbIdle(); showTower(); }
+function climbEnd(c, g, floor, dia) {   // 도착: 이때 💎 차감 · 지나온 층의 골드 지급
+  if (towerLocked()) { climbIdle(); showTowerLock(); return; }
+  if (PROF.crystals < dia) { climbIdle(); climbNoDia(floor, dia); return; }
+  climbLand(g); ui.g = g; ui.climb = null; resetUi();
+  PROF.crystals -= dia; PROF.gold += g.gold; PROF.totalGold += g.gold;
+  ui.commitGold = g.gold; ui.commitCrys = 0; ui.commitRep = 0;   // 분당 골드(오프라인 보상) 계산에는 넣지 않음
+  for (const k of c.jokes) discoverJoke(k, true);
+  applyPlayDefaults(); g.autoMode = !!ui.auto; saveProf(true);
+  closeModal(); sfx('win'); ui.msg = `⏩ ${floor}층 도착! 💰 +${fmt(g.gold)}${dia ? ` · 💎 −${dia}` : ''}`; ui.msgAt = performance.now(); render();
+}
+function climbFail(c, why) {
+  const s = climbBack(c), at = c.floor, dia = s ? Math.min(c.dia, climbDia(c.best, s[0])) : 0; climbIdle();
+  showModal('⏩ 빠른 등반 중단', `<p><b>${at}층</b>에서 ${why === 'over' ? '거점이 무너졌습니다' : '전투가 끝나지 않았습니다'}.</p><p>💎은 쓰지 않았고 기록도 그대로입니다.${s ? ` 올라오며 쌓은 전장으로 <b>${s[0]}층</b>부터 시작할 수 있습니다.` : ' 덱이나 강화를 바꿔 다시 도전해 보세요.'}</p>`,
+    { okText: s ? `${s[0]}층부터 시작 (${climbCost(dia)})` : '1층부터 도전', onOk: () => { if (!s) { startGame(TOWER_ID, showTower); return; } let g = null; try { g = climbRestore(s); } catch { /* 아래에서 처리 */ } if (!g) { showTower(); return; } climbEnd(c, g, s[0], dia); }, altText: '◀ 무한의 탑', onAlt: () => showTower() });
 }
 // ---------- v2.191.0 🤖 풀오토: 챕터 · 탑을 이어서 하고, 전투 상점과 강화를 정한 한도 안에서 대신 한다 (규칙: fullauto.js) ----------
 const FA_KEY = 'esd.fullauto';
@@ -2829,8 +2869,12 @@ function runSweep(ch) {
 
 let towerView = 0;                                   // 비동기 응답이 다른 화면을 덮지 않도록 화면 번호로 확인
 // v2.49.0 운영자: 탑 시작 층을 500층까지 무료로 고를 수 있음 (11 · 21 · 31 · 41 · 51 · 75 · 100 · 150 … 500)
-const adminTowerOptions = () => [1, 11, 21, 31, 41, 51, 75, 100, 150, 200, 250, 300, 350, 400, 450, ADMIN_TOWER_MAX].map(f => ({ floor: f, price: 0 }));
-const towerOptionsNow = () => (isAdminNow() ? adminTowerOptions() : towerStartOptions(liveTs() ? { towerBest: tsGet(PROF, liveTs()).best } : PROF));   // v2.173.0 시즌 중에는 시즌 기록 기준
+const adminTowerOptions = () => [1, 11, 21, 31, 41, 51, 75, 100, 150, 200, 250, 300, 350, 400, 450, ADMIN_TOWER_MAX].slice(1);
+// v2.197.0 ⏩ 빠른 등반 고르기 (기록이 모자라면 조건 안내)
+function climbCard(sn) {
+  const best = climbBest(), l = climbOptions(best);
+  return `<div class="tstart"><b>⏩ 빠른 등반</b> <small>${l.length ? `슬라임 · 메가를 쌓으며 그 층까지 바로 올라갑니다 (${sn ? '시즌' : '최고'} 기록 ${best}층 기준)` : `${sn ? '시즌' : '최고'} 기록이 15층을 넘으면 열립니다`}</small>${l.length ? `<div class="tsbtns">${l.map(o => `<button class="btn ${o.dia ? '' : 'pri'} ${PROF.crystals < o.dia ? 'cant' : ''}" data-climb="${o.floor}" data-dia="${o.dia}">${o.floor}층까지<small>${climbCost(o.dia)}</small></button>`).join('')}</div><small>지나온 층의 골드는 받고, 조각 · 박스 · 💎은 나오지 않습니다.</small>` : ''}</div>`;
+}
 let towerTab = 'season';
 function showTower(force = false) {
   const view = ++towerView, open = towerUnlocked(), sn = liveTs(), st = sn ? tsGet(PROF, sn) : null, sTab = !!sn && towerTab === 'season';
@@ -2850,13 +2894,13 @@ function showTower(force = false) {
     <div class="searec"><div class="on"><small>시즌 기록</small><b>${st.best}F</b><span id="tMyRank">${ACC ? '순위 확인 중…' : '로그인하면 순위 등록'}</span></div><div><small>최고 기록 (유지)</small><b>${PROF.towerBest}F</b><span>환생 · 칭호에 사용</span></div></div>${ACC ? '' : '<p class="tnote"><button class="lnk" id="tLogin">로그인 · 가입</button></p>'}` : '';
   const seaCard = sn ? tsCardBox(sn) : '';
   const seaMore = sn ? `<details class="searw"><summary>🏆 시즌 순위 보상 보기</summary>${tsRankRew()}<p class="tnote">시즌이 끝난 월요일(${tsWhen(tsEnd(sn))} 이후)에 우체통으로 받습니다.</p></details>${sn > TS_FIRST ? `<p class="tnote"><button class="lnk" id="tsLastBtn">🏁 시즌 ${sn - 1} 결과 보기</button></p>` : ''}` : '';
-  showModal('♾ 무한의 탑', `${prevRow}${lock ? `<div class="tryno lockno"><b>🔒 시즌 준비 중</b><small>${lockTxt}</small></div>` : ''}${upcoming}${canGo ? faEntry() : ''}${sn ? seaTop + seaCard + tsRewCard(st) : towerRew + mine}
+  showModal('♾ 무한의 탑', `${prevRow}${lock ? `<div class="tryno lockno"><b>🔒 시즌 준비 중</b><small>${lockTxt}</small></div>` : ''}${upcoming}${canGo ? faEntry() : ''}${sn ? seaTop + (canGo ? climbCard(sn) : '') + seaCard + tsRewCard(st) : (canGo ? climbCard(0) : '') + towerRew + mine}
     ${open ? '' : `<p class="tnote">🔒 챕터 ${TOWER_UNLOCK_CH}을 클리어하면 도전할 수 있습니다. 랭킹은 지금도 볼 수 있어요.</p>`}
     ${sn ? `<div class="seatab"><button data-tt="season" class="${sTab ? 'on' : ''}">🏆 시즌 순위</button><button data-tt="best" class="${sTab ? '' : 'on'}">👑 최고 기록 순위</button></div>` : ''}
     <div class="rhead"><b>${sTab ? `시즌 ${sn} 순위` : '전체 랭킹'} TOP 100</b><button class="lnk" id="tRefresh">↻ 새로고침</button></div>
     <ol class="rank" id="tRank"><li class="empty">불러오는 중…</li></ol>
     <p class="tnote">👆 플레이어를 누르면 카드를 볼 수 있습니다</p><p class="tnote" id="tInfo">같은 층이면 먼저 도달한 사람이 위 · 60초마다 갱신</p>${sn ? `${seaMore}<details class="searw"><summary>🎁 탑 진행 보상 보기</summary>${towerRew}</details>` : ''}
-    ${canGo && towerOptionsNow().length > 1 ? `<div class="tstart"><b>⏩ 시작 층 구매</b> <small>${isAdminNow() ? '🛠 운영자: 최대 500층까지 무료' : `${sn ? '시즌' : '최고'} 기록보다 10층 이상 낮은 곳까지 · 입장할 때 결제`}</small><div class="tsbtns">${towerOptionsNow().slice(1).map(o => `<button class="btn ${PROF.gold < o.price ? 'cant' : ''}" data-start="${o.floor}" data-price="${o.price}">${o.floor}층부터<small>${o.price ? `💰${o.price.toLocaleString()}` : '무료'}</small></button>`).join('')}</div></div>` : ''}`,
+    ${canGo && isAdminNow() ? `<div class="tstart"><b>🛠 운영자: 그 층에서 바로 시작</b><div class="tsbtns">${adminTowerOptions().map(o => `<button class="btn" data-start="${o}">${o}층</button>`).join('')}</div></div>` : ''}`,
     canGo ? { okText: '1층부터 도전', onOk: () => startGame(TOWER_ID, showTower), altText: '◀ 홈', onAlt: showHome } : { noOk: true, altText: '◀ 홈', onAlt: showHome });
   if ($('tLogin')) $('tLogin').onclick = () => { closeModal(); showAccount('signup', () => showTower(true)); };
   $('tRefresh').onclick = () => showTower(true);
@@ -2867,7 +2911,8 @@ function showTower(force = false) {
   if ($('tsLastBtn')) $('tsLastBtn').onclick = () => showTsLast(sn - 1);
   for (const b of document.querySelectorAll('[data-pv]')) b.onclick = () => { lsSet('esd.tsPreview', +b.dataset.pv ? b.dataset.pv : ''); showTower(); };
   for (const b of document.querySelectorAll('[data-tt]')) b.onclick = () => { towerTab = b.dataset.tt; showTower(); };
-  for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => { closeModal(); startGame(TOWER_ID, showTower, false, { floor: +b.dataset.start, price: +b.dataset.price }); };
+  for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => { closeModal(); startGame(TOWER_ID, showTower, false, { floor: +b.dataset.start }); };
+  for (const b of document.querySelectorAll('[data-climb]')) b.onclick = () => { const floor = +b.dataset.climb, dia = +b.dataset.dia; if (PROF.crystals < dia) { climbNoDia(floor, dia); return; } closeModal(); startGame(TOWER_ID, showTower, false, { floor, dia, climb: true }); };
   (async () => {
     const adm = ACC ? await checkAdmin() : false;      // 운영자: 랭킹 비공개 (기록을 내리고 목록에서도 제외)
     if (adm && !wasAdm && isAdminNow() && view === towerView && $('tRank')) { showTower(force); return; }   // 운영자 확인이 늦게 끝난 경우: 운영자용 화면으로 다시 그림
@@ -3007,7 +3052,7 @@ function showHelp(after = null, backLabel = null) {
     <p><b>👆 더블탭 겹치기</b>: 자동이 꺼져 있을 때 슬라임을 두 번 빠르게 누르면 가장 가까운 같은 슬라임에게 찾아가 겹쳐집니다(합쳐서 Lv5 이하).</p>
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개(조합 슬라임은 2개)가 모이면 조합보다 메가를 먼저 만듭니다.</p>
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
-    <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(${liveTs() ? '시즌' : '최고'} 기록 −10층까지).</p>${liveTs() ? `
+    <p><b>⏩ 빠른 등반</b>: 무한의 탑 화면에서 고르면 자동 전투로 슬라임 · 메가 · 촉매를 쌓으며 그 층까지 바로 올라갑니다. ${liveTs() ? '시즌' : '최고'} 기록의 절반까지는 무료, 70%까지는 💎(1개부터 10층마다 1개씩 증가)입니다. 지나온 층의 골드는 받고, 조각 · 박스 · 💎은 나오지 않습니다.</p>${liveTs() ? `
     <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>이 공격 · 체력 ${onTxt}, 다른 원소는 ${offTxt}입니다. 추천 조합 <b>${tsStars(liveTs()).map(k => starRec(k).label).join(' · ')}</b>는 공격 · 체력이 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 시즌마다 새로 시작합니다.${tsHasCards(liveTs()) ? ` 이번 시즌에는 ${CFG.TOWER_REST_EVERY}층마다 쉼터에서 <b>이변 카드</b> 3장 중 1장을 고릅니다. 카드는 그 판이 끝날 때까지 유지됩니다.` : ''}</p>` : ''}
     <p><b>🔥 골드 버닝</b>: 챕터를 이기면 1단계 오르고 지면 1단계 내려갑니다(최대 5단계). 단계에 따라 챕터에서 얻는 골드가 최대 ×3까지 늘어나고, 챕터를 이길 때마다 <b>버닝 보너스</b>(탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 × 챕터/5${burnEventOn() ? `, ${fmtWhen(burnConfig().end)}까지 ${burnEventTimes()}배 이벤트` : ''})를 추가로 받습니다.</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(탑 💰1,500 Lv1 · 챕터 💰5,000 Lv5)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
@@ -3754,6 +3799,7 @@ function render() { renderHud(); renderQueue(); renderTut(); renderFloors(); dra
 
 function frame(t) {
   const dt = Math.min(250, t - (ui.last || t)); ui.last = t;
+  if (ui.climb) { requestAnimationFrame(frame); return; }   // v2.197.0 빠른 등반 계산 중: 골드 · 기록 · 화면을 건드리지 않음
   const g = ui.g;
   flushFx();   // v2.81.0 플레이어 행동(겹치기 · 조합 · 메가)의 이벤트는 틱을 기다리지 않고 바로 연출 (step이 fx를 비우므로 이전엔 소리 · 연출이 빠졌음)
   const anyModal = !$('modal').classList.contains('hidden');
@@ -3780,7 +3826,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
-// v2.62.0 무한의 탑: 층을 클리어할 때마다 3% 확률로 박스 (하루 최대 3개) — 입장한 층부터만 (시작 층 구매로 건너뛴 층은 제외)
+// v2.62.0 무한의 탑: 층을 클리어할 때마다 3% 확률로 박스 (하루 최대 3개) — 입장한 층부터만 (빠른 등반으로 지나온 층은 제외)
 // v2.65.0 도감 완성도: 실제 플레이 중 필드에 나온 원소 · 화학 족보 · 속성 합성 · 비밀 족보를 기록. 20%마다 박스 10개
 function CODEX_KEYS() { return (ui.codexKeys ||= new Set(['element', 'compound', 'fusion', 'joke'].flatMap(codexList))); }   // 함수 선언: 시작 시 미리 호출됨
 function codexCheck(g) {

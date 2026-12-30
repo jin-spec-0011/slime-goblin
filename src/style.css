@@ -1267,3 +1267,8 @@ body.side .recorow { align-items: flex-start; }
 .faend { text-align: center; font-size: 18px; margin: 8px 0; } .faend.win b { color: #7dffb0; } .faend.sm { font-size: 14px; } .fawide { width: 100%; min-height: 46px; margin-bottom: 8px; }
 .faentry, .fasub, .fawarn, .faend { word-break: keep-all; }
 .fe small em, .chs small em { font-style: normal; white-space: nowrap; }   /* v2.193.0 속성 조합 재료: 아이콘과 이름은 같은 줄에 */
+/* v2.197.0 ⏩ 빠른 등반 */
+.climb { text-align: center; padding: 6px 0 2px; } .climb .clf { display: block; font-size: 30px; color: var(--accent); } .climb .clf i { font-style: normal; font-size: 16px; color: var(--sub); }
+.climb u { display: block; height: 14px; border-radius: 8px; background: #241b14; overflow: hidden; margin: 10px 0; text-decoration: none; } .climb u i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.climb small { color: var(--sub); }
+.tstart > small:last-child { display: block; margin-top: 6px; }

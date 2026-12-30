@@ -696,12 +696,9 @@ for (const c of CHAPTERS) {
   t('v2.31.2: 탑도 25/25면 구매 불가 (골드 소모 없음)', !ENG.shopCheck(twf, 'slime').ok && !ENG.shopApply(twf, 'slime').ok);
   t('새 판이면 가격 초기화', ENG.shopPrice(createGame(302, { chapter: 2 }), 'cat') === 2000);
 }
-// v2.15.0: 탑 시작층 구매 (11·21·31…층, 💰50,000부터 x4) · v2.15.1: 골드 → 💎 교환 제거
+// v2.15.1: 골드 → 💎 교환 제거 · v2.197.0: 골드로 사던 시작층 → 빠른 등반 (climb.js)
 {
-  const o = f => META.towerStartOptions({ towerBest: f }).map(x => `${x.floor}:${x.price}`).join(',');
-  t('탑 시작층: 최고 19층이면 1층만', o(19) === '1:0');
-  t('탑 시작층: 최고 20층 → 11층 💰50,000', o(20) === '1:0,11:50000');
-  t('탑 시작층: 최고 35층 → 11 · 21층 (x4)', o(35) === '1:0,11:50000,21:200000');
+  t('골드 시작층 구매 없음', META.towerStartOptions === undefined);
   const tg = createGame(5, { tower: 21 }); t('탑 21층부터 시작', tg.round === 21 && tg.tower);
   t('💎 교환 기능 없음', META.buyCrystal === undefined && META.exchangeState === undefined);
 }
@@ -2808,5 +2805,24 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   t('풀오토 규칙: 누구나 읽기 · 운영자만 쓰기 · 세 가지 값만', W['.read'] === true && /admins/.test(W['.write']) && W['.validate'].includes('^(off|admin|all)$'));
   t('풀오토: 버튼은 공개 범위에 따라 보이고, 새 판 · 홈에서는 풀오토가 풀림 · 캐시 목록에 있음', /const faOpen = \(\) => faOpenFor\(CONF\?\.fullauto, isAdminNow\(\)\)/.test(m) && /function newGame[^\n]*\n  if \(ui\.fa\) faClear\(\)/.test(m) && /function showHome\(\) \{\n  if \(ui\.fa\) faClear\(\)/.test(m) && rd('../sw.js').includes('./src/fullauto.js'));
   t('풀오토: 플레이어 업데이트 노트에는 나오지 않음', !NOTES.NOTES.some(n => JSON.stringify(n).includes('풀오토')) && NOTES.NOTES_ALL.filter(n => JSON.stringify(n).includes('풀오토')).every(n => n.admin === true));
+}
+{ // v2.197.0 ⏩ 빠른 등반
+  const L = await import('../src/climb.js'), T = await import('../src/tseason.js'), o = b => L.climbOptions(b).map(x => `${x.floor}:${x.dia}`).join(',');
+  t('빠른 등반: 기록 50%까지 무료(가장 높은 층 1개), 70%까지 💎1부터 10층마다 +1', o(150) === '71:0,81:1,91:2,101:3' && o(100) === '51:0,61:1,71:2' && o(85) === '41:0,51:1' && o(20) === '11:0' && o(15) === '11:1' && o(14) === '' && o(0) === '' && o(undefined) === '');
+  t('빠른 등반: 1~400 모든 기록에서 무료 ≤ 50% · 💎 ≤ 70% · 가격은 1부터 연속', Array.from({ length: 400 }, (_, i) => i + 1).every(b => { const l = L.climbOptions(b), p = l.filter(x => x.dia); return l.every(x => (x.floor - 1) % 10 === 0 && (x.floor - 1) * 10 <= b * (x.dia ? 7 : 5)) && p.every((x, i) => x.dia === i + 1); }));
+  t('빠른 등반: 층별 가격 찾기 (무료 구간 아래층은 0)', L.climbDia(150, 91) === 2 && L.climbDia(150, 71) === 0 && L.climbDia(150, 41) === 0);
+  const p = META.newProfile(); Object.assign(p.upgrades, { atk: 57, hp: 60, drop: 6, cat: 5, base: 43, twin: 8 }); p.megaUp = 24; p.stones = 435;
+  const mk = (mods = META.modsOf(p)) => createGame(77, { tower: 1, tse: T.tsRules(3), deck: T.tsDeck(3), mods, towerGem: { best: 0, left: 20 }, knownJokes: [] }), go = (g, to, cap = 9000) => { const c = L.climbNew(g, to); let r = '', n = 0; while (!r && n++ < cap) r = L.climbTick(c); return { c, r }; };
+  const { c, r } = go(mk(), 41), g = c.g, before = { gold: g.gold, cry: g.crystals, n: ENG.slimeCount(g), mega: g.megas.length, cat: g.catalysts };
+  t('빠른 등반: 목표 층의 준비 단계에서 멈추고 전장 · 메가 · 촉매가 쌓여 있음', r === 'done' && g.round === 41 && g.phase === 'prep' && before.n >= 15 && before.mega >= 1 && before.cat > 2 && before.cry > 0 && !g.cards?.length, JSON.stringify(before));
+  L.climbLand(g);
+  t('빠른 등반: 도착하면 건너뛴 층의 💎 · 조각 · 제작 집계는 0, 골드와 전장은 그대로', g.crystals === 0 && g.gemRep === 0 && META.fragsOf(g.fragFrom, g.round) === 0 && META.fragsOf(g.fragFrom, 50) === 1 && !Object.keys(g.made).length && !g.cs && g.gold === before.gold && ENG.slimeCount(g) === before.n && g.megas.length === before.mega && g.prepLeft >= CFG.FIRST_PREP);
+  { const C = await import('../src/tcards.js'); let n = 0; while (g.offer && n < 9) { C.evPick(g, g.offer[0]); n++; } t('빠른 등반: 지나온 쉼터만큼(41층 = 2장) 도착해서 카드를 고름', n === 2 && g.cards.length === 2); }
+  { const r2 = ENG.restoreGame(ENG.serializeGame(g)); for (let i = 0; i < 30; i++) { ENG.autoPlay(r2); step(r2); } t('빠른 등반: 넘겨받은 판을 저장 · 이어하기해도 진행됨', r2.round >= 41 && r2.fragFrom === 41); }
+  const weak = go(mk({ ...META.modsOf(META.newProfile()) }), 101), back = L.climbBack(weak.c);
+  t('빠른 등반: 약하면 도중에 멈추고, 막힌 층보다 5층 이상 아래 전장만 돌려줌', weak.r === 'over' && weak.c.floor < 101 && (!back || (back[0] <= weak.c.floor - 5 && L.climbRestore(back).round === back[0])), `${weak.r} ${weak.c.floor} ${back?.[0]}`);
+  { const s = mk(), k = L.climbNew(s, 101); s.phase = 'run'; s.spawnList = []; let x = '', n = 0; while (!x && n++ < 3000) { s.goblins = [{ id: 1, type: 'shaman', hp: 1e300, maxhp: 1e300, idx: 1, atk: 0, def: 1e9, spd: 0, leak: 0, st: {}, acc: 0 }]; s.spawnList = []; try { x = L.climbTick(k); } catch (e) { x = 'err ' + e.message; } } t('빠른 등반: 한 층이 끝나지 않으면 멈춘 것으로 처리 (무한 계산 없음)', x === 'stuck' || x === 'over', x); }
+  const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), w = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  t('빠른 등반: 계산 중에는 화면 루프 · 일시정지가 판을 건드리지 않고, 💎은 도착 함수에서만 차감 · 오프라인 목록에 있음', m.includes('if (ui.climb) { requestAnimationFrame(frame); return; }') && m.includes('if (ui.climb) return;') && (m.match(/PROF\.crystals -= dia/g) || []).length === 1 && w.includes("'./src/climb.js'"));
 }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

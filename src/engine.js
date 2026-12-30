@@ -894,11 +894,12 @@ function bestAutoAction(s) {
   // 3) 조합 (촉매 1개): 결과 가치 - 재료 가치 + 빈칸 재충전. 결과는 재료 중 가장 앞쪽 칸에 생긴다
   if (s.catalysts > keepCat(s, false) && !noCombo) {   // v2.77.0 자동 설정: 조합 끔이면 건너뜀
     const els = filled.filter(c => ingKey(c.sl) && !(s.megaFirst && c.sl.kind === 'element' && c.sl.lv >= CFG.MAX_LV));   // 메가 우선: Lv5 원소는 조합 재료로 쓰지 않음
+    const hints = new Map(), hintOf = list => { const k = list.map(c => ingKey(c.sl) + ':' + ingAttr(c.sl)).sort().join(); let h = hints.get(k); if (!h) hints.set(k, h = recipeHint(s, list)); return h; };   // 같은 재료 묶음은 한 번만 찾음
     const tryList = list => {
       list.sort((p, q) => p.idx - q.idx);
-      const h = recipeHint(s, list); if (!['joke', 'match', 'fusion'].includes(h.state)) return;
       const lv = Math.min(CFG.MAX_LV, Math.ceil(list.reduce((a, c) => a + c.sl.lv, 0) / list.length));
-      if (towerAuto(s) && lv < CFG.MAX_LV) return;
+      if (towerAuto(s) && lv < CFG.MAX_LV) return;   // v2.197.0 족보 검색보다 먼저 거름 (결과는 같고 계산만 줄어듦)
+      const h = hintOf(list); if (!['joke', 'match', 'fusion'].includes(h.state)) return;
       const res = h.state === 'joke' ? makeJoke(s, h.joke, lv) : h.state === 'match' ? makeCompound(s, h.recipe, lv) : makeFusion(s, h.fusion, lv);
       let gain = V(res, list[0].idx) - list.reduce((a, c) => a + V(c.sl, c.idx), 0) + refillValue(s) * list.slice(1).reduce((a, c) => a + posW(c.idx), 0);
       if (h.state === 'joke' && h.joke.onCreate) gain += (h.joke.onCreate.baseHp || 0) * 2 + (h.joke.onCreate.catalysts || 0) * 3;
