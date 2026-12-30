@@ -2324,6 +2324,20 @@ for (const c of CHAPTERS) {
     const h = mk(L3, { catalysts: 5 }), c = PATH.slice(0, 2).map(([x, y]) => ({ x, y, z: 0 })); t('탑: 직접 하는 조합은 레벨 · 촉매 제한 없음', ENG.combine(h, c).ok && h.catalysts === 4); }
   { const L = [['H', 5], ['H', 5], ['O', 5], ['FIRE', 1], ['ELEC', 1]], run = o => { const s = mk(L, { tower: 0, ...o }); for (let i = 0; i < 5; i++) ENG.autoPlay(s); return all(s).every(c => c.kind === 'element'); };
     t('자동 즐겨찾기: 즐겨찾기가 있으면 다른 조합은 하지 않음 · 없으면(또는 레시피 미보유만 있으면) 기존대로', run({ autoFav: ['NaCl'] }) && !run({}) && !run({ autoFav: ['BATTERY'], knownJokes: [] })); }
+  { // v2.193.0 속성 합성 즐겨찾기
+    const decks = [['Fe', 'ELEC', 'N', 'O', 'U', 'H', 'S', 'P'], ['FIRE', 'ELEC', 'O', 'H', 'C', 'N', 'Fe', 'He'], ['I', 'Hg', 'P', 'Cl', 'Cu', 'H', 'ELEC', 'Li'], ['Ra', 'Si', 'Mg', 'WATER', 'FIRE', 'ELEC', 'Na', 'S', 'N', 'O']]; let bad = [];
+    for (const known of [null, []]) for (const d of decks) { const got = new Set(); for (const a of d) for (const b of d) if (a < b) { const s = mk([[a, 5], [b, 5]], { knownJokes: known }), h = recipeHint(s, [0, 1].map(i => ({ x: PATH[i][0], y: PATH[i][1], z: 0 }))); if (h.state === 'fusion') got.add(h.fusion.key); }
+      const w = Object.keys(ENG.fusionWays(d, known)); if (w.length !== got.size || w.some(k => !got.has(k))) bad.push(d.join()); }
+    t('속성 합성 목록 = 덱의 모든 재료 쌍을 실제로 조합한 결과', !bad.length);
+    t('시즌 3 추천 덱: 속성 합성 21종', Object.keys(ENG.fusionWays(decks[0], [])).length === 21);
+    t('조합 재료: 물이 없고 수소 · 산소가 있으면 H₂O 포함', ENG.deckIngs(['H', 'O']).includes('WATER') && !ENG.deckIngs(['H', 'C']).includes('WATER') && ENG.deckIngs(['WATER', 'H', 'O']).length === 3);
+    const D = { deck: ['Fe', 'ELEC', 'N', 'O', 'U', 'H', 'S', 'P'] };
+    { const s = mk([['Fe', 5], ['ELEC', 5], ['N', 5]], { ...D, autoFav: ['MAGNET'] }); ENG.autoPlay(s, 1); t('자동 즐겨찾기: 속성 합성도 Lv5로 만듦', has(s, 'MAGNET', 5) && s.catalysts === 4 && has(s, 'N', 5)); }
+    { const s = mk([['Fe', 2], ['ELEC', 2]], { ...D, autoFav: ['MAGNET'] }); ENG.autoPlay(s); t('자동 즐겨찾기: 속성 합성도 Lv5가 될 때까지 기다림', !has(s, 'MAGNET') && s.catalysts === 5); }
+    { const s = mk([['Fe', 5], ['ELEC', 5]], { ...D, autoFav: ['STORM'] }); ENG.autoPlay(s); t('자동 즐겨찾기: 고르지 않은 속성 합성은 만들지 않음', !has(s, 'MAGNET')); }
+    { const s = mk([['H', 5], ['H', 5], ['O', 5], ['ELEC', 5]], { ...D, autoFav: ['SHOCK'] }); ENG.autoPlay(s, 2); t('자동 즐겨찾기: 물이 없는 덱은 H₂O를 만든 뒤 이어서 조합', has(s, 'SHOCK', 5) && s.catalysts === 3); }
+    { const s = mk([['H', 5], ['H', 5], ['O', 5], ['ELEC', 5]], { ...D, autoFav: ['MAGNET'] }); ENG.autoPlay(s, 2); t('자동 즐겨찾기: 물이 필요 없으면 H₂O를 만들지 않음', !has(s, 'H2O')); }
+  }
   { const s = mk([['Na', 5], ['Cl', 5], ['Na', 5], ['Cl', 5], ['C', 5], ['O', 5], ['O', 5]], { autoFav: ['NaCl', 'CO2'] }); ENG.autoPlay(s, 2); t('자동 즐겨찾기: 여러 개면 필드에 적은 것부터', has(s, 'NaCl', 5) && has(s, 'CO2', 5)); }
   { const s = mk([['Li', 5], ['Co', 5], ['O', 5]], { autoFav: ['BATTERY'], knownJokes: [] }); ENG.autoPlay(s, 1); t('자동 즐겨찾기: 레시피가 없는 비밀 족보는 만들지 않음', !has(s, 'BATTERY')); }
 }

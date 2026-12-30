@@ -24,7 +24,7 @@ import { playMegaEffect } from './megafx.js';
 import { playChestBatch } from './chestfx.js';   // v2.54.0 퀘스트 박스 열기 연출   // v2.49.0 메가 강화 성공 · 실패 연출
 import {
   introDoneSteps, tankDps, autoPlay, autoWantsCat, ultReady, setMods, createGame, step, placeFromQueue, envDay, moveSlime, combine, makeMega, isComboMegaable, comboMegaCount, recipeHint, skipPrep,
-  jokeKnown, getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, tseBuff, tseMegaOk, comboPair, megaNeed, fieldCounts, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes, useDope, dopeCheck } from './engine.js';
+  jokeKnown, getCell, slimeCount, PATH, megaAt, disableFloors, codexSlime, switchFloor, moveToFloor, floorGrid, floorCount, lvMult, craftable, tseBuff, tseMegaOk, comboPair, megaNeed, fieldCounts, fusionWays, deckIngs, fusionCraft, mergeToNearest, chapterBoost, nextEnvChange, serializeGame, restoreGame, SHOP, shopPrice, shopCheck, shopApply, EVENT_INFO, MID_BOSS_ROUND, BOSS_INFO, towerBossOf, debuffText, allSlimes, useDope, dopeCheck } from './engine.js';
 
 const $ = id => document.getElementById(id);
 // 다층 전장 기능 플래그 (v2.26.10: 운영 기본 꺼짐). 주소에 ?floors=1 → 이 기기에서 켜짐 유지, ?floors=0 → 끔
@@ -105,7 +105,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.192.1'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.193.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -3611,13 +3611,14 @@ function renderTut() {
 const starTag = (kind, key) => { const g = ui.g, b = g?.tse ? tseBuff(g, kind, key) : 1; return g?.tse && b > CFG.COMBO_BUFF ? `<span class="ra"><em class="sbuf top">▲ 시즌 ${b}배</em></span>` : ''; };
 // v2.139.0 ⭐ 즐겨찾기 조합 바 (도감 ⭐와 같은 목록). 시그니처에 좌표를 넣지 않아 겹치기 리젠에도 흔들리지 않음
 function renderFavs(all, fset, noCat, over) {
-  const have = fieldCounts(ui.g), cur = new Map(all.filter(c => c.type !== 'mega').map(c => [c.recipe.key, c]));
+  const have = fieldCounts(ui.g), isFu = k => FUSIONS.find(x => x.key === k), hasFu = PROF.cxFav.some(isFu);   // v2.193.0 속성 합성 포함
+  const cur = new Map([...all.filter(c => c.type !== 'mega'), ...(hasFu ? fusionCraft(ui.g) : [])].map(c => [c.recipe.key, c])), ways = hasFu ? fusionWays(deckIngs(ui.g.deck || PROF.deck), ui.g.knownJokes) : {};
   const items = [];
   for (const k of PROF.cxFav) {
     const j = JOKES.find(x => x.key === k), r = j ? null : RECIPES.find(x => x.key === k);
-    const rc = j || r; if (!rc) continue;
+    const fu = j || r ? null : isFu(k), rc = j || r || fu; if (!rc) continue;
     if (j && !jokeKnown(ui.g, j.key)) continue;
-    const miss = Object.entries(rc.need).reduce((a, [e, n]) => a + Math.max(0, n - (have[e] || 0)), 0);
+    const miss = fu ? Math.min(2, ...(ways[k] || []).map(w => w.filter(e => !have[e]).length)) : Object.entries(rc.need).reduce((a, [e, n]) => a + Math.max(0, n - (have[e] || 0)), 0);
     items.push({ k, rc, miss, ready: cur.has(k) });
   }
   items.sort((a, b) => (b.ready - a.ready) || (a.miss - b.miss));
@@ -3626,13 +3627,13 @@ function renderFavs(all, fset, noCat, over) {
   ui.favSig = sig;
   $('favHead').hidden = $('favs').hidden = !items.length;
   $('favs').innerHTML = items.map(o => {
-    const cls = o.ready ? (noCat ? 'nocat' : 'ready') : 'lack', sub = o.ready ? (noCat ? '🧪 촉매 없음' : `${needTxt(o.rc)} · Lv${cur.get(o.k).lv}`) : `재료 ${o.miss}개 부족`;
-    return `<button class="fav ${cls}" data-fk="${o.k}"${over ? ' disabled' : ''} title="${escHtml(o.rc.name)}"><b>${escHtml(o.rc.label)}</b><small>${escHtml(sub)}</small>${starTag(JOKES.some(x => x.key === o.k) ? 'joke' : 'compound', o.k)}</button>`;
+    const cls = o.ready ? (noCat ? 'nocat' : 'ready') : 'lack', sub = o.ready ? (noCat ? '🧪 촉매 없음' : `${needTxt(cur.get(o.k).recipe)} · Lv${cur.get(o.k).lv}`) : `재료 ${o.miss}개 부족`;
+    return `<button class="fav ${cls}" data-fk="${o.k}"${over ? ' disabled' : ''} title="${escHtml(o.rc.name || o.rc.label)}"><b>${escHtml(o.rc.label)}</b><small>${escHtml(sub)}</small>${starTag(JOKES.some(x => x.key === o.k) ? 'joke' : isFu(o.k) ? 'fusion' : 'compound', o.k)}</button>`;
   }).join('');
 }
 $('favs').addEventListener('click', e => {
   const b = e.target.closest('[data-fk]'); if (!b || !ui.g) return;
-  const c = craftable(ui.g).find(x => x.type !== 'mega' && x.recipe.key === b.dataset.fk);   // 누르는 시점의 최신 재료 좌표
+  const c = [...craftable(ui.g), ...fusionCraft(ui.g)].find(x => x.type !== 'mega' && x.recipe.key === b.dataset.fk);   // 누르는 시점의 최신 재료 좌표
   if (!c) { flash({ ok: false, msg: '재료가 부족합니다.' }); return; }
   ui.combo = false; ui.megaMode = false; ui.comboList = []; ui.sel = null;
   const r = combine(ui.g, c.list); flash(r);
@@ -3641,15 +3642,17 @@ $('favs').addEventListener('click', e => {
 });
 // v2.186.0 ⭐ 즐겨찾기 편집: 움직이는 추천 버튼의 작은 별 대신, 전투가 멈춘 창에서 이 덱으로 만들 수 있는 조합을 크게 보고 고른다 (전투 중 · 덱 편성 공용)
 function favEditList(deck, season, fav) {
-  const has = k => deck.includes(k) || (k === 'WATER' && deck.includes('H') && deck.includes('O')), can = r => Object.keys(r.need).every(has), star = season ? tsStars(season) : [];
-  const known = new Set(playRecipes()), own = k => RECIPES.some(r => r.key === k) || known.has(k), by = (a, b) => b.atk - a.atk;
-  const chem = RECIPES.filter(can).sort(by), joke = JOKES.filter(j => known.has(j.key) && can(j)).sort(by), all = [...RECIPES, ...JOKES];
-  return [['🌟 시즌 추천 조합', star.map(k => chem.find(r => r.key === k)).filter(Boolean), `▲ ${TS_STAR_BUFF}배`], ['⚗ 화학 조합', chem.filter(r => !star.includes(r.key)), ''], ['✨ 비밀 조합', joke, ''],
+  const has = k => deck.includes(k) || (k === 'WATER' && deck.includes('H') && deck.includes('O')), ways = fusionWays(deckIngs(deck), [...playRecipes()]), can = r => (r.need ? Object.keys(r.need).every(has) : !!ways[r.key]), star = season ? tsStars(season) : [];
+  const known = new Set(playRecipes()), own = k => RECIPES.some(r => r.key === k) || FUSIONS.some(r => r.key === k) || known.has(k), by = (a, b) => b.atk - a.atk;
+  const chem = RECIPES.filter(can).sort(by), joke = JOKES.filter(j => known.has(j.key) && can(j)).sort(by), fus = FUSIONS.filter(can).sort(by), all = [...RECIPES, ...JOKES, ...FUSIONS];
+  return [['🌟 시즌 추천 조합', star.map(k => chem.find(r => r.key === k)).filter(Boolean), `▲ ${TS_STAR_BUFF}배`], ['⚗ 화학 조합', chem.filter(r => !star.includes(r.key)), ''], ['🌈 속성 조합', fus, ''], ['✨ 비밀 조합', joke, ''],
     ['⚠ 이 덱에 재료가 없는 즐겨찾기', fav.map(k => all.find(r => r.key === k)).filter(r => r && own(r.key) && !can(r)), '']].filter(g => g[1].length);
 }
+// 속성 조합 재료: 전용 합성은 원소 이름, 나머지는 속성 두 가지
+const fuTxt = f => { const at = a => `<em>${ATTRS[a].icon}${ATTRS[a].label}</em>`; return f.needEl ? `${f.needEl} + ${[f.pair[1], f.alt?.[1]].filter(Boolean).map(at).join('/')}` : f.pair.map(at).join(' + '); };
 function showFavEdit({ deck, season = 0, back = null, where = '이 덱' }) {
   sanitizeCxFav(PROF); const groups = favEditList(deck, season, PROF.cxFav), usable = groups.filter(g => !g[0].startsWith('⚠')).flatMap(g => g[1].map(r => r.key)), star = season ? tsStars(season).filter(k => usable.includes(k)) : [];
-  const tile = r => `<button type="button" class="fe" data-fe="${r.key}" aria-pressed="false"><img src="assets/slime_${r.key}.png" alt="" loading="lazy" data-hide-on-error><span><b>${escHtml(r.label)}</b><small>${needTxt(r)}</small></span><i></i></button>`;
+  const tile = r => `<button type="button" class="fe" data-fe="${r.key}" aria-pressed="false"><img src="assets/slime_${r.key}.png" alt="" loading="lazy" data-hide-on-error><span><b>${escHtml(r.label)}</b><small>${r.need ? needTxt(r) : fuTxt(r)}</small></span><i></i></button>`;
   const paint = () => { const f = new Set(PROF.cxFav), n = usable.filter(k => f.has(k)).length;
     for (const b of document.querySelectorAll('#mBody [data-fe]')) { const on = f.has(b.dataset.fe); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('i').textContent = on ? '⭐' : '☆'; }
     $('feN').innerHTML = n ? `자동 조합은 <b>고른 ${n}종만</b> Lv5로 만듭니다.` : PROF.cxFav.length ? '고른 조합이 모두 이 덱에 재료가 없어 <b>자동 조합이 나오지 않습니다.</b>' : '고른 조합이 없으면 자동 조합은 <b>모든 조합</b>을 만듭니다.'; };

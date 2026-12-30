@@ -632,7 +632,27 @@ export function fieldCounts(s) {
 }
 // v2.173.0 탑 시즌: 버프를 받는 속성 합성도 추천에 넣는다 (강한 순 3개, 같은 재료의 족보가 있으면 제외)
 const TSE_FUSION_TIPS = 3;
-function seasonFusions(s, pool) {
+// v2.193.0 이 재료들로 만들 수 있는 속성 합성: { 키: [[재료, 재료], …] } (같은 재료의 화학 · 비밀 족보가 있으면 그 조합이 되므로 제외). known: 가진 비밀 레시피 (null = 전부)
+export function fusionWays(keys, known = null) {
+  const out = {}, ks = [...new Set(keys)].filter(k => EL[k]);
+  for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
+    const [a, b] = [ks[i], ks[j]], A = EL[a].attr, B = EL[b].attr; if (A === B) continue;
+    const need = { [a]: 1, [b]: 1 }; if (RECIPES.some(r => sameCounts(r.need, need)) || JOKES.some(r => sameCounts(r.need, need) && (!known || known.includes(r.key)))) continue;
+    const fu = fusionOf(A, B, [a, b]); if (fu) (out[fu.key] ||= []).push([a, b]);
+  }
+  return out;
+}
+// 덱에서 나오는 조합 재료: 원소 + (물 원소가 없으면) 수소 · 산소로 만드는 H₂O
+export const deckIngs = deck => (!deck.includes('WATER') && deck.includes('H') && deck.includes('O') ? [...deck, 'WATER'] : deck.slice());
+// 지금 필드에서 만들 수 있는 속성 합성 (종류마다 가장 센 재료 한 쌍)
+export function fusionCraft(s) {
+  const pool = {};
+  for (const [i, [x, y]] of PATH.entries()) { const c = getCell(s, x, y, 0), k = c && ingKey(c); if (k) (pool[k] ||= []).push({ x, y, z: 0, idx: i, lv: c.lv }); }
+  for (const k in pool) pool[k].sort((a, b) => b.lv - a.lv || a.idx - b.idx);
+  return bestFusions(s, pool);
+}
+const seasonFusions = (s, pool) => bestFusions(s, pool).slice(0, TSE_FUSION_TIPS);
+function bestFusions(s, pool) {
   const ks = Object.keys(pool), best = {};
   for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
     const a = pool[ks[i]][0], b = pool[ks[j]][0], A = ingAttr(getCell(s, a.x, a.y, 0)), B = ingAttr(getCell(s, b.x, b.y, 0)); if (A === B) continue;
@@ -641,7 +661,7 @@ function seasonFusions(s, pool) {
     const lv = Math.min(CFG.MAX_LV, Math.ceil((a.lv + b.lv) / 2)), power = fu.atk * CFG.FUSION_MUL * lvMult(lv);
     if (!best[fu.key] || power > best[fu.key].power) best[fu.key] = { type: 'fusion', recipe: { key: fu.key, label: fu.label, name: fu.label, need, pair: fu.pair }, lv, power, list: [a, b].sort((p, q) => p.idx - q.idx).map(({ x, y, z }) => ({ x, y, z })) };
   }
-  return Object.values(best).sort((a, b) => b.power - a.power).slice(0, TSE_FUSION_TIPS);
+  return Object.values(best).sort((a, b) => b.power - a.power);
 }
 export function craftable(s) {
   const pool = {}, lv5 = {};
@@ -821,7 +841,7 @@ const refillValue = s => (s.autoField ? 3.2 : 0);
 // v2.148.0 자동 조합: 즐겨찾기(s.autoFav)를 Lv5로 먼저 만든다
 //  1) 결과가 Lv5인 즐겨찾기가 있으면 다른 행동보다 먼저 조합 (여러 개면 필드에 적은 것부터, 같으면 등록한 순서)
 //  2) 아직 없으면 즐겨찾기 재료끼리 먼저 겹쳐 레벨을 올린다
-const favRecipe = (s, k) => { const j = JOKES.find(x => x.key === k); return j ? (jokeKnown(s, k) ? j : null) : RECIPES.find(x => x.key === k) || null; };
+const favRecipe = (s, k) => { const j = JOKES.find(x => x.key === k); return j ? (jokeKnown(s, k) ? j : null) : RECIPES.find(x => x.key === k) || FUSIONS.find(x => x.key === k) || null; };   // v2.193.0 속성 합성도 즐겨찾기
 // v2.149.0 쓸 수 있는 즐겨찾기가 하나라도 있으면 자동 조합은 즐겨찾기(Lv5)만 만든다. 없으면 기존 자동 조합 그대로
 const favOnly = s => !s.autoNoCombo && Array.isArray(s.autoFav) && s.autoFav.some(k => favRecipe(s, k));
 // v2.155.0 탑 자동 조합: 결과가 Lv5인 조합만 만들고(낮은 레벨 조합 슬라임이 판을 막지 않게) 도핑용 촉매는 남긴다. 직접 하는 조합 · 즐겨찾기 · 챕터 · 레이드는 그대로
@@ -829,16 +849,22 @@ const towerAuto = s => !!s.tower && !s.raid;
 // v2.192.0 자동 조합이 남겨 둘 촉매: 풀오토가 정한 값(s.autoKeep) 우선, 없으면 예전 그대로 (탑 = 도핑용 15개, 즐겨찾기 · 그 밖에는 0)
 const keepCat = (s, fav) => s.autoKeep ?? (!fav && towerAuto(s) ? CFG.DOPE_COST : 0);
 function favMats(s) {   // 즐겨찾기에 필요한 원소 (자동 조합이 꺼졌거나 촉매가 없으면 비움)
-  const mats = new Set();
-  if (s.catalysts > keepCat(s, true) && !s.autoNoCombo && Array.isArray(s.autoFav)) for (const k of s.autoFav) { const r = favRecipe(s, k); if (r) for (const e of Object.keys(r.need)) mats.add(e); }
+  const mats = new Set(); let ways = null;
+  if (s.catalysts > keepCat(s, true) && !s.autoNoCombo && Array.isArray(s.autoFav)) for (const k of s.autoFav) { const r = favRecipe(s, k); if (!r) continue;
+    for (const e of r.need ? Object.keys(r.need) : (ways ||= fusionWays(deckIngs(s.deck || []), s.knownJokes))[k]?.flat() || []) mats.add(e); }
+  if (mats.has('WATER') && s.deck && !s.deck.includes('WATER')) { mats.add('H'); mats.add('O'); }   // 물 재료는 H₂O를 만들어서 씀
   return mats;
 }
 function favAction(s, filled, mats) {
   if (!mats.size) return null;
   const on = {}; for (const c of filled) on[c.sl.key] = (on[c.sl.key] || 0) + 1;
-  const can = craftable(s).filter(c => c.type !== 'mega' && c.lv >= CFG.MAX_LV && s.autoFav.includes(c.recipe.key))
+  const made = craftable(s).filter(c => c.type !== 'mega' && c.type !== 'fusion'), fus = s.autoFav.some(k => FUSIONS.some(f => f.key === k)) ? fusionCraft(s) : [];
+  const can = [...made, ...fus].filter(c => c.lv >= CFG.MAX_LV && s.autoFav.includes(c.recipe.key))
     .sort((a, b) => (on[a.recipe.key] || 0) - (on[b.recipe.key] || 0) || s.autoFav.indexOf(a.recipe.key) - s.autoFav.indexOf(b.recipe.key));
   if (can.length) return { gain: 1e9, run: () => combine(s, can[0].list), msg: `즐겨찾기 조합: ${can[0].recipe.label}`, cat: true };
+  if (mats.has('WATER') && s.deck && !s.deck.includes('WATER') && !filled.some(c => ingKey(c.sl) === 'WATER')) {   // v2.193.0 물이 드는 즐겨찾기: 필드에 물이 없으면 H₂O를 먼저
+    const w = made.find(c => c.recipe.key === 'H2O' && c.lv >= CFG.MAX_LV); if (w) return { gain: 1e9, run: () => combine(s, w.list), msg: '즐겨찾기 재료: H₂O', cat: true };
+  }
   let best = null;   // 겹쳐서 가장 높은 레벨이 되는 재료 쌍부터 (뒤쪽 슬라임을 앞쪽으로)
   for (const a of filled) for (const b of filled) {
     const lv = Math.min(CFG.MAX_LV, a.sl.lv + b.sl.lv);
