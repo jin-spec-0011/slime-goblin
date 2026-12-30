@@ -1266,4 +1266,4 @@ body.side .recorow { align-items: flex-start; }
 .fagrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; } .fagrid div { background: #5d4c3d; border-radius: 9px; text-align: center; padding: 8px 2px; font-size: 11.5px; color: var(--sub); } .fagrid b { display: block; font-size: 15px; color: var(--text); margin-top: 2px; }
 .faend { text-align: center; font-size: 18px; margin: 8px 0; } .faend.win b { color: #7dffb0; } .faend.sm { font-size: 14px; } .fawide { width: 100%; min-height: 46px; margin-bottom: 8px; }
 .faentry, .fasub, .fawarn, .faend { word-break: keep-all; }
-.fe small em { font-style: normal; white-space: nowrap; }   /* v2.193.0 속성 조합 재료: 아이콘과 이름은 같은 줄에 */
+.fe small em, .chs small em { font-style: normal; white-space: nowrap; }   /* v2.193.0 속성 조합 재료: 아이콘과 이름은 같은 줄에 */

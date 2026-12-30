@@ -1,9 +1,10 @@
 // v2.173.0 무한의 탑 시즌 (순수 함수: 게임 · 운영자 페이지 공용)
 // - 일정 (v2.190.0): 첫 시즌인 시즌 3 = 2026-12-30(수) 05:00 ~ 2027-01-18(월) 05:00 KST, 시즌 4부터 4주씩 (레이드 시즌이 바뀌는 날과 같음 · 번호는 레이드보다 1 큼)
 // - 규칙: 시즌마다 정해진 원소 5종은 메가 공격 · 체력 ×TS_ON_MEGA (v2.184.0), 다른 원소 메가는 ×TS_OFF_MEGA (v2.183.0, 그 전에는 메가 불가)
-// - v2.179.0 시즌 추천 조합 4종(추천 덱으로 만드는 화학 조합)은 어떤 덱으로 만들어도 ×2
+// - v2.179.0 시즌 추천 조합 4종(시즌 4부터 화학 2 + 속성 2)은 어떤 덱으로 만들어도 ×TS_STAR_BUFF
 // - 최고 기록(towerBest)은 그대로 두고 시즌 기록(p.ts.best)만 시즌마다 새로 시작
-import { ELEMENTS, RECIPES } from './data.js';
+import { ELEMENTS, RECIPES, FUSIONS } from './data.js';
+import { fusionWays } from './fusion.js';
 import { seasonNo, seasonId, seasonStart, sidOfNo, DAY, WEEK, SEASON1_WEEKS, WEEKS_PER_SEASON } from './season.js';
 
 export const TS_FIRST = 3, TS_STAR_BUFF = 2.5, TS_PREVIEW_MS = 7 * DAY, TS_OFF_MEGA = 0.8, TS_ON_MEGA = 1.2;
@@ -72,10 +73,22 @@ export function tsDeck(no) {
   }
   return deckMem.get(no).slice();
 }
-// 시즌 추천 조합 4종: 추천 덱으로 만들 수 있는 화학 조합 중 재료 4개 이하를 먼저, 강한 순
+// 시즌 추천 조합 4종 (레시피 없이 추천 덱으로 누구나 만들 수 있는 것만, 강한 순)
+//  시즌 3: 화학 4종 (재료 4개 이하 먼저) · v2.194.0 시즌 4부터: 화학 2종 + 속성 2종, 최근 두 시즌의 추천 조합은 제외
+//  속성 2종은 서로 다른 재료로 만들 수 있게 고른다 (한 원소를 두 조합이 나눠 쓰지 않도록)
+export const TS_MIX_FROM = 4;
+export const starRec = k => RECIPES.find(r => r.key === k) || FUSIONS.find(f => f.key === k) || null;
+function mixStars(no) {
+  const deck = tsDeck(no), used = [...tsStars(no - 1), ...tsStars(no - 2)], fresh = L => [...L.filter(r => !used.includes(r.key)), ...L.filter(r => used.includes(r.key))];
+  const L = chemOf(deck), few = r => Object.values(r.need).reduce((a, n) => a + n, 0) <= 4, chem = [...fresh(L.filter(few)), ...fresh(L.filter(r => !few(r)))].slice(0, 2);
+  const ways = fusionWays(deck), fus = fresh(FUSIONS.filter(f => ways[f.key]).sort((a, b) => b.atk - a.atk)), one = fus[0];
+  const two = fus.slice(1).find(f => ways[one.key].some(a => ways[f.key].some(b => !b.some(k => a.includes(k))))) || fus[1];
+  return [...chem, one, two].filter(Boolean).map(r => r.key);
+}
 const starMem = new Map();
 export function tsStars(no) {
   if (!(no >= TS_FIRST)) return [];
+  if (!starMem.has(no) && no >= TS_MIX_FROM) starMem.set(no, mixStars(no));
   if (!starMem.has(no)) { const L = chemOf(tsDeck(no)), few = r => Object.values(r.need).reduce((a, n) => a + n, 0) <= 4; starMem.set(no, [...L.filter(few), ...L.filter(r => !few(r))].slice(0, 4).map(r => r.key)); }
   return starMem.get(no).slice();
 }

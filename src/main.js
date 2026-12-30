@@ -12,7 +12,7 @@ import {
   QUEST, questState, questProgress, questForceClear, SPEED_FREE, setAdminMode, ADMIN_GOLD, ADMIN_CRYSTALS, SPEED_TIERS, SPEED_LEGACY, SPEED_ALL, speedUntil, SPEED_PASS_PRICE, allowedSpeeds, clampSpeed, buySpeedPass, speedLeftMs, speedMaxTier, TOWER_BOX, towerBoxRoll, codexMark, CODEX_STEP, CODEX_BOX, blankProgress, cloudAhead,
 } from './meta.js';
 import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, PRESENCE_MS, isDeleted, deleteMyAccount, changePassword, DELETED_NOTICE, submitFloor, fetchRanking, syncTitle, fetchTitles, fetchNames, nameFree, setName, syncCard, fetchCard, NAME_PRICE, titleCode, parseTitleCode, validNick, NICK_MIN, NICK_MAX, PW_MIN, redeemCode, rewardText, CODE_MAX, isAdmin, syncStats, hideFromRanking, submitStones, submitRaid, fetchRaidRanking, RAID_BOSSES, saveCloud, loadCloud, fetchConfig, fetchGrant, clearGrant, syncActivity, submitSeason, fetchSeason, fetchSeasonResult, submitTs, fetchTsRank } from './online.js';
-import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards, tsLocked, tsWeeks, tsTryNo, tsTryFloor } from './tseason.js';   // v2.173.0 탑 시즌
+import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, starRec, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards, tsLocked, tsWeeks, tsTryNo, tsTryFloor } from './tseason.js';   // v2.173.0 탑 시즌
 import { FA_RUNS, FA_KEEP_G, FA_KEEP_D, FA_LIMIT, FA_LOSE, FA_QUEST_CAP, FA_REPAIR_AT, faMode, faOpenFor, faClean, faShopPick, FA_DOPE, faDopeNow, faUpgrade, faMerge, faNew, faTower, faRecord, faNext, faTotal } from './fullauto.js';   // v2.191.0 풀오토
 import { makeRaidQueue } from './raidq.js';   // v2.189.2 레이드 점수 등록 대기열
 import { raidDay, seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
@@ -105,7 +105,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.193.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.194.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1507,7 +1507,8 @@ function evBadge(g) {
 }
 $('evBadge').onclick = () => { const L = ui.g?.cards || []; if (L.length) showModal('🃏 이번 판 이변 카드', L.map(k => evCard(k)).join(''), { okText: '닫기' }); };
 // ---------- v2.188.0 🧪 시즌 맛보기: 시작 전에 새 규칙을 미리 해 보기 (기록 · 보상 · 저장 없음) ----------
-const tsCanStars = (no, d) => tsStars(no).filter(k => Object.keys(RECIPES.find(r => r.key === k).need).every(x => d.includes(x))).length;   // 이 덱으로 만들 수 있는 추천 조합 수
+const starCan = d => { const w = fusionWays(d); return r => (r.need ? Object.keys(r.need).every(x => d.includes(x)) : !!w[r.key]); };   // v2.194.0 추천 조합에 속성 조합 포함
+const tsCanStars = (no, d) => tsStars(no).map(starRec).filter(starCan(d)).length;   // 이 덱으로 만들 수 있는 추천 조합 수
 function showTry(no) {
   const floor = tsTryFloor(PROF.towerBest), decks = { rec: tsDeck(no), mine: PROF.deck.slice() }, ready = deckReady(decks.mine), total = tsStars(no).length; let pick = 'rec';
   const card = (k, name, sub, off = false) => `<button type="button" class="tryd" data-try="${k}"${off ? ' disabled' : ''}><b>${name}</b><span>${decks[k].map(x => `<img src="assets/slime_${x}.png" alt="">`).join('')}</span><small>${sub}</small></button>`;
@@ -1525,7 +1526,7 @@ function tryEnd(g) {   // 맛보기 결과: 저장 · 통계 · 서버 전송을
   const save = !tsLive() && !(tsGet(PROF, no).deck || PROF.deck).every(k => tsDeck(no).includes(k));   // 진행 중인 시즌 기록을 덮어쓰지 않도록 시즌이 없을 때만
   showModal(`🧪 시즌 ${no} 맛보기 끝`, `<div class="tryres"><div class="on"><small>시즌 ${no} 규칙</small><b>${g.round}층</b></div><div><small>내 최고 기록</small><b>${PROF.towerBest | 0}층</b></div></div>
     ${g.fragFrom > 1 ? '<p class="tnote">중간 층에서 시작해 1층부터 할 때보다 조금 낮게 나올 수 있습니다</p>' : ''}
-    <p class="tcg">이번에 만든 시즌 추천 조합</p><div class="chs">${stars.map(k => `<div${made[k] ? '' : ' class="off"'}><img src="assets/slime_${k}.png" alt=""><b>${escHtml(RECIPES.find(r => r.key === k).label)}</b><small>${made[k] || 0}마리</small></div>`).join('')}</div>
+    <p class="tcg">이번에 만든 시즌 추천 조합</p><div class="chs">${stars.map(k => `<div${made[k] ? '' : ' class="off"'}><img src="assets/slime_${k}.png" alt=""><b>${escHtml(starRec(k).label)}</b><small>${made[k] || 0}마리</small></div>`).join('')}</div>
     ${g.cards?.length ? `<p class="tnote">🃏 ${g.cards.map(k => TCARDS[k].icon).join(' ')}</p>` : ''}
     <div class="tryno"><b>맛보기라 기록과 보상은 없습니다</b><small>${tsNoStarted(no) ? `시즌 ${no}이 시작되었습니다. 무한의 탑에서 도전해 보세요` : `진짜 시즌은 ${tsWhen(tsStart(no))}에 시작합니다`}</small></div>${save ? '<button type="button" class="btn seago" id="trySave">⭐ 추천 덱을 시즌 덱으로 저장</button>' : ''}`,
     { ...(tsTryNo() === no ? { okText: '🧪 다시 맛보기', onOk: () => showTry(no), altText: '◀ 무한의 탑', onAlt: () => showTower() } : { okText: '◀ 무한의 탑', onOk: () => showTower() }) });
@@ -1547,7 +1548,7 @@ const tsElName = k => ELEMENTS.find(e => e.sym === k)?.name || k;
 const tsWhen = ms => { const d = new Date(ms + 9 * 3600000); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 05시`; };
 const tsFiveCard = (no, title, sub, cls = '', tail = '') => `<div class="seab ${cls}"><div class="seah"><b>${title}</b><span>${sub}</span></div><div class="se5s">${tsFive(no).map(k => `<div class="se5"><img src="assets/slime_${k}.png" alt=""><small>${escHtml(tsElName(k))}</small></div>`).join('')}</div>${tail}</div>`;
 // v2.179.0 시즌 추천 조합 4종: deck을 주면 그 덱으로 못 만드는 조합은 흐리게
-const tsStarRow = (no, deck = null) => `<div class="sth"><b>🌟 시즌 추천 조합</b><span>▲ ${TS_STAR_BUFF}배</span></div><div class="chs">${tsStars(no).map(k => RECIPES.find(r => r.key === k)).map(r => { const no2 = deck && !Object.keys(r.need).every(x => deck.includes(x)); return `<div${no2 ? ' class="off"' : ''}><img src="assets/slime_${r.key}.png" alt=""><b>${escHtml(r.label)}</b><small>${no2 ? '재료 없음' : escHtml(needTxt(r))}</small></div>`; }).join('')}</div>`;
+const tsStarRow = (no, deck = null) => { const can = deck && starCan(deck); return `<div class="sth"><b>🌟 시즌 추천 조합</b><span>▲ ${TS_STAR_BUFF}배</span></div><div class="chs">${tsStars(no).map(starRec).map(r => { const no2 = can && !can(r); return `<div${no2 ? ' class="off"' : ''}><img src="assets/slime_${r.key}.png" alt=""><b>${escHtml(r.label)}</b><small>${no2 ? '재료 없음' : r.need ? escHtml(needTxt(r)) : fuTxt(r)}</small></div>`; }).join('')}</div>`; };
 const tsBuffCard = (no, tail = '') => `<div class="seab buf"><div class="seah"><b>⚗ 화학 · 속성 조합</b><span class="up">▲ ${CFG.COMBO_BUFF}배</span></div><p class="seap">화학 · 속성 조합은 어디서나 <b>${CFG.COMBO_BUFF}배</b>, 시즌 탑에서는 추천 조합 4종과 그 메가가 <b>${TS_STAR_BUFF}배</b>입니다. (공격 · 체력) 레시피 없이 누구나 만들 수 있습니다.</p>${tsStarRow(no)}${tail}</div>`;
 const offTxt = `−${Math.round((1 - TS_OFF_MEGA) * 100)}%`;   // v2.183.0 시즌 5종이 아닌 원소 메가의 공격 · 체력
 const onTxt = `+${Math.round((TS_ON_MEGA - 1) * 100)}%`;   // v2.184.0 시즌 5종 메가의 공격 · 체력
@@ -3007,7 +3008,7 @@ function showHelp(after = null, backLabel = null) {
     <p><b>🤖 자동</b>: 켜 두면 끌 때까지 매초 필드·덱 전체를 분석해 가장 이득이 큰 행동(겹치기, 카드 배치, 비밀 족보·화학 족보·속성 합성, 메가)을 자동으로 합니다. 이번 라운드 고블린의 약점·내성과 경로 앞쪽 칸을 우선 고려합니다. 자동 중에 <b>메가</b> 버튼을 누르면 <b>메가 우선</b>이 켜져, Lv5 같은 슬라임 3개(조합 슬라임은 2개)가 모이면 조합보다 메가를 먼저 만듭니다.</p>
     <p><b>🔮 환생</b>: 무한의 탑에서 막히면 환생하세요. 골드·골드 강화가 초기화되는 대신 영구적으로 강해지는 현자의 돌을 받습니다.</p>
     <p><b>⏩ 탑 시작층</b>: 무한의 탑 화면에서 골드를 내고 11·21·31…층부터 시작할 수 있습니다(${liveTs() ? '시즌' : '최고'} 기록 −10층까지).</p>${liveTs() ? `
-    <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>이 공격 · 체력 ${onTxt}, 다른 원소는 ${offTxt}입니다. 추천 조합 <b>${tsStars(liveTs()).map(k => RECIPES.find(r => r.key === k).label).join(' · ')}</b>는 공격 · 체력이 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 시즌마다 새로 시작합니다.${tsHasCards(liveTs()) ? ` 이번 시즌에는 ${CFG.TOWER_REST_EVERY}층마다 쉼터에서 <b>이변 카드</b> 3장 중 1장을 고릅니다. 카드는 그 판이 끝날 때까지 유지됩니다.` : ''}</p>` : ''}
+    <p><b>🌀 탑 시즌 ${liveTs()}</b>: 원소 메가는 <b>${tsFive(liveTs()).map(tsElName).join(' · ')}</b>이 공격 · 체력 ${onTxt}, 다른 원소는 ${offTxt}입니다. 추천 조합 <b>${tsStars(liveTs()).map(k => starRec(k).label).join(' · ')}</b>는 공격 · 체력이 ${TS_STAR_BUFF}배입니다. 최고 기록은 그대로 남고 시즌 기록만 시즌마다 새로 시작합니다.${tsHasCards(liveTs()) ? ` 이번 시즌에는 ${CFG.TOWER_REST_EVERY}층마다 쉼터에서 <b>이변 카드</b> 3장 중 1장을 고릅니다. 카드는 그 판이 끝날 때까지 유지됩니다.` : ''}</p>` : ''}
     <p><b>🔥 골드 버닝</b>: 챕터를 이기면 1단계 오르고 지면 1단계 내려갑니다(최대 5단계). 단계에 따라 챕터에서 얻는 골드가 최대 ×3까지 늘어나고, 챕터를 이길 때마다 <b>버닝 보너스</b>(탑 최고 층 × 💰${burnBonusPerFloor().toLocaleString()} × 버닝 단계 × 챕터/5${burnEventOn() ? `, ${fmtWhen(burnConfig().end)}까지 ${burnEventTimes()}배 이벤트` : ''})를 추가로 받습니다.</p>
     <p><b>🛒 상점</b>: 게임 도중 골드로 촉매 +1(💰2,000) · 거점 수리 20%(💰5,000) · 슬라임 즉시 지급(탑 💰1,500 Lv1 · 챕터 💰5,000 Lv5)을 살 수 있습니다. 같은 판에서 살 때마다 가격 ×1.5.</p>
     <p><b>⬆ 성장</b>: 고블린을 잡으면 💰골드, 챕터 클리어·탑 5층마다 💎원소 결정을 얻습니다. 골드로 <b>강화</b>(공격·체력·지급 속도·촉매·거점·시작 슬라임), 결정으로 <b>속성 연구</b>를 하세요. <b>덱</b>에서 지급받을 슬라임 8~10종을 고릅니다. 챕터 5를 깨면 <b>무한의 탑</b>이 열리고, 탑 ${PRESTIGE_MIN_FLOOR}층부터 <b>환생</b>으로 🔮현자의 돌(영구 배율)을 받을 수 있습니다. 앱을 닫아 둔 시간만큼 <b>오프라인 보상</b>이 쌓입니다(최근 분당 골드의 ${Math.round(OFFLINE_RATE * 100)}%, 최대 ${OFFLINE_MAX_SEC / 3600}시간, 상한은 탑 최고 층 × 💰1만 · 최소 5만 · 최대 ${OFFLINE_MAX_GOLD.toLocaleString()}). 보스 라운드를 자동 없이 직접 깨면 보상 1.5배.</p>
@@ -3645,7 +3646,7 @@ function favEditList(deck, season, fav) {
   const has = k => deck.includes(k) || (k === 'WATER' && deck.includes('H') && deck.includes('O')), ways = fusionWays(deckIngs(deck), [...playRecipes()]), can = r => (r.need ? Object.keys(r.need).every(has) : !!ways[r.key]), star = season ? tsStars(season) : [];
   const known = new Set(playRecipes()), own = k => RECIPES.some(r => r.key === k) || FUSIONS.some(r => r.key === k) || known.has(k), by = (a, b) => b.atk - a.atk;
   const chem = RECIPES.filter(can).sort(by), joke = JOKES.filter(j => known.has(j.key) && can(j)).sort(by), fus = FUSIONS.filter(can).sort(by), all = [...RECIPES, ...JOKES, ...FUSIONS];
-  return [['🌟 시즌 추천 조합', star.map(k => chem.find(r => r.key === k)).filter(Boolean), `▲ ${TS_STAR_BUFF}배`], ['⚗ 화학 조합', chem.filter(r => !star.includes(r.key)), ''], ['🌈 속성 조합', fus, ''], ['✨ 비밀 조합', joke, ''],
+  return [['🌟 시즌 추천 조합', star.map(k => chem.find(r => r.key === k) || fus.find(r => r.key === k)).filter(Boolean), `▲ ${TS_STAR_BUFF}배`], ['⚗ 화학 조합', chem.filter(r => !star.includes(r.key)), ''], ['🌈 속성 조합', fus.filter(r => !star.includes(r.key)), ''], ['✨ 비밀 조합', joke, ''],
     ['⚠ 이 덱에 재료가 없는 즐겨찾기', fav.map(k => all.find(r => r.key === k)).filter(r => r && own(r.key) && !can(r)), '']].filter(g => g[1].length);
 }
 // 속성 조합 재료: 전용 합성은 원소 이름, 나머지는 속성 두 가지

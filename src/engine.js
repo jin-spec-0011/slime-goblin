@@ -1,5 +1,7 @@
 // 헤드리스 게임 엔진 (DOM 의존 없음, Node에서 시뮬레이션 가능)
 import { evDeal, evAtk, evTaken, evHit, evHas, evCls, EV } from './tcards.js';   // v2.187.0 탑 이변 카드
+import { sameCounts, fusionOf, fusionWays } from './fusion.js';
+export { fusionWays };
 import { CFG, STATUS, ELEMENTS, RECIPES, FUSIONS, JOKES, ATTRS, GOBLINS, CHAPTERS, TOWER, GIANT_MAX, buildPath, CHAPTER_DEBUFF, ULT_CFG, ULT_TYPES, ULT_ASSIGN, WIDE_CFG, wideOf, INTRO_STAGES, INTRO_ROUNDS, towerGemAt } from './data.js';
 import { boostStatus, boostFx, boostHeal } from './slimetrait.js';   // v2.73.0 🎰 슬라임 고유 특성 강화
 
@@ -261,7 +263,7 @@ function makeElement(s, sym, lv = 1) {
 
 // v2.173.0 탑 시즌: 버프 받는 종류의 배율 · 이 원소가 이번 시즌에 메가가 될 수 있는지
 // v2.180.0 화학 · 속성 조합 배율: 어디서나 COMBO_BUFF배, 시즌 탑의 추천 조합 4종은 sb배 (곱하지 않고 바꿈)
-export const tseBuff = (s, kind, key = '') => (kind !== 'compound' && kind !== 'fusion' ? 1 : kind === 'compound' && s.tse?.star?.includes(key) ? s.tse.sb : s.comboBuff ?? CFG.COMBO_BUFF);
+export const tseBuff = (s, kind, key = '') => (kind !== 'compound' && kind !== 'fusion' ? 1 : s.tse?.star?.includes(key) ? s.tse.sb : s.comboBuff ?? CFG.COMBO_BUFF);
 export const tseMegaOk = (s, sym) => !s.tse || s.tse.five.includes(sym);
 // v2.183.0 시즌 5종이 아닌 원소의 메가: 만들 수 있지만 공격 · 체력 om배(0.8)
 export const tseMegaMul = (s, sym) => (!s.tse ? 1 : tseMegaOk(s, sym) ? s.tse.sm || 1 : s.tse.om || 0.8);   // v2.184.0 시즌 5종은 sm배
@@ -296,7 +298,7 @@ function makeMixture(s, counts, lv) {
 function makeFusion(s, fu, lv) {
   const sl = {
     id: s.nextId++, kind: 'fusion', key: fu.key, label: fu.label, name: fu.label, els: [], attrs: [...fu.pair], lv,
-    base: { hp: fu.hp, atk: fu.atk, def: fu.def }, status: boostStatus(fu.st, trN(s, fu.key)), kindMul: CFG.FUSION_MUL * tseBuff(s, 'fusion'),
+    base: { hp: fu.hp, atk: fu.atk, def: fu.def }, status: boostStatus(fu.st, trN(s, fu.key)), kindMul: CFG.FUSION_MUL * tseBuff(s, 'fusion', fu.key),
     pierce: !!fu.pierce, decay: !!fu.decay, color: fu.color, color2: ATTRS[fu.pair[1]].color, cd: 0, sealed: 0,
     ...(fu.fx ? { fx: boostFx(fu.fx, trN(s, fu.key)) } : {}),   // v2.78.0 속성 합성 특수 효과 (기포 넉백 · 서리 반사)
   };
@@ -322,12 +324,7 @@ export function codexSlime(kind, key, mods = {}, lv = 1) {
   if (kind === 'joke') { const j = JOKES.find(x => x.key === key); return j ? makeJoke(s, j, lv) : null; }
   return null;
 }
-const sameCounts = (a, b) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); for (const x of k) if ((a[x] || 0) !== (b[x] || 0)) return false; return true; };
 
-// v2.63.0 라듐 전용 합성(needEl): 재료 중 하나가 그 원소일 때 우선. 그 외에는 일반 속성 합성만 (needEl 제외)
-const pairIs = (p, a, b) => p && ((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
-const fusionOf = (a, b, keys = []) => FUSIONS.find(f => f.needEl && keys.includes(f.needEl) && (pairIs(f.pair, a, b) || pairIs(f.alt, a, b)))
-  || FUSIONS.find(f => !f.needEl && pairIs(f.pair, a, b)) || null;
 // 조합 재료 키: 원소 슬라임은 자기 기호, 물 역할 화합물(H₂O)은 'WATER'로 취급. 그 외(조합·혼합물)는 재료 불가
 const ACTS_AS = Object.fromEntries(RECIPES.filter(r => r.actsAs).map(r => [r.key, r.actsAs]));
 export const ingKey = c => (!c ? null : c.kind === 'element' ? c.key : c.kind === 'compound' && ACTS_AS[c.key] ? ACTS_AS[c.key] : null);
@@ -612,7 +609,7 @@ export function recipeHint(s, list) {
   // 2) 서로 다른 속성 슬라임 2마리 -> 속성 합성
   if (sl.length === 2 && ingAttr(sl[0]) !== ingAttr(sl[1])) {
     const fu = fusionOf(ingAttr(sl[0]), ingAttr(sl[1]), sl.map(ingKey));
-    if (fu) return { state: 'fusion', fusion: fu, text: `${ATTRS[fu.pair[0]].label} + ${ATTRS[fu.pair[1]].label} = ${fu.label} (속성 합성 ${Math.round(CFG.FUSION_MUL * tseBuff(s, 'fusion') * 100)}%)` };
+    if (fu) return { state: 'fusion', fusion: fu, text: `${ATTRS[fu.pair[0]].label} + ${ATTRS[fu.pair[1]].label} = ${fu.label} (속성 합성 ${Math.round(CFG.FUSION_MUL * tseBuff(s, 'fusion', fu.key) * 100)}%)` };
   }
   // 3) 그 외 -> 혼합물 70%
   const fmt = r => Object.entries(r.need).map(([k, v]) => v > 1 ? `${k}×${v}` : k).join(' + ');
@@ -632,16 +629,6 @@ export function fieldCounts(s) {
 }
 // v2.173.0 탑 시즌: 버프를 받는 속성 합성도 추천에 넣는다 (강한 순 3개, 같은 재료의 족보가 있으면 제외)
 const TSE_FUSION_TIPS = 3;
-// v2.193.0 이 재료들로 만들 수 있는 속성 합성: { 키: [[재료, 재료], …] } (같은 재료의 화학 · 비밀 족보가 있으면 그 조합이 되므로 제외). known: 가진 비밀 레시피 (null = 전부)
-export function fusionWays(keys, known = null) {
-  const out = {}, ks = [...new Set(keys)].filter(k => EL[k]);
-  for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
-    const [a, b] = [ks[i], ks[j]], A = EL[a].attr, B = EL[b].attr; if (A === B) continue;
-    const need = { [a]: 1, [b]: 1 }; if (RECIPES.some(r => sameCounts(r.need, need)) || JOKES.some(r => sameCounts(r.need, need) && (!known || known.includes(r.key)))) continue;
-    const fu = fusionOf(A, B, [a, b]); if (fu) (out[fu.key] ||= []).push([a, b]);
-  }
-  return out;
-}
 // 덱에서 나오는 조합 재료: 원소 + (물 원소가 없으면) 수소 · 산소로 만드는 H₂O
 export const deckIngs = deck => (!deck.includes('WATER') && deck.includes('H') && deck.includes('O') ? [...deck, 'WATER'] : deck.slice());
 // 지금 필드에서 만들 수 있는 속성 합성 (종류마다 가장 센 재료 한 쌍)
@@ -651,7 +638,8 @@ export function fusionCraft(s) {
   for (const k in pool) pool[k].sort((a, b) => b.lv - a.lv || a.idx - b.idx);
   return bestFusions(s, pool);
 }
-const seasonFusions = (s, pool) => bestFusions(s, pool).slice(0, TSE_FUSION_TIPS);
+// v2.194.0 시즌 추천 속성 조합은 강한 순 3개에 못 들어도 항상 보여 준다
+function seasonFusions(s, pool) { const L = bestFusions(s, pool), on = c => s.tse?.star?.includes(c.recipe.key); return L.filter((c, i) => i < TSE_FUSION_TIPS || on(c)); }
 function bestFusions(s, pool) {
   const ks = Object.keys(pool), best = {};
   for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
