@@ -2,7 +2,7 @@
 import { MISSIONS, HOW, statValue, missionLv, recordBoxes, isSecretHidden, mergeCombat, recordWin, recordTry, checkTitleMissions, sanitizeSt } from './titlemissions.js';
 import { boostedStatusInfo, traitEffect, TRAIT_KIND } from './slimetrait.js';
 import { codexRows } from './codexdata.js';
-import { CFG, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, WIDE_CFG, wideOf, SELF_DEF, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
+import { CFG, towerGemAt, STATUS, RECIPES, ELEMENTS, GOBLINS, ATTRS, FUSIONS, CHAPTERS, JOKES, CORE_CHAPTERS, CHAPTER_DEBUFF, ULT_TYPES, ULT_ASSIGN, ULT_CFG, WIDE_CFG, wideOf, SELF_DEF, INTRO_STAGES, INTRO_ROUNDS } from './data.js';
 import { drawSlimeArt, drawGoblinArt, loadAssets, walkFrames, walkFrameMs, clearArtCache } from './sprites.js';
 import {
   gradeString, GROW, growRate, growPieces, growToday, addGrow, growDrop, loadProfile, saveProfile, addMail, modsOf, UPGRADES, upgradeCost, isMaxed, upgradeLocked, upgradeBulk, buyUpgradeN, planUpgrades, buyUpgradeAll, sanitizeDeckSlots, saveDeckSlot, DECK_SLOTS, DECK_SLOT_NAME_MAX, toggleCxFav, sanitizeCxFav, buyResearch, researchBulk, buyResearchN, researchRate, SWEEP, towerGemLeft, sweepCost, sweepLeft, sweepExpect, estimateClear, recordClear, doSweep, RESEARCH_PROB, researchCost, RESEARCH_PER, setMergePassConfig, mergePassConfig, mergePassLeft, buyMergePass, PIT_UP, pitLv, pitCells, pitNext, buyPit, MEGA_UP, megaUpLv, megaUpBonus, megaUpRate, GRADES, GRADE, gradeStep, gradeInfo, gradeOwned, gradeLeft, buyGrade, growPoolFor, megaSure, megaBulk, megaTarget, megaNeedPick, setGradeTarget, claimMegaTraits, buyMegaUpN, FX_UP, fxLv, fxOpen, fxBulk, buyFx, fxMaxOf, setSlimeTarget,
@@ -106,7 +106,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.198.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.199.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1643,7 +1643,7 @@ function showDeck(opts = {}) {
     for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { closeModal(); showSpPicker(sp, +b.dataset.sp, again); };
     for (const b of document.querySelectorAll('[data-spx]')) b.onclick = () => { sp.splice(+b.dataset.spx, 1); sfx('click'); $('dSp').innerHTML = spHtml(); bindSp(); };
   };
-  showModal(`🃏 덱 편성 (${draft.length}/${DECK_MAX})`, `${opts.note && !sno ? `<p class="dnote">${opts.note}</p>` : ''}${sno ? `<div id="dTs">${tsBox()}</div>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 덱을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div>${sno ? '<p style="color:var(--sub);margin:6px 0;font-size:13px">이 덱은 <b>시즌 탑에서만</b> 씁니다. 챕터와 레이드 덱은 바뀌지 않습니다.</p>' : `<p style="color:var(--sub);margin:6px 0">지급받을 슬라임을 <b>${DECK_MIN}~${DECK_MAX}종</b> 고르세요. 많으면 조합이 다양하고, 적으면 같은 슬라임이 자주 나옵니다. 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p>`}<div id="dSp">${spHtml()}</div><div id="dState">${stateHtml()}</div><button type="button" class="btn defav" id="dFav"></button><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
+  showModal(`🃏 덱 편성 (${draft.length}/${DECK_MAX})`, `${opts.note && !sno ? `<p class="dnote">${opts.note}</p>` : ''}${opts.rew ? `<p class="dnote">${opts.rew}</p>` : ''}${sno ? `<div id="dTs">${tsBox()}</div>` : ''}<p class="dslh">⭐ 즐겨찾기 덱 <small>슬롯을 누르면 불러오기 · 💾 저장 = 지금 고른 덱을 이 슬롯에</small></p><div class="dslots" id="dSlots">${slotsHtml()}</div><div class="dsinfo" id="dSInfo">${slotInfo()}</div>${sno ? '<p style="color:var(--sub);margin:6px 0;font-size:13px">이 덱은 <b>시즌 탑에서만</b> 씁니다. 챕터와 레이드 덱은 바뀌지 않습니다.</p>' : `<p style="color:var(--sub);margin:6px 0">지급받을 슬라임을 <b>${DECK_MIN}~${DECK_MAX}종</b> 고르세요. 많으면 조합이 다양하고, 적으면 같은 슬라임이 자주 나옵니다. 챕터 고블린의 약점 속성을 노리면 유리합니다. 물은 H₂O(H×2+O)로 만듭니다.</p>`}<div id="dSp">${spHtml()}</div><div id="dState">${stateHtml()}</div><button type="button" class="btn defav" id="dFav"></button><div class="deckgrid" id="dGrid">${cardsHtml()}</div>`,
     { okText: okTxt(), okDisabled: !deckReady(draft),
       onOk: () => {
         if (!sno) PROF.deck = draft.slice(); else if (liveTs() === sno) tsOpen(PROF, sno).deck = sameDeck(draft, PROF.deck) ? null : draft.slice();
@@ -1700,10 +1700,15 @@ function startGame(ch, back = showHome, fresh = false, start = { floor: 1 }) {  
     if (ui.g.tse) ui.msg = `🌀 시즌 ${ui.g.tse.no} 메가 원소: ${ui.g.tse.five.map(tsElName).join(' · ')}`;
     if (skip) ui.msg = `♾ ${start.floor}층부터 시작합니다.`;
   };
-  showDeck({ season: tower ? liveTs() : 0, okText: tower ? (start.climb ? `⏩ ${start.floor}층까지 빠른 등반 (${climbCost(start.dia)})` : skip ? `♾ ${start.floor}층부터 입장` : '♾ 무한의 탑 입장') : `⚔ 챕터 ${ch} 입장`, onConfirm: enter, cancelText: '◀ 뒤로', onCancel: back,
+  showDeck({ season: tower ? liveTs() : 0, okText: tower ? (start.climb ? `⏩ ${start.floor}층까지 빠른 등반 (${climbCost(start.dia)})` : skip ? `♾ ${start.floor}층부터 입장` : '♾ 무한의 탑 입장') : `⚔ 챕터 ${ch} 입장`, onConfirm: enter, cancelText: '◀ 뒤로', onCancel: back, rew: start.climb ? climbRewNote(start.floor) : '',
     note: tower ? `♾ <b>무한의 탑${skip && !start.climb ? ` ${start.floor}층부터` : ''}</b> 입장 전 덱을 확인하세요.` : `⚔ <b>챕터 ${ch}. ${CHAPTERS[ch - 1].name}</b> 입장 전 덱을 확인하세요.` });
 }
 // ---------- v2.197.0 ⏩ 빠른 등반: 1층부터 목표 층까지 자동 전투를 화면 없이 계산하고 전장을 넘겨받는다 (규칙: climb.js) ----------
+// 덱 화면에 미리 보여 주는 도착 보상
+function climbRewNote(floor) {
+  const due = climbFreeBoxes(climbBest(), floor), n = Math.min(due, Math.max(0, climbBoxLeft(PROF, envDay())));
+  return `🎁 도착 보상: 💰 지나온 층 골드${n ? ` · 📦 작은 박스 <b>${n}개</b>` : due ? ' · 📦 오늘 박스는 모두 받음' : ''}`;
+}
 const climbCost = dia => (dia ? `💎${dia}` : '무료');
 const climbBest = () => { const n = liveTs(); return n ? tsGet(PROF, n).best | 0 : PROF.towerBest | 0; };   // 시즌 중에는 시즌 기록 기준
 function climbNoDia(floor, dia) { showModal('💎이 부족합니다', `<p>${floor}층까지 빠른 등반에는 💎${dia}이 필요합니다. (보유 💎${fmt(PROF.crystals)})</p>`, { okText: '◀ 무한의 탑', onOk: () => showTower() }); }
@@ -1728,12 +1733,12 @@ function climbGo({ floor, dia = 0 }) {
 }
 function climbIdle() { ui.climb = null; newGame(Math.min(unlocked(), 1)); ui.inGame = false; document.body.classList.remove('ingame'); ui.paused = true; }   // 계산하던 판을 버림 (홈 뒤의 빈 판으로 되돌림)
 function climbStop() { if (!ui.climb) return; climbIdle(); showTower(); }
-function climbBoxOpen(best, floor) {   // v2.198.0 📦 작은 박스: 도착하면 바로 열고 안내 문장을 돌려줌 (없으면 '')
+function climbBoxOpen(best, floor) {   // v2.198.0 📦 작은 박스: 도착하면 바로 열고 결과를 돌려줌 { n 연 개수, agg 합계, list 문장 } (받을 것이 없으면 '')
   const due = climbFreeBoxes(best, floor); if (!due) return '';
-  const n = climbBoxTake(PROF, envDay(), due); if (!n) return `📦 작은 박스는 오늘 ${CLIMB_BOX.perDay}개를 모두 받았습니다`;
+  const n = climbBoxTake(PROF, envDay(), due); if (!n) return { n: 0, agg: null, list: [] };
   const base = goldBase(PROF.att, boxGoldCfg()), agg = { gold: 0, frag: 0, grow: 0, rpiece: 0 };
   for (let i = 0; i < n; i++) { const b = rollBox(secureRnd, base, SMALL_BOX_TABLE); for (const k of Object.keys(agg)) agg[k] += b[k]; }
-  return `📦 작은 박스 ${n}개: ${applyBoxReward(agg).join(' · ')}`;
+  return { n, agg, list: applyBoxReward(agg) };
 }
 function climbEnd(c, g, floor, dia) {   // 도착: 이때 💎 차감 · 지나온 층의 골드 지급
   if (towerLocked()) { climbIdle(); showTowerLock(); return; }
@@ -1744,8 +1749,24 @@ function climbEnd(c, g, floor, dia) {   // 도착: 이때 💎 차감 · 지나�
   for (const k of c.jokes) discoverJoke(k, true);
   const box = floor === c.to ? climbBoxOpen(c.best, floor) : '';   // 막혀서 아래층부터 시작하면 도착이 아니므로 없음
   applyPlayDefaults(); g.autoMode = !!ui.auto; saveProf(true);
-  if (box) { pushCloud(true); pushStats(true); }   // 결과를 바로 저장 (새로고침으로 다시 뽑을 수 없게)
-  closeModal(); sfx('win'); ui.msg = `⏩ ${floor}층 도착! 💰 +${fmt(g.gold)}${dia ? ` · 💎 −${dia}` : ''}${box ? `<br>${box}` : ''}`; ui.lastMsg = ui.msg; ui.msgAt = performance.now() + (box ? 2500 : 0); render();   // 박스 내용이 있으면 2.5초 더 보여 줌
+  if (box?.n) { pushCloud(true); pushStats(true); }   // 결과를 바로 저장 (새로고침으로 다시 뽑을 수 없게)
+  sfx('win'); ui.msg = ''; render(); showClimbDone(g, floor, dia, box);
+}
+// v2.199.0 도착 창: 전투(이변 카드 고르기) 전에 받은 보상 · 쌓인 전장 · 이제부터 나올 보상을 보여 준다. 열려 있는 동안 시간은 멈춘다
+function showClimbDone(g, floor, dia, box) {
+  const tile = (icon, val, sub, cls = '') => `<div class="rw-tile ${cls}"><div class="rw-ic">${icon}</div><b>${val}</b><small>${sub}</small></div>`;
+  const a = box?.agg, cards = g.offer ? evOwed(g) - (g.cards || []).length : 0, combos = allSlimes(g).filter(c => c.kind !== 'element' && c.kind !== 'mixture').length;
+  const got = [tile('💰', `+${fmt(g.gold)}`, '지나온 층 골드', 'gold'), dia ? tile('💎', `−${dia}`, '등반 비용') : ''].join('');
+  const bx = a ? [a.gold ? tile('💰', `+${fmt(a.gold)}`, '골드', 'gold') : '', a.frag ? tile('🧩', `+${a.frag}`, '탑 조각', 'gold') : '', a.grow ? tile('⭐', `+${a.grow}`, '육성 조각', 'gold') : '', a.rpiece ? tile('📜', `+${a.rpiece}`, '레시피 조각', 'gold') : ''].join('') : '';
+  const top = {}; for (const m of g.megas) { const n = m.label || m.key; top[n] = Math.max(top[n] || 0, m.star || 1); }
+  const megas = Object.entries(top).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, s]) => `${escHtml(n)}${s > 1 ? `★${s}` : ''}`).join(' · ');   // 종류마다 가장 높은 ★
+  const more = (box?.list || []).filter(l => !/^(💰|⭐|📜 레시피 조각 \+\d+$)/.test(l));   // 조각 보관 수 · 환생 기회 · 받은 레시피 이름
+  const left = towerGemLeft(PROF, envDay()); let gem = 0; for (let r = floor; r < floor + 60 && !gem; r++) if (towerGemAt(r, PROF.towerBest | 0, left).gem) gem = r;
+  showModal(`⏩ ${floor}층 도착`, `<p class="cdh">🎁 받은 보상</p><div class="rw-card">${got}</div>
+    ${box ? `<p class="cdh">📦 작은 박스 ${box.n ? `${box.n}개 <small>오늘 ${CLIMB_BOX.perDay - climbBoxLeft(PROF, envDay())}/${CLIMB_BOX.perDay}</small>` : `<small>오늘 ${CLIMB_BOX.perDay}개를 모두 받았습니다</small>`}</p>${bx ? `<div class="rw-card">${bx}</div>` : ''}${more.length ? `<p class="cdl">${more.join('<br>')}</p>` : ''}` : ''}
+    <p class="cdh">⚔ 쌓인 전장</p><p class="cdl">🌀 메가 <b>${megas || '없음'}</b><br>⚗ 조합 <b>${combos}</b> · 🧪 촉매 <b>${g.catalysts}</b></p>
+    <p class="cdh">이제부터 나오는 보상</p><p class="cdl">🧩 조각 <b>${Math.ceil(floor / 10) * 10}층</b>${gem ? ` · 💎 <b>${gem}층</b>` : ''} · 📦 층마다 ${Math.round(TOWER_BOX.p * 100)}%</p>`,
+    { okText: cards > 0 ? `🃏 이변 카드 ${cards}장 고르기` : `▶ ${floor}층부터 시작`, onOk: () => { ui.acc = 0; } });
 }
 function climbFail(c, why) {
   const s = climbBack(c), at = c.floor, dia = s ? Math.min(c.dia, climbDia(c.best, s[0])) : 0; climbIdle();

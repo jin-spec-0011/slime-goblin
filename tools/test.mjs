@@ -2841,4 +2841,8 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   t('작은 박스: 목표 층 도착 때만 지급 (막혀서 아래층 시작은 제외)', m.includes("const box = floor === c.to ? climbBoxOpen(c.best, floor) : '';") && (m.match(/climbBoxOpen\(/g) || []).length === 2);
 }
+{ // v2.199.0 빠른 등반 도착 창
+  const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), f = m.slice(m.indexOf('function climbEnd'), m.indexOf('function climbFail'));
+  t('빠른 등반 도착 창: 저장한 뒤 보상을 보여 주고, 창을 닫아야 카드 고르기 · 전투로 넘어감', f.indexOf('saveProf(true)') > 0 && f.indexOf('saveProf(true)') < f.indexOf('showClimbDone(g, floor, dia, box)') && !f.includes('closeModal()') && /이변 카드 \$\{cards\}장 고르기/.test(f) && m.includes('climbRewNote(start.floor)'));
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

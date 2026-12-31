@@ -1272,3 +1272,5 @@ body.side .recorow { align-items: flex-start; }
 .climb u { display: block; height: 14px; border-radius: 8px; background: #241b14; overflow: hidden; margin: 10px 0; text-decoration: none; } .climb u i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .climb small { color: var(--sub); }
 .tstart > small:last-child { display: block; margin-top: 6px; }
+/* v2.199.0 빠른 등반 도착 창 */
+.cdh { margin: 10px 0 0; font-weight: 700; color: var(--accent); font-size: 14px; } .cdh:first-child { margin-top: 0; } .cdh small { color: var(--sub); font-weight: 400; } .cdh + .rw-card { margin: 6px 0; } .cdl { margin: 4px 0 0; }
