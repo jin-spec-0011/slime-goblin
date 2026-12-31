@@ -2825,4 +2825,20 @@ const fix=v=>v&&typeof v==='object'?(v['.sv']?Date.now():Object.fromEntries(Obje
   const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), w = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   t('빠른 등반: 계산 중에는 화면 루프 · 일시정지가 판을 건드리지 않고, 💎은 도착 함수에서만 차감 · 오프라인 목록에 있음', m.includes('if (ui.climb) { requestAnimationFrame(frame); return; }') && m.includes('if (ui.climb) return;') && (m.match(/PROF\.crystals -= dia/g) || []).length === 1 && w.includes("'./src/climb.js'"));
 }
+{ // v2.198.0 📦 빠른 등반 작은 박스
+  const L = await import('../src/climb.js'), S = await import('../src/season.js');
+  t('작은 박스: 무료 구간 10층마다 1개, 💎 구간은 제외', L.climbFreeBoxes(200, 101) === 10 && L.climbFreeBoxes(200, 141) === 10 && L.climbFreeBoxes(60, 31) === 3 && L.climbFreeBoxes(20, 11) === 1 && L.climbFreeBoxes(15, 11) === 0 && L.climbFreeBoxes(0, 1) === 0);
+  const p = {};
+  t('작은 박스: 하루 3개까지, 다음 날 다시 3개', L.climbBoxTake(p, 100, 2) === 2 && L.climbBoxLeft(p, 100) === 1 && L.climbBoxTake(p, 100, 10) === 1 && L.climbBoxTake(p, 100, 1) === 0 && L.climbBoxLeft(p, 100) === 0 && L.climbBoxTake(p, 101, 5) === 3 && p.cbox.day === 101 && p.cbox.n === 3);
+  const q = { tbox: { day: 100, n: 3 } };
+  t('작은 박스: 탑 박스 상한과 따로 셈', L.climbBoxTake(q, 100, 3) === 3 && q.tbox.n === 3 && !q.quest);
+  const tb = S.SMALL_BOX_TABLE, sum = tb.reduce((a, r) => a + r.w, 0);
+  const roll = x => S.rollBox(() => x, 1000, tb);
+  t('작은 박스: 확률 합 100 · 💎 없음', sum === 100 && !tb.some(r => r.kind === 'crystals') && Array.from({ length: 100 }, (_, i) => roll((i + 0.5) / 100)).every(b => b.crystals === 0));
+  const c = {}; for (let i = 0; i < 100; i++) { const b = roll((i + 0.5) / 100); c[b.id] = (c[b.id] || 0) + 1; }
+  t('작은 박스: 내용물 비율 40 · 15 · 20 · 5 · 10 · 10', c.sgold3 === 40 && c.sgold6 === 15 && c.sfrag1 === 20 && c.sfrag2 === 5 && c.sgp1 === 10 && c.srp1 === 10, JSON.stringify(c));
+  t('작은 박스: 골드는 기본의 3배 · 6배', roll(0).gold === 3000 && roll(0.45).gold === 6000);
+  const m = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  t('작은 박스: 목표 층 도착 때만 지급 (막혀서 아래층 시작은 제외)', m.includes("const box = floor === c.to ? climbBoxOpen(c.best, floor) : '';") && (m.match(/climbBoxOpen\(/g) || []).length === 2);
+}
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

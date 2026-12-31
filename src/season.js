@@ -100,10 +100,19 @@ export const BOX_TABLE = [   // w = 확률(%) — 합계 100
   { id: 'dia10', w: 5, kind: 'crystals', n: 10, label: '💎 다이아 +10' },
   { id: 'dia20', w: 1, kind: 'crystals', n: 20, label: '💎 다이아 +20' },
 ];
+// v2.198.0 📦 작은 박스: 빠른 등반 도착 보상 (도착하면 바로 열림 · 💎 없음). 개수 · 하루 상한은 climb.js
+export const SMALL_BOX_TABLE = [   // w = 확률(%) — 합계 100
+  { id: 'sgold3', w: 40, kind: 'gold', mul: 3, label: '💰 골드 소' },
+  { id: 'sgold6', w: 15, kind: 'gold', mul: 6, label: '💰 골드 중' },
+  { id: 'sfrag1', w: 20, kind: 'frag', n: 1, label: '🧩 탑 조각 +1' },
+  { id: 'sfrag2', w: 5, kind: 'frag', n: 2, label: '🧩 탑 조각 +2' },
+  { id: 'sgp1', w: 10, kind: 'grow', n: 1, label: '⭐ 육성 조각 +1' },
+  { id: 'srp1', w: 10, kind: 'rpiece', n: 1, label: '📜 레시피 조각 +1' },
+];
 // rnd: 0~1 난수 함수 · base: 💰 기본 (goldBase) → { id, label, gold, crystals, rpiece, frag }
-export function rollBox(rnd = Math.random, base = 10000) {
-  let x = rnd() * BOX_TABLE.reduce((a, r) => a + r.w, 0), pick = BOX_TABLE[BOX_TABLE.length - 1];
-  for (const r of BOX_TABLE) { if (x < r.w) { pick = r; break; } x -= r.w; }
+export function rollBox(rnd = Math.random, base = 10000, table = BOX_TABLE) {
+  let x = rnd() * table.reduce((a, r) => a + r.w, 0), pick = table[table.length - 1];
+  for (const r of table) { if (x < r.w) { pick = r; break; } x -= r.w; }
   const out = { id: pick.id, label: pick.label, gold: 0, crystals: 0, rpiece: 0, frag: 0, grow: 0 };
   if (pick.kind === 'gold') { out.gold = Math.round(base * pick.mul); out.label = `${pick.label} ${out.gold.toLocaleString()}`; }
   else out[pick.kind] = pick.n;

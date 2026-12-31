@@ -1,5 +1,6 @@
 // v2.197.0 ⏩ 빠른 등반: 1층부터 목표 층까지 화면 없이 자동 전투로 올라간 뒤, 쌓인 전장(슬라임 · 메가 · 촉매)을 그대로 넘겨준다
 //  기록의 50%까지는 무료, 그 위 70%까지는 💎 (10층마다 1개씩 비싸짐). 건너뛴 층의 💎 · 조각 · 박스 · 육성 조각은 주지 않고 골드만 준다
+//  v2.198.0 목표 층에 도착하면 무료 구간 10층마다 📦 작은 박스 1개 (하루 3개, 탑 박스 상한과 별도 · 💎 구간 제외)
 import { step, autoPlay, serializeGame, restoreGame } from './engine.js';
 import { evDeal } from './tcards.js';
 import { CFG } from './data.js';
@@ -11,6 +12,19 @@ export function climbOptions(best) {
   return free ? [{ floor: free + 1, dia: 0 }, ...out] : out;
 }
 export const climbDia = (best, floor) => (climbOptions(best).find(o => o.floor === floor)?.dia) || 0;   // 무료 구간의 아래층은 0
+export const CLIMB_BOX = { every: 10, perDay: 3 };
+// 도착 층까지 지나온 층 중 무료 구간만 10층마다 1개 (하루 상한 적용 전)
+export function climbFreeBoxes(best, floor) {
+  const free = climbOptions(best).find(o => !o.dia);
+  return free ? Math.floor(Math.max(0, Math.min(free.floor, floor | 0) - 1) / CLIMB_BOX.every) : 0;
+}
+export const climbBoxLeft = (p, day) => CLIMB_BOX.perDay - (p.cbox?.day === day ? p.cbox.n | 0 : 0);
+// 하루 상한 안에서 want개를 가져감 → 실제 받는 수
+export function climbBoxTake(p, day, want) {
+  const n = Math.max(0, Math.min(want | 0, climbBoxLeft(p, day)));
+  if (n) p.cbox = { day, n: CLIMB_BOX.perDay - climbBoxLeft(p, day) + n };
+  return n;
+}
 // 상태: { g, to, snaps, jokes, at(지금 층에 들어온 틱), n } — g는 1층에서 막 만든 판
 export const climbNew = (g, to) => ({ g, to, snaps: [], jokes: new Set(), floor: g.round, n: 0 });
 // 한 틱 진행 → '' 계속 · 'done' 도착 · 'over' 거점 함락 · 'stuck' 한 층에서 끝나지 않음

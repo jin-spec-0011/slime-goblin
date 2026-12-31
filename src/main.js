@@ -15,10 +15,10 @@ import { loadAccount, saveAccount, clearAccount, signUp, signIn, sendPresence, P
 import { tsLive, tsUpcoming, tsFive, tsDeck, tsRules, tsStart, tsEnd, tsWeek, tsDaysLeft, tsGet, tsOpen, tsRecord, setTsConfig, chemOf, tsStars, starRec, TS_STAR_BUFF, TS_FIRST, TS_FLOORS, TS_RANKS, TS_GROW, TS_OFF_MEGA, TS_ON_MEGA, tsClaim, tsGrowRoll, tsHasCards, tsLocked, tsWeeks, tsTryNo, tsTryFloor } from './tseason.js';   // v2.173.0 탑 시즌
 import { FA_RUNS, FA_KEEP_G, FA_KEEP_D, FA_LIMIT, FA_LOSE, FA_QUEST_CAP, FA_REPAIR_AT, faMode, faOpenFor, faClean, faShopPick, FA_DOPE, faDopeNow, faUpgrade, faMerge, faNew, faTower, faRecord, faNext, faTotal } from './fullauto.js';   // v2.191.0 풀오토
 import { makeRaidQueue } from './raidq.js';   // v2.189.2 레이드 점수 등록 대기열
-import { raidDay, seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, rollBox } from './season.js';
+import { raidDay, seasonId, seasonNo, seasonClose, raidOpen, nextOpen, seasonDayBit, runReward, goldBase, TIERS, DIA_PER_DAY, RANK_DIA, PART_DAYS, PART_MUL, GOLD_DEFAULT, seasonAttTiers, seasonAttCount, seasonLen, validGoldCfg, raidBossOfSeason, tankScore, seasonLabel, BOX_TABLE, SMALL_BOX_TABLE, rollBox } from './season.js';
 import { NOTES, LATEST_NOTE, noteHtml } from './notes.js';
 import { TCARDS, EV_GROUPS, EV_AUTO_SEC, EV_MAX, evPick, evFit, evBest, evOwed } from './tcards.js';   // v2.187.0 탑 이변 카드
-import { climbOptions, climbDia, climbNew, climbTick, climbBack, climbRestore, climbLand } from './climb.js';   // v2.197.0 ⏩ 빠른 등반
+import { climbOptions, climbDia, climbNew, climbTick, climbBack, climbRestore, climbLand, CLIMB_BOX, climbFreeBoxes, climbBoxLeft, climbBoxTake } from './climb.js';   // v2.197.0 ⏩ 빠른 등반
 import { showStory } from './story.js';
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 import { playMegaEffect } from './megafx.js';
@@ -106,7 +106,7 @@ function commitEarnings(realDt) {
   if (ui.sessionSec > 60) PROF.goldRate = (ui.sessionGold / ui.sessionSec) * 60;
   saveProf();
 }
-export const APP_VERSION = 'v2.197.0'; // sw.js VERSION과 함께 올린다
+export const APP_VERSION = 'v2.198.0'; // sw.js VERSION과 함께 올린다
 
 const ui = {
   g: null, speed: 1, paused: false, acc: 0, last: 0,
@@ -1728,6 +1728,13 @@ function climbGo({ floor, dia = 0 }) {
 }
 function climbIdle() { ui.climb = null; newGame(Math.min(unlocked(), 1)); ui.inGame = false; document.body.classList.remove('ingame'); ui.paused = true; }   // 계산하던 판을 버림 (홈 뒤의 빈 판으로 되돌림)
 function climbStop() { if (!ui.climb) return; climbIdle(); showTower(); }
+function climbBoxOpen(best, floor) {   // v2.198.0 📦 작은 박스: 도착하면 바로 열고 안내 문장을 돌려줌 (없으면 '')
+  const due = climbFreeBoxes(best, floor); if (!due) return '';
+  const n = climbBoxTake(PROF, envDay(), due); if (!n) return `📦 작은 박스는 오늘 ${CLIMB_BOX.perDay}개를 모두 받았습니다`;
+  const base = goldBase(PROF.att, boxGoldCfg()), agg = { gold: 0, frag: 0, grow: 0, rpiece: 0 };
+  for (let i = 0; i < n; i++) { const b = rollBox(secureRnd, base, SMALL_BOX_TABLE); for (const k of Object.keys(agg)) agg[k] += b[k]; }
+  return `📦 작은 박스 ${n}개: ${applyBoxReward(agg).join(' · ')}`;
+}
 function climbEnd(c, g, floor, dia) {   // 도착: 이때 💎 차감 · 지나온 층의 골드 지급
   if (towerLocked()) { climbIdle(); showTowerLock(); return; }
   if (PROF.crystals < dia) { climbIdle(); climbNoDia(floor, dia); return; }
@@ -1735,8 +1742,10 @@ function climbEnd(c, g, floor, dia) {   // 도착: 이때 💎 차감 · 지나�
   PROF.crystals -= dia; PROF.gold += g.gold; PROF.totalGold += g.gold;
   ui.commitGold = g.gold; ui.commitCrys = 0; ui.commitRep = 0;   // 분당 골드(오프라인 보상) 계산에는 넣지 않음
   for (const k of c.jokes) discoverJoke(k, true);
+  const box = floor === c.to ? climbBoxOpen(c.best, floor) : '';   // 막혀서 아래층부터 시작하면 도착이 아니므로 없음
   applyPlayDefaults(); g.autoMode = !!ui.auto; saveProf(true);
-  closeModal(); sfx('win'); ui.msg = `⏩ ${floor}층 도착! 💰 +${fmt(g.gold)}${dia ? ` · 💎 −${dia}` : ''}`; ui.msgAt = performance.now(); render();
+  if (box) { pushCloud(true); pushStats(true); }   // 결과를 바로 저장 (새로고침으로 다시 뽑을 수 없게)
+  closeModal(); sfx('win'); ui.msg = `⏩ ${floor}층 도착! 💰 +${fmt(g.gold)}${dia ? ` · 💎 −${dia}` : ''}${box ? `<br>${box}` : ''}`; ui.lastMsg = ui.msg; ui.msgAt = performance.now() + (box ? 2500 : 0); render();   // 박스 내용이 있으면 2.5초 더 보여 줌
 }
 function climbFail(c, why) {
   const s = climbBack(c), at = c.floor, dia = s ? Math.min(c.dia, climbDia(c.best, s[0])) : 0; climbIdle();
@@ -2520,7 +2529,9 @@ function boxOddsHtml() {
 }
 // v2.108.0 박스 확률 · 규칙 (⚙ 설정 → 도움말)
 function showBoxInfo(after = showHome) {
+  const small = SMALL_BOX_TABLE.map(r => `${r.kind === 'gold' ? `${r.label} (기본 ×${r.mul})` : r.label} ${r.w}%`).join(' · ');
   showModal('📊 박스 확률 · 규칙', `${boxOddsHtml()}
+    <p class="boxnote"><b>📦 작은 박스</b> (⏩ 빠른 등반 도착 시 무료 구간 ${CLIMB_BOX.every}층마다 1개, 하루 ${CLIMB_BOX.perDay}개 · 바로 열림): ${small}</p>
     <p class="boxnote">챕터를 하루 ${QUEST.chap}회 클리어(같은 챕터 반복 가능)하면 하루 별 1개 = 박스 1개 (한 주에 최대 ${QUEST.stamps}개, 별은 월요일 08:00에 초기화되고 받은 박스는 열 때까지 유지). 🧩 탑 조각 10개 = 환생 기회 1회 · 📜 레시피 조각의 절반은 가장 많이 모은 레시피, 나머지는 무작위 · ⭐ 육성 조각은 어떤 비밀 슬라임이든 등급을 올릴 때 사용</p>`, { okText: '◀ 설정', onOk: after });
 }
 // v2.108.0 📅 이달의 출석 카드 (오늘의 퀘스트 위) → 누르면 출석 페이지
@@ -2873,7 +2884,7 @@ const adminTowerOptions = () => [1, 11, 21, 31, 41, 51, 75, 100, 150, 200, 250, 
 // v2.197.0 ⏩ 빠른 등반 고르기 (기록이 모자라면 조건 안내)
 function climbCard(sn) {
   const best = climbBest(), l = climbOptions(best);
-  return `<div class="tstart"><b>⏩ 빠른 등반</b> <small>${l.length ? `슬라임 · 메가를 쌓으며 그 층까지 바로 올라갑니다 (${sn ? '시즌' : '최고'} 기록 ${best}층 기준)` : `${sn ? '시즌' : '최고'} 기록이 15층을 넘으면 열립니다`}</small>${l.length ? `<div class="tsbtns">${l.map(o => `<button class="btn ${o.dia ? '' : 'pri'} ${PROF.crystals < o.dia ? 'cant' : ''}" data-climb="${o.floor}" data-dia="${o.dia}">${o.floor}층까지<small>${climbCost(o.dia)}</small></button>`).join('')}</div><small>지나온 층의 골드는 받고, 조각 · 박스 · 💎은 나오지 않습니다.</small>` : ''}</div>`;
+  return `<div class="tstart"><b>⏩ 빠른 등반</b> <small>${l.length ? `슬라임 · 메가를 쌓으며 그 층까지 바로 올라갑니다 (${sn ? '시즌' : '최고'} 기록 ${best}층 기준)` : `${sn ? '시즌' : '최고'} 기록이 15층을 넘으면 열립니다`}</small>${l.length ? `<div class="tsbtns">${l.map(o => `<button class="btn ${o.dia ? '' : 'pri'} ${PROF.crystals < o.dia ? 'cant' : ''}" data-climb="${o.floor}" data-dia="${o.dia}">${o.floor}층까지<small>${climbCost(o.dia)}</small></button>`).join('')}</div><small>지나온 층의 골드는 받고, 층 클리어 보상(조각 · 박스 · 💎)은 나오지 않습니다.</small><small>📦 도착하면 무료 구간 ${CLIMB_BOX.every}층마다 작은 박스 1개를 바로 엽니다 (오늘 ${Math.max(0, climbBoxLeft(PROF, envDay()))}/${CLIMB_BOX.perDay}개 남음).</small>` : ''}</div>`;
 }
 let towerTab = 'season';
 function showTower(force = false) {
